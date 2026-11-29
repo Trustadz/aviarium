@@ -1,6 +1,6 @@
 import { TACTICS, TACTIC_ID, type GridState, type SolvingStep, type TacticId } from 'sudoku-core'
 import type { Difficulty } from '../../game-sdk/src/index.js'
-import { bit, candidateMasks, conflicts, diagonals, peerGroups, rulesFor } from './rules.js'
+import { bit, candidateMasks, conflicts, diagonals, peerGroups, rulesFor, sudokuGeometry, sudokuSize } from './rules.js'
 
 const easy = new Set<TacticId>([TACTIC_ID.OPEN_SINGLES, TACTIC_ID.HIDDEN_SINGLE, TACTIC_ID.NAKED_SINGLE])
 const medium = new Set<TacticId>([TACTIC_ID.POINTING_ELIMINATION, TACTIC_ID.NAKED_PAIR, TACTIC_ID.HIDDEN_PAIR])
@@ -24,7 +24,31 @@ const labels: Partial<Record<TacticId, string>> = {
 }
 export type LogicalStep = SolvingStep & { label: string; id: TacticId; diagonal?: boolean }
 
+function miniStep(state: GridState): LogicalStep | undefined {
+  const { cells, units, peers } = sudokuGeometry(6)
+  const { candidates } = state
+  const single = cells.find(cell => candidates[cell] && !(candidates[cell] & (candidates[cell] - 1)))
+  if (single !== undefined) return { id: TACTIC_ID.NAKED_SINGLE, label: 'Naked single', strategy: 'Naked single',
+    type: 'value', updates: [{ index: single, filledValue: 32 - Math.clz32(candidates[single]) }] }
+
+  for (const group of units) for (let digit = 1; digit <= 6; digit++) {
+    const matching = group.filter(cell => candidates[cell] & bit(digit))
+    if (matching.length === 1) return { id: TACTIC_ID.HIDDEN_SINGLE, label: 'Hidden single', strategy: 'Hidden single',
+      type: 'value', updates: [{ index: matching[0], filledValue: digit }] }
+  }
+  for (const group of units.slice(12)) for (let digit = 1; digit <= 6; digit++) {
+    const matching = group.filter(cell => candidates[cell] & bit(digit))
+    if (matching.length < 2) continue
+    const updates = peers[matching[0]].filter(cell => !group.includes(cell) && (candidates[cell] & bit(digit)) &&
+      matching.every(other => peers[other].includes(cell))).map(index => ({ index, eliminatedCandidate: digit }))
+    if (updates.length) return { id: TACTIC_ID.POINTING_ELIMINATION, label: 'Locked candidates', strategy: 'Locked candidates',
+      type: 'elimination', updates }
+  }
+}
+
 function nextStep(state: GridState, diagonal: boolean): LogicalStep | undefined {
+  if (state.values.length === 36) return miniStep(state)
+
   if (diagonal) for (const unit of diagonals) for (let digit = 1; digit <= 9; digit++) {
     const matches = unit.filter(cell => state.candidates[cell] & bit(digit))
     if (matches.length === 1) return { id: TACTIC_ID.HIDDEN_SINGLE, label: 'Hidden single', strategy: 'Hidden single',
@@ -46,7 +70,8 @@ export function logicalHint(entries: readonly number[], excluded: readonly numbe
 
 export function gradePuzzle(entries: readonly number[], diagonal = false) {
   const state: GridState = { values: [...entries], candidates: candidateMasks(entries, diagonal) }
-  const groups = peerGroups(diagonal)
+  const size = sudokuSize(entries.length)
+  const groups = peerGroups(diagonal, size)
   const steps: LogicalStep[] = []
   const families = new Set<string>()
   let hardest = 0
@@ -56,7 +81,9 @@ export function gradePuzzle(entries: readonly number[], diagonal = false) {
     steps.push(step)
     const family = extreme.get(step.id)
     if (family) families.add(family)
-    hardest = Math.max(hardest, family ? 3 : easy.has(step.id) ? 0 : medium.has(step.id) ? 1 : 2)
+    const tier = size === 6 ? Number(step.id !== TACTIC_ID.NAKED_SINGLE)
+      : family ? 3 : easy.has(step.id) ? 0 : medium.has(step.id) ? 1 : 2
+    hardest = Math.max(hardest, tier)
     for (const update of step.updates) {
       const { index, filledValue, eliminatedCandidate } = update
       if (filledValue) {
@@ -66,7 +93,7 @@ export function gradePuzzle(entries: readonly number[], diagonal = false) {
       } else if (eliminatedCandidate) state.candidates[index] &= ~bit(eliminatedCandidate)
     }
   }
-  const solved = rulesFor(diagonal).verify(entries, state.values)
+  const solved = rulesFor(diagonal, size).verify(entries, state.values)
   const grades: Difficulty[] = ['Easy', 'Medium', 'Hard', 'Extreme']
   return { steps, extremeFamilies: [...families], difficulty: solved ? (families.size >= 3 ? 'Genius' : grades[hardest]) : undefined }
 }

@@ -2,7 +2,7 @@ import { lazy, useState } from 'react'
 import { Shuffle } from 'lucide-react'
 import {
   createNonogramAttempt, gridSizeSchema, nonogramsId, quickNonogram, quickDescriptor,
-  type NonogramLevel, type NonogramSave,
+  type NonogramEntry, type NonogramLevel, type NonogramRules, type NonogramSave,
 } from '../../../packages/nonograms/src/contracts.js'
 import { randomDifficulties, randomSizes, type RandomOptions } from '../../../packages/nonograms/src/puzzles.js'
 import { nonogramBoardKey } from '../../../packages/nonograms/src/leaderboards.js'
@@ -10,6 +10,7 @@ import { knownMessage, useT, type Translate } from './i18n.js'
 import { randomId } from './random.js'
 import type { GameMenuContext, WebGame } from './game-web.js'
 import type { PackPresentation } from './GamePacks.js'
+import { effectiveChapterRules, type PackChapter } from '../../../packages/game-sdk/src/packs.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import { NonogramsPreview } from './NonogramsPreview.js'
 import { displayTime } from './SudokuMenu.js'
@@ -31,8 +32,22 @@ export const nonogramPresentation: PackPresentation = {
   },
   details: () => undefined,
   chapterDetails: () => undefined,
-  ruleLabels: (t, _pack, chapter) => [t(chapter.rules.inOrder ? 'In order' : 'Pick & choose')],
-  challenge: () => '',
+  ruleLabels: (t, _pack, chapter) => {
+    const rules = chapter.rules as NonogramRules
+    return [t(rules.inOrder ? 'In order' : 'Pick & choose'),
+      ...(rules.hideClueConflicts ? [t('Clue conflicts hidden')] : []),
+      ...(rules.timeTrial ? [t('Always show timer')] : [])]
+  },
+  challenge(t, _pack, chapter, stop) {
+    const defaults = chapter.rules as NonogramRules
+    const rules = effectiveChapterRules(chapter as PackChapter<NonogramEntry, NonogramRules>, stop)
+    return [
+      Boolean(rules.hideClueConflicts) !== Boolean(defaults.hideClueConflicts) &&
+        t(rules.hideClueConflicts ? 'Clue conflicts hidden' : 'Clue conflicts highlighted'),
+      Boolean(rules.timeTrial) !== Boolean(defaults.timeTrial) &&
+        t(rules.timeTrial ? 'Always show timer' : 'Use timer preference'),
+    ].filter(Boolean).join(' · ')
+  },
 }
 
 function QuickPlay({ canPlay, profile, launch, perform }: GameMenuContext) {

@@ -37,6 +37,22 @@ async function until(check, label) {
   }
   throw new Error('Timed out waiting for ' + label)
 }
+async function roadmapReturnFits(page, played, next) {
+  const upcoming = page.getByRole('button', { name: 'Play ' + next, exact: true })
+  await upcoming.waitFor({ state: 'visible' })
+  await until(() => page.getByRole('button', { name: 'Replay ' + played, exact: true }).evaluate((action, nextName) => {
+    const roadmap = action.closest('.pack-roadmap')
+    const top = roadmap.querySelector('.pack-screen-navigation').getBoundingClientRect().bottom
+    const rail = document.querySelector('.app-rail')
+    const bottom = Math.min(window.innerHeight, rail.getBoundingClientRect().top)
+    const playedBottom = action.closest('.pack-stop-card').getBoundingClientRect().bottom
+    const next = [...roadmap.querySelectorAll('button')].find(button => button.getAttribute('aria-label') === nextName)
+    if (!next || next.disabled) return false
+    const nextBounds = next.getBoundingClientRect()
+    return playedBottom <= bottom && playedBottom >= bottom - 24 &&
+      nextBounds.top >= top && nextBounds.bottom <= bottom
+  }, 'Play ' + next), 'played puzzle near the bottom with the next action visible')
+}
 async function gameFits(page, label, boardSelector) {
   const bounds = await page.evaluate(selector => {
     const controls = document.querySelector('.play-controls')?.getBoundingClientRect()
@@ -838,7 +854,7 @@ try {
   const packPage = await packContext.newPage()
   await packPage.goto(origin + '/games/sudoku')
   await packPage.getByRole('button', { name: /^Budgies/ }).click()
-  await packPage.getByRole('button', { name: 'Open chapter Budgies', exact: true }).click()
+  await packPage.getByRole('button', { name: 'Open chapter After the Storm', exact: true }).click()
   const current = packPage.locator('.pack-trail [aria-current=step]')
   await current.getByRole('heading', { name: 'Garden Perch' }).waitFor()
   const locked = packPage.getByRole('button', { name: 'Play Eucalyptus Grove', exact: true })
@@ -847,7 +863,7 @@ try {
     const { left, top } = marker.getBoundingClientRect()
     return { left, top }
   }))
-  assert.equal(pins.length, 3)
+  assert.equal(pins.length, 12)
   assert.ok(pins[0].left < pins[1].left && pins[0].left === pins[2].left)
   assert.ok(pins[0].top > pins[1].top && pins[1].top > pins[2].top)
   assert.ok(pins[0].top < 700 && pins[0].top > 0)
@@ -862,6 +878,7 @@ try {
 
   const headers = playerToken ? playerHeaders : adminHeaders
   const pack = (await request('/api/games/sudoku/packs', { headers })).find(item => item.id === 'budgies')
+  assert.deepEqual(pack.data.chapters.map(chapter => chapter.puzzles.length), [12, 16, 20, 18, 24, 18])
   const firstGrid = Array.from(pack.data.chapters[0].puzzles[0].grid, Number)
   const firstSolution = validate(firstGrid).solution
   assert.ok(firstSolution)
@@ -878,6 +895,7 @@ try {
   }))
   assert.equal(await locked.isEnabled(), true)
   assert.equal(await packPage.getByRole('button', { name: 'Replay Garden Perch', exact: true }).isEnabled(), true)
+  await roadmapReturnFits(packPage, 'Garden Perch', 'Eucalyptus Grove')
 
   assert.ok(multiChapterPack)
   const chapterLevels = packLevels(multiChapterPack)
@@ -1033,12 +1051,48 @@ try {
   const legacyQuickPlay = await request('/api/games/sudoku/quick-play', { method: 'POST', headers: playbackHeaders, body: descriptor })
   assert.equal(legacyQuickPlay.id, quickId)
   assert.equal(legacyQuickPlay.grid, quickGrid)
+  await quickPlayPage.getByRole('heading', { name: 'Sudoku', exact: true }).waitFor()
+  const miniDescriptor = { seed: 'offline-mini-' + crypto.randomUUID(), difficulty: 'Medium', version: quickPlayVersion, size: 6 }
+  const miniId = await quickPlayId(miniDescriptor)
+  const miniGrid = generateQuickPuzzle(miniDescriptor.seed, miniDescriptor.difficulty, miniDescriptor.size)
+  const miniBlank = miniGrid.indexOf('0')
+  const miniDigit = validate(Array.from(miniGrid, Number)).solution[miniBlank]
+  await quickPlayContext.setOffline(true)
+  await quickPlayPage.getByRole('button', { name: 'Enter seed', exact: true }).click()
+  await quickPlayPage.getByLabel('Puzzle seed', { exact: true })
+    .fill(formatSeedCode(miniDescriptor.seed, miniDescriptor.difficulty, miniDescriptor.version, miniDescriptor.size))
+  assert.equal(await quickPlayPage.getByLabel('Grid size').inputValue(), '6')
+  await quickPlayPage.getByRole('button', { name: 'Play seed', exact: true }).click()
+  await quickBoard.waitFor()
+  assert.equal(await quickBoard.getAttribute('data-size'), '6')
+  assert.equal((await quickBoard.getByRole('button').allTextContents()).map(digit => digit.trim() || '0').join(''), miniGrid)
+  assert.equal(await quickPlayPage.getByRole('button', { name: '7', exact: true }).count(), 0)
+  await gameFits(quickPlayPage, 'Mini Sudoku phone portrait 390x844', '.board[data-size="6"]')
+  const miniGivens = Array.from(miniGrid).filter(digit => digit !== '0')
+  const heldMiniDigit = miniGivens.find(digit => miniGivens.filter(given => given === digit).length < 6)
+  assert.ok(heldMiniDigit)
+  const miniPad = quickPlayPage.getByLabel('Digits', { exact: true }).getByRole('button', { name: heldMiniDigit, exact: true })
+  await miniPad.hover()
+  await quickPlayPage.mouse.down()
+  await quickBoard.locator('.cell.given.locked-match').first().waitFor()
+  await quickPlayPage.mouse.up()
+  assert.equal(await quickBoard.locator('.cell.given.locked-match').count(),
+    miniGivens.filter(digit => digit === heldMiniDigit).length)
+  await quickPlayPage.getByRole('button', { name: 'Erase', exact: true }).tap()
+  await quickBoard.getByRole('button').nth(miniBlank).press(String(miniDigit))
+  await quickPlayContext.setOffline(false)
+  await quickPlayPage.getByRole('button', { name: 'Back', exact: true }).click()
+  await until(async () => {
+    const progress = await request('/api/progress', { headers: playbackHeaders })
+    return progress.levels.some(level => level.id === miniId && level.grid === miniGrid && level.ruleset === 3) &&
+      progress.sessions.some(item => item.data.level === miniId && item.data.board.entries[miniBlank] === miniDigit)
+  }, 'offline Mini Sudoku sync')
   await quickPlayContext.close()
-  console.info('Quick Play checks passed: random and shared seed offline, reload and resume, and sync after reconnecting.')
+  console.info('Sudoku Quick Play checks passed, including a Mini seed played offline and synced.')
 
   const nonogramApi = '/api/games/nonograms'
   const [cockatoos] = await request(nonogramApi + '/packs', { headers: playbackHeaders })
-  assert.equal(cockatoos.data.chapters[0].puzzles.length, 5)
+  assert.deepEqual(cockatoos.data.chapters.map(chapter => chapter.puzzles.length), [14, 18, 16, 22, 20, 18])
   assert.ok(cockatoos.data.cover.startsWith('data:image/webp;base64,'))
   const [egg, nest] = nonogramLevels(cockatoos)
   const submitNonogram = (data, expected) => request('/api/progress', { method: 'POST', headers: playbackHeaders, expected,
@@ -1053,7 +1107,7 @@ try {
   const nonogramPage = await nonogramContext.newPage()
   await nonogramPage.goto(origin + '/games/nonograms')
   await nonogramPage.getByRole('button', { name: /Sulphur-crested Cockatoos/ }).tap()
-  await nonogramPage.getByRole('button', { name: 'Open chapter Sulphur-crested Cockatoos', exact: true }).tap()
+  await nonogramPage.getByRole('button', { name: 'Open chapter In the Nest Hollow', exact: true }).tap()
   await nonogramPage.getByRole('button', { name: 'Play Cockatoo Egg' }).tap()
   const squares = nonogramPage.locator('.nonogram-cell')
   assert.deepEqual(await nonogramPage.locator('.pack-play-art').boundingBox(), { x: 0, y: 0, width: 390, height: 844 })
@@ -1128,8 +1182,10 @@ try {
   await nonogramPage.locator('.celebration-overlay[data-phase="results"]').waitFor({ timeout: 5000 })
   assert.equal(await scrim.evaluate(element => getComputedStyle(element).opacity), '1',
     'the game stays dimmed under the results card')
+  await nonogramPage.setViewportSize({ width: 812, height: 375 })
   await nonogramPage.getByRole('button', { name: 'Back to roadmap' }).tap()
-  await nonogramPage.getByRole('button', { name: 'Play Nest Hollow' }).waitFor()
+  await roadmapReturnFits(nonogramPage, 'Cockatoo Egg', 'Nest Hollow')
+  await nonogramPage.setViewportSize({ width: 390, height: 844 })
   await until(async () => (await request('/api/progress', { headers: playbackHeaders })).completions
     .some(item => item.level === egg.id && item.revision === egg.revision), 'synced Nonograms completion')
   await nonogramPage.getByRole('button', { name: 'Back', exact: true }).tap()
@@ -1138,11 +1194,16 @@ try {
     Boolean(await caches.match('/__aviarium/last-played', { cacheName: 'aviarium-game-nonograms' }))), 'Nonograms offline download')
   await nonogramContext.setOffline(true)
   await nonogramPage.reload()
-  await nonogramPage.getByLabel('Grid size').selectOption('5')
+  await nonogramPage.getByLabel('Grid size').selectOption('15')
   await nonogramPage.getByRole('button', { name: 'New puzzle', exact: true }).tap()
   await squares.first().tap()
-  assert.equal(await squares.count(), 25)
+  assert.equal(await squares.count(), 225)
+  await gameFits(nonogramPage, '15 × 15 Nonogram phone portrait 390x844', nonogramBoard)
+  await nonogramPage.setViewportSize({ width: 812, height: 375 })
+  await gameFits(nonogramPage, '15 × 15 Nonogram phone landscape 812x375', nonogramBoard)
+  await nonogramPage.setViewportSize({ width: 390, height: 844 })
   await nonogramPage.getByRole('button', { name: 'Back' }).tap()
+  await nonogramPage.getByRole('heading', { name: 'Nonograms', exact: true }).waitFor()
   await nonogramPage.reload()
   await nonogramPage.getByRole('button', { name: 'Resume', exact: true }).first().tap()
   assert.equal(await squares.first().getAttribute('data-mark'), '1')
@@ -1151,8 +1212,8 @@ try {
   await until(async () => {
     const progress = await request('/api/progress', { headers: playbackHeaders })
     return progress.sessions.some(item => item.data.game === 'nonograms' && item.data.board[0] === 1 &&
-      progress.levels.some(level => level.id === item.data.level && level.source === 'Generated' && level.content.rows.length === 5))
-  }, 'offline Nonograms Quick Play sync')
+      progress.levels.some(level => level.id === item.data.level && level.source === 'Generated' && level.content.rows.length === 15))
+  }, 'offline 15 × 15 Nonograms Quick Play sync')
   await nonogramContext.close()
   const otherDevice = await browser.newContext()
   await otherDevice.addCookies([{ name: 'aviarium', value: playbackToken, url: origin }])
@@ -1172,8 +1233,12 @@ try {
     await author.getByRole('button', { name: 'Add level', exact: true }).click()
     await author.getByLabel('Puzzle title', { exact: true }).fill('One dot')
     await author.getByRole('button', { name: 'Row 3, column 3', exact: true }).click()
+    await author.getByRole('button', { name: 'Level rules', exact: true }).click()
+    await author.getByRole('switch', { name: 'Hide clue conflicts', exact: true }).check()
     await author.getByRole('button', { name: 'Test play', exact: true }).click()
-    await author.locator('.nonogram-play .nonogram-cell').nth(12).waitFor()
+    await author.locator('.nonogram-play .nonogram-cell').nth(10).click()
+    assert.equal(await author.locator('.nonogram-row-clue').nth(2).getAttribute('data-complete'), 'true')
+    assert.equal(await author.locator('.nonogram-column-clues > div').first().getAttribute('data-conflict'), 'false')
     await author.goBack()
     await author.getByRole('button', { name: 'Test play', exact: true }).waitFor()
     await author.getByRole('button', { name: 'Test play', exact: true }).click()
@@ -1204,11 +1269,11 @@ try {
   assert.equal(await navigationPage.locator('.site-header').count(), 1)
   assert.equal(await navigationPage.locator('.app-rail').count(), 1)
   assert.equal(await navigationPage.getByRole('button', { name: 'Resume Garden Perch', exact: true }).count(), 0)
-  await navigationPage.getByRole('button', { name: 'Open chapter Budgies', exact: true }).click()
+  await navigationPage.getByRole('button', { name: 'Open chapter After the Storm', exact: true }).click()
   await navigationPage.getByRole('button', { name: /^(Play|Replay) Garden Perch/ }).click()
   await navigationPage.getByLabel('Sudoku board', { exact: true }).waitFor()
   await navigationPage.goBack()
-  await navigationPage.getByRole('heading', { name: 'Budgies', exact: true }).waitFor()
+  await navigationPage.getByRole('heading', { name: 'After the Storm', exact: true }).waitFor()
   assert.equal(await navigationPage.locator('.site-header').count(), 1)
   assert.equal(await navigationPage.locator('.app-rail').count(), 1)
   // A level opened by mistake must not leave a Resume entry behind.
@@ -1246,7 +1311,7 @@ try {
   await navigationPage.getByRole('heading', { name: 'Game library' }).waitFor()
 
   await navigationPage.goto(`${origin}/games/sudoku/packs/budgies/${navigationPack.revision}/chapters/chapter-1`)
-  await navigationPage.getByRole('heading', { name: 'Budgies', exact: true }).waitFor()
+  await navigationPage.getByRole('heading', { name: 'After the Storm', exact: true }).waitFor()
   await navigationPage.goBack()
   await navigationPage.getByRole('button', { name: 'Back', exact: true }).waitFor()
   await navigationPage.goBack()

@@ -1,6 +1,6 @@
 import type { PublishedLevel } from './contracts.js'
 import { z } from 'zod'
-import { difficultySchema, gridSchema } from './contracts.js'
+import { difficultySchema, packGridSchema, sudokuRulesetSchema } from './contracts.js'
 
 import { definePackSchemas, packLevelFields, packLevelId, progressionRules, effectiveChapterRules,
   type PackDraftRecord, type PackRevision } from '../../game-sdk/src/packs.js'
@@ -12,7 +12,7 @@ export const packRulesSchema = progressionRules.extend({
   timeTrial: z.boolean(), diagonal: z.boolean().optional(),
 })
 const puzzle = z.object({
-  ...packLevelFields, grid: gridSchema, ruleset: z.union([z.literal(1), z.literal(2)]),
+  ...packLevelFields, grid: packGridSchema, ruleset: sudokuRulesetSchema,
   rules: packRulesSchema.partial().optional(),
   seed: z.string().trim().min(1).max(100).optional(),
   generatorVersion: z.number().int().positive().optional(),
@@ -31,7 +31,7 @@ export function packLevels(pack: PublishedPack): PublishedLevel[] {
   for (const chapter of pack.data.chapters) {
     for (const [index, entry] of chapter.puzzles.entries()) {
       const { levelId, levelRevision, title, grid, difficulty, seed, generatorVersion } = entry
-      const ruleset = packRuleset(effectiveChapterRules(chapter, index + 1))
+      const ruleset = packRuleset(effectiveChapterRules(chapter, index + 1), grid)
       levels.push({
         title, grid, ruleset, difficulty,
         seed: ruleset === 2 ? undefined : seed, generatorVersion: ruleset === 2 ? undefined : generatorVersion,
@@ -43,11 +43,11 @@ export function packLevels(pack: PublishedPack): PublishedLevel[] {
   }
   return levels
 }
-export const packRuleset = (rules: Pick<PackRules, 'diagonal'>) => rules.diagonal ? 2 : 1
+export const packRuleset = (rules: Pick<PackRules, 'diagonal'>, grid?: string) => grid?.length === 36 ? 3 : rules.diagonal ? 2 : 1
 
 export function sameSudokuLevel(entry: PackDraftData['chapters'][number]['puzzles'][number], rules: PackRules,
   old: PackDraftData['chapters'][number]['puzzles'][number], oldRules: PackRules) {
-  return entry.grid === old.grid && packRuleset(rules) === packRuleset(oldRules) &&
+  return entry.grid === old.grid && packRuleset(rules, entry.grid) === packRuleset(oldRules, old.grid) &&
     rules.hints === oldRules.hints && rules.autoNotes === oldRules.autoNotes &&
     rules.lives === oldRules.lives && rules.timeTrial === oldRules.timeTrial
 }

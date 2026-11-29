@@ -80,7 +80,7 @@ const sudokuStudio: StudioGame = {
   preview(entry, rules, review) {
     const puzzle = entry as Puzzle
     const difficulty = review?.detail ?? 'Easy'
-    return { ...puzzle, ruleset: packRuleset({ ...rules, ...puzzle.rules }), difficulty } as GradedPack['chapters'][number]['puzzles'][number]
+    return { ...puzzle, ruleset: packRuleset({ ...rules, ...puzzle.rules }, puzzle.grid), difficulty } as GradedPack['chapters'][number]['puzzles'][number]
   },
   async legacyDrafts(profile, signal) {
     const drafts = await api<{ id: string; title: string; grid: string }[]>('/drafts', { signal }, profile)

@@ -395,10 +395,13 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .play-layout { grid-template-columns: minmax(0,var(--board-size)) minmax(210px,1fr); margin-top: 16px; }
 .board-wrap { width: 100%; }
 .board {
-  display: grid; grid-template: repeat(9,1fr)/repeat(9,1fr);
+  display: grid; grid-template: repeat(var(--sudoku-size, 9),1fr)/repeat(var(--sudoku-size, 9),1fr);
   width: 100%; aspect-ratio: 1; border: 2px solid var(--grid-line); border-radius: 10px; overflow: hidden;
   background: var(--surface); container-type: inline-size;
 }
+.board[data-size="6"], .number-pad[data-size="6"] { --sudoku-size: 6; }
+.board[data-size="6"] .cell { font-size: 9cqw; }
+.board[data-size="6"] .cell-notes { grid-template-rows: repeat(2, 1fr); font-size: 3.5cqw; }
 .cell {
   min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; position: relative;
   font-size: 6cqw; font-weight: 650; border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
@@ -492,7 +495,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 @media (prefers-reduced-motion: reduce) {
   .hint-drawer { animation: none !important; transition: none !important; }
 }
-.number-pad { display: grid; grid-template-columns: repeat(9,minmax(0,1fr)); gap: 4px; }
+.number-pad { display: grid; grid-template-columns: repeat(var(--sudoku-size, 9),minmax(0,1fr)); gap: 4px; }
 .number-pad button, .tools button {
   padding: 5px 1px; min-height: 41px; min-width: 0; font-size: 1.18rem; font-weight: 720; border-radius: 8px;
   background: var(--tint); color: var(--accent-strong); border: 1px solid transparent;
@@ -658,7 +661,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 
   /* A wide controls column fits the digits in one row and the tools in two. */
   @container (min-width: 440px) {
-    .game-frame > .play-page .number-pad { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+    .game-frame > .play-page .number-pad { grid-template-columns: repeat(var(--sudoku-size, 9), minmax(0, 1fr)); gap: 4px; }
     .game-frame > .play-page .number-pad button { grid-column: auto; min-height: 46px; font-size: 1.3rem; }
     .game-frame > .play-page .number-pad button:nth-child(6) { grid-column: auto; }
     .game-frame > .play-page .tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -699,7 +702,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
       grid-column: -2 / -1;
     }
     .game-frame > .play-page .feedback { padding: 6px 9px; font-size: .85rem; }
-    .game-frame > .play-page .number-pad { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+    .game-frame > .play-page .number-pad { grid-template-columns: repeat(var(--sudoku-size, 9), minmax(0, 1fr)); gap: 4px; }
     .game-frame > .play-page .number-pad button { grid-column: auto; min-height: 46px; font-size: 1.3rem; }
     .game-frame > .play-page .number-pad button:nth-child(6) { grid-column: auto; }
     .game-frame > .play-page .tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -913,6 +916,10 @@ button.chapter-card:focus-visible { outline: 3px solid var(--accent); outline-of
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
+}
+@media (max-height: 480px) {
+  .pack-trail { --pack-road-gap: 24px; }
+  .pack-stop-card { padding-block: 10px; }
 }
 .pack-trail > li:nth-child(even) .pack-stop-card { grid-column: 1; justify-self: end; }
 .pack-stop-card button { margin-block-start: 6px; min-height: 44px; white-space: normal; }
@@ -2005,4 +2012,10 @@ input:not([type=checkbox], [type=file], [type=radio]):focus-visible, textarea:fo
   .challenge-add-choices { grid-template-columns: minmax(0, 1fr); }
   .challenge-selection { align-items: start; }
   .challenge-selection > .text-button { padding-inline: 4px; }
+}
+
+.quick-play-actions.sudoku-options { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+@media (max-width: 510px) {
+  .quick-play-actions.sudoku-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sudoku-options .primary { grid-column: 1 / -1; }
 }

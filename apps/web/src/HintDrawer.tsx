@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
 import { Lightbulb, X } from 'lucide-react'
 import type { LogicalStep } from '../../../packages/sudoku/src/logic.js'
-import { column, row } from '../../../packages/sudoku/src/rules.js'
+import { sudokuGeometry, type SudokuSize } from '../../../packages/sudoku/src/rules.js'
 import { useT } from './i18n.js'
 import type { Message } from './messages.js'
 import { technique } from './sudoku-copy.js'
@@ -15,6 +15,7 @@ export type Hint = { cells?: readonly number[]; kind?: 'conflict' | 'unsolvable'
 
 interface Props {
   hint: Hint
+  size: SudokuSize
   open: boolean
   hintsUsed: number
   onClose: () => void
@@ -41,8 +42,9 @@ function stepExplanation(t: ReturnType<typeof useT>, step: LogicalStep) {
  * and never participates in the controls' flow, so opening a hint cannot resize
  * the board. The board stays visible and interactive while the panel is open.
  */
-export function HintDrawer({ hint, open, hintsUsed, onClose, onAdvance, onApply }: Props) {
+export function HintDrawer({ hint, size, open, hintsUsed, onClose, onAdvance, onApply }: Props) {
   const t = useT()
+  const { row, column } = sudokuGeometry(size)
   const panel = useRef<HTMLDivElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const dragStart = useRef<number | undefined>(undefined)

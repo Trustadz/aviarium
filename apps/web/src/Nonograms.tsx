@@ -6,7 +6,7 @@ import type { GamePlayerProps } from './game-web.js'
 import { knownMessage, useT } from './i18n.js'
 import { errorMessage } from './api.js'
 import { displayTime } from './SudokuMenu.js'
-import { packStopAt, packTheme, type PackChapter } from '../../../packages/game-sdk/src/packs.js'
+import { effectiveChapterRules, packStopAt, packTheme, type PackChapter } from '../../../packages/game-sdk/src/packs.js'
 import { CelebrationOverlay, type CelebrationAction } from './CelebrationOverlay.js'
 import './nonograms.css'
 
@@ -27,9 +27,10 @@ GamePlayerProps & { trial?: boolean }) {
   const persistRef = useRef(persist)
   persistRef.current = persist
   const [display, setDisplay] = useState(saved.elapsedMs)
-  const showTimer = preferences.nonogramTimer !== false && !reader
   const title = pack?.builtIn || level.source === 'Generated' ? knownMessage(t, level.title) : level.title
   const packLocation = pack && level.pack ? packStopAt(pack as NonogramPack, level.pack.stop) : undefined
+  const packRules = packLocation ? effectiveChapterRules(packLocation.chapter, packLocation.chapterStop) : undefined
+  const showTimer = packRules?.timeTrial || (preferences.nonogramTimer !== false && !reader)
   const chapter = packLocation?.chapter
   const chapterTitle = chapter ? (pack?.builtIn ? knownMessage(t, chapter.title) : chapter.title) : ''
   const packTitle = pack ? (pack.builtIn ? knownMessage(t, pack.data.title) : pack.data.title) : ''
@@ -118,7 +119,7 @@ GamePlayerProps & { trial?: boolean }) {
   return <>
     <PuzzleBoard puzzle={puzzle} title={title} pack={pack as NonogramPack | undefined} chapter={chapter} packName={packName} testMode={testMode}
       leave={exit} finish={finish} reset={reset} resetInput={resetInput} openSettings={openSettings} committed={saved.board} undo={saved.undo}
-      problem={problem} trial={trial} challengeMode={challengeMode} elapsedMs={display} showTimer={showTimer} onMove={onMove} leaderboard={leaderboard} replay={replay}/>
+      problem={problem} trial={trial} challengeMode={challengeMode} elapsedMs={display} showTimer={showTimer} hideClueConflicts={packRules?.hideClueConflicts} onMove={onMove} leaderboard={leaderboard} replay={replay}/>
     {celebration !== undefined && <CelebrationOverlay reader={reader}
       result={{ elapsedMs: celebration, bestMs: trial ? undefined : bestMs, stats: celebrationStats,
         saveNote: trial ? t('Test complete') : problem ? t('Save failed. {detail}', { detail: knownMessage(t, problem) }) : undefined,
@@ -133,7 +134,7 @@ function markValue(current: Cell, tool: Cell, value: Cell) {
   return protectedMark ? current : value
 }
 
-function PuzzleBoard({ puzzle, title, pack, chapter, packName, leave, finish, reset, resetInput, openSettings, committed, undo, problem, trial, challengeMode = false, testMode, elapsedMs, showTimer, onMove, leaderboard, replay }: {
+function PuzzleBoard({ puzzle, title, pack, chapter, packName, leave, finish, reset, resetInput, openSettings, committed, undo, problem, trial, challengeMode = false, testMode, elapsedMs, showTimer, hideClueConflicts = false, onMove, leaderboard, replay }: {
   puzzle: NonogramLevel['content']
   title: string
   pack?: NonogramPack
@@ -152,6 +153,7 @@ function PuzzleBoard({ puzzle, title, pack, chapter, packName, leave, finish, re
   challengeMode?: boolean
   elapsedMs: number
   showTimer: boolean
+  hideClueConflicts?: boolean
   onMove: (cells: Cell[], undo: Cell[][]) => void
   leaderboard?: { open: () => void }
   replay?: { label: string; backLabel?: string }
@@ -168,9 +170,9 @@ function PuzzleBoard({ puzzle, title, pack, chapter, packName, leave, finish, re
   const [painted, setPainted] = useState<Cell[]>()
   const cells = painted ?? committed
   const rowConflicts = puzzle.rows.map((runs, row) =>
-    !fillsFitClues(cells.slice(row * width, (row + 1) * width), runs))
+    !hideClueConflicts && !fillsFitClues(cells.slice(row * width, (row + 1) * width), runs))
   const columnConflicts = puzzle.columns.map((runs, column) =>
-    !fillsFitClues(puzzle.rows.map((_, row) => cells[row * width + column]), runs))
+    !hideClueConflicts && !fillsFitClues(puzzle.rows.map((_, row) => cells[row * width + column]), runs))
   // A line is fulfilled when its filled runs match its clues, wherever those
   // squares sit. This is clue feedback, not a claim that the board is correct.
   const rowFulfilled = puzzle.rows.map((runs, row) =>

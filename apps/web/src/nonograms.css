@@ -45,8 +45,8 @@
 .nonogram-row .nonogram-cell:first-of-type { border-left: 1px solid var(--text); }
 .nonogram-row .nonogram-cell:last-of-type { border-right-color: var(--text); }
 .nonogram-row:last-child .nonogram-cell { border-bottom-color: var(--text); }
-.nonogram-board[data-size="10"]:not([data-solved=true]) .nonogram-row .nonogram-cell:nth-of-type(5) { border-right: 2px solid var(--border); }
-.nonogram-board[data-size="10"]:not([data-solved=true]) .nonogram-row:nth-child(5) .nonogram-cell { border-bottom: 2px solid var(--border); }
+.nonogram-board:not([data-solved=true]) .nonogram-row .nonogram-cell:nth-of-type(5n):not(:last-of-type) { border-right: 2px solid var(--border); }
+.nonogram-board:not([data-solved=true]) .nonogram-row:nth-child(5n):not(:last-child) .nonogram-cell { border-bottom: 2px solid var(--border); }
 .nonogram-board[data-solved=true] .nonogram-cell { border-color: transparent; }
 /* Leave the cell itself visible around a filled square so neighbouring fills stay countable. */
 .nonogram-board .nonogram-cell[data-mark="1"] { background: var(--surface); }

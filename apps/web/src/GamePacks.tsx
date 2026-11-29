@@ -4,7 +4,7 @@ import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import { chapterProgress, packCover, packLevelCount, packProgress, packTheme,
   type PackChapter, type PackCompletion, type PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { GameAttempt, SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
-import { type Translate, useT } from './i18n.js'
+import { knownMessage, type Translate, useT } from './i18n.js'
 import { packLevels } from './game-definitions.js'
 import type { Message } from './messages.js'
 import { PackTrail, type PackTrailStop } from './PackTrail.js'
@@ -131,11 +131,11 @@ export function PackChapters({ presentation, pack, completed, sessions, canExpor
 }
 
 export function PackRoadmap({ game, presentation, pack, chapterId, completed, sessions, canPlay, canExport, leave, play, preview = false,
-  previewDetails, previewCompletions, tools, header, navigation }: {
+  previewDetails, previewCompletions, playedLevelId, tools, header, navigation }: {
   game: string; presentation: PackPresentation; pack: PackRevision; chapterId: string; completed: ReadonlySet<string>
   sessions: readonly SavedAttempt[]; canPlay: boolean; canExport: boolean; leave: () => void; play: (level: GameLevel) => void
   preview?: boolean; previewDetails?: ReadonlyMap<string, string | undefined>; previewCompletions?: readonly PackCompletion[]
-  tools?: ReactNode; header?: ReactNode; navigation?: ReactNode
+  playedLevelId?: string; tools?: ReactNode; header?: ReactNode; navigation?: ReactNode
 }) {
   const t = useT()
   const chapter = pack.data.chapters.find(item => item.id === chapterId) ?? pack.data.chapters[0]
@@ -155,9 +155,11 @@ export function PackRoadmap({ game, presentation, pack, chapterId, completed, se
     const action = t(saved ? 'Resume' : solved[index] ? 'Replay' : 'Play')
     const title = presentation.levelTitle(t, level)
     const detail = previewDetails ? previewDetails.get(level.id) ?? t('Ungraded') : presentation.detail(t, level)
+    const introduction = entry?.introduction
     return { id: level.id, title, state: locked ? 'locked' : solved[index] ? 'solved' : next === index ? 'next' : 'available',
       play: () => play(level), detail, actionLabel: action, actionName: t('{action} {title}', { action, title }),
-      introduction: entry?.introduction, challenge: chapter ? presentation.challenge(t, pack, chapter, index + 1) : '',
+      introduction: introduction && pack.builtIn ? knownMessage(t, introduction) : introduction,
+      challenge: chapter ? presentation.challenge(t, pack, chapter, index + 1) : '',
       statusLabel: locked ? t('Solve the previous stop to unlock') : solved[index] ? t('Solved') : next === index ? t('Up next') : undefined,
       bestTime: chapter && presentation.bestTime?.(t, pack, chapter, index + 1,
         matching.filter(item => item.data.completed).map(item => item.data)) }
@@ -185,6 +187,6 @@ export function PackRoadmap({ game, presentation, pack, chapterId, completed, se
     </header>}
     {locked ? <p className="chapter-locked-notice" role="status">
       <LockKeyhole size={20} aria-hidden="true"/> {t('Complete the previous chapter to unlock this chapter.')}
-    </p> : stops.length > 0 && <PackTrail key={chapterPath(pack, chapter?.id ?? chapterId)} stops={stops} canPlay={canPlay} scrollToStop={!preview}/>}
+    </p> : stops.length > 0 && <PackTrail key={chapterPath(pack, chapter?.id ?? chapterId)} stops={stops} canPlay={canPlay} scrollToStop={!preview} playedLevelId={playedLevelId}/>}
   </section>
 }

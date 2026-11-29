@@ -110,7 +110,7 @@ try {
   await page.getByRole('heading', { name: 'Het doel' }).waitFor()
   await page.goto(origin + '/games/sudoku')
   await page.getByRole('button', { name: /Grasparkieten/ }).click()
-  await page.getByRole('button', { name: 'Open hoofdstuk Grasparkieten', exact: true }).click()
+  await page.getByRole('button', { name: 'Open hoofdstuk Na de storm', exact: true }).click()
   await page.getByRole('button', { name: 'Spelen: Zitstok in de tuin' }).click()
   await page.getByRole('heading', { name: 'Zitstok in de tuin' }).waitFor()
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
