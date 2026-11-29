@@ -1,0 +1,145 @@
+.main-frame.game-content > .catalog.game-guide {
+  display: grid;
+  justify-items: start;
+  gap: clamp(14px, 2.5vw, 24px);
+  max-width: 860px;
+  container-type: inline-size;
+}
+
+.game-guide h1:focus { outline: none; }
+
+.game-guide-section {
+  display: grid;
+  width: 100%;
+  gap: clamp(14px, 3vw, 28px);
+  padding: clamp(12px, 3vw, 26px);
+  min-width: 0;
+}
+
+.game-guide-copy { display: grid; align-content: start; gap: 10px; }
+.game-guide-copy p { max-width: 65ch; }
+
+@container (min-width: 620px) {
+  .game-guide-section[data-example=true] {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 1fr);
+    align-items: start;
+  }
+}
+
+.guide-example {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: clamp(8px, 2vw, 18px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--game-page);
+  text-align: center;
+  min-width: 0;
+}
+
+.guide-example > p { width: 100%; }
+.guide-feedback { color: var(--text); font-weight: 640; }
+.guide-feedback:empty { position: absolute; }
+
+.guide-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.guide-buttons button:not(.text-button) {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 5px 9px;
+  color: var(--text);
+  background: var(--surface);
+  font-weight: 700;
+}
+.guide-buttons button:not(.text-button):hover { border-color: var(--accent); }
+.guide-buttons button[aria-pressed=true]:not(.text-button) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--tint);
+}
+.guide-number-buttons { max-width: 250px; }
+.game-guide .text-button, .game-guide .primary { min-height: 44px; }
+.game-guide .primary { color: var(--button-text); }
+.guide-hold { user-select: none; -webkit-touch-callout: none; }
+
+.guide-sudoku, .guide-sudoku-row {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  width: min(100%, 305px);
+  border: 2px solid var(--grid-line);
+  border-radius: 6px;
+}
+.guide-sudoku > *, .guide-sudoku-row > * {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-inline-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 650;
+  font-size: clamp(.85rem, 2.9cqw, 1.1rem);
+}
+.guide-sudoku > .box-end { border-inline-end: 2px solid var(--grid-line); }
+.guide-sudoku > .box-bottom { border-block-end: 2px solid var(--grid-line); }
+.guide-sudoku > :nth-child(9n), .guide-sudoku-row > :last-child { border-inline-end: 0; }
+.guide-sudoku > :nth-last-child(-n+9), .guide-sudoku-row > * { border-block-end: 0; }
+.guide-sudoku [data-group=true], .guide-sudoku-row [data-group=true] { background: var(--grid-selected); box-shadow: inset 0 0 0 1px var(--grid-line); }
+.guide-sudoku [data-match=true] {
+  background: var(--grid-match);
+  box-shadow: inset 0 0 0 2px var(--grid-entry);
+  color: var(--text);
+}
+.guide-sudoku button {
+  position: relative;
+  z-index: 1;
+  outline: 2px dashed var(--grid-entry);
+  outline-offset: -3px;
+  color: var(--grid-entry);
+}
+.guide-sudoku button:focus-visible { outline: 3px solid var(--accent); outline-offset: 0; z-index: 2; }
+
+.guide-nonogram { width: min(100%, 282px); }
+.guide-nonogram-line {
+  display: grid;
+  grid-template-columns: minmax(2em, .85fr) repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  margin-bottom: 2px;
+}
+.guide-nonogram-line [data-mark] {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text);
+  background: var(--surface);
+  font-weight: 750;
+}
+.guide-nonogram-line button { touch-action: none; user-select: none; }
+.guide-column-clue[data-conflict=true] { color: var(--error-text); text-decoration: underline; }
+.guide-nonogram-line button[data-mark]:hover { border-color: var(--accent); }
+.guide-nonogram-line [data-mark="1"] { background: var(--accent); }
+.guide-column-clue, .guide-row-clue {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  font-weight: 750;
+  line-height: 1.25;
+}
+.guide-column-clue { align-content: end; padding-block-end: 3px; }
+.guide-nonogram-line:has(button) .guide-row-clue { background: var(--tint); border-radius: 5px; }
+
+.guide-2048.twenty48-board {
+  width: min(100%, 280px);
+  border-radius: 12px;
+}
+.guide-2048 .twenty48-tile > span { font-size: clamp(1rem, 4cqw, 1.35rem); }
+.guide-score { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.guide-score strong { font-size: 1.3rem; }

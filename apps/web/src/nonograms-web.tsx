@@ -1,3 +1,4 @@
+import { NonogramExample } from './NonogramGuide.js'
 import { lazy, useState } from 'react'
 import { Shuffle } from 'lucide-react'
 import {
@@ -93,11 +94,11 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
   connectMessage: 'Connect to install Nonograms on this device.',
   guide: [
     { title: 'The goal', paragraphs: [
-      'Each clue tells you the length of a group of filled squares. Read row clues left to right and column clues top to bottom.',
-      'For a clue of 2 1, fill two squares together, leave at least one blank, then fill one more. A clue of 0 means the entire line is blank.',
-    ] },
+      'Reveal a picture by filling some squares and leaving the others blank. The numbers beside a row or above a column tell you how many filled squares go together.',
+      'Read row clues from left to right and column clues from top to bottom. A clue of 2 1 means two filled squares together, then at least one blank, then one filled square. A 0 means every square in that line is blank.',
+    ], Example: NonogramExample },
     { title: 'Use the controls', paragraphs: [
-      'Choose Fill, Mark blank, or Erase, then tap a square. Marks help you keep track of blanks. The puzzle is solved when the filled squares match every clue.',
+      'Choose Fill to draw the picture, Mark blank to put an × where you know a square stays empty, or Erase to clear either mark. The picture is solved as soon as the filled squares match all clues. Marking blanks is optional.',
       'Drag across the grid to mark several squares. Start on a matching mark to clear those marks. Fill and Mark blank preserve each other’s marks. Use Erase to clear either kind. Undo reverses one stroke.',
       'With a keyboard, use the arrow keys to move between squares, Space to use the selected tool, and X to mark a blank.',
     ] },
