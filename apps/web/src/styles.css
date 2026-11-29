@@ -2007,10 +2007,6 @@ input:not([type=checkbox], [type=file], [type=radio]):focus-visible, textarea:fo
   .app-destinations a, .account-trigger { font-size: clamp(9px, 2.6vw, 12px); }
 }
 
-/* Keep the Library content clear of the desktop rail and viewport edge. */
-@media (min-width: 900px) {
-  .app-shell > .main-frame.library-page { padding-inline: 24px; }
-}
-
 /* Keep the Library hero clear of the Continue/Resume row above it. */
-.main-frame.library-page > .continue-games { margin-bottom: 24px; }
+.main-frame.frame > .continue-games { margin-bottom: 24px; }
+
