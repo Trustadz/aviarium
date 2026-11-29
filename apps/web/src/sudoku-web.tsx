@@ -46,7 +46,7 @@ const sudokuGuide: readonly GuideSection[] = [
   {
     title: 'Use the controls',
     paragraphs: [
-      'Turn on Notes to pencil in possible digits. Auto notes fills candidates based on the numbers already on the board. You can enable automatic note deletion in Sudoku settings.',
+      'Turn on Notes to pencil in possible digits. Auto notes fills candidates based on the numbers already on the board. You can change automatic note deletion in the Quick Play options.',
       'Hint opens a panel that suggests a solving technique. Ask it to highlight the relevant squares, then reveal what to enter or which candidate to remove. Hints cool down for 10 seconds between uses. Some packs limit which aids you can use.',
       'Undo and Redo step through your moves. Pause hides the board and stops the timer. Reset puzzle clears your entries and notes while keeping the current attempt and its elapsed time.',
     ],

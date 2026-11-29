@@ -64,7 +64,7 @@ export const twenty48Web: Omit<WebGame, 'url'> = {
     { title: 'Use the controls', paragraphs: [
       'Use the arrow keys or W A S D, or swipe on the board. A new tile appears after every move that changes the board.',
       'Use Continue from the game menu to resume an unfinished run. Moves are permanent.',
-      'Choose Enter seed in Quick Play to use a shared starting board. The same seed and the same moves produce the same new tiles.',
+      'Choose Play a seed to use a shared starting board. The same seed and the same moves produce the same new tiles.',
     ] },
   ],
   Player: lazy(() => import('./Twenty48.js')),
