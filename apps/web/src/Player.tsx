@@ -341,7 +341,7 @@ export default function Player({ session, level, preferences: profilePreferences
         {paused ? <div className="pause-panel"><h2>{t("Game paused")}</h2><button className="primary" onClick={() => { started.current = Date.now(); setPaused(false) }}><Play size={18}/>{" "}{t("Resume game")}</button></div>
           : <Grid entries={data.board.entries} notes={data.board.notes} givens={givens} selected={selected} select={selectCell}
             enter={move} activate={cell => { collapseHint(); select(cell); if (lockedDigit) move(lockedDigit, cell) }}
-            highlightedDigit={lockedDigit || data.board.entries[selected]} hintCells={hintCells}
+            highlightedDigit={lockedDigit || data.board.entries[selected]} heldDigit={lockedDigit} hintCells={hintCells}
             errors={preferences.mistakes ? conflicts(data.board.entries, diagonal) : undefined} diagonal={diagonal} disabled={finished}/>}
       </div>
       <div className="play-controls">

@@ -959,8 +959,65 @@ try {
   const quickBoard = quickPlayPage.getByLabel('Sudoku board', { exact: true })
   await quickBoard.waitFor()
   assert.equal((await quickBoard.getByRole('button').allTextContents()).map(digit => digit.trim() || '0').join(''), quickGrid)
+
+  // Holding a digit marks every given that uses it, including peers of the
+  // selected empty square that would otherwise keep the related-cell shade.
+  const peerOf = index => {
+    const row = Math.floor(index / 9), col = index % 9
+    const boxRow = Math.floor(row / 3) * 3, boxCol = Math.floor(col / 3) * 3
+    return [...new Set([...Array(9).keys()].flatMap(offset => [
+      row * 9 + offset, offset * 9 + col,
+      (boxRow + Math.floor(offset / 3)) * 9 + boxCol + offset % 3,
+    ]))].filter(peer => peer !== index)
+  }
+  let held
+  for (let digit = 1; digit <= 9 && !held; digit++) {
+    const count = [...quickGrid].filter(value => value === String(digit)).length
+    if (count < 2 || count >= 9) continue
+    for (let given = 0; given < 81 && !held; given++) {
+      if (quickGrid[given] !== String(digit)) continue
+      const peer = peerOf(given).find(index => quickGrid[index] === '0')
+      if (peer !== undefined) held = { digit, given, peer }
+    }
+  }
+  assert.ok(held, 'the seeded puzzle has a holdable digit and an empty peer')
+  await quickPlayPage.getByRole('button', {
+    name: `Row ${Math.floor(held.peer / 9) + 1}, column ${held.peer % 9 + 1}, empty`, exact: true,
+  }).tap()
+  const heldPad = quickPlayPage.locator('.number-pad button').nth(held.digit - 1)
+  await heldPad.scrollIntoViewIfNeeded()
+  const heldPadBox = await heldPad.boundingBox()
+  assert.ok(heldPadBox)
+  await quickPlayPage.mouse.move(heldPadBox.x + heldPadBox.width / 2, heldPadBox.y + heldPadBox.height / 2)
+  await quickPlayPage.mouse.down()
+  await quickPlayPage.waitForTimeout(600)
+  assert.equal(await heldPad.getAttribute('aria-pressed'), 'true')
+  const markedCells = await quickBoard.locator('.cell').evaluateAll((cells, digit) => cells.map((cell, index) => {
+    const style = getComputedStyle(cell)
+    return { index, value: cell.textContent, className: cell.className,
+      background: style.backgroundColor, shadow: style.boxShadow }
+  }).filter(cell => cell.value === String(digit)), held.digit)
+  assert.ok(markedCells.length > 1)
+  assert.ok(markedCells.every(cell => cell.className.includes('locked-match')), 'every matching cell is marked')
+  assert.ok(markedCells.find(cell => cell.index === held.given)?.className.includes('related'),
+    'a related given is marked too')
+  assert.equal(new Set(markedCells.map(cell => cell.background)).size, 1)
+  assert.ok(markedCells.every(cell => cell.shadow !== 'none'))
+  const peerStyle = await quickBoard.locator('.cell').nth(held.peer).evaluate(cell => ({
+    className: cell.className, background: getComputedStyle(cell).backgroundColor,
+  }))
+  assert.ok(peerStyle.className.includes('selected'))
+  assert.ok(!peerStyle.className.includes('locked-match'))
+  assert.notEqual(peerStyle.background, markedCells[0].background)
+  await quickPlayPage.mouse.up()
+  await quickPlayPage.waitForTimeout(150)
+  assert.equal(await heldPad.getAttribute('aria-pressed'), 'true', 'the held digit stays locked')
+  await quickPlayPage.getByRole('button', { name: 'Erase', exact: true }).tap()
+  await quickPlayPage.waitForFunction(() => !document.querySelector('.play-page .cell.locked-match'))
+
   await quickPlayPage.getByRole('button', { name: quickCell + 'empty', exact: true }).press(String(solutionValues[blank]))
   await quickPlayPage.getByRole('button', { name: 'Back', exact: true }).click()
+  await quickPlayPage.getByRole('button', { name: 'New puzzle', exact: true }).waitFor()
   await quickPlayPage.reload()
   await quickPlayPage.getByRole('button', { name: 'Resume', exact: true }).first().click()
   await quickPlayPage.getByRole('button', { name: quickCell + solutionValues[blank], exact: true }).waitFor()
