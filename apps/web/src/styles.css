@@ -408,10 +408,16 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .play-page .cell.given { background: var(--grid-given); }
 .play-page .cell.entry:not(.wrong) { color: var(--grid-entry); font-weight: 550; }
 .cell.related { background: var(--grid-related); }
-.play-page .cell.given.related { background: color-mix(in srgb, var(--grid-related), var(--grid-given) 48%); }
+.play-page .cell.given.related:not(.matching) { background: color-mix(in srgb, var(--grid-related), var(--grid-given) 48%); }
 .cell.wrong { color: var(--grid-error); text-decoration: underline; text-underline-offset: .12em; }
 .cell.selected, .play-page .cell.given.selected { background: var(--grid-selected); box-shadow: inset 0 0 0 2px var(--accent); }
 .play-page .cell.matching, .reader .play-page .cell.matching { background: var(--grid-match); }
+/* The held digit gets the selection ring on every other cell that already uses it. */
+.play-page .cell.matching.locked-match:not(.selected), .reader .play-page .cell.matching.locked-match:not(.selected) {
+  background: var(--grid-match); box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* The selected square keeps its own fill so it stays distinct from the cells a held digit marks. */
+.play-page .cell.selected { background: var(--grid-selected); box-shadow: inset 0 0 0 2px var(--accent); }
 .cell.hinted::after { content: ''; position: absolute; inset: 3px; border: 2px dashed var(--grid-hint); border-radius: 3px; pointer-events: none; }
 .cell.box-end { border-right: 2px solid var(--grid-line); }
 .cell.box-bottom { border-bottom: 2px solid var(--grid-line); }
