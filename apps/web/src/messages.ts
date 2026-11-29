@@ -865,7 +865,6 @@ export const dutch = {
   "and {count} more": "en nog {count}",
   "Start challenge": "Start uitdaging",
   "Resume challenge": "Hervat uitdaging",
-  "View result": "Bekijk resultaat",
   "Play this seed": "Speel deze seed",
   "Play this game": "Speel dit spel",
   "All challenges completed!": "Alle uitdagingen voltooid!",
