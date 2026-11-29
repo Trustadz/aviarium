@@ -977,9 +977,65 @@ try {
   const quickBoard = quickPlayPage.getByLabel('Sudoku board', { exact: true })
   await quickBoard.waitFor()
   assert.equal((await quickBoard.getByRole('button').allTextContents()).map(digit => digit.trim() || '0').join(''), quickGrid)
+
+  // Holding a digit marks every given that uses it, including peers of the
+  // selected empty square that would otherwise keep the related-cell shade.
+  const peerOf = index => {
+    const row = Math.floor(index / 9), col = index % 9
+    const boxRow = Math.floor(row / 3) * 3, boxCol = Math.floor(col / 3) * 3
+    return [...new Set([...Array(9).keys()].flatMap(offset => [
+      row * 9 + offset, offset * 9 + col,
+      (boxRow + Math.floor(offset / 3)) * 9 + boxCol + offset % 3,
+    ]))].filter(peer => peer !== index)
+  }
+  let held
+  for (let digit = 1; digit <= 9 && !held; digit++) {
+    const count = [...quickGrid].filter(value => value === String(digit)).length
+    if (count < 2 || count >= 9) continue
+    for (let given = 0; given < 81 && !held; given++) {
+      if (quickGrid[given] !== String(digit)) continue
+      const peer = peerOf(given).find(index => quickGrid[index] === '0')
+      if (peer !== undefined) held = { digit, given, peer }
+    }
+  }
+  assert.ok(held, 'the seeded puzzle has a holdable digit and an empty peer')
+  await quickPlayPage.getByRole('button', {
+    name: `Row ${Math.floor(held.peer / 9) + 1}, column ${held.peer % 9 + 1}, empty`, exact: true,
+  }).tap()
+  const heldPad = quickPlayPage.locator('.number-pad button').nth(held.digit - 1)
+  await heldPad.scrollIntoViewIfNeeded()
+  const heldPadBox = await heldPad.boundingBox()
+  assert.ok(heldPadBox)
+  await quickPlayPage.mouse.move(heldPadBox.x + heldPadBox.width / 2, heldPadBox.y + heldPadBox.height / 2)
+  await quickPlayPage.mouse.down()
+  await quickPlayPage.waitForTimeout(600)
+  assert.equal(await heldPad.getAttribute('aria-pressed'), 'true')
+  const markedCells = await quickBoard.locator('.cell').evaluateAll((cells, digit) => cells.map((cell, index) => {
+    const style = getComputedStyle(cell)
+    return { index, value: cell.textContent, className: cell.className,
+      background: style.backgroundColor, shadow: style.boxShadow }
+  }).filter(cell => cell.value === String(digit)), held.digit)
+  assert.ok(markedCells.length > 1)
+  assert.ok(markedCells.every(cell => cell.className.includes('locked-match')), 'every matching cell is marked')
+  assert.ok(markedCells.find(cell => cell.index === held.given)?.className.includes('related'),
+    'a related given is marked too')
+  assert.equal(new Set(markedCells.map(cell => cell.background)).size, 1)
+  assert.ok(markedCells.every(cell => cell.shadow !== 'none'))
+  const peerStyle = await quickBoard.locator('.cell').nth(held.peer).evaluate(cell => ({
+    className: cell.className, background: getComputedStyle(cell).backgroundColor,
+  }))
+  assert.ok(peerStyle.className.includes('selected'))
+  assert.ok(!peerStyle.className.includes('locked-match'))
+  assert.notEqual(peerStyle.background, markedCells[0].background)
+  await quickPlayPage.mouse.up()
+  await quickPlayPage.waitForTimeout(150)
+  assert.equal(await heldPad.getAttribute('aria-pressed'), 'true', 'the held digit stays locked')
+  await quickPlayPage.getByRole('button', { name: 'Erase', exact: true }).tap()
+  await quickPlayPage.waitForFunction(() => !document.querySelector('.play-page .cell.locked-match'))
+
   await quickPlayPage.getByRole('button', { name: quickCell + 'empty', exact: true }).press(String(solutionValues[blank]))
   await quickPlayPage.getByRole('button', { name: 'Back', exact: true }).click()
-  await quickPlayPage.getByRole('heading', { name: 'Sudoku', exact: true }).waitFor()
+  await quickPlayPage.getByRole('button', { name: 'New puzzle', exact: true }).waitFor()
   await quickPlayPage.reload()
   await quickPlayPage.getByRole('button', { name: 'Resume', exact: true }).first().click()
   await quickPlayPage.getByRole('button', { name: quickCell + solutionValues[blank], exact: true }).waitFor()
@@ -1012,6 +1068,17 @@ try {
   assert.equal((await quickBoard.getByRole('button').allTextContents()).map(digit => digit.trim() || '0').join(''), miniGrid)
   assert.equal(await quickPlayPage.getByRole('button', { name: '7', exact: true }).count(), 0)
   await gameFits(quickPlayPage, 'Mini Sudoku phone portrait 390x844', '.board[data-size="6"]')
+  const miniGivens = Array.from(miniGrid).filter(digit => digit !== '0')
+  const heldMiniDigit = miniGivens.find(digit => miniGivens.filter(given => given === digit).length < 6)
+  assert.ok(heldMiniDigit)
+  const miniPad = quickPlayPage.getByLabel('Digits', { exact: true }).getByRole('button', { name: heldMiniDigit, exact: true })
+  await miniPad.hover()
+  await quickPlayPage.mouse.down()
+  await quickBoard.locator('.cell.given.locked-match').first().waitFor()
+  await quickPlayPage.mouse.up()
+  assert.equal(await quickBoard.locator('.cell.given.locked-match').count(),
+    miniGivens.filter(digit => digit === heldMiniDigit).length)
+  await quickPlayPage.getByRole('button', { name: 'Erase', exact: true }).tap()
   await quickBoard.getByRole('button').nth(miniBlank).press(String(miniDigit))
   await quickPlayContext.setOffline(false)
   await quickPlayPage.getByRole('button', { name: 'Back', exact: true }).click()
@@ -1074,6 +1141,18 @@ try {
   assert.equal(await columnClue.getAttribute('data-conflict'), 'false')
   await nonogramPage.getByRole('button', { name: 'Undo', exact: true }).click()
   const nonogramBoard = '.nonogram-board'
+  // Fill one square in the clue-1 first row. It fulfills that row even though the
+  // board is not solved and the square is not in the solution.
+  await squares.nth(0).tap()
+  const middleColumnClue = nonogramPage.locator('.nonogram-column-clues > div').nth(1)
+  assert.equal(await rowClue.getAttribute('data-complete'), 'true')
+  assert.equal(await rowClue.evaluate(element => getComputedStyle(element).fontWeight), '800')
+  assert.equal(await middleColumnClue.getAttribute('data-complete'), 'false')
+  assert.match(await middle.getAttribute('aria-description'), /Row clues fulfilled/)
+  assert.doesNotMatch(await middle.getAttribute('aria-description'), /Column clues fulfilled/)
+  assert.equal(await nonogramPage.locator(nonogramBoard).getAttribute('data-solved'), 'false')
+  await nonogramPage.getByRole('button', { name: 'Undo', exact: true }).click()
+  assert.equal(await rowClue.getAttribute('data-complete'), 'false')
   await gameFits(nonogramPage, 'Nonogram phone portrait 390x844', nonogramBoard)
   await nonogramPage.setViewportSize({ width: 375, height: 812 })
   await gameFits(nonogramPage, 'Nonogram phone portrait 375x812', nonogramBoard)
@@ -1154,8 +1233,12 @@ try {
     await author.getByRole('button', { name: 'Add level', exact: true }).click()
     await author.getByLabel('Puzzle title', { exact: true }).fill('One dot')
     await author.getByRole('button', { name: 'Row 3, column 3', exact: true }).click()
+    await author.getByRole('button', { name: 'Level rules', exact: true }).click()
+    await author.getByRole('switch', { name: 'Hide clue conflicts', exact: true }).check()
     await author.getByRole('button', { name: 'Test play', exact: true }).click()
-    await author.locator('.nonogram-play .nonogram-cell').nth(12).waitFor()
+    await author.locator('.nonogram-play .nonogram-cell').nth(10).click()
+    assert.equal(await author.locator('.nonogram-row-clue').nth(2).getAttribute('data-complete'), 'true')
+    assert.equal(await author.locator('.nonogram-column-clues > div').first().getAttribute('data-conflict'), 'false')
     await author.goBack()
     await author.getByRole('button', { name: 'Test play', exact: true }).waitFor()
     await author.getByRole('button', { name: 'Test play', exact: true }).click()

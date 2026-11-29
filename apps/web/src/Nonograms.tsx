@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { ArrowLeft, RotateCcw, Settings2, Timer, Undo2, WandSparkles } from 'lucide-react'
 import { resetNonogramInput, type NonogramLevel, type NonogramPack, type NonogramSave } from '../../../packages/nonograms/src/contracts.js'
-import { fillsFitClues, matchesClues, solveByDeduction, type Cell } from '../../../packages/nonograms/src/puzzles.js'
+import { fillsFitClues, lineMatchesClues, matchesClues, solveByDeduction, type Cell } from '../../../packages/nonograms/src/puzzles.js'
 import type { GamePlayerProps } from './game-web.js'
 import { knownMessage, useT } from './i18n.js'
 import { errorMessage } from './api.js'
@@ -173,6 +173,12 @@ function PuzzleBoard({ puzzle, title, pack, chapter, packName, leave, finish, re
     !hideClueConflicts && !fillsFitClues(cells.slice(row * width, (row + 1) * width), runs))
   const columnConflicts = puzzle.columns.map((runs, column) =>
     !hideClueConflicts && !fillsFitClues(puzzle.rows.map((_, row) => cells[row * width + column]), runs))
+  // A line is fulfilled when its filled runs match its clues, wherever those
+  // squares sit. This is clue feedback, not a claim that the board is correct.
+  const rowFulfilled = puzzle.rows.map((runs, row) =>
+    lineMatchesClues(cells.slice(row * width, (row + 1) * width), runs))
+  const columnFulfilled = puzzle.columns.map((runs, column) =>
+    lineMatchesClues(puzzle.rows.map((_, row) => cells[row * width + column]), runs))
   const solved = matchesClues(puzzle, committed)
   const seconds = Math.floor(elapsedMs / 1000)
   const [mode, setMode] = useState<Cell>(1)
@@ -300,14 +306,14 @@ function PuzzleBoard({ puzzle, title, pack, chapter, packName, leave, finish, re
           '--cell-cap': `${410 / widthFactor}px`,
         } as CSSProperties}>
           <div className="nonogram-column-clues" aria-hidden="true">
-            {puzzle.columns.map((runs, column) => <div key={column} data-conflict={columnConflicts[column]}>{runs.map((run, index) => <span key={index}>{run}</span>)}</div>)}
+            {puzzle.columns.map((runs, column) => <div key={column} data-conflict={columnConflicts[column]} data-complete={columnFulfilled[column]}>{runs.map((run, index) => <span key={index}>{run}</span>)}</div>)}
           </div>
           <div className="nonogram-cells" role="group" aria-label={t('Puzzle grid')}
             onPointerDown={startStroke} onPointerMove={paint} onPointerUp={endStroke}
             onPointerCancel={endStroke} onLostPointerCapture={endStroke}>
             {puzzle.rows.map((runs, row) => <div className="nonogram-row" key={row} role="group"
               aria-label={t('Row {row}, clues {clues}', { row: row + 1, clues: runs.join(', ') })}>
-              <div className="nonogram-row-clue" data-conflict={rowConflicts[row]} aria-hidden="true">{runs.join(' ')}</div>
+              <div className="nonogram-row-clue" data-conflict={rowConflicts[row]} data-complete={rowFulfilled[row]} aria-hidden="true">{runs.join(' ')}</div>
               {puzzle.columns.map((columnRuns, column) => {
                 const index = row * width + column
                 const state = cells[index]
@@ -318,6 +324,8 @@ function PuzzleBoard({ puzzle, title, pack, chapter, packName, leave, finish, re
                   aria-description={[
                     rowConflicts[row] && t('Filled squares conflict with the row clues.'),
                     columnConflicts[column] && t('Filled squares conflict with the column clues.'),
+                    rowFulfilled[row] && t('Row clues fulfilled.'),
+                    columnFulfilled[column] && t('Column clues fulfilled.'),
                   ].filter(Boolean).join(' ') || undefined}
                   aria-label={t('Column {column}, clues {clues}, {mark}', {
                     column: column + 1, clues: columnRuns.join(', '),
