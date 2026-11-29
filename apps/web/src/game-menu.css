@@ -60,8 +60,8 @@
 /* Each bird locks to the edge of its own title text rather than the page. */
 .game-menu-mascot-sudoku {
   position: absolute;
-  left: 80px;
-  bottom: 12px;
+  left: 102px;
+  bottom: -3px;
   width: 63px;
   height: 87px;
   margin: 0;

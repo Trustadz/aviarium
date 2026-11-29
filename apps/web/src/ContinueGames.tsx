@@ -110,7 +110,11 @@ export function ContinueGames({ games, resume, remove }: Props) {
       swiping = false
       if (event.touches.length !== 1) return
       const target = event.target
-      const candidate = target instanceof Element ? target.closest<HTMLElement>('[data-continue-card]') : null
+      // Only a touch that starts inside the card itself opens the delete
+      // action. Touches on the empty track or the gap between cards scroll
+      // the row normally.
+      const cardElement = target instanceof Element ? target.closest<HTMLElement>('.continue-card') : null
+      const candidate = cardElement?.closest<HTMLElement>('[data-continue-card]') ?? null
       if (!candidate || candidate.hasAttribute('data-continue-daily')) return
       card = candidate
       startX = event.touches[0].clientX
