@@ -65,7 +65,8 @@ hidden from authoring.
 
 Use this layout for new games and for the shared menu redesign. The platform
 owns the layout and navigation. Each game supplies its title, light and dark
-themes, any supported e-reader presentation, a short How to play guide, and a
+themes, any supported e-reader presentation, a short
+[interactive How to play guide](interactive-game-guides.md), and a
 simplified saved-game thumbnail. A title mascot, when supplied, should use the
 game palette and have a distinct, recognizable silhouette. Keep the title
 legible at narrow widths with or without the artwork. See the

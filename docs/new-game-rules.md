@@ -45,7 +45,8 @@ The game supplies:
 - optional leaderboard interpretation;
 - optional challenge defaults and option groups;
 - pack schemas, even when the game has no authored packs;
-- browser `Player`, optional `Studio`, preview, and presentation copy.
+- browser `Player`, optional `Studio`, preview, presentation copy, and an
+  [interactive How to play guide](interactive-game-guides.md).
 
 The platform supplies:
 
@@ -243,6 +244,8 @@ Before requesting review, a new game must have:
   slot;
 - a browser check for keyboard and touch play, viewport fit, reload/resume,
   game over, new best, leaderboard link, offline reopen, and reader mode;
+- a browser check of the [interactive guide](interactive-game-guides.md#verification)
+  from the shared game menu;
 - `npm run typecheck`, `npm test`, `npm run build`, and the browser suite for
   application changes;
 - a changelog fragment under `changelog.d/` for the user-visible game;
