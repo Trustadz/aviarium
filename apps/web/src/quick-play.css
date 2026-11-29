@@ -5,7 +5,7 @@
   background: var(--surface);
 }
 
-.quick-play-card form { display: grid; gap: 6px; }
+.quick-play-card form { display: grid; gap: 10px; }
 .quick-play-card-heading h2 { margin: 0; color: var(--text); font-size: 1.125rem; line-height: 1.2; }
 
 .quick-play-card-main {
