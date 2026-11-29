@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { ArrowLeft, RotateCcw, Settings2, Timer, Undo2, WandSparkles } from 'lucide-react'
 import { resetNonogramInput, type NonogramLevel, type NonogramPack, type NonogramSave } from '../../../packages/nonograms/src/contracts.js'
-import { fillsFitClues, matchesClues, solveByDeduction, type Cell } from '../../../packages/nonograms/src/puzzles.js'
+import { fillsFitClues, lineMatchesClues, matchesClues, solveByDeduction, type Cell } from '../../../packages/nonograms/src/puzzles.js'
 import type { GamePlayerProps } from './game-web.js'
 import { knownMessage, useT } from './i18n.js'
 import { errorMessage } from './api.js'
 import { displayTime } from './SudokuMenu.js'
-import { packStopAt, packTheme, type PackChapter } from '../../../packages/game-sdk/src/packs.js'
+import { effectiveChapterRules, packStopAt, packTheme, type PackChapter } from '../../../packages/game-sdk/src/packs.js'
 import { CelebrationOverlay, type CelebrationAction } from './CelebrationOverlay.js'
 import { markValue, useNonogramStroke } from './nonogram-stroke.js'
 import './nonograms.css'
@@ -28,9 +28,10 @@ GamePlayerProps & { trial?: boolean }) {
   const persistRef = useRef(persist)
   persistRef.current = persist
   const [display, setDisplay] = useState(saved.elapsedMs)
-  const showTimer = preferences.nonogramTimer !== false && !reader
   const title = pack?.builtIn || level.source === 'Generated' ? knownMessage(t, level.title) : level.title
   const packLocation = pack && level.pack ? packStopAt(pack as NonogramPack, level.pack.stop) : undefined
+  const packRules = packLocation ? effectiveChapterRules(packLocation.chapter, packLocation.chapterStop) : undefined
+  const showTimer = packRules?.timeTrial || (preferences.nonogramTimer !== false && !reader)
   const chapter = packLocation?.chapter
   const chapterTitle = chapter ? (pack?.builtIn ? knownMessage(t, chapter.title) : chapter.title) : ''
   const packTitle = pack ? (pack.builtIn ? knownMessage(t, pack.data.title) : pack.data.title) : ''
@@ -119,7 +120,7 @@ GamePlayerProps & { trial?: boolean }) {
   return <>
     <PuzzleBoard puzzle={puzzle} title={title} pack={pack as NonogramPack | undefined} chapter={chapter} packName={packName} testMode={testMode}
       leave={exit} finish={finish} reset={reset} resetInput={resetInput} openSettings={openSettings} committed={saved.board} undo={saved.undo}
-      problem={problem} trial={trial} challengeMode={challengeMode} elapsedMs={display} showTimer={showTimer} onMove={onMove} leaderboard={leaderboard} replay={replay}/>
+      problem={problem} trial={trial} challengeMode={challengeMode} elapsedMs={display} showTimer={showTimer} hideClueConflicts={packRules?.hideClueConflicts} onMove={onMove} leaderboard={leaderboard} replay={replay}/>
     {celebration !== undefined && <CelebrationOverlay reader={reader}
       result={{ elapsedMs: celebration, bestMs: trial ? undefined : bestMs, stats: celebrationStats,
         saveNote: trial ? t('Test complete') : problem ? t('Save failed. {detail}', { detail: knownMessage(t, problem) }) : undefined,
@@ -129,7 +130,7 @@ GamePlayerProps & { trial?: boolean }) {
   </>
 }
 
-function PuzzleBoard({ puzzle, title, pack, chapter, packName, leave, finish, reset, resetInput, openSettings, committed, undo, problem, trial, challengeMode = false, testMode, elapsedMs, showTimer, onMove, leaderboard, replay }: {
+function PuzzleBoard({ puzzle, title, pack, chapter, packName, leave, finish, reset, resetInput, openSettings, committed, undo, problem, trial, challengeMode = false, testMode, elapsedMs, showTimer, hideClueConflicts = false, onMove, leaderboard, replay }: {
   puzzle: NonogramLevel['content']
   title: string
   pack?: NonogramPack
@@ -148,6 +149,7 @@ function PuzzleBoard({ puzzle, title, pack, chapter, packName, leave, finish, re
   challengeMode?: boolean
   elapsedMs: number
   showTimer: boolean
+  hideClueConflicts?: boolean
   onMove: (cells: Cell[], undo: Cell[][]) => void
   leaderboard?: { open: () => void }
   replay?: { label: string; backLabel?: string }
@@ -166,9 +168,15 @@ function PuzzleBoard({ puzzle, title, pack, chapter, packName, leave, finish, re
   const { cells, isPainting, pointerHandlers } = useNonogramStroke(committed, mode, solved,
     next => onMove(next, [...undo.slice(-99), committed]))
   const rowConflicts = puzzle.rows.map((runs, row) =>
-    !fillsFitClues(cells.slice(row * width, (row + 1) * width), runs))
+    !hideClueConflicts && !fillsFitClues(cells.slice(row * width, (row + 1) * width), runs))
   const columnConflicts = puzzle.columns.map((runs, column) =>
-    !fillsFitClues(puzzle.rows.map((_, row) => cells[row * width + column]), runs))
+    !hideClueConflicts && !fillsFitClues(puzzle.rows.map((_, row) => cells[row * width + column]), runs))
+  // A line is fulfilled when its filled runs match its clues, wherever those
+  // squares sit. This is clue feedback, not a claim that the board is correct.
+  const rowFulfilled = puzzle.rows.map((runs, row) =>
+    lineMatchesClues(cells.slice(row * width, (row + 1) * width), runs))
+  const columnFulfilled = puzzle.columns.map((runs, column) =>
+    lineMatchesClues(puzzle.rows.map((_, row) => cells[row * width + column]), runs))
   const seconds = Math.floor(elapsedMs / 1000)
   const [focus, setFocus] = useState(0)
   const squares = useRef<(HTMLButtonElement | null)[]>([])
@@ -238,13 +246,13 @@ function PuzzleBoard({ puzzle, title, pack, chapter, packName, leave, finish, re
           '--cell-cap': `${410 / widthFactor}px`,
         } as CSSProperties}>
           <div className="nonogram-column-clues" aria-hidden="true">
-            {puzzle.columns.map((runs, column) => <div key={column} data-conflict={columnConflicts[column]}>{runs.map((run, index) => <span key={index}>{run}</span>)}</div>)}
+            {puzzle.columns.map((runs, column) => <div key={column} data-conflict={columnConflicts[column]} data-complete={columnFulfilled[column]}>{runs.map((run, index) => <span key={index}>{run}</span>)}</div>)}
           </div>
           <div className="nonogram-cells" role="group" aria-label={t('Puzzle grid')}
             {...pointerHandlers}>
             {puzzle.rows.map((runs, row) => <div className="nonogram-row" key={row} role="group"
               aria-label={t('Row {row}, clues {clues}', { row: row + 1, clues: runs.join(', ') })}>
-              <div className="nonogram-row-clue" data-conflict={rowConflicts[row]} aria-hidden="true">{runs.join(' ')}</div>
+              <div className="nonogram-row-clue" data-conflict={rowConflicts[row]} data-complete={rowFulfilled[row]} aria-hidden="true">{runs.join(' ')}</div>
               {puzzle.columns.map((columnRuns, column) => {
                 const index = row * width + column
                 const state = cells[index]
@@ -255,6 +263,8 @@ function PuzzleBoard({ puzzle, title, pack, chapter, packName, leave, finish, re
                   aria-description={[
                     rowConflicts[row] && t('Filled squares conflict with the row clues.'),
                     columnConflicts[column] && t('Filled squares conflict with the column clues.'),
+                    rowFulfilled[row] && t('Row clues fulfilled.'),
+                    columnFulfilled[column] && t('Column clues fulfilled.'),
                   ].filter(Boolean).join(' ') || undefined}
                   aria-label={t('Column {column}, clues {clues}, {mark}', {
                     column: column + 1, clues: columnRuns.join(', '),

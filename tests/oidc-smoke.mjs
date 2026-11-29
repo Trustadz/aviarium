@@ -258,7 +258,7 @@ try {
   await page.getByRole('button', { name: 'Add Sudoku to favorites' }).click()
   await page.getByRole('button', { name: 'Explore Sudoku' }).click()
   await page.getByRole('button', { name: /^Budgies/ }).click()
-  await page.getByRole('button', { name: 'Open chapter Budgies', exact: true }).click()
+  await page.getByRole('button', { name: 'Open chapter After the Storm', exact: true }).click()
   await page.getByRole('button', { name: 'Play ' + level.title }).click()
   const blank = level.grid.indexOf('0')
   const cell = cellValue => page.getByRole('button', {

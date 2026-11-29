@@ -17,6 +17,7 @@ const sudokuGuide: readonly GuideSection[] = [
     title: 'The goal',
     paragraphs: [
       'Fill the empty squares with digits from 1 to 9. Every row across, column down, and outlined 3 × 3 box must contain each digit exactly once.',
+      'In Mini Sudoku each row, column, and 2 × 3 box contains the digits 1 through 6 exactly once.',
       'The numbers already on the board are fixed. Choose Row, Column, or Box in the example to see which squares belong together.',
     ],
     Example: SudokuGroups,
@@ -59,7 +60,7 @@ const SudokuPlayer = lazy(async () => {
         const rules = pack && props.level.pack ? effectivePackRules(pack, props.level.pack.stop) : undefined
         const save: SudokuSave = { ...data, aids: {
           hints: Boolean(preferences.hints && rules?.hints !== false),
-          autoNotes: Boolean(preferences.autoNotes), mistakes: Boolean(preferences.mistakes),
+          autoNotes: Boolean(preferences.autoNotes && rules?.autoNotes !== false), mistakes: Boolean(preferences.mistakes),
         } }
         return props.persist(save)
       }}/>
@@ -67,9 +68,9 @@ const SudokuPlayer = lazy(async () => {
 })
 
 function SudokuMenuOptions({ canPlay, profile, launch }: Parameters<NonNullable<WebGame['menu']>>[0]) {
-  return <QuickPlay canPlay={canPlay} profile={profile} generate={async (difficulty, seed, version) => {
+  return <QuickPlay canPlay={canPlay} profile={profile} generate={async (difficulty, seed, version, size) => {
     const { createQuickPlayLevel } = await import('./Player.js')
-    await launch(await createQuickPlayLevel(difficulty, seed, version))
+    await launch(await createQuickPlayLevel(difficulty, seed, version, size))
   }}/>
 }
 
@@ -98,7 +99,7 @@ export const sudokuWeb: Omit<WebGame, 'url'> = {
   mutationExtras: input => {
     const level = input as PublishedLevel | undefined
     return level?.id.startsWith('quick-') && level.seed && level.generatorVersion === quickPlayVersion
-      ? { quickPlay: { seed: level.seed, difficulty: level.difficulty, version: quickPlayVersion } } : undefined
+      ? { quickPlay: { seed: level.seed, difficulty: level.difficulty, version: quickPlayVersion, size: level.ruleset === 3 ? 6 : undefined } } : undefined
   },
   favorite: 'favorite',
   settings: { title: 'Sudoku settings', toggles: [

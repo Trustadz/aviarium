@@ -1,10 +1,12 @@
 import { useLayoutEffect, type CSSProperties } from 'react'
 import {
   createNonogramAttempt, gridSizeSchema, nonogramPacks, nonogramsId, sameNonogramLevel,
-  type NonogramEntry, type NonogramLevel,
+  type NonogramEntry, type NonogramLevel, type NonogramRules,
 } from '../../../packages/nonograms/src/contracts.js'
 import { fromPicture, randomSizes, solveByDeduction } from '../../../packages/nonograms/src/puzzles.js'
 import type { LevelReview, StudioEditorProps, StudioGame, StudioTrialProps } from './game-studio.js'
+import { StudioRuleFields, type RuleGroup } from './StudioRuleFields.js'
+import { StudioDisclosure } from './StudioDisclosure.js'
 import { useT } from './i18n.js'
 import Nonograms from './Nonograms.js'
 import { nonogramPresentation } from './nonograms-web.js'
@@ -22,7 +24,14 @@ function review(entry: NonogramEntry): LevelReview {
 
 const checkKey = (entry: NonogramEntry) => JSON.stringify(entry.content)
 
-function Editor({ level, update, trial, onCheck }: StudioEditorProps) {
+const ruleGroups: readonly RuleGroup[] = [
+  { label: 'Challenge rules', fields: [
+    { key: 'hideClueConflicts', label: 'Hide clue conflicts', kind: 'switch' },
+    { key: 'timeTrial', label: 'Always show timer', kind: 'switch' },
+  ] },
+]
+
+function Editor({ level, rules, update, trial, onCheck }: StudioEditorProps) {
   const t = useT()
   const entry = level as NonogramEntry
   const key = checkKey(entry)
@@ -60,6 +69,12 @@ function Editor({ level, update, trial, onCheck }: StudioEditorProps) {
             index === row ? text.slice(0, column) + (filled ? '.' : '#') + text.slice(column + 1) : text))}/>
       }))}
     </div>
+    <label>{t('Level introduction')}<textarea rows={3} maxLength={300} value={entry.introduction ?? ''}
+      onChange={event => update({ introduction: event.target.value })}/></label>
+    <StudioDisclosure className="studio-level-rules" label={t('Level rules')}>
+      <StudioRuleFields values={entry.rules ?? {}} defaults={rules} groups={ruleGroups}
+        update={next => update({ rules: next as Partial<NonogramRules> })}/>
+    </StudioDisclosure>
     <p role="status">{t(status)}</p>
     <button type="button" className="secondary" disabled={!ready} onClick={trial}>{t('Test play')}</button>
   </div>
@@ -75,7 +90,7 @@ function Trial({ level, pack, profile, reader, leave }: StudioTrialProps) {
 const studioGame: StudioGame = {
   id: nonogramsId, title: 'Nonograms', theme: 'nonogram-theme',
   themes: [{ id: 'default', name: 'Game default' }, { id: 'cockatoos', name: 'Cockatoo sky' }],
-  rules: [{ label: 'Roadmap', fields: [{ key: 'inOrder', label: 'In order', kind: 'switch' }] }],
+  rules: ruleGroups,
   presentation: nonogramPresentation,
   createPack: title => ({ format: 2, game: nonogramsId, title, description: '', chapters: [{
     id: 'chapter-1', title, description: '', theme: 'default', rules: { inOrder: true }, puzzles: [],
@@ -88,7 +103,7 @@ const studioGame: StudioGame = {
     return entry
   },
   accepts: input => nonogramPacks.draft.safeParse(input).success,
-  sameLevel: (entry, _rules, previous) => sameNonogramLevel(entry as NonogramEntry, previous as NonogramEntry),
+  sameLevel: (entry, rules, previous, earlierRules) => sameNonogramLevel(entry as NonogramEntry, rules, previous as NonogramEntry, earlierRules),
   checkKey: entry => checkKey(entry as NonogramEntry),
   check: async entry => review(entry as NonogramEntry),
   verified: () => ({ ready: true, status: 'Valid · unique solution' }),

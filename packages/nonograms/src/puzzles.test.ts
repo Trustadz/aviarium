@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { clues, fillsFitClues, matchesClues, randomDifficulties, randomPuzzle, randomSizes, solveByDeduction, starterPack } from './puzzles.js'
+import { clues, fillsFitClues, lineMatchesClues, matchesClues, randomDifficulties, randomPuzzle, randomSizes, solveByDeduction, starterPack } from './puzzles.js'
 
 test('clues encode separate runs and empty lines', () => {
   assert.deepEqual(clues([1, 1, 2, 1, 0]), [2, 1])
@@ -13,6 +13,18 @@ test('clue feedback detects incompatible fills and ignores blank marks', () => {
   assert.equal(fillsFitClues([2, 1, 2, 1, 2], [1, 1]), true)
   assert.equal(fillsFitClues([2, 2, 2, 2, 2], [5]), true)
   assert.equal(fillsFitClues([0, 1, 0, 0, 0], [0]), false)
+})
+
+test('a line is fulfilled when its filled runs match the clues, wherever they sit', () => {
+  assert.equal(lineMatchesClues([1, 1, 1, 0, 0, 0, 0, 0, 0, 0], [3]), true)
+  assert.equal(lineMatchesClues([0, 0, 1, 1, 1, 0, 0, 0, 0, 0], [3]), true)
+  assert.equal(lineMatchesClues([2, 1, 2, 2, 2], [1]), true)
+  assert.equal(lineMatchesClues([1, 0, 1, 1], [1, 2]), true)
+  assert.equal(lineMatchesClues([0, 1, 0, 1, 0], [1]), false)
+  assert.equal(lineMatchesClues([1, 1, 0, 1], [1, 2]), false)
+  assert.equal(lineMatchesClues([1, 1, 1, 1, 0], [3]), false)
+  assert.equal(lineMatchesClues([2, 2, 2, 2, 2], [0]), true)
+  assert.equal(lineMatchesClues([0, 0, 0, 0, 0], [5]), false)
 })
 
 test('deduction neither guesses at ambiguous clues nor accepts contradictory ones', () => {
@@ -45,13 +57,12 @@ test('random puzzles match every requested size and difficulty', () => {
         assert.equal(puzzle.columns.length, size)
         const passes = solveByDeduction(puzzle)?.passes
         assert.ok(passes)
-        const medium = size === 5 ? 2 : 3
-        const hard = size === 5 ? 3 : 5
+        const [medium, hard] = size === 5 ? [2, 3] : size === 10 ? [3, 5] : [4, 6]
         assert.equal(passes >= hard ? 'Hard' : passes >= medium ? 'Medium' : 'Easy', difficulty)
         puzzles.add(JSON.stringify(puzzle))
       }
     }
   }
-  assert.equal(puzzles.size, 48)
+  assert.equal(puzzles.size, 8 * randomSizes.length * randomDifficulties.length)
   assert.equal(randomPuzzle({ size: 10, difficulty: 'Hard' }, () => 0), undefined)
 })

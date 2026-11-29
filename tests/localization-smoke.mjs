@@ -113,7 +113,7 @@ try {
   await page.getByText('Precies. De rij bevat nu alle cijfers van 1 tot en met 9.').waitFor()
   await page.goto(origin + '/games/sudoku')
   await page.getByRole('button', { name: /Grasparkieten/ }).click()
-  await page.getByRole('button', { name: 'Open hoofdstuk Grasparkieten', exact: true }).click()
+  await page.getByRole('button', { name: 'Open hoofdstuk Na de storm', exact: true }).click()
   await page.getByRole('button', { name: 'Spelen: Zitstok in de tuin' }).click()
   await page.getByRole('heading', { name: 'Zitstok in de tuin' }).waitFor()
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
