@@ -1,6 +1,7 @@
 import type { Difficulty, GameLevel } from '../../game-sdk/src/index.js'
 import { difficulties } from '../../game-sdk/src/index.js'
 import type { LeaderboardBoardKey } from '../../game-sdk/src/leaderboards.js'
+import { miniDifficulties } from './contracts.js'
 import { formatSeedCode } from './seed-code.js'
 
 /**
@@ -9,26 +10,25 @@ import { formatSeedCode } from './seed-code.js'
  * players can reopen the same grid.
  */
 export const sudokuLeaderboardRulesVersion = 1
-export const sudokuQuickBoards = difficulties.map(difficulty => ({
-  key: 'quick:' + difficulty,
-  kind: 'quick' as const,
-  meta: { difficulty },
-}))
+export const sudokuQuickBoards = [
+  ...difficulties.map(difficulty => ({ key: 'quick:' + difficulty, kind: 'quick' as const, meta: { difficulty } })),
+  ...miniDifficulties.map(difficulty => ({ key: 'quick:6:' + difficulty, kind: 'quick' as const, meta: { size: 6, difficulty } })),
+]
 
-type BoardLevel = Pick<GameLevel, 'id' | 'revision' | 'source'> & { difficulty?: string | null }
+type BoardLevel = Pick<GameLevel, 'id' | 'revision' | 'source'> & { difficulty?: string | null; ruleset?: number }
 
 export function sudokuBoardKey(level: BoardLevel): LeaderboardBoardKey {
-  const difficulty = difficulties.find(value => value === level.difficulty)
-  if (level.source === 'Generated' && difficulty)
-    return { key: 'quick:' + difficulty, kind: 'quick', meta: { difficulty } }
+  const quick = level.source === 'Generated'
+    ? parseSudokuBoard((level.ruleset === 3 ? 'quick:6:' : 'quick:') + level.difficulty)
+    : undefined
+  if (quick) return quick
   return { key: 'level:' + level.id + ':' + level.revision, kind: 'level', meta: {},
     levelId: level.id, levelRevision: level.revision }
 }
 
 export function parseSudokuBoard(key: string): LeaderboardBoardKey | undefined {
   if (key.startsWith('quick:')) {
-    const difficulty = difficulties.find(value => value === key.slice('quick:'.length))
-    return difficulty ? { key, kind: 'quick', meta: { difficulty } } : undefined
+    return sudokuQuickBoards.find(board => board.key === key) as LeaderboardBoardKey | undefined
   }
   if (!key.startsWith('level:')) return undefined
   const rest = key.slice('level:'.length)
@@ -47,9 +47,9 @@ export function sudokuPuzzleContent(level: PuzzleLevel) {
   return (level.grid ?? '') + '|' + level.ruleset
 }
 
-export function sudokuSeedCode(level: { seed?: string | null; difficulty?: string | null; generatorVersion?: number | null }) {
+export function sudokuSeedCode(level: { seed?: string | null; difficulty?: string | null; generatorVersion?: number | null; ruleset?: number }) {
   const difficulty = difficulties.find(value => value === level.difficulty) as Difficulty | undefined
   return level.seed && difficulty && level.generatorVersion
-    ? formatSeedCode(level.seed, difficulty, level.generatorVersion)
+    ? formatSeedCode(level.seed, difficulty, level.generatorVersion, level.ruleset === 3 ? 6 : undefined)
     : undefined
 }

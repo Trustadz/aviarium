@@ -26,9 +26,9 @@ function isChoice(option: QuickPlayOption): option is QuickPlayChoice {
 }
 
 export function QuickPlayCard({ title, primary, options, summary, actionLabel, busyLabel, busy, disabled,
-  problem, onSubmit, footer }: {
+  problem, onSubmit, footer, children }: {
   title?: string
-  primary?: QuickPlayChoice
+  primary?: QuickPlayChoice | readonly QuickPlayChoice[]
   options?: readonly QuickPlayOption[]
   summary?: string
   actionLabel: string
@@ -38,22 +38,25 @@ export function QuickPlayCard({ title, primary, options, summary, actionLabel, b
   problem?: ReactNode
   onSubmit: () => void
   footer?: ReactNode
+  children?: ReactNode
 }) {
   const t = useT()
   const id = useId()
   const [open, setOpen] = useState(false)
+  const fields: readonly QuickPlayChoice[] = primary ? (Array.isArray(primary) ? primary : [primary]) : []
   const hasOptions = Boolean(options?.length)
   return <section className="quick-play-card" aria-labelledby={id}>
     <form onSubmit={(event: FormEvent) => { event.preventDefault(); onSubmit() }}>
       <div className="quick-play-card-heading"><h2 id={id}>{title ?? t('Quick Play')}</h2></div>
-      <div className={'quick-play-card-main' + (primary ? '' : ' is-single')}>
-        {primary && <label className="quick-play-choice">
-          <span>{primary.label}</span>
-          <select value={primary.value} disabled={primary.disabled || busy}
-            onChange={event => primary.onChange(event.target.value)}>
-            {primary.choices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+      {children}
+      <div className={'quick-play-card-main' + (fields.length ? '' : ' is-single')}>
+        {fields.map(field => <label className="quick-play-choice" key={field.key}>
+          <span>{field.label}</span>
+          <select value={field.value} disabled={field.disabled || busy}
+            onChange={event => field.onChange(event.target.value)}>
+            {field.choices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
           </select>
-        </label>}
+        </label>)}
         <button className="primary quick-play-start" type="submit" disabled={disabled || busy}>
           {busy ? busyLabel ?? t('Preparing puzzle…') : actionLabel}
         </button>

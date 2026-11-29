@@ -4,6 +4,8 @@ import { knownMessage, useT, type Translate } from './i18n.js'
 import { useState } from 'react'
 import { difficulties, type Difficulty } from '../../../packages/game-sdk/src/index.js'
 import { type GradedPack, type PackRules, type PublishedPack } from '../../../packages/sudoku/src/packs.js'
+import { miniDifficulties, quickPlayVersion } from '../../../packages/sudoku/src/contracts.js'
+import { parseSeedCode } from '../../../packages/sudoku/src/seed-code.js'
 import { errorMessage } from './api.js'
 import type { PackPresentation } from './GamePacks.js'
 import { effectiveChapterRules, type PackChapter, type PackEntry } from '../../../packages/game-sdk/src/packs.js'
@@ -12,13 +14,28 @@ import type { GameMenuContext } from './game-web.js'
 import { QuickPlayCard } from './QuickPlay.js'
 import { createQuickPlayLevel } from './quick-play.js'
 
-export function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch }: GameMenuContext) {
+export function QuickPlay({ canPlay, profile, params, preferences, updatePreferences, launch }: GameMenuContext) {
   const t = useT()
   const difficultyKey = 'aviarium:sudoku-difficulty:' + profile
+  const sizeKey = 'aviarium:sudoku-size:' + profile
   const [difficulty, setDifficulty] = useState<Difficulty>(() => {
     const saved = localStorage.getItem(difficultyKey)
     return difficulties.find(value => value === saved) ?? 'Medium'
   })
+  const [size, setSize] = useState(() => localStorage.getItem(sizeKey) === '6' ? 6 : 9)
+  const received = params.get('sharedSeed')?.trim() ?? ''
+  const sharedCode = parseSeedCode(received)
+  const [hasSeed, setHasSeed] = useState(() => params.has('seed') || Boolean(sharedCode))
+  const [seed, setSeed] = useState(() => sharedCode ? received : params.get('seed')?.slice(0, 100) ?? '')
+  const legacyForm = params.has('version') && seed === params.get('seed')
+  const embedded = hasSeed && !legacyForm ? parseSeedCode(seed) : undefined
+  const legacyDifficulty = hasSeed && seed === params.get('seed')
+    ? difficulties.find(value => value === params.get('difficulty')) : undefined
+  const seedDifficulty = embedded?.difficulty ?? legacyDifficulty
+  const selectedSize = embedded ? ('size' in embedded ? 6 : 9) : legacyForm && hasSeed ? 9 : size
+  const availableDifficulties: readonly Difficulty[] = selectedSize === 6 ? miniDifficulties : difficulties
+  const chosenDifficulty = seedDifficulty ?? difficulty
+  const selectedDifficulty = availableDifficulties.includes(chosenDifficulty) ? chosenDifficulty : 'Easy'
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const playOptions: PlayOptions = {
@@ -44,28 +61,56 @@ export function QuickPlay({ canPlay, profile, preferences, updatePreferences, la
     t('Hints') + ' ' + (playOptions.hints ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()),
     t('Auto notes') + ' ' + (playOptions.autoNotes ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()),
   ].join(' · ')
-  return <QuickPlayCard primary={{
-    key: 'difficulty', label: t('Difficulty'), value: difficulty,
-    choices: difficulties.map(value => ({ value, label: t(value) })),
-    disabled: busy,
-    onChange: value => {
-      const next = difficulties.find(item => item === value)
-      if (!next) return
-      setDifficulty(next)
-      localStorage.setItem(difficultyKey, next)
+  const seedReady = !hasSeed || Boolean(embedded) || (seed.trim().length > 0 && seed.trim().length <= 100)
+  return <QuickPlayCard primary={[
+    {
+      key: 'size', label: t('Grid size'), value: selectedSize,
+      choices: [
+        { value: 9, label: t('Classic Sudoku') + ' · 9 × 9' },
+        { value: 6, label: t('Mini Sudoku') + ' · 6 × 6' },
+      ],
+      disabled: busy || Boolean(embedded) || (hasSeed && legacyForm),
+      onChange: value => {
+        const next = Number(value)
+        setSize(next)
+        localStorage.setItem(sizeKey, String(next))
+      },
     },
-  }} options={options} summary={summary} actionLabel={t('Start puzzle')}
-    busyLabel={t('Preparing puzzle…')} busy={busy} disabled={!canPlay}
+    {
+      key: 'difficulty', label: t('Difficulty'), value: selectedDifficulty,
+      choices: availableDifficulties.map(value => ({ value, label: t(value) })),
+      disabled: busy || Boolean(seedDifficulty),
+      onChange: value => {
+        const next = difficulties.find(item => item === value)
+        if (!next) return
+        setDifficulty(next)
+        localStorage.setItem(difficultyKey, next)
+      },
+    },
+  ]} options={options} summary={summary}
+    actionLabel={hasSeed ? t('Play seed') : t('Start puzzle')}
+    busyLabel={t('Preparing puzzle…')} busy={busy} disabled={!canPlay || !seedReady}
     problem={problem ? knownMessage(t, problem) : undefined}
     onSubmit={() => {
-      if (!canPlay || busy) return
+      if (!canPlay || busy || !seedReady) return
       setProblem('')
       setBusy(true)
-      void createQuickPlayLevel(difficulty)
+      const legacyVersion = hasSeed && legacyForm ? Number(params.get('version')) : undefined
+      void createQuickPlayLevel(selectedDifficulty,
+        hasSeed ? (embedded?.seed ?? seed.trim()) : undefined,
+        embedded?.version ?? legacyVersion, selectedSize === 6 ? 6 : undefined)
         .then(level => launch(level, { playOptions }))
         .catch(error => setProblem(errorMessage(error)))
         .finally(() => setBusy(false))
-    }}/>
+    }}>
+    <div className="quick-seed-row">
+      <button type="button" className="text-button" aria-expanded={hasSeed} disabled={busy}
+        onClick={() => setHasSeed(!hasSeed)}>{hasSeed ? t('Random seed') : t('Enter seed')}</button>
+      {hasSeed && <label className="quick-seed">{t('Puzzle seed')}
+        <input maxLength={120} value={seed} required
+          onChange={event => setSeed(event.target.value)}/></label>}
+    </div>
+  </QuickPlayCard>
 }
 
 type GradedChapter = GradedPack['chapters'][number]
@@ -96,7 +141,7 @@ export const sudokuPackPresentation: PackPresentation = {
   chapterTitle: (t, pack, chapter) => packChapterTitle(t, pack as PublishedPack, chapter),
   chapterDescription: (t, pack, chapter) => packChapterDescription(t, pack as PublishedPack, chapter),
   levelTitle: (t, level) => levelTitle(t, level as PublishedLevel),
-  detail: (t, level) => t((level as PublishedLevel).difficulty),
+  detail: (t, level) => [level.ruleset === 3 && t('Mini Sudoku'), t((level as PublishedLevel).difficulty)].filter(Boolean).join(' · '),
   details: (t, pack) => gradeRange(t, (pack as PublishedPack).data.chapters),
   chapterDetails: (t, _pack, chapter) => gradeRange(t, [chapter as GradedChapter]),
   ruleLabels: (t, _pack, chapter) => ruleLabels(t, chapter.rules as PackRules),

@@ -187,6 +187,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
   const [packStatuses, setPackStatuses] = useState<Record<string, PackLoadStatus>>({})
   const [packRetry, setPackRetry] = useState(0)
   const [viewedPack, setViewedPack] = useState<PackRevision>()
+  const [roadmapReturn, setRoadmapReturn] = useState<{ path: string; levelId: string }>()
   const [packProblem, setPackProblem] = useState('')
   const [completions, setCompletions] = useState<string[]>([])
   const [prefs, setPrefs] = useState<ProfilePreferences>({})
@@ -312,6 +313,9 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
     ? /^\/packs\/([a-z0-9-]+)\/(\d+)(?:\/chapters\/([a-z0-9-]+))?$/.exec(path.slice(openGame.url.length))
     : null
   const viewedChapterId = packRoute?.[3]
+  useEffect(() => {
+    setRoadmapReturn(current => current?.path === path ? current : undefined)
+  }, [path])
   useEffect(() => {
     if (!packRoute || !openGame) return
     let cancelled = false
@@ -531,9 +535,10 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
   }
 
   async function finishGame(attempt: NonNullable<typeof active>) {
-    const target = attempt.pack && attempt.level.pack?.chapter
-      ? chapterPath(attempt.pack, attempt.level.pack.chapter)
-      : attempt.pack ? packPath(attempt.pack) : attempt.game.url
+    const { pack, level } = attempt
+    const chapter = level.pack?.chapter
+    const target = pack ? chapter ? chapterPath(pack, chapter) : packPath(pack) : attempt.game.url
+    if (pack && chapter) setRoadmapReturn({ path: target, levelId: level.id })
     setActive(undefined)
     if (attempt.from?.path === target) {
       back(target)
@@ -541,7 +546,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
     }
     replaceLayer(target)
     setPath(target)
-    window.scrollTo(0, 0)
+    if (!pack || !chapter) window.scrollTo(0, 0)
   }
   async function resume(id: string) {
     const session = await db.sessions.get(id)
@@ -907,6 +912,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
           path === chapterPath(viewedPack, viewedChapterId)
         ? <PackRoadmap game={openGame.id} presentation={openGame.packs} pack={viewedPack} chapterId={viewedChapterId}
           completed={completed} sessions={sessions} canPlay={canPlay(openGame)}
+          playedLevelId={roadmapReturn?.path === path ? roadmapReturn.levelId : undefined}
           canExport={false}
           navigation={packNavigation?.(t('{pack} pack', { pack: openGame.packs.title(t, viewedPack) }),
             () => back(packPath(viewedPack)))}

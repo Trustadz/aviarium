@@ -1,9 +1,8 @@
 import { z } from 'zod'
 import { GameRuleError, gameContractVersion, type GameDefinition, type StoredLevel } from '../../game-sdk/src/game.js'
-import type { Difficulty } from '../../game-sdk/src/index.js'
 import { difficulties } from '../../game-sdk/src/index.js'
 import { builtInPacks } from './built-in-packs.js'
-import { defaults, difficultySchema, preferenceSchema, quickPlayDescriptorSchema, saveSchema, quickPlayVersion, type PublishedLevel, type SudokuSave } from './contracts.js'
+import { defaults, preferenceSchema, quickPlayOptionsSchema, quickPlayDescriptorSchema, saveSchema, quickPlayVersion, type PublishedLevel, type SudokuSave } from './contracts.js'
 import { effectiveChapterRules, upgradePackDocument, type PackDocument } from '../../game-sdk/src/packs.js'
 import { gradePuzzle } from './logic.js'
 import { sudoku } from './metadata.js'
@@ -11,7 +10,7 @@ import {
   authoringPack, gradedPackSchema, packDraftSchema, packLevels, packManifestSchema, packRuleset, packRulesSchema,
   sameSudokuLevel, type GradedPack, type PackDraftData, type PackRules, type PublishedPack,
 } from './packs.js'
-import { rulesFor } from './rules.js'
+import { rulesFor, sudokuSize } from './rules.js'
 import { createSave } from './save.js'
 import { quickPlayId, quickPlayLevel } from './seed-code.js'
 import { validate } from './solver.js'
@@ -44,7 +43,7 @@ const difficultyGroup = {
 }
 
 type SudokuEntry = PackDraftData['chapters'][number]['puzzles'][number]
-type QuickPlayOptions = { difficulty: Difficulty }
+type QuickPlayOptions = z.infer<typeof quickPlayOptionsSchema>
 
 export function verifySudokuPack(input: unknown, prior: readonly StoredLevel[] = []): GradedPack {
   const draft = authoringPack(packDraftSchema.parse(upgradePackDocument(input)))
@@ -53,8 +52,10 @@ export function verifySudokuPack(input: unknown, prior: readonly StoredLevel[] =
   const chapters = draft.chapters.map(chapter => {
     if (!chapter.puzzles.length) throw new GameRuleError('pack_chapter_empty', { chapter: chapter.title })
     const puzzles = chapter.puzzles.map((puzzle, index) => {
-      const ruleset = packRuleset(effectiveChapterRules(chapter, index + 1))
-      const diagonal = ruleset === 2
+      const effective = effectiveChapterRules(chapter, index + 1)
+      const ruleset = packRuleset(effective, puzzle.grid)
+      const diagonal = effective.diagonal ?? false
+      if (ruleset === 3 && diagonal) throw new GameRuleError('pack_puzzle_unverified', { title: puzzle.title })
       const previous = puzzle.levelId && known.get(puzzle.levelId)
       if (previous && previous.grid === puzzle.grid && previous.ruleset === ruleset)
         return { ...puzzle, ruleset, difficulty: previous.difficulty ?? 'Medium' }
@@ -73,6 +74,7 @@ export function verifySudokuPack(input: unknown, prior: readonly StoredLevel[] =
 export function validateSudokuAttempt(input: unknown, level: StoredLevel, rules?: PackRules) {
   const save = saveSchema.parse(input)
   const limit = rules?.lives
+  if (save.ruleset !== level.ruleset) throw new GameRuleError('saved_solution_invalid')
   const lives = save.lives
   if (limit ? lives === undefined || lives > limit || (lives === 0 && save.completed) : lives !== undefined)
     throw new GameRuleError('lives_rule_mismatch')
@@ -81,7 +83,7 @@ export function validateSudokuAttempt(input: unknown, level: StoredLevel, rules?
     if (givens.some((given, cell) => given && board.entries[cell] !== given))
       throw new GameRuleError('fixed_digits_changed')
   }
-  if (save.completed && !rulesFor(level.ruleset === 2).verify(givens, save.board.entries))
+  if (save.completed && !rulesFor(level.ruleset === 2, sudokuSize(givens.length)).verify(givens, save.board.entries))
     throw new GameRuleError('saved_solution_invalid')
 }
 
@@ -108,21 +110,21 @@ export const sudokuGame: GameDefinition<PublishedLevel, SudokuSave, PackRules, Q
     quickPlay: quickPlayDescriptorSchema,
     describe(level) {
       const parsed = quickPlayDescriptorSchema.safeParse({ seed: level.seed, difficulty: level.difficulty,
-        version: level.generatorVersion })
+        version: level.generatorVersion, size: level.ruleset === 3 ? 6 : undefined })
       return level.source === 'Generated' && parsed.success ? { quickPlay: parsed.data } : undefined
     },
     options: {
-      schema: z.object({ difficulty: difficultySchema }),
+      schema: quickPlayOptionsSchema,
       defaults: { difficulty: 'Medium' },
       fields: [{ key: 'difficulty', label: 'Difficulty',
         choices: difficulties.map(difficulty => ({ value: difficulty, label: difficulty })) }],
     },
     generate: async (seed, options) => ({
-      ruleset: 1, title: 'Quick Play', difficulty: options.difficulty,
-      grid: generateQuickPuzzle(seed, options.difficulty), rules: {}, generatorVersion: quickPlayVersion,
+      ruleset: options.size === 6 ? 3 : 1, title: 'Quick Play', difficulty: options.difficulty,
+      grid: generateQuickPuzzle(seed, options.difficulty, options.size), rules: {}, generatorVersion: quickPlayVersion,
     }),
     materialize: async (seed, options, content) => {
-      const descriptor = { seed, difficulty: options.difficulty, version: quickPlayVersion as typeof quickPlayVersion }
+      const descriptor = { ...options, seed, version: quickPlayVersion as typeof quickPlayVersion }
       return quickPlayLevel(await quickPlayId(descriptor), content.grid ?? '', descriptor)
     },
   },

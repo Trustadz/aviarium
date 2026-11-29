@@ -8,6 +8,7 @@ import { sudokuBoardKey } from '../../../packages/sudoku/src/leaderboards.js'
 import sudokuCardArt from './art/game-menu/library-cards/sudoku-card-art.svg'
 import sudokuMascot from './art/game-menu/mascots/sudoku-mascot.svg'
 import type { GuideSection } from './GameGuide.js'
+import { SudokuGroups, SudokuFirstMove, SudokuHeldDigit } from './SudokuGuide.js'
 import type { GamePlayerProps, WebGame } from './game-web.js'
 import { SudokuPreview } from './Grid.js'
 import { levelTitle, sudokuResultTags } from './sudoku-copy.js'
@@ -20,22 +21,34 @@ const sudokuGuide: readonly GuideSection[] = [
   {
     title: 'The goal',
     paragraphs: [
-      'Fill every empty square so each row, column, and 3 × 3 box contains the digits 1 through 9 exactly once. The puzzle gives you some numbers to start with. Those squares are fixed.',
+      'Fill the empty squares with digits from 1 to 9. Every row across, column down, and outlined 3 × 3 box must contain each digit exactly once.',
+      'In Mini Sudoku each row, column, and 2 × 3 box contains the digits 1 through 6 exactly once.',
+      'The numbers already on the board are fixed. Choose Row, Column, or Box in the example to see which squares belong together.',
     ],
+    Example: SudokuGroups,
   },
   {
     title: 'Find your first number',
     paragraphs: [
-      'Start with a row, column, or box that’s nearly full. If a row has one empty square and the only missing digit is 7, then 7 goes in that square.',
-      'When there are several empty squares, check each square’s row, column, and box to rule out digits already present. Keep looking for squares with only one possible digit.',
+      'Start with a nearly full row. This row has one empty square. Which digit from 1 to 9 is missing?',
+      'In a game, select an empty square and tap a number or type it. When more than one number is missing, check the square’s row, column, and box to rule out digits already there.',
     ],
+    Example: SudokuFirstMove,
+  },
+  {
+    title: 'Hold a number to place it again',
+    paragraphs: [
+      'Press and hold 7 on the number pad, then let go. Aviarium keeps 7 selected and highlights matching numbers. Now tap the two outlined empty squares to place a 7 in each.',
+      'Tap the held number again to release it. In a game, tapping a different number also releases it.',
+    ],
+    Example: SudokuHeldDigit,
   },
   {
     title: 'Use the controls',
     paragraphs: [
-      'Select an empty square, then tap a number to enter it. Press and hold a number to keep it selected while you fill multiple squares.',
       'Turn on Notes to pencil in possible digits. Auto notes fills candidates based on the numbers already on the board. You can enable automatic note deletion in Sudoku settings.',
       'Hint opens a panel that suggests a solving technique. Ask it to highlight the relevant squares, then reveal what to enter or which candidate to remove. Hints cool down for 10 seconds between uses. Some packs limit which aids you can use.',
+      'Undo and Redo step through your moves. Pause hides the board and stops the timer. Reset puzzle clears your entries and notes while keeping the current attempt and its elapsed time.',
     ],
   },
 ]
@@ -52,7 +65,7 @@ const SudokuPlayer = lazy(async () => {
         const rules = pack && props.level.pack ? effectivePackRules(pack, props.level.pack.stop) : undefined
         const save: SudokuSave = { ...data, aids: {
           hints: Boolean(preferences.hints && rules?.hints !== false),
-          autoNotes: Boolean(preferences.autoNotes), mistakes: Boolean(preferences.mistakes),
+          autoNotes: Boolean(preferences.autoNotes && rules?.autoNotes !== false), mistakes: Boolean(preferences.mistakes),
         } }
         return props.persist(save)
       }}/>
@@ -76,7 +89,8 @@ export const sudokuWeb: Omit<WebGame, 'url'> = {
     { key: 'timer', label: 'Show timer', default: true },
   ],
   seed: {
-    generate: (seed, board) => createQuickPlayLevel(board.difficulty as Difficulty, seed, quickPlayVersion),
+    generate: (seed, board) => createQuickPlayLevel(board.difficulty as Difficulty, seed, quickPlayVersion,
+      board.size === 6 ? 6 : undefined),
     summary: (t, board) => t(board.difficulty as Difficulty),
   },
   sample: packs => {
@@ -98,7 +112,7 @@ export const sudokuWeb: Omit<WebGame, 'url'> = {
   mutationExtras: input => {
     const level = input as PublishedLevel | undefined
     return level?.id.startsWith('quick-') && level.seed && level.generatorVersion === quickPlayVersion
-      ? { quickPlay: { seed: level.seed, difficulty: level.difficulty, version: quickPlayVersion } } : undefined
+      ? { quickPlay: { seed: level.seed, difficulty: level.difficulty, version: quickPlayVersion, size: level.ruleset === 3 ? 6 : undefined } } : undefined
   },
   favorite: 'favorite',
   connectMessage: 'Connect to install Sudoku on this device.',

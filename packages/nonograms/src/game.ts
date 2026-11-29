@@ -1,20 +1,19 @@
 import { z } from 'zod'
 import { GameRuleError, gameContractVersion, type GameDefinition, type StoredLevel } from '../../game-sdk/src/game.js'
-import { effectiveChapterRules, upgradePackDocument, type PackDocument, type ProgressionRules } from '../../game-sdk/src/packs.js'
+import { upgradePackDocument, type PackDocument } from '../../game-sdk/src/packs.js'
 import { nonogramBuiltInPacks } from './built-in-packs.js'
 import {
-  createNonogramAttempt, gridSizeSchema, nonogramLevels, nonogramPacks, nonogramsId, nonogramSaveSchema,
+  createNonogramAttempt, gridSizeSchema, nonogramLevels, nonogramPacks, nonogramRulesSchema, nonogramsId, nonogramSaveSchema,
   puzzleSchema, quickDescriptor, quickNonogram, sameNonogramLevel, type NonogramEntry, type NonogramLevel, type NonogramPack,
-  type NonogramSave,
+  type NonogramRules, type NonogramSave,
 } from './contracts.js'
 import { nonograms } from './metadata.js'
-import { matchesClues, randomDifficulties, randomSizes, solveByDeduction, type Puzzle } from './puzzles.js'
+import { matchesClues, randomDifficulties, randomSizes, solveByDeduction, type Puzzle, type RandomOptions } from './puzzles.js'
 import {
   nonogramBoardKey, nonogramLeaderboardRulesVersion, nonogramPuzzleContent, nonogramQuickBoards, parseNonogramBoard,
 } from './leaderboards.js'
 
-type NonogramOptions = { size: 5 | 10; difficulty: 'Easy' | 'Medium' | 'Hard' }
-const defaultRules: ProgressionRules = { inOrder: false }
+const defaultRules: NonogramRules = { inOrder: false }
 const settingGroup = (key: string, label: string, on: boolean) => ({
   key, label, kind: 'rule' as const,
   choices: [{ id: 'on', label: 'On', value: true }, { id: 'off', label: 'Off', value: false }],
@@ -58,7 +57,7 @@ export function validateNonogramAttempt(input: unknown, level: StoredLevel) {
 }
 
 /** Nonograms' complete game definition; the platform owns packs, boards and challenges. */
-export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, ProgressionRules, NonogramOptions> = {
+export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, NonogramRules, RandomOptions> = {
   contractVersion: gameContractVersion,
   id: nonograms.id,
   meta: nonograms,
@@ -69,7 +68,7 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Progress
       create: (level, context) => createNonogramAttempt(level, context.pack as NonogramPack | undefined, context.playOptions),
       validate: (attempt, level) => validateNonogramAttempt(attempt, level),
     },
-    rules: { schema: z.object({ inOrder: z.boolean() }), defaults: defaultRules },
+    rules: { schema: nonogramRulesSchema, defaults: defaultRules },
   },
   generation: {
     version: 1,
@@ -108,7 +107,7 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Progress
     builtIn: nonogramBuiltInPacks,
     verify: async (pack, prior) => verifyNonogramPack(pack, prior),
     materialize: pack => nonogramLevels(pack as NonogramPack),
-    sameContent: (entry, _rules, prior) => sameNonogramLevel(entry as NonogramEntry, prior as NonogramEntry),
+    sameContent: (entry, rules, prior, priorRules) => sameNonogramLevel(entry as NonogramEntry, rules, prior as NonogramEntry, priorRules),
   },
   leaderboard: {
     quickBoards: nonogramQuickBoards,

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { difficulties, type Difficulty, type GameLevel } from '../../game-sdk/src/index.js'
 import { attemptIdentity, attemptOutcome, attemptPlayOptions, challengeMutationField, mutationIdentity, mutationStatus, packRevisionField, type SavedAttempt } from '../../game-sdk/src/progress.js'
-import { rulesFor } from './rules.js'
+import { rulesFor, sudokuSize } from './rules.js'
 
 export interface PublishedLevel extends GameLevel {
   grid: string
@@ -9,21 +9,33 @@ export interface PublishedLevel extends GameLevel {
 }
 
 export const gridSchema = z.string().regex(/^[0-9]{81}$/)
+export const packGridSchema = z.string().regex(/^(?:[0-9]{81}|[0-6]{36})$/)
+export const sudokuRulesetSchema = z.literal([1, 2, 3])
+export const miniDifficulties = ['Easy', 'Medium'] as const
 export const difficultySchema = z.enum(difficulties)
 export const quickPlayVersion = 2
 /** A new hint can be requested again after this many milliseconds. */
 export const hintCooldownMs = 10_000
-export const quickPlayDescriptorSchema = z.object({
-  seed: z.string().trim().min(1).max(100), difficulty: difficultySchema, version: z.literal(quickPlayVersion),
-})
+export const quickPlayOptionsSchema = z.union([
+  z.object({ difficulty: difficultySchema, size: z.literal(9).optional() }),
+  z.object({ difficulty: z.enum(miniDifficulties), size: z.literal(6) }),
+])
+export const quickPlayDescriptorSchema = quickPlayOptionsSchema.and(z.object({
+  seed: z.string().trim().min(1).max(100), version: z.literal(quickPlayVersion),
+}))
 export type QuickPlayDescriptor = z.infer<typeof quickPlayDescriptorSchema>
-const board = z.object({
+const classicBoard = z.object({
   entries: z.array(z.number().int().min(0).max(9)).length(81),
   notes: z.array(z.number().int().min(0).max(511)).length(81),
 })
+const miniBoard = z.object({
+  entries: z.array(z.number().int().min(0).max(6)).length(36),
+  notes: z.array(z.number().int().min(0).max(63)).length(36),
+})
+const board = z.union([classicBoard, miniBoard])
 export const saveSchema = z.object({
   game: z.literal('sudoku'), ...attemptIdentity,
-  ruleset: z.union([z.literal(1), z.literal(2)]),
+  ruleset: sudokuRulesetSchema,
   format: z.literal(1),
   board,
   undo: z.array(board).max(40),
@@ -40,7 +52,8 @@ export const saveSchema = z.object({
   /** Wall-clock time when the next new hint becomes available. */
   hintCooldownUntil: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
   packRevision: packRevisionField,
-})
+}).refine(save => [save.board, ...save.undo, ...save.redo].every(board =>
+  board.entries.length === (save.ruleset === 3 ? 36 : 81)))
 export type SudokuSave = z.infer<typeof saveSchema>
 
 /** Remaining cooldown before another new hint can be requested. */
@@ -56,7 +69,7 @@ export function hintCooldownRemaining(save: Pick<SudokuSave, 'hintCooldownUntil'
  */
 export function resetSudokuInput(save: SudokuSave, givens: readonly number[]): SudokuSave {
   if (save.completed || save.lives === 0) return save
-  return { ...save, board: rulesFor(save.ruleset === 2).create(givens), undo: [], redo: [] }
+  return { ...save, board: rulesFor(save.ruleset === 2, sudokuSize(givens.length)).create(givens), undo: [], redo: [] }
 }
 
 export const preferenceSchema = z.object({

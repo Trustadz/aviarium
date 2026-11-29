@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowLeft, Trophy } from 'lucide-react'
 import {
   quickPlayVersion, quickTwenty48, type Twenty48Level, type Twenty48Save,
 } from '../../../packages/game-2048/src/contracts.js'
 import { createRandom } from '../../../packages/game-2048/src/random.js'
 import {
-  applyMove, boardFromTiles, maxTile, moveTiles, noMoves, spawnTile, tileCount, tilesFromBoard,
+  applyMove, maxTile, noMoves, tileCount, tilesFromBoard,
   type Board, type Direction, type Tile,
 } from '../../../packages/game-2048/src/rules.js'
 import { errorMessage } from './api.js'
@@ -14,20 +14,7 @@ import type { GamePlayerProps } from './game-web.js'
 import { knownMessage, useT } from './i18n.js'
 import { displayTime } from './SudokuMenu.js'
 import { randomId } from './random.js'
-import './twenty48.css'
-
-// Keep these in step with the --twenty48-* variables in twenty48.css.
-const slideMs = 180
-const spawnMs = 200
-const popMs = 320
-// A new tile appears in the last tenth of the slide, once the board has settled.
-const spawnDelayMs = Math.round(slideMs * 0.9)
-const resolveAfterMs = slideMs + 20
-
-function settledTiles(tiles: readonly Tile[]) {
-  return tiles.map(tile => ({ ...tile, value: tile.nextValue ?? tile.value, nextValue: undefined,
-    merged: false, spawned: false })).filter(tile => !tile.removing)
-}
+import { handleTwenty48Key, Twenty48Board, useTwenty48Tiles } from './Twenty48Board.js'
 
 type Result =
   | { kind: 'goal'; score: number; elapsedMs: number; best: number | undefined; newBest: boolean; moves: number }
@@ -44,13 +31,6 @@ function initialTiles(level: Twenty48Level, save: Twenty48Save) {
   return { tiles: tilesFromBoard(board), random }
 }
 
-const keyDirections: Record<string, Direction> = {
-  ArrowUp: 0, w: 0, W: 0,
-  ArrowRight: 1, d: 1, D: 1,
-  ArrowDown: 2, s: 2, S: 2,
-  ArrowLeft: 3, a: 3, A: 3,
-}
-
 export default function Twenty48({ session, level, persist, leave, finish, launch, leaderboard, bestScore,
   challenge, standingsPanel, replay, reader, sync, seedShare }: GamePlayerProps) {
   const t = useT()
@@ -58,23 +38,18 @@ export default function Twenty48({ session, level, persist, leave, finish, launc
   const [save, setSave] = useState(() => session.data as Twenty48Save)
   const initial = useRef<{ tiles: Tile[]; random: () => number } | undefined>(undefined)
   if (!initial.current) initial.current = initialTiles(gameLevel, save)
-  const [tiles, setTiles] = useState<Tile[]>(() => initial.current!.tiles)
+  const { tiles, slide } = useTwenty48Tiles(initial.current.tiles)
   const [problem, setProblem] = useState('')
   const [result, setResult] = useState<Result>()
   const boardRef = useRef<HTMLDivElement>(null)
   const saveRef = useRef(save)
-  const tilesRef = useRef(tiles)
   const randomRef = useRef(initial.current.random)
   const started = useRef(Date.now())
-  const nextId = useRef(Math.max(0, ...tiles.map(tile => tile.id)) + 1)
   const persistRef = useRef(persist)
   persistRef.current = persist
   const writeVersion = useRef(0)
-  const resolveTimer = useRef<number | undefined>(undefined)
-  const flagsTimer = useRef<number | undefined>(undefined)
   const resultTimer = useRef<number | undefined>(undefined)
   saveRef.current = save
-  tilesRef.current = tiles
 
   const currentBest = bestScore && bestScore > 0 ? bestScore : undefined
   const canPlayAgain = Boolean(launch) && !challenge && !replay
@@ -122,40 +97,20 @@ export default function Twenty48({ session, level, persist, leave, finish, launc
   }, [save.completed])
 
   useEffect(() => () => {
-    if (resolveTimer.current) window.clearTimeout(resolveTimer.current)
-    if (flagsTimer.current) window.clearTimeout(flagsTimer.current)
     if (resultTimer.current) window.clearTimeout(resultTimer.current)
   }, [])
-
-  function clearMotion() {
-    if (resolveTimer.current) window.clearTimeout(resolveTimer.current)
-    if (flagsTimer.current) window.clearTimeout(flagsTimer.current)
-    resolveTimer.current = undefined
-    flagsTimer.current = undefined
-  }
 
   function move(direction: Direction) {
     const current = saveRef.current
     if (current.completed || resultTimer.current) return
-    clearMotion()
-    const needsSettle = tilesRef.current.some(tile =>
-      tile.nextValue !== undefined || tile.removing || tile.merged || tile.spawned)
-    const base = needsSettle ? settledTiles(tilesRef.current) : tilesRef.current
-    if (needsSettle) {
-      tilesRef.current = base
-      setTiles(base)
-    }
-    const moved = moveTiles(base, direction)
-    if (!moved.moved) return
+    const moved = slide(direction, randomRef.current)
+    if (!moved) return
     const elapsedMs = takeElapsed()
-    const board = boardFromTiles(moved.tiles)
-    const spawn = spawnTile(board, randomRef.current)
-    const nextBoard = spawn.board
     const reached = current.reached2048At ?? (moved.reached2048 ? elapsedMs : undefined)
-    const completed = noMoves(nextBoard)
+    const completed = noMoves(moved.board)
     const next: Twenty48Save = {
       ...current,
-      board: nextBoard,
+      board: moved.board,
       score: current.score + moved.gain,
       moves: [...current.moves, direction],
       elapsedMs,
@@ -163,30 +118,7 @@ export default function Twenty48({ session, level, persist, leave, finish, launc
       completed,
       completedAt: completed ? Date.now() : undefined,
     }
-    const nextTiles = [...moved.tiles, { ...spawn.tile, id: nextId.current++ }]
-    tilesRef.current = nextTiles
-    setTiles(nextTiles)
     void commit(next)
-    const hasPendingMerge = nextTiles.some(tile => tile.nextValue !== undefined)
-    if (hasPendingMerge) {
-      resolveTimer.current = window.setTimeout(() => {
-        resolveTimer.current = undefined
-        setTiles(value => value.map(tile => tile.nextValue !== undefined
-          ? { ...tile, value: tile.nextValue, nextValue: undefined, merged: true }
-          : tile).filter(tile => !tile.removing))
-        flagsTimer.current = window.setTimeout(() => {
-          flagsTimer.current = undefined
-          setTiles(value => value.map(tile => tile.merged || tile.spawned
-            ? { ...tile, merged: false, spawned: false } : tile))
-        }, popMs)
-      }, resolveAfterMs)
-    } else {
-      flagsTimer.current = window.setTimeout(() => {
-        flagsTimer.current = undefined
-        setTiles(value => value.filter(tile => !tile.removing)
-          .map(tile => tile.merged || tile.spawned ? { ...tile, merged: false, spawned: false } : tile))
-      }, spawnDelayMs + spawnMs)
-    }
     const newBest = next.score > (currentBest ?? 0)
     const finish = completed
       ? { kind: 'over' as const, score: next.score, elapsedMs, best: currentBest, newBest, moves: next.moves.length }
@@ -194,11 +126,11 @@ export default function Twenty48({ session, level, persist, leave, finish, launc
         ? { kind: 'goal' as const, score: next.score, elapsedMs, best: currentBest, newBest, moves: next.moves.length }
         : undefined
     if (finish) {
-      if (hasPendingMerge) {
+      if (moved.mergeAnimationMs) {
         resultTimer.current = window.setTimeout(() => {
           resultTimer.current = undefined
           setResult(finish)
-        }, resolveAfterMs + popMs)
+        }, moved.mergeAnimationMs)
       } else {
         setResult(finish)
       }
@@ -206,27 +138,7 @@ export default function Twenty48({ session, level, persist, leave, finish, launc
   }
 
   function keyboard(event: KeyboardEvent<HTMLElement>) {
-    if (event.metaKey || event.ctrlKey || event.altKey) return
-    const direction = keyDirections[event.key]
-    if (direction === undefined) return
-    event.preventDefault()
-    move(direction)
-  }
-
-  const drag = useRef<{ id: number; x: number; y: number } | undefined>(undefined)
-  function pointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (!event.isPrimary) return
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
-    event.currentTarget.setPointerCapture(event.pointerId)
-  }
-  function pointerUp(event: PointerEvent<HTMLDivElement>) {
-    const start = drag.current
-    drag.current = undefined
-    if (!start || start.id !== event.pointerId) return
-    const dx = event.clientX - start.x
-    const dy = event.clientY - start.y
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return
-    move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0))
+    handleTwenty48Key(event, move)
   }
 
   async function viewLeaderboard() {
@@ -257,7 +169,6 @@ export default function Twenty48({ session, level, persist, leave, finish, launc
   const finished = save.completed && !result
 
   return <section className="play-page twenty48-play" aria-labelledby="twenty48-title" tabIndex={0}
-    style={{ '--twenty48-spawn-delay': `${spawnDelayMs}ms` } as CSSProperties}
     onKeyDown={keyboard}>
     <div className="game-navigation">
       <button className="text-button back" onClick={() => {
@@ -278,19 +189,7 @@ export default function Twenty48({ session, level, persist, leave, finish, launc
       </div>
     </div>
     <div className="twenty48-board-wrap">
-      <div ref={boardRef} className="twenty48-board" role="group" aria-label={t('2048 board')}
-        tabIndex={0} onPointerDown={pointerDown} onPointerUp={pointerUp}
-        onPointerCancel={() => { drag.current = undefined }}>
-        <div className="twenty48-empty" aria-hidden="true">
-          {Array.from({ length: 16 }, (_, index) => <span key={index}/>)}
-        </div>
-        {[...tiles].sort((left, right) => left.id - right.id)
-          .map(tile => <div key={tile.id} className={'twenty48-tile' + (tile.merged ? ' is-merged' : '') +
-          (tile.spawned ? ' is-spawned' : '') + (tile.removing ? ' is-removing' : '')} data-value={tile.value}
-          style={{ left: `${tile.col * 25}%`, top: `${tile.row * 25}%` } as CSSProperties}>
-          <span>{tile.value}</span>
-        </div>)}
-      </div>
+      <Twenty48Board boardRef={boardRef} tiles={tiles} label={t('2048 board')} move={move}/>
       <p className="twenty48-hint">{t('Use the arrow keys or swipe to move the tiles.')}</p>
       {problem && <p className="error" role="alert">{t('Save failed. {detail}', { detail: knownMessage(t, problem) })}</p>}
       {finished && <section className="panel twenty48-finished" role="status">

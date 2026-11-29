@@ -1,7 +1,8 @@
+import { NonogramExample } from './NonogramGuide.js'
 import { lazy, useState } from 'react'
 import {
   createNonogramAttempt, gridSizeSchema, nonogramsId, quickNonogram, quickDescriptor,
-  type NonogramLevel, type NonogramSave,
+  type NonogramEntry, type NonogramLevel, type NonogramRules, type NonogramSave,
 } from '../../../packages/nonograms/src/contracts.js'
 import { randomDifficulties, randomSizes, type RandomOptions } from '../../../packages/nonograms/src/puzzles.js'
 import { nonogramBoardKey } from '../../../packages/nonograms/src/leaderboards.js'
@@ -12,6 +13,7 @@ import nonogramsMascot from './art/game-menu/mascots/nonograms-mascot.svg'
 import type { GameMenuContext, WebGame } from './game-web.js'
 import { QuickPlayCard } from './QuickPlay.js'
 import type { PackPresentation } from './GamePacks.js'
+import { effectiveChapterRules, type PackChapter } from '../../../packages/game-sdk/src/packs.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import { NonogramsPreview } from './NonogramsPreview.js'
 import { displayTime } from './SudokuMenu.js'
@@ -33,8 +35,22 @@ export const nonogramPresentation: PackPresentation = {
   },
   details: () => undefined,
   chapterDetails: () => undefined,
-  ruleLabels: (t, _pack, chapter) => [t(chapter.rules.inOrder ? 'In order' : 'Pick & choose')],
-  challenge: () => '',
+  ruleLabels: (t, _pack, chapter) => {
+    const rules = chapter.rules as NonogramRules
+    return [t(rules.inOrder ? 'In order' : 'Pick & choose'),
+      ...(rules.hideClueConflicts ? [t('Clue conflicts hidden')] : []),
+      ...(rules.timeTrial ? [t('Always show timer')] : [])]
+  },
+  challenge(t, _pack, chapter, stop) {
+    const defaults = chapter.rules as NonogramRules
+    const rules = effectiveChapterRules(chapter as PackChapter<NonogramEntry, NonogramRules>, stop)
+    return [
+      Boolean(rules.hideClueConflicts) !== Boolean(defaults.hideClueConflicts) &&
+        t(rules.hideClueConflicts ? 'Clue conflicts hidden' : 'Clue conflicts highlighted'),
+      Boolean(rules.timeTrial) !== Boolean(defaults.timeTrial) &&
+        t(rules.timeTrial ? 'Always show timer' : 'Use timer preference'),
+    ].filter(Boolean).join(' · ')
+  },
 }
 
 function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, perform }: GameMenuContext) {
@@ -93,11 +109,12 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
   connectMessage: 'Connect to install Nonograms on this device.',
   guide: [
     { title: 'The goal', paragraphs: [
-      'Each clue tells you the length of a group of filled squares. Read row clues left to right and column clues top to bottom.',
-      'For a clue of 2 1, fill two squares together, leave at least one blank, then fill one more. A clue of 0 means the entire line is blank.',
-    ] },
+      'Reveal a picture by filling some squares and leaving the others blank. The numbers beside a row or above a column tell you how many filled squares go together.',
+      'Read row clues from left to right and column clues from top to bottom. A clue of 2 1 means two filled squares together, then at least one blank, then one filled square. A 0 means every square in that line is blank.',
+      'A row or column clue changes color once its filled squares form exactly the groups it asks for. That confirms the clue is fulfilled, not that the squares are part of the picture.',
+    ], Example: NonogramExample },
     { title: 'Use the controls', paragraphs: [
-      'Choose Fill, Mark blank, or Erase, then tap a square. Marks help you keep track of blanks. The puzzle is solved when the filled squares match every clue.',
+      'Choose Fill to draw the picture, Mark blank to put an × where you know a square stays empty, or Erase to clear either mark. The picture is solved as soon as the filled squares match all clues. Marking blanks is optional.',
       'Drag across the grid to mark several squares. Start on a matching mark to clear those marks. Fill and Mark blank preserve each other’s marks. Use Erase to clear either kind. Undo reverses one stroke.',
       'With a keyboard, use the arrow keys to move between squares, Space to use the selected tool, and X to mark a blank.',
     ] },

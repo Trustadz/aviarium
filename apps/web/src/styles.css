@@ -178,9 +178,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .game-frame > .notice, .catalog { max-width: 960px; margin-inline: auto; }
 .game-menu-heading { display: grid; gap: 9px; margin-bottom: 18px; }
 .game-menu-action { display: flex; flex-wrap: wrap; gap: 8px; }
-.catalog.game-guide { display: grid; justify-items: start; gap: 14px; max-width: 660px; }
-.game-guide-section { width: 100%; padding: clamp(14px, 4vw, 22px); }
-.game-guide-section p { margin-top: 8px; }
 .primary, .secondary, .icon-button, .text-button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 42px; padding: 9px 14px; border: 1px solid transparent; border-radius: 10px;
@@ -395,10 +392,13 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .play-layout { grid-template-columns: minmax(0,var(--board-size)) minmax(210px,1fr); margin-top: 16px; }
 .board-wrap { width: 100%; }
 .board {
-  display: grid; grid-template: repeat(9,1fr)/repeat(9,1fr);
+  display: grid; grid-template: repeat(var(--sudoku-size, 9),1fr)/repeat(var(--sudoku-size, 9),1fr);
   width: 100%; aspect-ratio: 1; border: 2px solid var(--grid-line); border-radius: 10px; overflow: hidden;
   background: var(--surface); container-type: inline-size;
 }
+.board[data-size="6"], .number-pad[data-size="6"] { --sudoku-size: 6; }
+.board[data-size="6"] .cell { font-size: 9cqw; }
+.board[data-size="6"] .cell-notes { grid-template-rows: repeat(2, 1fr); font-size: 3.5cqw; }
 .cell {
   min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; position: relative;
   font-size: 6cqw; font-weight: 650; border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
@@ -408,10 +408,16 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .play-page .cell.given { background: var(--grid-given); }
 .play-page .cell.entry:not(.wrong) { color: var(--grid-entry); font-weight: 550; }
 .cell.related { background: var(--grid-related); }
-.play-page .cell.given.related { background: color-mix(in srgb, var(--grid-related), var(--grid-given) 48%); }
+.play-page .cell.given.related:not(.matching) { background: color-mix(in srgb, var(--grid-related), var(--grid-given) 48%); }
 .cell.wrong { color: var(--grid-error); text-decoration: underline; text-underline-offset: .12em; }
 .cell.selected, .play-page .cell.given.selected { background: var(--grid-selected); box-shadow: inset 0 0 0 2px var(--accent); }
 .play-page .cell.matching, .reader .play-page .cell.matching { background: var(--grid-match); }
+/* The held digit gets the selection ring on every other cell that already uses it. */
+.play-page .cell.matching.locked-match:not(.selected), .reader .play-page .cell.matching.locked-match:not(.selected) {
+  background: var(--grid-match); box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* The selected square keeps its own fill so it stays distinct from the cells a held digit marks. */
+.play-page .cell.selected { background: var(--grid-selected); box-shadow: inset 0 0 0 2px var(--accent); }
 .cell.hinted::after { content: ''; position: absolute; inset: 3px; border: 2px dashed var(--grid-hint); border-radius: 3px; pointer-events: none; }
 .cell.box-end { border-right: 2px solid var(--grid-line); }
 .cell.box-bottom { border-bottom: 2px solid var(--grid-line); }
@@ -486,7 +492,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 @media (prefers-reduced-motion: reduce) {
   .hint-drawer { animation: none !important; transition: none !important; }
 }
-.number-pad { display: grid; grid-template-columns: repeat(9,minmax(0,1fr)); gap: 4px; }
+.number-pad { display: grid; grid-template-columns: repeat(var(--sudoku-size, 9),minmax(0,1fr)); gap: 4px; }
 .number-pad button, .tools button {
   padding: 5px 1px; min-height: 41px; min-width: 0; font-size: 1.18rem; font-weight: 720; border-radius: 8px;
   background: var(--tint); color: var(--accent-strong); border: 1px solid transparent;
@@ -652,7 +658,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 
   /* A wide controls column fits the digits in one row and the tools in two. */
   @container (min-width: 440px) {
-    .game-frame > .play-page .number-pad { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+    .game-frame > .play-page .number-pad { grid-template-columns: repeat(var(--sudoku-size, 9), minmax(0, 1fr)); gap: 4px; }
     .game-frame > .play-page .number-pad button { grid-column: auto; min-height: 46px; font-size: 1.3rem; }
     .game-frame > .play-page .number-pad button:nth-child(6) { grid-column: auto; }
     .game-frame > .play-page .tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -693,7 +699,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
       grid-column: -2 / -1;
     }
     .game-frame > .play-page .feedback { padding: 6px 9px; font-size: .85rem; }
-    .game-frame > .play-page .number-pad { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+    .game-frame > .play-page .number-pad { grid-template-columns: repeat(var(--sudoku-size, 9), minmax(0, 1fr)); gap: 4px; }
     .game-frame > .play-page .number-pad button { grid-column: auto; min-height: 46px; font-size: 1.3rem; }
     .game-frame > .play-page .number-pad button:nth-child(6) { grid-column: auto; }
     .game-frame > .play-page .tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -907,6 +913,10 @@ button.chapter-card:focus-visible { outline: 3px solid var(--accent); outline-of
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
+}
+@media (max-height: 480px) {
+  .pack-trail { --pack-road-gap: 24px; }
+  .pack-stop-card { padding-block: 10px; }
 }
 .pack-trail > li:nth-child(even) .pack-stop-card { grid-column: 1; justify-self: end; }
 .pack-stop-card button { margin-block-start: 6px; min-height: 44px; white-space: normal; }
@@ -2010,3 +2020,8 @@ input:not([type=checkbox], [type=file], [type=radio]):focus-visible, textarea:fo
 /* Keep the Library hero clear of the Continue/Resume row above it. */
 .main-frame.frame > .continue-games { margin-bottom: 24px; }
 
+.quick-play-actions.sudoku-options { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+@media (max-width: 510px) {
+  .quick-play-actions.sudoku-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sudoku-options .primary { grid-column: 1 / -1; }
+}

@@ -3,6 +3,8 @@ import test from 'node:test'
 import { validateGameRegistry } from '../../game-sdk/src/game.js'
 import { hintCooldownMs, hintCooldownRemaining } from './contracts.js'
 import { sudokuGame } from './game.js'
+import { formatSeedCode, parseSeedCode } from './seed-code.js'
+import { gradePuzzle } from './logic.js'
 import { validate } from './solver.js'
 
 const seed = 'b'.repeat(64)
@@ -102,4 +104,34 @@ test('built-in packs materialize and re-verify through the game contract', async
   const verified = await sudokuGame.packs.verify(builtIn.data, [])
   assert.equal(verified.chapters.reduce((total, chapter) => total + chapter.puzzles.length, 0),
     builtIn.data.chapters.reduce((total, chapter) => total + chapter.puzzles.length, 0))
+})
+
+test('Mini Sudoku uses its own Quick Play identity, seed code, board, and saves', async () => {
+  const generation = sudokuGame.generation!
+  const mini = generation.options.schema.parse({ size: 6, difficulty: 'Medium' })
+  const content = await generation.generate(seed, mini)
+  assert.ok(content)
+  const level = await generation.materialize!(seed, mini, content)
+  const classic = await generation.generate(seed, options)
+  assert.ok(classic)
+  assert.notEqual(level.id, (await generation.materialize!(seed, options, classic)).id)
+  assert.equal(level.ruleset, 3)
+  const board = sudokuGame.leaderboard?.board
+  assert.ok(board)
+  assert.equal(board(level).key, 'quick:6:Medium')
+  assert.deepEqual(parseSeedCode(formatSeedCode(seed, 'Medium', generation.version, 6)),
+    { seed, difficulty: 'Medium', version: generation.version, size: 6 })
+
+  const digits = Array.from(level.grid, Number)
+  assert.equal(gradePuzzle(digits).difficulty, 'Medium')
+  const solution = validate(digits)
+  assert.equal(solution.kind, 'unique')
+  const context = { rules: sudokuGame.play.rules.defaults }
+  const save = sudokuGame.play.save.create(level, context)
+  assert.equal(save.board.entries.length, 36)
+  assert.equal(save.board.notes.length, 36)
+  save.board.entries = solution.solution
+  save.completed = true
+  assert.doesNotThrow(() => sudokuGame.play.save.validate(save, level, context))
+  assert.throws(() => sudokuGame.play.save.validate({ ...save, ruleset: 1 }, level, context))
 })

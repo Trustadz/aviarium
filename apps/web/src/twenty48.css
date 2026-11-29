@@ -1,7 +1,4 @@
 .twenty48-play {
-  --twenty48-slide: 180ms;
-  --twenty48-spawn: 200ms;
-  --twenty48-pop: 320ms;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -48,6 +45,9 @@
 }
 
 .twenty48-board {
+  --twenty48-slide: 180ms;
+  --twenty48-spawn: 200ms;
+  --twenty48-pop: 320ms;
   position: relative;
   width: min(100%, 50dvh, 520px);
   aspect-ratio: 1;

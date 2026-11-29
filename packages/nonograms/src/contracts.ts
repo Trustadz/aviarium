@@ -2,19 +2,20 @@ import { z } from 'zod'
 import type { GameLevel } from '../../game-sdk/src/index.js'
 import { definePackSchemas, packLevelFields, packLevelId, progressionRules, type PackRevision } from '../../game-sdk/src/packs.js'
 import { attemptIdentity, attemptOutcome, attemptPlayOptions, challengeMutationField, mutationHeader, packRevisionField, type PlayOptions } from '../../game-sdk/src/progress.js'
-import { fromPicture, randomDifficulties, randomPuzzle, type Cell, type Puzzle } from './puzzles.js'
+import { fromPicture, randomDifficulties, randomPuzzle, randomSizes, type Cell, type Puzzle } from './puzzles.js'
 import { sha256 } from '../../game-sdk/src/sha256.js'
 
 export const nonogramsId = 'nonograms'
-export const gridSizeSchema = z.union([z.literal(5), z.literal(10)])
-const line = z.array(z.number().int().min(0).max(10)).min(1).max(5)
-const lines = z.array(line).max(10)
+export const gridSizeSchema = z.literal(randomSizes)
+const largestGridSize = Math.max(...randomSizes)
+const line = z.array(z.number().int().min(0).max(largestGridSize)).min(1).max(Math.ceil(largestGridSize / 2))
+const lines = z.array(line).max(largestGridSize)
 export const puzzleSchema = z.object({ rows: lines, columns: lines }).refine(({ rows, columns }) =>
   gridSizeSchema.safeParse(rows.length).success && rows.length === columns.length &&
   [...rows, ...columns].every(runs => (runs.length === 1 && runs[0] === 0) ||
     (runs.every(run => run > 0) && runs.reduce((sum, run) => sum + run, runs.length - 1) <= rows.length)))
 
-const marksSchema = z.array(z.union([z.literal(0), z.literal(1), z.literal(2)])).max(100)
+const marksSchema = z.array(z.literal([0, 1, 2])).max(largestGridSize ** 2)
 export const nonogramSaveSchema = z.object({
   ...attemptIdentity, ...attemptOutcome, ...attemptPlayOptions, packRevision: packRevisionField,
   game: z.literal(nonogramsId), ruleset: z.literal(1), format: z.literal(1),
@@ -38,12 +39,17 @@ export const quickDescriptor = z.object({
 export const nonogramMutation = mutationHeader.extend({ data: nonogramSaveSchema, ...challengeMutationField, quickPlay: quickDescriptor.optional() })
 type QuickDescriptor = z.infer<typeof quickDescriptor>
 
-const pictureSchema = z.array(z.string().regex(/^[.#]+$/).max(10)).max(10)
-const entry = z.object({ ...packLevelFields, ruleset: z.literal(1), content: puzzleSchema, picture: pictureSchema.optional() })
+const pictureSchema = z.array(z.string().regex(/^[.#]+$/).max(largestGridSize)).max(largestGridSize)
+export const nonogramRulesSchema = progressionRules.extend({
+  hideClueConflicts: z.boolean().optional(),
+  timeTrial: z.boolean().optional(),
+})
+export type NonogramRules = z.infer<typeof nonogramRulesSchema>
+const entry = z.object({ ...packLevelFields, rules: nonogramRulesSchema.omit({ inOrder: true }).partial().optional(), ruleset: z.literal(1), content: puzzleSchema, picture: pictureSchema.optional() })
   .refine(({ picture, content }) => !picture || (picture.length === content.rows.length &&
     picture.every(row => row.length === picture.length) && JSON.stringify(fromPicture(picture)) === JSON.stringify(content)))
 export const nonogramPacks = definePackSchemas(nonogramsId, z.enum(['default', 'cockatoos']),
-  progressionRules, entry, entry)
+  nonogramRulesSchema, entry, entry)
 export type NonogramEntry = z.infer<typeof entry>
 export type NonogramPack = PackRevision<z.infer<typeof nonogramPacks.published>>
 
@@ -67,8 +73,10 @@ export function nonogramLevels(pack: NonogramPack): NonogramLevel[] {
   return levels
 }
 
-export function sameNonogramLevel(entry: NonogramEntry, previous: NonogramEntry) {
-  return JSON.stringify(entry.content) === JSON.stringify(previous.content)
+export function sameNonogramLevel(entry: NonogramEntry, rules: NonogramRules, previous: NonogramEntry, oldRules: NonogramRules) {
+  return JSON.stringify(entry.content) === JSON.stringify(previous.content) &&
+    Boolean(rules.hideClueConflicts) === Boolean(oldRules.hideClueConflicts) &&
+    Boolean(rules.timeTrial) === Boolean(oldRules.timeTrial)
 }
 
 export function createNonogramAttempt(level: NonogramLevel, pack?: PackRevision, playOptions?: PlayOptions): NonogramSave {

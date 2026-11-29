@@ -4,7 +4,7 @@ import { levelTitle, packChapterTitle, packTitle } from './sudoku-copy.js'
 import { knownMessage, useT } from './i18n.js'
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { ArrowLeft, Eraser, Heart, Lightbulb, Pause, Pencil, Play, Redo2, RotateCcw, Settings2, Timer, Undo2, WandSparkles } from 'lucide-react'
-import { bit, candidateMasks, conflicts, rulesFor, type Board } from '../../../packages/sudoku/src/rules.js'
+import { bit, candidateMasks, conflicts, rulesFor, sudokuSize, type Board } from '../../../packages/sudoku/src/rules.js'
 import { logicalHint, type LogicalStep } from '../../../packages/sudoku/src/logic.js'
 import type { PublishedPack } from '../../../packages/sudoku/src/packs.js'
 import { effectiveChapterRules, packStopAt, packTheme } from '../../../packages/game-sdk/src/packs.js'
@@ -33,7 +33,7 @@ interface Props {
   replay?: { label: string; backLabel?: string }
 }
 function digitUsedUp(entries: readonly number[], digit: number) {
-  return entries.filter(value => value === digit).length >= 9
+  return entries.filter(value => value === digit).length >= sudokuSize(entries.length)
 }
 
 function challengePreferences(rules: Record<string, string | number | boolean | null> | undefined): Partial<Preferences> {
@@ -54,7 +54,8 @@ export default function Player({ session, level, preferences: profilePreferences
   const chapter = packLocation?.chapter
   const packRules = packLocation ? effectiveChapterRules(packLocation.chapter, packLocation.chapterStop) : undefined
   const diagonal = level.ruleset === 2
-  const boardRules = rulesFor(diagonal)
+  const size = sudokuSize(givens.length)
+  const boardRules = rulesFor(diagonal, size)
   const lifeLimit = packRules?.lives
   const showHints = preferences.hints && packRules?.hints !== false
   const showAutoNotes = preferences.autoNotes && packRules?.autoNotes !== false
@@ -333,7 +334,7 @@ export default function Player({ session, level, preferences: profilePreferences
       </div>
     </div>
     <div className="play-heading"><div><div className="eyebrow">{challengeMode ? t('Daily challenge') : pack ? packName : 'Sudoku'}</div><h1>{levelTitle(t, level)}</h1></div>
-      <div className="play-meta"><span className={'badge ' + level.difficulty.toLowerCase()}>{t(level.difficulty)}</span>
+      <div className="play-meta">{size === 6 && level.source !== 'Generated' && <span className="badge">{t("Mini Sudoku")}</span>}<span className={'badge ' + level.difficulty.toLowerCase()}>{t(level.difficulty)}</span>
         {data.lives !== undefined && <span className="clock" aria-label={t('{count, plural, one {# life remaining} other {# lives remaining}}', { count: data.lives })}><Heart size={16}/>{data.lives}/{lifeLimit}</span>}
         {showTimer && <span className="clock"><Timer size={17}/>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>}
       </div></div>
@@ -343,7 +344,7 @@ export default function Player({ session, level, preferences: profilePreferences
         {paused ? <div className="pause-panel"><h2>{t("Game paused")}</h2><button className="primary" onClick={() => { started.current = Date.now(); setPaused(false) }}><Play size={18}/>{" "}{t("Resume game")}</button></div>
           : <Grid entries={data.board.entries} notes={data.board.notes} givens={givens} selected={selected} select={selectCell}
             enter={move} activate={cell => { collapseHint(); select(cell); if (lockedDigit) move(lockedDigit, cell) }}
-            highlightedDigit={lockedDigit || data.board.entries[selected]} hintCells={hintCells}
+            highlightedDigit={lockedDigit || data.board.entries[selected]} heldDigit={lockedDigit} hintCells={hintCells}
             errors={preferences.mistakes ? conflicts(data.board.entries, diagonal) : undefined} diagonal={diagonal} disabled={finished}/>}
       </div>
       <div className="play-controls">
@@ -360,7 +361,7 @@ export default function Player({ session, level, preferences: profilePreferences
             {leaderboard && <button className="secondary" onClick={leaderboard.open}>{t('View leaderboard')}</button>}
           </div>}
         </section>
-          : <><div className="number-pad" aria-label={t("Digits")}>{Array.from({ length: 9 }, (_, index) => {
+          : <><div className="number-pad" data-size={size} aria-label={t("Digits")}>{Array.from({ length: size }, (_, index) => {
             const digit = index + 1
             return <button key={digit} disabled={paused || (!note && digitUsedUp(data.board.entries, digit))}
               aria-pressed={lockedDigit === digit} onPointerDown={event => startPress(event, digit)}
@@ -412,7 +413,7 @@ export default function Player({ session, level, preferences: profilePreferences
           <button className="text-button" onClick={() => { if (confirm(t("Reset the board? Your board clears, the game stays saved, and the timer keeps running."))) resetInput() }}>
             <RotateCcw size={16}/>{" "}{t("Reset puzzle")}
           </button>
-          {visibleHint && <HintDrawer hint={visibleHint} open={hintOpen} hintsUsed={hintsUsed}
+          {visibleHint && <HintDrawer size={size} hint={visibleHint} open={hintOpen} hintsUsed={hintsUsed}
             onClose={dismissHint} onAdvance={advanceHint}
             onApply={() => { if (visibleHint.stage) applyEliminations(visibleHint.step) }}/>}
         </div>}

@@ -7,6 +7,9 @@
 
 .quick-play-card form { display: grid; gap: 10px; }
 .quick-play-card-heading h2 { margin: 0; color: var(--text); font-size: 1.125rem; line-height: 1.2; }
+.quick-seed-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.quick-seed-row > .text-button { margin-left: auto; }
+.quick-seed-row .quick-seed { flex: 1 1 220px; }
 
 .quick-play-card-main {
   display: flex;
