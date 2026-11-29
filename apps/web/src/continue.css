@@ -85,7 +85,7 @@
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: var(--continue-card-width);
-  align-items: start;
+  align-items: stretch;
   gap: 12px;
   margin: 0;
   padding: 0;
