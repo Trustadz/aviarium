@@ -95,6 +95,7 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
     { title: 'The goal', paragraphs: [
       'Each clue tells you the length of a group of filled squares. Read row clues left to right and column clues top to bottom.',
       'For a clue of 2 1, fill two squares together, leave at least one blank, then fill one more. A clue of 0 means the entire line is blank.',
+      'A row or column clue changes color once its filled squares form exactly the groups it asks for. That confirms the clue is fulfilled, not that the squares are part of the picture.',
     ] },
     { title: 'Use the controls', paragraphs: [
       'Choose Fill, Mark blank, or Erase, then tap a square. Marks help you keep track of blanks. The puzzle is solved when the filled squares match every clue.',

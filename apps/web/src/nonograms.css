@@ -1,10 +1,15 @@
 .nonogram-board {
   --clue-width: calc(var(--row-clues) * 0.85em + 0.5em);
   --grid-rule: 1px solid var(--border);
+  --clue-complete: #2f6b4f;
   width: min(100%, 410px);
   font: 650 clamp(.75rem, 2.75vw, 1rem)/1.15 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
+.app[data-theme=dark] .nonogram-board { --clue-complete: #a6dbb0; }
+/* E-ink gets a quiet ink tone plus a dotted underline instead of color alone. */
+.app.reader .nonogram-board { --clue-complete: #4f4f4f; }
+.app[data-theme=dark].reader .nonogram-board { --clue-complete: #c9c9c9; }
 .nonogram-column-clues, .nonogram-row {
   display: grid;
   grid-template-columns: var(--clue-width) repeat(var(--columns), minmax(0, 1fr));
@@ -12,6 +17,16 @@
 .nonogram-column-clues::before { content: ''; }
 .nonogram-column-clues > div { display: grid; align-content: end; justify-items: center; padding-bottom: .3em; }
 .nonogram-row-clue { align-self: center; justify-self: end; padding-right: .3em; white-space: nowrap; }
+.nonogram-board [data-complete=true]:not([data-conflict=true]) {
+  color: var(--clue-complete);
+  font-weight: 800;
+}
+.reader .nonogram-board [data-complete=true]:not([data-conflict=true]) {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: .16em;
+}
 .nonogram-board [data-conflict=true] {
   color: var(--error-text);
   text-decoration: underline;

@@ -147,11 +147,17 @@ export function solveByDeduction(puzzle: Puzzle) {
   }
 }
 
+// A line's fills satisfy its clues once their runs match exactly, wherever they
+// sit. Blank marks do not separate runs: only filled cells count.
+export function lineMatchesClues(line: readonly Cell[], runs: Line) {
+  return clues(line).join(',') === runs.join(',')
+}
+
 export function matchesClues(puzzle: Puzzle, cells: readonly Cell[]) {
   const width = puzzle.columns.length
-  const matches = (line: readonly Cell[], runs: Line) => clues(line).join(',') === runs.join(',')
-  return cells.length === width * puzzle.rows.length && puzzle.rows.every((runs, row) => matches(cells.slice(row * width, (row + 1) * width), runs)) &&
-    puzzle.columns.every((runs, col) => matches(puzzle.rows.map((_, row) => cells[row * width + col]), runs))
+  return cells.length === width * puzzle.rows.length &&
+    puzzle.rows.every((runs, row) => lineMatchesClues(cells.slice(row * width, (row + 1) * width), runs)) &&
+    puzzle.columns.every((runs, col) => lineMatchesClues(puzzle.rows.map((_, row) => cells[row * width + col]), runs))
 }
 
 export const randomSizes = [5, 10] as const
