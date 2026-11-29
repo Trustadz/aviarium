@@ -1,0 +1,68 @@
+# Interactive How to play guides
+
+Every new game supplies a How to play guide with at least one playable example.
+Aviarium owns the guide page, navigation, and layout. The game owns what it
+teaches and how its practice board works.
+
+## Design the lesson
+
+1. State the goal and how a run finishes. Explain the core rule and give the
+   player one concrete action to try. Add a separate example for a control or
+   rule that needs hands-on practice.
+2. Start from a small, fixed scenario where the intended action is available
+   immediately. Pre-fill the parts of a board that are outside the lesson.
+   If the lesson uses randomness, seed it so reset reproduces the same outcome.
+3. Give immediate feedback that explains what happened and what to try next.
+   Include **Reset example** for stateful practice. Reset the board, selected
+   tools, feedback, score, and random sequence where applicable.
+4. Match the real game's relevant rules, controls, and feedback. Reuse its rule
+   functions, board components, or input helpers where they fit. Keep practice
+   state inside the example component, isolated from saved games, leaderboard
+   submissions, and Daily Challenge attempts.
+
+## Register the guide
+
+- Add game-owned example components alongside the game's browser code.
+  Register the guide as `guide` on its
+  [`WebGame` definition](../apps/web/src/game-web.ts).
+- Use [`GuideSection`](../apps/web/src/GameGuide.tsx) for each section. It takes
+  a localized message key for the `title`, message keys for `paragraphs`, and an
+  optional `Example` component. Text-only sections can cover supporting rules.
+- Aviarium renders the sections in order and exposes **How to play** from the
+  game menu at `/games/<id>/how-to`. Reuse the
+  [shared guide styles](../apps/web/src/game-guide.css) for example layout,
+  buttons, and feedback. The game supplies its board-specific styling.
+- Add guide copy, control names, and status messages to the English and Dutch
+  entries in [`messages.ts`](../apps/web/src/messages.ts). Translate through
+  `useT()`.
+
+## Match supported inputs and presentation modes
+
+- Make the practice action reachable by keyboard and touch where the game
+  supports them. Provide a keyboard equivalent for gestures such as holding,
+  swiping, or dragging. Use descriptive control names, visible focus, and
+  `aria-pressed` for toggle controls.
+- Announce outcomes with `role="status"`. Use text, symbols, or borders so
+  progress and errors remain understandable in reader mode. Respect reduced
+  motion when the board shares animated components.
+- Use the shared responsive layout. The guide can scroll vertically, with its
+  examples and controls reachable on a narrow phone without horizontal
+  scrolling. At wider widths, text and examples can sit side by side.
+
+## Verification
+
+Add browser coverage that opens **How to play** from the game menu and performs
+the taught action. Check the visible outcome, reset, and return to the menu.
+Exercise the inputs the lesson teaches, including a keyboard path and touch
+where supported. Check narrow viewport fit, reader mode, and localized copy and
+feedback. See [guide smoke coverage](../tests/smoke.mjs) and
+[Dutch localization coverage](../tests/localization-smoke.mjs).
+
+## Existing examples
+
+- [Sudoku](../apps/web/src/SudokuGuide.tsx) shows rows, columns, and boxes,
+  lets players fill a missing digit, and demonstrates holding a digit.
+- [Nonograms](../apps/web/src/NonogramGuide.tsx) uses a partially solved 5×5
+  board to teach marking and clue feedback with the real stroke helper.
+- [2048](../apps/web/src/Twenty48Guide.tsx) starts with two mergeable tiles
+  and uses the real board and move logic to teach movement and scoring.
