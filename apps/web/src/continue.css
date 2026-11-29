@@ -367,6 +367,9 @@
 
 @media (hover: none), (pointer: coarse) {
   .continue-games .continue-menu { display: none; }
+  /* The row owns vertical swipes: a saved card lifts, and the empty track
+     stays put instead of scrolling the page. Horizontal panning remains. */
+  .continue-games .continue-track { touch-action: pan-x; overscroll-behavior-y: contain; }
   .continue-games .continue-viewport-controls { display: none; }
   .continue-games .continue-track { padding-top: 56px; margin-top: -56px; }
   .continue-games .continue-card {
