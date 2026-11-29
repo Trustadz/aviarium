@@ -1,3 +1,4 @@
+import { chooseBrand } from './brand-select.mjs'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
@@ -134,7 +135,7 @@ try {
   await admin.setOffline(true)
   await page.getByRole('button', { name: /Accountmenu/ }).click()
   await page.getByRole('button', { name: 'Accountinstellingen', exact: true }).click()
-  await page.getByLabel('Taal').selectOption('en')
+  await chooseBrand(page, 'Taal', 'en')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   const savedPuzzle = page.getByRole('region', { name: 'Continue' }).getByRole('listitem')
     .filter({ has: page.getByRole('heading', { name: 'Garden Perch', exact: true }) })

@@ -1,1 +1,1 @@
-**Branded selects and menu spacing.** Every dropdown now uses the same themed control, Sudoku Quick Play drops its duplicate seed entry and calls the board choice Variation, and game-menu titles have more room above Quick Play.
+**Branded selects and menu spacing.** Every dropdown now uses one themed custom picker: a popover on desktop and a bottom sheet on phones, Sudoku Quick Play drops its duplicate seed entry and calls the board choice Variation, and game-menu titles have more room above Quick Play.

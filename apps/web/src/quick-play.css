@@ -29,16 +29,6 @@
   letter-spacing: .01em;
 }
 
-.quick-play-choice .brand-select-native {
-  min-height: 48px;
-  padding: 1.2em 2.4em .28em .75em;
-  background: var(--tint);
-  font-size: .9rem;
-  font-weight: 600;
-}
-
-.quick-play-choice .brand-select-chevron { top: calc(50% + 5px); }
-
 .quick-play-choice > span:not(.brand-select) {
   position: absolute;
   z-index: 1;
