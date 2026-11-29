@@ -122,6 +122,9 @@ export function ContinueGames({ games, resume, remove }: Props) {
       const dy = event.touches[0].clientY - startY
       if (!swiping) {
         if (Math.abs(dx) > Math.abs(dy) || dy >= 0) { card = null; return }
+        // Claim an upward gesture immediately so the page does not scroll
+        // while the card is being lifted.
+        event.preventDefault()
         if (dy > -12) return
         swiping = true
       }
