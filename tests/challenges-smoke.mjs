@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import pg from 'pg'
 import { chromium } from 'playwright'
 import { validate } from '../dist/packages/sudoku/src/solver.js'
+import { solveByDeduction } from '../dist/packages/nonograms/src/puzzles.js'
 
 process.on('unhandledRejection', error => { console.error(error); process.exit(1) })
 
@@ -25,6 +26,7 @@ const token3 = randomUUID()
 const token4 = randomUUID()
 const headers1 = { Cookie: 'aviarium-test=' + token1 }
 const headers2 = { Cookie: 'aviarium-test=' + token2 }
+const headers3 = { Cookie: 'aviarium-test=' + token3 }
 const headers4 = { Cookie: 'aviarium-test=' + token4 }
 const clock = { day: '2026-11-24T12:00:00.000Z', done: '2026-11-24T12:00:10.000Z',
   awayCheckpoint: '2026-11-24T12:03:40.000Z', awayDone: '2026-11-24T12:09:49.000Z',
@@ -71,6 +73,19 @@ function checkpoint(start, elapsedMs, now) {
       ruleset: start.slot.level.ruleset, format: 1,
       board: { entries: Array(81).fill(0), notes: Array(81).fill(0) }, undo: [], redo: [],
       elapsedMs, completed: false,
+    },
+    challenge: { attemptId: start.attemptId },
+  }
+}
+
+function nonogramCompletion(start, cells, elapsedMs, now) {
+  return {
+    sessionId: start.sessionId, mutationId: randomUUID(), baseRevision: 0, archived: false,
+    updatedAt: Date.parse(now),
+    data: {
+      game: 'nonograms', level: start.slot.level.id, levelRevision: start.slot.level.revision,
+      ruleset: 1, format: 1,
+      board: cells, undo: [], elapsedMs, completed: true, completedAt: Date.parse(now),
     },
     challenge: { attemptId: start.attemptId },
   }
@@ -262,6 +277,34 @@ try {
     await youRow.waitFor({ timeout: 5000 })
     assert.match(await youRow.innerText(), /\d+:\d{2}/, 'the completed challenge time appears on its leaderboard')
     await finishContext.close()
+
+    // Continue only offers a daily challenge that is still open. Token 3 has
+    // finished Sudoku, so the library shows the remaining Nonograms challenge;
+    // finishing that too must leave no completed daily card behind.
+    const continueContext = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 },
+      extraHTTPHeaders: { 'X-Aviarium-Test-Now': clock.day } })
+    await continueContext.addCookies([{ name: 'aviarium-test', value: token3, url: origin }])
+    const continuePage = await continueContext.newPage()
+    await continuePage.goto(origin + '/', { waitUntil: 'networkidle' })
+    const dailyCard = continuePage.locator('.continue-item-daily')
+    await dailyCard.waitFor({ timeout: 10000 })
+    assert.match(await dailyCard.innerText(), /Nonograms/, 'the open challenge is offered first')
+    assert.match(await dailyCard.innerText(), /Start challenge/)
+    const nonogramStart = await request('/api/challenges/slots/' + nonograms.id + '/start',
+      { method: 'POST', headers: headers3, body: {}, now: clock.day })
+    const nonogramSolution = solveByDeduction(nonogramStart.slot.level.content)
+    assert.ok(nonogramSolution, 'the Nonograms challenge has a deduction solution')
+    const nonogramDone = await request('/api/progress', {
+      method: 'POST', headers: headers3, now: clock.day,
+      body: nonogramCompletion(nonogramStart, nonogramSolution.cells, 3000, clock.day),
+    })
+    assert.equal(nonogramDone.challenge.status, 'completed')
+    await continuePage.reload({ waitUntil: 'networkidle' })
+    assert.equal(await continuePage.locator('.continue-item-daily').count(), 0,
+      'a completed daily challenge leaves the Continue row')
+    assert.equal(await continuePage.locator('.continue-games').count(), 0,
+      'the Continue row disappears when it has no cards')
+    await continueContext.close()
 
     if (process.env.AVIARIUM_SCREENSHOTS)
       await page.screenshot({ path: process.env.AVIARIUM_SCREENSHOTS + '/challenges-smoke.png', fullPage: true })

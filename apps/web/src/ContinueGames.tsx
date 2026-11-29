@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Ellipsis, Trash2 } from 'lucide-react'
 import dailyChallengeArt from './art/game-menu/daily-challenge.png'
 import './continue.css'
 
-export type DailyStatus = 'available' | 'started' | 'completed'
+export type DailyStatus = 'available' | 'started'
 
 export interface ContinueGame {
   id: string
@@ -13,8 +13,6 @@ export interface ContinueGame {
   title: string
   details: string
   progress?: string
-  /** An already formatted daily-challenge result, shown after the detail. */
-  result?: string
   preview?: ReactNode
   canResume: boolean
   removable?: boolean
@@ -38,7 +36,6 @@ function reducedMotion() {
 
 function actionLabel(t: ReturnType<typeof useT>, game: ContinueGame) {
   if (!game.daily) return t('Resume')
-  if (game.dailyStatus === 'completed') return t('View result')
   if (game.dailyStatus === 'started') return t('Resume challenge')
   return t('Start challenge')
 }
@@ -225,9 +222,7 @@ export function ContinueGames({ games, resume, remove }: Props) {
     <ul className="continue-track" ref={track} tabIndex={0} aria-labelledby={heading}
       onKeyDown={key} onFocus={event => keepInView(event.target)}>
       {games.map((game, index) => {
-        const detail = game.daily
-          ? [game.details, game.result].filter(Boolean).join(' · ')
-          : game.progress || game.details
+        const detail = game.progress || game.details
         const titleId = heading + '-title-' + index
         const saved = game.removable !== false && !game.daily
         return <li key={game.id} className={'continue-item' + (game.daily ? ' continue-item-daily' : '')}
