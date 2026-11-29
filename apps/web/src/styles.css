@@ -1424,16 +1424,7 @@ button.chapter-card:focus-visible { outline: 3px solid var(--accent); outline-of
   .studio-disclosure-body { transition: grid-template-rows 260ms ease, opacity 200ms ease; }
   .studio-disclosure-trigger svg { transition: transform 230ms ease; }
 }
-@supports (appearance: base-select) and selector(select::picker(select)) {
-  .pack-workspace select, .pack-workspace select::picker(select) { appearance: base-select; }
-  .pack-workspace select::picker(select) {
-    border: 1px solid var(--border); border-radius: 9px; margin-block: 4px; padding: 4px;
-    background: var(--surface); color: var(--text); opacity: 0; transform: translateY(-8px);
-  }
-  .pack-workspace select option { padding: 7px 10px; border-radius: 5px; }
-  .pack-workspace select option:hover { background: var(--tint); }
-  .pack-workspace select:open::picker(select) { opacity: 1; transform: translateY(0); }
-  @media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) {
     .pack-workspace select::picker(select) {
       transition: opacity 220ms ease, transform 220ms ease, display 220ms allow-discrete, overlay 220ms allow-discrete;
     }

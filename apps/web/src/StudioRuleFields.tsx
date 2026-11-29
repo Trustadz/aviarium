@@ -1,3 +1,4 @@
+import { BrandSelect } from './BrandSelect.js'
 import { RotateCcw } from 'lucide-react'
 import type { ProgressionRules } from '../../../packages/game-sdk/src/packs.js'
 import { useT } from './i18n.js'
@@ -46,10 +47,10 @@ export function StudioRuleFields({ values, defaults, groups, update }: {
   return <div className="studio-rules">
     {!defaults && <fieldset><legend>{t('Progression')}</legend>
       <label className="studio-rule-choice">{t('Level access')}
-        <select aria-label={t('Level access')} value={String(current.inOrder)}
+        <BrandSelect aria-label={t('Level access')} value={String(current.inOrder)}
           onChange={event => set('inOrder', event.target.value === 'true', true)}>
           <option value="true">{t('Unlock in order')}</option><option value="false">{t('Play in any order')}</option>
-        </select>
+        </BrandSelect>
       </label>
     </fieldset>}
     {groups.map(group => <fieldset key={group.label}><legend>{t(group.label)}</legend>
@@ -71,15 +72,15 @@ export function StudioRuleFields({ values, defaults, groups, update }: {
         return <div key={key}>
           <div className="studio-rule-line studio-lives">
             <label className="studio-rule-choice">{label}
-              <select aria-label={label} value={lives == null ? 'unlimited' : 'limited'}
+              <BrandSelect aria-label={label} value={lives == null ? 'unlimited' : 'limited'}
                 onChange={event => set(key, event.target.value === 'unlimited' ? null : inherited?.[key] ?? 3, null)}>
                 <option value="unlimited">{t('Unlimited')}</option><option value="limited">{t('Limited')}</option>
-              </select>
+              </BrandSelect>
             </label>
             {typeof lives === 'number' && <label className="studio-rule-choice">{t('Number of lives')}
-              <select aria-label={t('Number of lives')} value={lives} onChange={event => set(key, Number(event.target.value), null)}>
+              <BrandSelect aria-label={t('Number of lives')} value={lives} onChange={event => set(key, Number(event.target.value), null)}>
                 {Array.from({ length: 9 }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
-              </select>
+              </BrandSelect>
             </label>}
             {reset(key, label, null)}
           </div>

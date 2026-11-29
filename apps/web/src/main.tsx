@@ -1,3 +1,5 @@
+import './brand-select.css'
+import { BrandSelect } from './BrandSelect.js'
 import { canEditGames } from '../../../packages/game-sdk/src/roles.js'
 import { liveQuery } from 'dexie'
 import type { Locale } from '../../../packages/game-sdk/src/locales.js'
@@ -996,10 +998,10 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
           {dialog === 'display' ? t('Device settings') : t(account ? 'Account settings' : 'Player settings')}
         </h2><button autoFocus className="secondary" onClick={() => showDialog(undefined)}>{t("Close")}</button></div>
         {dialog === 'display' && <>
-          <label className="setting-row">{t("Theme")}<select value={preference}
+          <label className="setting-row">{t("Theme")}<BrandSelect value={preference}
             onChange={event => onThemeChange(themePreference(event.target.value))}>
             <option value="auto">{t("Auto")}</option><option value="light">{t("Light")}</option><option value="dark">{t("Dark")}</option>
-          </select></label>
+          </BrandSelect></label>
           <label className="setting-row">{t("E-reader mode")}<input type="checkbox" checked={reader} onChange={event => {
             localStorage.setItem('aviarium:reader', event.target.checked ? 'on' : 'off'); setReader(event.target.checked)
           }}/></label>
@@ -1011,10 +1013,10 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
           <p className="muted">{t("These settings apply to this device.")}</p>
           {account?.testRole && <>
             <h3>{t("Test environment")}</h3>
-            <label className="setting-row">{t("Test user role")}<select value={account.testRole} disabled={!online || changingRole}
+            <label className="setting-row">{t("Test user role")}<BrandSelect value={account.testRole} disabled={!online || changingRole}
               onChange={event => changeTestRole(event.target.value as TestRole)}>
               <option value="user">{t("User")}</option><option value="editor">{t("Editor")}</option><option value="admin">{t("Admin")}</option>
-            </select></label>
+            </BrandSelect></label>
             <h3>{t("Preview puzzle celebration")}</h3>
             <div className="celebration-test-grid">
               <button type="button" className="secondary" onClick={() => setCelebrationPreview(true)}>{t("Budgies")}</button>

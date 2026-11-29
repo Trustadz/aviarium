@@ -1,3 +1,4 @@
+import { BrandSelect } from './BrandSelect.js'
 import { useLayoutEffect, type CSSProperties } from 'react'
 import {
   createNonogramAttempt, gridSizeSchema, nonogramPacks, nonogramsId, sameNonogramLevel,
@@ -50,13 +51,13 @@ function Editor({ level, rules, update, trial, onCheck }: StudioEditorProps) {
   return <div className="panel padded pack-form">
     <label>{t('Puzzle title')}<input maxLength={100} value={entry.title}
       onChange={event => update({ title: event.target.value })}/></label>
-    <label>{t('Grid size')}<select value={size} onChange={event => {
+    <label>{t('Grid size')}<BrandSelect value={size} onChange={event => {
       const next = gridSizeSchema.parse(Number(event.target.value))
       if (picture.some(row => row.includes('#')) && !window.confirm(t('Changing the grid size clears the drawing. Continue?'))) return
       draw(blank(next))
     }}>
       {randomSizes.map(value => <option key={value} value={value}>{value} × {value}</option>)}
-    </select></label>
+    </BrandSelect></label>
     <h2>{t('Draw the puzzle')}</h2>
     <div className="nonogram-editor" role="group" aria-label={t('Draw the puzzle')}
       style={{ '--columns': size } as CSSProperties}>

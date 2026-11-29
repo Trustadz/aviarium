@@ -7,9 +7,6 @@
 
 .quick-play-card form { display: grid; gap: 10px; }
 .quick-play-card-heading h2 { margin: 0; color: var(--text); font-size: 1.125rem; line-height: 1.2; }
-.quick-seed-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
-.quick-seed-row > .text-button { margin-left: auto; }
-.quick-seed-row .quick-seed { flex: 1 1 220px; }
 
 .quick-play-card-main {
   display: flex;
@@ -32,20 +29,17 @@
   letter-spacing: .01em;
 }
 
-.quick-play-choice select {
-  width: 100%;
-  min-height: 44px;
-  height: auto;
-  padding: 1.15em 2.1em .25em .75em;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+.quick-play-choice .brand-select-native {
+  min-height: 48px;
+  padding: 1.2em 2.4em .28em .75em;
   background: var(--tint);
-  color: var(--text);
   font-size: .9rem;
   font-weight: 600;
 }
 
-.quick-play-choice > span {
+.quick-play-choice .brand-select-chevron { top: calc(50% + 5px); }
+
+.quick-play-choice > span:not(.brand-select) {
   position: absolute;
   z-index: 1;
   top: 5px;
@@ -140,4 +134,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .quick-play-options-toggle svg, .quick-play-option-switch input, .quick-play-option-switch input[type=checkbox]::after { transition: none; }
+}
+
+@media (max-width: 600px) {
+  .quick-play-card-main { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .quick-play-start { width: 100%; }
 }

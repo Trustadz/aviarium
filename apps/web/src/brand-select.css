@@ -1,0 +1,94 @@
+/* Shared branded select. Keep the native control for form, keyboard and
+   mobile-picker behavior; style the surface around it. */
+.brand-select {
+  position: relative;
+  display: inline-grid;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  vertical-align: middle;
+}
+
+.brand-select-native {
+  appearance: none;
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 9px 44px 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, var(--tint) 22%, var(--surface)),
+    var(--surface) 62%);
+  color: var(--text);
+  font-weight: 650;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 #fff2, 0 1px 2px #00000014;
+  transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.brand-select-native:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.brand-select-native:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+.brand-select-native:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.brand-select-native option {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.brand-select-chevron {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  width: 23px;
+  height: 23px;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--button-text);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+/* Context sizing. Most selects live in block labels and should fill them;
+   settings rows and compact time pickers stay narrow. */
+.setting-row .brand-select { width: min(100%, 280px); }
+.challenge-time-selects .brand-select { width: 88px; }
+.quick-play-choice > .brand-select,
+.quick-play-option-select > .brand-select,
+.studio-chapter-select > .brand-select,
+.pack-add > .brand-select,
+.news-compose .brand-select,
+.challenge-add-game > .brand-select { width: 100%; }
+.quick-play-option-select > .brand-select { width: auto; min-width: 130px; }
+.studio-tools .brand-select { min-width: 145px; width: auto; }
+.pack-add .brand-select { flex: 1; }
+.leaderboard-search .brand-select { width: 180px; }
+.admin-leaderboards .brand-select { width: 180px; }
+
+@media (max-width: 600px) {
+  .brand-select-native { min-height: 48px; font-size: 16px; }
+  .setting-row .brand-select { width: 100%; }
+  .leaderboard-search .brand-select,
+  .admin-leaderboards .brand-select { width: 100%; }
+  .challenge-time-selects .brand-select { width: 84px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-select-native { transition: none; }
+}

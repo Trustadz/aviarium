@@ -1,3 +1,4 @@
+import { BrandSelect } from './BrandSelect.js'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { createIntl, createIntlCache, IntlProvider, useIntl } from 'react-intl'
 import { isLocale, languageNames, locales, type Locale } from '../../../packages/game-sdk/src/locales.js'
@@ -98,10 +99,10 @@ export function LanguageSelector() {
   const t = useT()
   if (enabled.length < 2) return null
   return <label className="setting-row">{t('Language')}
-    <select value={locale} onChange={event => {
+    <BrandSelect value={locale} onChange={event => {
       if (isLocale(event.target.value) && enabled.includes(event.target.value)) setLocale(event.target.value)
     }}>
       {enabled.map(value => <option key={value} value={value} lang={value}>{languageNames[value]}</option>)}
-    </select>
+    </BrandSelect>
   </label>
 }

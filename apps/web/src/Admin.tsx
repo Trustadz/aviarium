@@ -1,3 +1,4 @@
+import { BrandSelect } from './BrandSelect.js'
 import { accountRoles } from '../../../packages/game-sdk/src/roles.js'
 import { useIntl } from 'react-intl'
 import { knownMessage, useT } from './i18n.js'
@@ -122,14 +123,14 @@ export default function Admin({ account, openPackStudio }: {account: Account; op
       {tab === 'users' && <section className="panel padded" role="tabpanel" id="admin-panel-users" aria-labelledby="admin-tab-users"><h2>{t("Users")}</h2>
         <p>{t("Users can play every game and manage their settings. Editors can also create and publish puzzles for all games. Admins also manage Aviarium.")}</p>
         {accounts.map(user => <section className="user-permissions" key={user.id} aria-label={user.name}>
-          <label className="setting-row"><strong>{user.name}</strong><select aria-label={t('Role for {name}', { name: user.name })}
+          <label className="setting-row"><strong>{user.name}</strong><BrandSelect aria-label={t('Role for {name}', { name: user.name })}
             disabled={busy || user.id === account.id} value={user.role}
             onChange={event => {
               const role = accountRoles.find(role => role === event.target.value)
               if (role) updateAccount(user.id, role)
             }}>
             <option value="user">{t("User")}</option><option value="editor">{t("Editor")}</option><option value="admin">{t("Admin")}</option>
-          </select></label>
+          </BrandSelect></label>
         </section>)}
       </section>}
       {tab === 'packs' && <section className="panel padded" role="tabpanel" id="admin-panel-packs" aria-labelledby="admin-tab-packs"><h2>{t("Packs")}</h2>
@@ -143,10 +144,10 @@ export default function Admin({ account, openPackStudio }: {account: Account; op
         <form className="leaderboard-search" onSubmit={event => { event.preventDefault(); loadLeaderboards() }}>
           <label>{t('Player or puzzle')}<input value={leaderboardQuery} maxLength={100}
             onChange={event => setLeaderboardQuery(event.target.value)}/></label>
-          <label>{t('Game')}<select value={leaderboardGame} onChange={event => setLeaderboardGame(event.target.value)}>
+          <label>{t('Game')}<BrandSelect value={leaderboardGame} onChange={event => setLeaderboardGame(event.target.value)}>
             <option value="">{t('All games')}</option>
             {games.map(game => <option key={game.id} value={game.id}>{game.title}</option>)}
-          </select></label>
+          </BrandSelect></label>
           <div className="tabs" role="group" aria-label={t('Status')}>
             {[['', t('All')], ['active', t('Active')], ['cooldown', t('Cooldown')], ['removed', t('Removed')]].map(([value, label]) =>
               <button key={value} type="button" aria-pressed={leaderboardStatus === value}
