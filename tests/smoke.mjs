@@ -1030,6 +1030,18 @@ try {
   assert.equal(await columnClue.getAttribute('data-conflict'), 'false')
   await nonogramPage.getByRole('button', { name: 'Undo', exact: true }).click()
   const nonogramBoard = '.nonogram-board'
+  // Fill one square in the clue-1 first row. It fulfills that row even though the
+  // board is not solved and the square is not in the solution.
+  await squares.nth(0).tap()
+  const middleColumnClue = nonogramPage.locator('.nonogram-column-clues > div').nth(1)
+  assert.equal(await rowClue.getAttribute('data-complete'), 'true')
+  assert.equal(await rowClue.evaluate(element => getComputedStyle(element).fontWeight), '800')
+  assert.equal(await middleColumnClue.getAttribute('data-complete'), 'false')
+  assert.match(await middle.getAttribute('aria-description'), /Row clues fulfilled/)
+  assert.doesNotMatch(await middle.getAttribute('aria-description'), /Column clues fulfilled/)
+  assert.equal(await nonogramPage.locator(nonogramBoard).getAttribute('data-solved'), 'false')
+  await nonogramPage.getByRole('button', { name: 'Undo', exact: true }).click()
+  assert.equal(await rowClue.getAttribute('data-complete'), 'false')
   await gameFits(nonogramPage, 'Nonogram phone portrait 390x844', nonogramBoard)
   await nonogramPage.setViewportSize({ width: 375, height: 812 })
   await gameFits(nonogramPage, 'Nonogram phone portrait 375x812', nonogramBoard)
