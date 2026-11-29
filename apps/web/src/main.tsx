@@ -9,7 +9,6 @@ import { ArrowLeft, BookOpen, CalendarDays, CircleHelp, Download, History, KeyRo
   Package, Pencil, Trophy, Users, WifiOff } from 'lucide-react'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { LeaderboardRemovalNotice } from '../../../packages/game-sdk/src/leaderboards.js'
-import { formatLeaderboardValue } from '../../../packages/game-sdk/src/leaderboards.js'
 import { chapterProgress, packProgress, packStopAt, packTheme, upgradePackRevision, type PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { GameAttempt, PlayOptions } from '../../../packages/game-sdk/src/progress.js'
 import { api, ApiError, errorMessage, json, type SessionAccount, type TestRole } from './api.js'
@@ -626,12 +625,13 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
       canResume: Boolean(level) && canPlay(game),
     }]
   })
-  // Daily cards prefer a started attempt, then an available challenge, then a
-  // completed one whose result can be reopened. A game menu chooses from that
-  // game's slots so it always shows its own challenge; the library shows one.
+  // The daily card only offers a challenge that is still open. A completed
+  // challenge's result lives on the Challenges page, so finishing every slot
+  // leaves no card behind. A game menu chooses from that game's slots; the
+  // library shows one.
   const playableDailySlots = challengeDay?.enabled
     ? challengeDay.slots.filter(slot => slot.status === 'ready' &&
-        (slot.player.status === 'started' || slot.player.status === 'available' || slot.player.status === 'completed'))
+        (slot.player.status === 'started' || slot.player.status === 'available'))
     : []
   const dailyEndsAt = challengeDay?.occurrence?.endsAt
   const dailyRemaining = (() => {
@@ -644,27 +644,17 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
   function dailySlotFor(gameId?: string) {
     const slots = gameId ? playableDailySlots.filter(slot => slot.game === gameId) : playableDailySlots
     return slots.find(slot => slot.player.status === 'started') ??
-      slots.find(slot => slot.player.status === 'available') ??
-      slots.find(slot => slot.player.status === 'completed')
+      slots.find(slot => slot.player.status === 'available')
   }
   function dailyCard(slot: ChallengeSlotView): ContinueGame | undefined {
     const game = games.find(item => item.id === slot.game)
     const status = slot.player.status
-    if (!game || !challengeDay?.occurrence ||
-      (status !== 'started' && status !== 'available' && status !== 'completed')) return undefined
-    const result = slot.player.result
-      ? [formatLeaderboardValue(slot.player.result.value, slot.player.result.unit),
-        slot.player.result.rank ? '#' + slot.player.result.rank + ' / ' + slot.player.result.total : undefined,
-      ].filter(Boolean).join(' · ')
-      : undefined
+    if (!game || !challengeDay?.occurrence || (status !== 'started' && status !== 'available')) return undefined
     return {
       id: 'daily:' + slot.id,
       game: slot.game,
       title: game.title,
-      details: status === 'completed'
-        ? t('Completed')
-        : [status === 'started' ? t('In progress') : t('Ready'), dailyRemaining].filter(Boolean).join(' · '),
-      result: status === 'completed' ? result : undefined,
+      details: [status === 'started' ? t('In progress') : t('Ready'), dailyRemaining].filter(Boolean).join(' · '),
       canResume: online,
       removable: false,
       daily: true,
@@ -679,12 +669,8 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
       resume={id => {
         if (id.startsWith('daily:') && challengeDay) {
           const clicked = challengeDay.slots.find(slot => 'daily:' + slot.id === id)
-          if (!clicked) return
-          if (clicked.player.status === 'completed' && challengeDay.occurrence) {
-            go('/challenges/' + challengeDay.occurrence.id + '/' + clicked.game)
-            return
-          }
-          perform(() => startChallenge(challengeDay, clicked)); return
+          if (clicked) perform(() => startChallenge(challengeDay, clicked))
+          return
         }
         perform(() => resume(id))
       }} remove={id => {

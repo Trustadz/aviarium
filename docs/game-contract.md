@@ -76,15 +76,16 @@ mascots, catalog-card artwork, and responsive checks.
 Use one column in this order:
 
 1. **Title.** Use the game's theme throughout the menu and its related screens.
-2. **Continue.** Put saved games and the current daily challenge in one
-   horizontally scrollable row. The daily challenge comes before the save list
-   at the far left. Order saves by recency. Keep the challenge visually
-   distinct with its own artwork and label. Offer **Start challenge**,
-   **Resume challenge**, or **View result** according to the player's state.
-   Show friends who have finished when that information is available. Give the
-   row keyboard and touch scrolling affordances, and keep full card labels and
-   actions reachable at narrow widths and with enlarged text. Omit the row
-   when it has no cards.
+2. **Continue.** Put saved games and the first unresolved daily challenge in
+   one horizontally scrollable row. The daily challenge comes before the save
+   list at the far left. Order saves by recency. Keep the challenge visually
+   distinct with its own artwork and label. Offer **Start challenge** or
+   **Resume challenge** while the challenge is open, and omit the card once
+   its player has completed it, so a finished day leaves no daily card behind.
+   Results stay on the Challenges page. Show friends who have finished when
+   that information is available. Give the row keyboard and touch scrolling
+   affordances, and keep full card labels and actions reachable at narrow
+   widths and with enlarged text. Omit the row when it has no cards.
 3. **Quick Play.** Show difficulty where supported and collapse the remaining
    options. Remember the last Quick Play choices as defaults for the next new
    puzzle. Store the selected options with the generated puzzle so a saved

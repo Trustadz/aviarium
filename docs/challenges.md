@@ -214,7 +214,9 @@ rows using the library game-preview component with the theme gradient and
 top-three times, a **Completed** section at the bottom, an all-completed
 message with a flat parrot that works in light, dark and e-reader modes, the
 first unresolved daily challenge as the first **Continue** card with a calendar
-badge, **Play this game** replay of a closed seed to the general leaderboard,
+badge (a completed challenge leaves the row; its result remains in the day's
+**Completed** section and leaderboard), **Play this game** replay of a closed
+seed to the general leaderboard,
 the Leaderboards **General | Challenges** tabs with the search below the tabs
 and tab-style underline controls, a meta countdown in place of the reset label,
 both challenge and normal-game leaderboard results, the Leaderboards a current-day and paginated past list, all-mode

@@ -61,7 +61,8 @@ For the API and browser flow, use a disposable instance with
 7. Admin settings enable/disable the feature, change the reset minute and
    enabled difficulties, and **Prepare now** for today or a past `periodKey`.
 8. Check the nav badge, 360/393 px and 200% text, English/Dutch, offline and
-   terminal-sync states.
+   terminal-sync states. Complete every challenge and confirm the daily card
+   leaves Continue while the day's results stay on the Challenges page.
 
 The pack-content unit test uses the definition-backed Sudoku `ServerGame`
 adapter, not the deleted legacy server-game module.
@@ -83,8 +84,8 @@ claims and completes one Sudoku with a second start rejected, verifies that a
 completion after a long pause keeps the client-reported active time instead of
 the wall clock, starts a late attempt before reset and completes it after reset,
 checks that the late result is saved but not posted, checks history and launches
-the replay through the generic Quick Play endpoint, then checks the next day and
-the nav badge.
+the replay through the generic Quick Play endpoint, then checks that a finished
+daily card leaves Continue, and checks the next day and the nav badge.
 
 `TEST_ENVIRONMENT=true` also accepts the test-only
 `X-Aviarium-Test-Now: <ISO>` header on challenge and progress requests so
