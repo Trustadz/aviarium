@@ -108,7 +108,7 @@
 
 .game-menu-page.catalog > .continue-games { margin-top: 20px; margin-bottom: 18px; }
 .game-menu-page.catalog > .quick-play { width: 100%; margin-bottom: 20px; }
-.game-menu-page.catalog > .quick-play-card { width: 100%; margin-bottom: 24px; }
+.game-menu-page.catalog > .quick-play-card { width: 100%; margin-top: 32px; margin-bottom: 24px; }
 .game-menu-page.catalog > .game-menu-destinations { margin-top: 0; }
 
 @media (max-width: 899px) {
@@ -127,3 +127,6 @@
 @media (hover: none), (pointer: coarse) {
   .game-menu-destination-chevron { display: none; }
 }
+
+/* Give a menu without a Continue row breathing room below its title. */
+.game-menu-top + .quick-play-card { margin-top: 32px; }

@@ -1,3 +1,4 @@
+import { BrandSelect } from './BrandSelect.js'
 import { ArrowLeft, ChevronDown, Share2 } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { formatSeedCode, type SeedBoard, type SeedError, type SeedOptions,
@@ -97,7 +98,7 @@ export function SeedScreen({ game, initialCode, launch, back }: {
         <div className="seed-board-fields">
           {fields.map(field => <label className="quick-play-option-select" key={field.key}>
             <span>{t(field.label as Message)}</span>
-            <select value={String(board[field.key] ?? field.choices[0]?.value)}
+            <BrandSelect value={String(board[field.key] ?? field.choices[0]?.value)}
               onChange={event => {
                 const choice = field.choices.find(item => String(item.value) === event.target.value)
                 if (choice) setBoard(current => ({ ...current, [field.key]: choice.value }))
@@ -105,7 +106,7 @@ export function SeedScreen({ game, initialCode, launch, back }: {
               {field.choices.map(choice => <option key={choice.value} value={String(choice.value)}>
                 {t(choice.label as Message)}
               </option>)}
-            </select>
+            </BrandSelect>
           </label>)}
         </div>
       </details>}

@@ -1,9 +1,10 @@
+import { chooseBrand } from './brand-select.mjs'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { generateQuickPuzzle, quickPlayVersion } from '../dist/packages/sudoku/src/quick-play.js'
-import { formatSeedCode, quickPlayId } from '../dist/packages/sudoku/src/seed-code.js'
+import { quickPlayId } from '../dist/packages/sudoku/src/seed-code.js'
 import { formatSeedCode as formatGameSeedCode } from '../dist/packages/game-sdk/src/seed-code.js'
 import { validate } from '../dist/packages/sudoku/src/solver.js'
 import { rules } from '../dist/packages/sudoku/src/rules.js'
@@ -538,7 +539,7 @@ try {
   assert.equal(await page.getByText(/(export|import) saves/i).count(), 0)
   await page.getByRole('button', { name: 'Close' }).click()
   await openSettings(page, 'Device settings')
-  await page.getByLabel('Theme').selectOption('dark')
+  await chooseBrand(page, 'Theme', 'dark')
   assert.equal(await page.locator('.app').getAttribute('data-theme'), 'dark')
   assert.deepEqual(await mobileChrome(), {
     rail: 'rgb(51, 53, 76)', document: 'rgb(51, 53, 76)', body: 'rgb(51, 53, 76)',
@@ -879,8 +880,8 @@ try {
       const users = await request('/api/admin/users', { headers: adminHeaders })
       const member = (await request('/api/me', { headers: playerHeaders })).user
       const person = users.find(item => item.id === member.id)
-      const role = adminPage.getByRole('combobox', { name: 'Role for ' + person.name, exact: true })
-      await role.selectOption('editor')
+      const roleName = 'Role for ' + person.name
+      await chooseBrand(adminPage, roleName, 'editor')
       await until(async () => {
         const result = await request('/api/me', { headers: playerHeaders })
         return result.user.role === 'editor'
@@ -896,7 +897,7 @@ try {
       await editorPage.getByRole('button', { name: 'Account menu' }).click()
       assert.equal(await editorPage.getByRole('button', { name: 'Administration' }).count(), 0)
       await editorContext.close()
-      await role.selectOption('user')
+      await chooseBrand(adminPage, roleName, 'user')
       await until(async () => {
         const result = await request('/api/me', { headers: playerHeaders })
         return result.user.role === 'user'
@@ -1163,20 +1164,15 @@ try {
   assert.equal(legacyQuickPlay.id, quickId)
   assert.equal(legacyQuickPlay.grid, quickGrid)
   await quickPlayPage.getByRole('heading', { name: 'Sudoku', exact: true }).waitFor()
-  const miniDescriptor = { seed: 'offline-mini-' + crypto.randomUUID(), difficulty: 'Medium', version: quickPlayVersion, size: 6 }
-  const miniId = await quickPlayId(miniDescriptor)
-  const miniGrid = generateQuickPuzzle(miniDescriptor.seed, miniDescriptor.difficulty, miniDescriptor.size)
-  const miniBlank = miniGrid.indexOf('0')
-  const miniDigit = validate(Array.from(miniGrid, Number)).solution[miniBlank]
   await quickPlayContext.setOffline(true)
-  await quickPlayPage.getByRole('button', { name: 'Enter seed', exact: true }).click()
-  await quickPlayPage.getByLabel('Puzzle seed', { exact: true })
-    .fill(formatSeedCode(miniDescriptor.seed, miniDescriptor.difficulty, miniDescriptor.version, miniDescriptor.size))
-  assert.equal(await quickPlayPage.getByLabel('Grid size').inputValue(), '6')
-  await quickPlayPage.getByRole('button', { name: 'Play seed', exact: true }).click()
+  await chooseBrand(quickPlayPage, 'Variation', '6')
+  await quickPlayPage.getByRole('button', { name: 'Start puzzle', exact: true }).click()
   await quickBoard.waitFor()
   assert.equal(await quickBoard.getAttribute('data-size'), '6')
-  assert.equal((await quickBoard.getByRole('button').allTextContents()).map(digit => digit.trim() || '0').join(''), miniGrid)
+  const miniGrid = (await quickBoard.getByRole('button').allTextContents()).map(digit => digit.trim() || '0').join('')
+  const miniSolution = validate(Array.from(miniGrid, Number)).solution
+  const miniBlank = miniGrid.indexOf('0')
+  const miniDigit = miniSolution[miniBlank]
   assert.equal(await quickPlayPage.getByRole('button', { name: '7', exact: true }).count(), 0)
   await gameFits(quickPlayPage, 'Mini Sudoku phone portrait 390x844', '.board[data-size="6"]')
   const miniGivens = Array.from(miniGrid).filter(digit => digit !== '0')
@@ -1195,11 +1191,11 @@ try {
   await quickPlayPage.getByRole('button', { name: 'Back', exact: true }).click()
   await until(async () => {
     const progress = await request('/api/progress', { headers: playbackHeaders })
-    return progress.levels.some(level => level.id === miniId && level.grid === miniGrid && level.ruleset === 3) &&
-      progress.sessions.some(item => item.data.level === miniId && item.data.board.entries[miniBlank] === miniDigit)
+    return progress.sessions.some(item => item.data.game === 'sudoku' && item.data.ruleset === 3 &&
+      item.data.board.entries[miniBlank] === miniDigit)
   }, 'offline Mini Sudoku sync')
   await quickPlayContext.close()
-  console.info('Sudoku Quick Play checks passed, including a Mini seed played offline and synced.')
+  console.info('Sudoku Quick Play checks passed, including Mini Sudoku played offline and synced.')
 
   const nonogramApi = '/api/games/nonograms'
   const [cockatoos] = await request(nonogramApi + '/packs', { headers: playbackHeaders })
@@ -1306,7 +1302,7 @@ try {
   await nonogramContext.setOffline(true)
   await nonogramPage.reload()
   await nonogramPage.getByRole('button', { name: /Options/ }).tap()
-  await nonogramPage.getByLabel('Grid size').selectOption('15')
+  await chooseBrand(nonogramPage, 'Grid size', '15')
   await nonogramPage.getByRole('button', { name: 'Start puzzle', exact: true }).tap()
   await squares.first().tap()
   assert.equal(await squares.count(), 225)

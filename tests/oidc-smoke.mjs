@@ -1,3 +1,4 @@
+import { chooseBrand } from './brand-select.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto'
@@ -146,7 +147,7 @@ try {
   const releaseTitle = 'What’s new in Aviarium 0.1.13'
   await page.getByRole('heading', { name: releaseTitle }).waitFor()
   await page.getByRole('button', { name: 'New announcement' }).click()
-  await page.getByLabel('Category').selectOption('content')
+  await chooseBrand(page, 'Category', 'content')
   await page.getByLabel('Header image (optional)', { exact: true }).setInputFiles({
     name: 'header.png', mimeType: 'image/png', buffer: avatarFixture,
   })
@@ -183,16 +184,15 @@ try {
   assert.equal(adminExport.status(), 200)
   const packArchive = await adminExport.body()
   await openSettings(page, 'Device settings')
-  const theme = page.getByLabel('Theme')
-  assert.equal(await theme.inputValue(), 'auto')
+  assert.equal(await page.getByLabel('Theme').getAttribute('data-value'), 'auto')
   await page.locator('.app[data-theme=dark]').waitFor()
   await page.emulateMedia({ colorScheme: 'light' })
   await page.locator('.app[data-theme=light]').waitFor()
-  await theme.selectOption('dark')
+  await chooseBrand(page, 'Theme', 'dark')
   await page.locator('.app[data-theme=dark]').waitFor()
-  await theme.selectOption('auto')
+  await chooseBrand(page, 'Theme', 'auto')
   await page.locator('.app[data-theme=light]').waitFor()
-  await theme.selectOption('dark')
+  await chooseBrand(page, 'Theme', 'dark')
   await page.getByLabel('E-reader mode').check()
   await page.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Add Sudoku to favorites' }).click()
@@ -413,9 +413,8 @@ try {
   assert.equal((await importPack()).status(), 403)
 
   await openSettings(page, 'Device settings')
-  const testRole = page.getByLabel('Test user role')
-  assert.equal(await testRole.inputValue(), 'user')
-  await testRole.selectOption('editor')
+  assert.equal(await page.getByLabel('Test user role').getAttribute('data-value'), 'user')
+  await chooseBrand(page, 'Test user role', 'editor')
   const studio = page.getByRole('link', { name: 'Studio', exact: true })
   await until(async () => (await who()).role === 'editor', 'editor role from Device settings')
   const testEditor = await who()
@@ -451,7 +450,7 @@ try {
   await page.getByRole('heading', { name: 'Studio', exact: true }).waitFor()
   await page.getByRole('link', { name: 'Library', exact: true }).click()
   await openSettings(page, 'Device settings')
-  await testRole.selectOption('admin')
+  await chooseBrand(page, 'Test user role', 'admin')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await openSettings(page, 'Administration')
   await page.getByRole('heading', { name: 'Administration', exact: true }).waitFor()
@@ -460,7 +459,7 @@ try {
   await page.getByRole('heading', { name: 'Administration', exact: true }).waitFor()
   assert.equal((await who()).id, testUser.id)
   await openSettings(page, 'Device settings')
-  await testRole.selectOption('user')
+  await chooseBrand(page, 'Test user role', 'user')
   await until(async () => (await who()).role === 'user', 'user role from Device settings')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('link', { name: 'Library', exact: true }).click()

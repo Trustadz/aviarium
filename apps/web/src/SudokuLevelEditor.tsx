@@ -1,3 +1,4 @@
+import { BrandSelect } from './BrandSelect.js'
 import { useEffect, useState } from 'react'
 import { Eraser, Play, Sparkles } from 'lucide-react'
 import { difficulties, type Difficulty } from '../../../packages/game-sdk/src/index.js'
@@ -92,13 +93,13 @@ export function SudokuLevelEditor({ puzzle, rules, update, trial, onCheck }: {
         <div className="studio-board-status"><p role="status">{result}</p>
           <button className="secondary" type="button" disabled={working || check?.kind !== 'unique' || !check.difficulty} onClick={trial}><Play size={17}/> {t('Test play')}</button></div>
       </div>
-      <label>{t('Grid size')}<select value={size} disabled={working} onChange={event => {
+      <label>{t('Grid size')}<BrandSelect value={size} disabled={working} onChange={event => {
         const nextSize = Number(event.target.value)
         replace({ grid: '0'.repeat(nextSize * nextSize), seed: undefined, generatorVersion: undefined })
       }}>
         <option value={9}>{t('Classic Sudoku')} · 9 × 9</option>
         <option value={6}>{t('Mini Sudoku')} · 6 × 6</option>
-      </select></label>
+      </BrandSelect></label>
       {tool === 'paste' && <div className="pack-form studio-paste-fields">
         <label>{t('Grid')}<textarea aria-label={t('Grid')} rows={3} maxLength={300} value={paste} onChange={event => setPaste(event.target.value)}/></label>
         <button className="secondary" type="button" disabled={working} onClick={() => {
@@ -108,9 +109,9 @@ export function SudokuLevelEditor({ puzzle, rules, update, trial, onCheck }: {
         }}>{t('Use grid')}</button>
       </div>}
       {tool === 'generate' && !diagonal && <div className="pack-form studio-generator">
-        <label>{t('Difficulty')}<select value={grade} onChange={event => setDifficulty(event.target.value as Difficulty)}>
+        <label>{t('Difficulty')}<BrandSelect value={grade} onChange={event => setDifficulty(event.target.value as Difficulty)}>
           {allowedDifficulties.map(item => <option key={item} value={item}>{t(item)}</option>)}
-        </select></label>
+        </BrandSelect></label>
         <button className="secondary" type="button" disabled={working} onClick={() => {
           setWorking(true); setNotice('')
           void createQuickPlayLevel(grade, undefined, undefined, size === 6 ? 6 : undefined).then(level => {

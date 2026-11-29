@@ -1,3 +1,4 @@
+import { BrandSelect } from './BrandSelect.js'
 import { knownMessage, useT } from './i18n.js'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useIntl } from 'react-intl'
@@ -176,8 +177,8 @@ export function News({ account, online }: { account?: SessionAccount; online: bo
     </div>
     {composing && canCompose && <form className="panel news-compose" onSubmit={publish}>
       {!edit && <>
-        <label>{t('Category')}<select name="category" disabled={working}>{Object.entries(categories).map(([value, label]) =>
-          <option value={value} key={value}>{t(label)}</option>)}</select></label>
+        <label>{t('Category')}<BrandSelect name="category" disabled={working}>{Object.entries(categories).map(([value, label]) =>
+          <option value={value} key={value}>{t(label)}</option>)}</BrandSelect></label>
         <label>{t('Header image (optional)')}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={working} onChange={event => {
           const file = event.target.files?.[0]
           event.target.value = ''
@@ -207,10 +208,10 @@ export function News({ account, online }: { account?: SessionAccount; online: bo
         </label>}
       </fieldset>)}
       {aiEnabled && <div className="button-bar">
-        <label>{t('Translate from')}<select value={sourceLocale} disabled={working}
+        <label>{t('Translate from')}<BrandSelect value={sourceLocale} disabled={working}
           onChange={event => { if (isLocale(event.target.value)) setSourceLocale(event.target.value) }}>
           {locales.map(language => <option lang={language} key={language} value={language}>{languageNames[language]}</option>)}
-        </select></label>
+        </BrandSelect></label>
         <button type="button" className="secondary" disabled={working || !announcementText.safeParse(texts[sourceLocale]).success}
           onClick={generateTranslation}>{t('Draft translation with AI')}</button>
       </div>}

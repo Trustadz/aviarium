@@ -1,3 +1,4 @@
+import { BrandSelect } from './BrandSelect.js'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CalendarDays, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react'
@@ -232,19 +233,19 @@ export function ChallengeSettings({ accountId }: { accountId: string }) {
         <label className="setting-row challenge-global-toggle">{t('Enable daily challenges')}<input type="checkbox" checked={enabled}
           disabled={busy} onChange={event => setEnabled(event.target.checked)}/></label>
         <div className="form-row">
-          <label>{t('Games per day')}<select value={gameLimit} disabled={busy || gameLimitMax < 2}
+          <label>{t('Games per day')}<BrandSelect value={gameLimit} disabled={busy || gameLimitMax < 2}
             onChange={event => setGameLimit(Number(event.target.value))}>
             {Array.from({ length: gameLimitMax }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}
-          </select></label>
+          </BrandSelect></label>
           <label>{t('Reset time')}
             <span className="challenge-time-selects">
-              <select aria-label={t('Reset hour')} value={hour} disabled={busy} onChange={event => setHour(Number(event.target.value))}>
+              <BrandSelect aria-label={t('Reset hour')} value={hour} disabled={busy} onChange={event => setHour(Number(event.target.value))}>
                 {Array.from({ length: 24 }, (_, value) => <option key={value} value={value}>{String(value).padStart(2, '0')}</option>)}
-              </select>
+              </BrandSelect>
               <span aria-hidden="true">:</span>
-              <select aria-label={t('Reset minute')} value={minute} disabled={busy} onChange={event => setMinute(Number(event.target.value))}>
+              <BrandSelect aria-label={t('Reset minute')} value={minute} disabled={busy} onChange={event => setMinute(Number(event.target.value))}>
                 {Array.from({ length: 60 }, (_, value) => <option key={value} value={value}>{String(value).padStart(2, '0')}</option>)}
-              </select>
+              </BrandSelect>
             </span>
           </label>
           <div className="challenge-static-setting"><span>{t('Timezone')}</span><strong>{data.timezone}</strong>
@@ -310,10 +311,10 @@ export function ChallengeSettings({ accountId }: { accountId: string }) {
             <div><p className="eyebrow">{t('Game selections')}</p><h2 id={addTitle}>{t('Add game selection')}</h2></div>
             <button className="icon-button" type="button" aria-label={t('Close')} onClick={() => setAdding(false)}><X size={19}/></button>
           </div>
-          <label className="challenge-add-game">{t('Game')}<select value={draft.game} disabled={busy}
+          <label className="challenge-add-game">{t('Game')}<BrandSelect value={draft.game} disabled={busy}
             onChange={event => changeDraftGame(event.target.value)}>
             {games.map(game => <option key={game.id} value={game.id}>{game.label}</option>)}
-          </select></label>
+          </BrandSelect></label>
           <div className="challenge-add-options">
             {draftGame.optionGroups.map(group => {
               const label = t(group.label as never)

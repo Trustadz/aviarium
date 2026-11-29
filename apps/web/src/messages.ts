@@ -30,6 +30,7 @@ export const dutch = {
   "Nonograms menu": "Nonogrammenu",
   "Nonogram settings": "Nonogram-instellingen",
   "Grid size": "Roostergrootte",
+  "Variation": "Variatie",
   "Play a seed": "Speel een seed",
   "Play hand-built puzzles in {game}.": "Speel handgemaakte puzzels in {game}.",
   "Browse packs": "Pakketten bekijken",

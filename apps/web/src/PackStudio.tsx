@@ -1,3 +1,4 @@
+import { BrandSelect } from './BrandSelect.js'
 import { liveQuery } from 'dexie'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowDown, ArrowUp, Check, Download, Plus, Trash2, Upload } from 'lucide-react'
@@ -668,11 +669,11 @@ export default function PackStudio({ game, account, online, admin = false, reade
     setShowLevelList(false)
   }
   const chapterSelect = chapters.length > 1 ? <label className="studio-chapter-select">{t('Chapter')}
-    <select value={chapter?.id ?? ''} onChange={event => chooseChapter(event.target.value)}>
+    <BrandSelect value={chapter?.id ?? ''} onChange={event => chooseChapter(event.target.value)}>
       {chapters.map((item, index) => <option key={item.id} value={item.id}>
         {index + 1}. {item.title || t('Untitled chapter')}
       </option>)}
-    </select>
+    </BrandSelect>
   </label> : null
 
   const sidebar = tab === 'levels' && chapter ? <>
@@ -699,10 +700,10 @@ export default function PackStudio({ game, account, online, admin = false, reade
         }}/>
     </div>
     {chapter.puzzles.length === packLevelLimit && <p>{t('Add up to 30 puzzles per chapter.')}</p>}
-    {legacy.length > 0 && <label>{t('Bring in a saved puzzle')}<select value="" disabled={busy || chapter.puzzles.length >= packLevelLimit} onChange={event => {
+    {legacy.length > 0 && <label>{t('Bring in a saved puzzle')}<BrandSelect value="" disabled={busy || chapter.puzzles.length >= packLevelLimit} onChange={event => {
       const item = legacy.find(draft => draft.levelId === event.target.value)
       if (item) add(item)
-    }}><option value="">{t('Saved drafts')}</option>{legacy.map(item => <option key={item.levelId} value={item.levelId}>{item.title}</option>)}</select></label>}
+    }}><option value="">{t('Saved drafts')}</option>{legacy.map(item => <option key={item.levelId} value={item.levelId}>{item.title}</option>)}</BrandSelect></label>}
   </> : undefined
 
   return <PackWorkspace title={data.title || t('Untitled pack')} sections={tabs} active={tab} choose={setTab} sidebar={sidebar}

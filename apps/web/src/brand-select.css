@@ -1,0 +1,228 @@
+/* Shared branded select: trigger in the page, popover on desktop, bottom sheet
+   on touch/small screens. The dialog owns focus while it is open. */
+.brand-select {
+  position: relative;
+  display: inline-grid;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  vertical-align: middle;
+}
+
+.brand-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 44px 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, var(--tint) 22%, var(--surface)),
+    var(--surface) 62%);
+  color: var(--text);
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 #fff2, 0 1px 2px #00000014;
+  transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.brand-select-trigger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.brand-select-trigger:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+.brand-select-trigger:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.brand-select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brand-select-chevron {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  width: 23px;
+  height: 23px;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--button-text);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.brand-select-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  overflow: visible;
+}
+
+.brand-select-dialog::backdrop { background: transparent; }
+
+.brand-select-panel {
+  position: fixed;
+  z-index: 1000;
+  max-height: min(320px, 70dvh);
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 22px 60px #00000038, 0 4px 14px #0000001f;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.brand-select-list {
+  display: grid;
+  gap: 2px;
+}
+
+.brand-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.brand-select-option:hover:not(:disabled),
+.brand-select-option:focus-visible {
+  background: var(--tint);
+  outline: none;
+}
+
+.brand-select-option[aria-selected=true] {
+  background: var(--tint);
+  color: var(--text);
+  font-weight: 750;
+}
+
+.brand-select-option:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.brand-select-option:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.brand-select-option-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.brand-select-check {
+  flex: 0 0 auto;
+  color: var(--accent-strong);
+  opacity: 0;
+}
+
+.brand-select-option[aria-selected=true] .brand-select-check { opacity: 1; }
+
+.brand-select-handle { display: none; }
+
+.brand-select-dialog.is-sheet::backdrop { background: #0006; }
+
+.brand-select-dialog.is-sheet .brand-select-panel {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1000;
+  width: 100%;
+  max-height: 72dvh;
+  padding: 8px 10px calc(14px + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--surface);
+  box-shadow: 0 -18px 60px #00000033;
+}
+
+.brand-select-dialog.is-sheet .brand-select-handle {
+  display: block;
+  width: 38px;
+  height: 4px;
+  margin: 0 auto 8px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.brand-select-dialog.is-sheet .brand-select-option {
+  min-height: 50px;
+  font-size: 1rem;
+}
+
+/* Context sizing. Most selects live in block labels and fill them; settings
+   rows and compact time pickers stay narrow. */
+.setting-row .brand-select { width: min(100%, 280px); }
+.challenge-time-selects .brand-select { width: 88px; }
+.quick-play-choice > .brand-select,
+.quick-play-option-select > .brand-select,
+.studio-chapter-select > .brand-select,
+.pack-add > .brand-select,
+.news-compose .brand-select,
+.challenge-add-game > .brand-select { width: 100%; }
+.quick-play-option-select > .brand-select { width: auto; min-width: 130px; }
+.studio-tools .brand-select { min-width: 145px; width: auto; }
+.pack-add .brand-select { flex: 1; }
+.leaderboard-search .brand-select { width: 180px; }
+.admin-leaderboards .brand-select { width: 180px; }
+
+.quick-play-choice .brand-select-trigger {
+  min-height: 48px;
+  padding: 1.2em 2.4em .28em .75em;
+  background: var(--tint);
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.quick-play-choice .brand-select-chevron { top: calc(50% + 5px); }
+
+@media (max-width: 600px) {
+  .brand-select-trigger { min-height: 48px; font-size: 16px; }
+  .setting-row .brand-select,
+  .leaderboard-search .brand-select,
+  .admin-leaderboards .brand-select { width: 100%; }
+  .challenge-time-selects .brand-select { width: 84px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-select-trigger { transition: none; }
+}
