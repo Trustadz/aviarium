@@ -819,6 +819,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
       </div>
     </>}
     <main ref={gameSurface} className={(immersive ? 'game-frame' : inGame ? 'main-frame game-content' : 'frame main-frame') +
+      (inLibrary ? ' library-page' : '') +
       (themeGame ? ' game-theme ' + themeGame.theme : '') + (studioGame ? ' studio-game-canvas' : '') +
       (playPack ? ` pack-palette pack-${playTheme}` : '')}>
       {notice && <div className="notice" role="alert">{knownMessage(t, notice)}<button onClick={() => setNotice('')}>{t("Dismiss")}</button></div>}

@@ -2006,3 +2006,8 @@ input:not([type=checkbox], [type=file], [type=radio]):focus-visible, textarea:fo
 @media (max-width: 899px) {
   .app-destinations a, .account-trigger { font-size: clamp(9px, 2.6vw, 12px); }
 }
+
+/* Keep the Library content clear of the desktop rail and viewport edge. */
+@media (min-width: 900px) {
+  .app-shell > .main-frame.library-page { padding-inline: 24px; }
+}
