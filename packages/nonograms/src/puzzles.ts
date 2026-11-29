@@ -154,7 +154,7 @@ export function matchesClues(puzzle: Puzzle, cells: readonly Cell[]) {
     puzzle.columns.every((runs, col) => matches(puzzle.rows.map((_, row) => cells[row * width + col]), runs))
 }
 
-export const randomSizes = [5, 10] as const
+export const randomSizes = [5, 10, 15] as const
 export const randomDifficulties = ['Easy', 'Medium', 'Hard'] as const
 export type RandomOptions = {
   size: typeof randomSizes[number]
@@ -163,9 +163,9 @@ export type RandomOptions = {
 
 export function randomPuzzle({ size, difficulty }: RandomOptions, random = Math.random): Puzzle | undefined {
   // The same number of passes is generally harder to reach on smaller boards.
-  const [medium, hard] = size === 5 ? [2, 3] : [3, 5]
+  const [medium, hard] = size === 5 ? [2, 3] : size === 10 ? [3, 5] : [4, 6]
   for (let attempt = 0; attempt < 240; attempt++) {
-    const density = 0.52 + random() * 0.16
+    const density = size === 15 && difficulty === 'Hard' ? 0.53 + random() * 0.08 : 0.52 + random() * 0.16
     const picture = Array.from({ length: size }, () =>
       Array.from({ length: size }, () => random() < density ? '#' : '.').join(''))
     const puzzle = fromPicture(picture)

@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Eraser, Play, Sparkles } from 'lucide-react'
 import { difficulties, type Difficulty } from '../../../packages/game-sdk/src/index.js'
 import type { PackDraftData, PackRules } from '../../../packages/sudoku/src/packs.js'
-import { conflicts, parseGrid } from '../../../packages/sudoku/src/rules.js'
+import { miniDifficulties } from '../../../packages/sudoku/src/contracts.js'
+import { packRuleset } from '../../../packages/sudoku/src/packs.js'
+import { conflicts, parseGrid, sudokuSize } from '../../../packages/sudoku/src/rules.js'
 import { Grid } from './Grid.js'
 import { useT } from './i18n.js'
 import { createQuickPlayLevel } from './quick-play.js'
@@ -23,13 +25,16 @@ export function SudokuLevelEditor({ puzzle, rules, update, trial, onCheck }: {
   const t = useT()
   const [cell, setCell] = useState(0)
   const [tool, setTool] = useState<'manual' | 'paste' | 'generate'>('manual')
-  const [previous, setPrevious] = useState<Pick<Puzzle, 'grid' | 'seed' | 'generatorVersion'>>()
+  const [previous, setPrevious] = useState<Pick<Puzzle, 'grid' | 'seed' | 'generatorVersion' | 'rules' | 'ruleset'>>()
   const [paste, setPaste] = useState('')
   const [difficulty, setDifficulty] = useState<Difficulty>('Easy')
   const [working, setWorking] = useState(false)
   const [notice, setNotice] = useState('')
   const [check, setCheck] = useState<StudioCheck>()
   const entries = Array.from(puzzle.grid, Number)
+  const size = sudokuSize(entries.length)
+  const allowedDifficulties: readonly Difficulty[] = size === 6 ? miniDifficulties : difficulties
+  const grade = allowedDifficulties.includes(difficulty) ? difficulty : 'Easy'
   const diagonal = puzzle.rules?.diagonal ?? rules.diagonal ?? false
   const errors = conflicts(entries, diagonal)
   useEffect(() => {
@@ -54,11 +59,22 @@ export function SudokuLevelEditor({ puzzle, rules, update, trial, onCheck }: {
   }
 
   function replace(next: Pick<Puzzle, 'grid' | 'seed' | 'generatorVersion'>) {
-    if (next.grid !== puzzle.grid) setPrevious({ grid: puzzle.grid, seed: puzzle.seed, generatorVersion: puzzle.generatorVersion })
-    update(next)
+    if (next.grid !== puzzle.grid) setPrevious({
+      grid: puzzle.grid, seed: puzzle.seed, generatorVersion: puzzle.generatorVersion, rules: puzzle.rules, ruleset: puzzle.ruleset,
+    })
+    const nextSize = sudokuSize(next.grid.length)
+    if (nextSize !== size) {
+      const overrides = { ...puzzle.rules }
+      if (nextSize === 6 && diagonal) overrides.diagonal = false
+      setCell(0)
+      setNotice('')
+      update({ ...next, rules: overrides, ruleset: packRuleset({ diagonal: overrides.diagonal ?? rules.diagonal }, next.grid) })
+    } else {
+      update(next)
+    }
   }
 
-  const result = errors.size ? t('Fix the highlighted conflicts.') : !check ? t('Checking puzzle…')
+  const result = size === 6 && diagonal ? t('Mini Sudoku uses standard rows, columns, and boxes.') : errors.size ? t('Fix the highlighted conflicts.') : !check ? t('Checking puzzle…')
     : check.kind === 'unique' ? check.difficulty ? t('Unique solution · {difficulty}', { difficulty: t(check.difficulty) }) : t('No supported logical grade found.')
       : check.kind === 'multiple' ? t('Multiple solutions') : check.kind === 'inconclusive' ? t('Verification inconclusive')
         : t('No valid solution')
@@ -71,26 +87,33 @@ export function SudokuLevelEditor({ puzzle, rules, update, trial, onCheck }: {
         <div className="button-bar">
           <button className="secondary" type="button" aria-expanded={tool === 'paste'} onClick={() => setTool(tool === 'paste' ? 'manual' : 'paste')}>{t('Paste grid')}</button>
           {!diagonal && <button className="secondary" type="button" aria-expanded={tool === 'generate'} onClick={() => setTool(tool === 'generate' ? 'manual' : 'generate')}>{t('Generate')}</button>}
-          {previous && <button className="text-button" type="button" disabled={working} onClick={() => { update(previous); setPrevious(undefined) }}>{t('Undo')}</button>}
+          {previous && <button className="text-button" type="button" disabled={working} onClick={() => { update(previous); setCell(0); setPrevious(undefined) }}>{t('Undo')}</button>}
         </div>
         <div className="studio-board-status"><p role="status">{result}</p>
           <button className="secondary" type="button" disabled={working || check?.kind !== 'unique' || !check.difficulty} onClick={trial}><Play size={17}/> {t('Test play')}</button></div>
       </div>
+      <label>{t('Grid size')}<select value={size} disabled={working} onChange={event => {
+        const nextSize = Number(event.target.value)
+        replace({ grid: '0'.repeat(nextSize * nextSize), seed: undefined, generatorVersion: undefined })
+      }}>
+        <option value={9}>{t('Classic Sudoku')} · 9 × 9</option>
+        <option value={6}>{t('Mini Sudoku')} · 6 × 6</option>
+      </select></label>
       {tool === 'paste' && <div className="pack-form studio-paste-fields">
         <label>{t('Grid')}<textarea aria-label={t('Grid')} rows={3} maxLength={300} value={paste} onChange={event => setPaste(event.target.value)}/></label>
         <button className="secondary" type="button" disabled={working} onClick={() => {
           const numbers = parseGrid(paste)
           if (numbers) { replace({ grid: numbers.join(''), seed: undefined, generatorVersion: undefined }); setPaste(''); setNotice(''); setTool('manual') }
-          else setNotice(t('Enter 81 digits. Use 0 or a period for blanks.'))
+          else setNotice(t(size === 6 ? 'Enter 36 digits from 0 to 6. Use 0 or a period for blanks.' : 'Enter 81 digits. Use 0 or a period for blanks.'))
         }}>{t('Use grid')}</button>
       </div>}
       {tool === 'generate' && !diagonal && <div className="pack-form studio-generator">
-        <label>{t('Difficulty')}<select value={difficulty} onChange={event => setDifficulty(event.target.value as Difficulty)}>
-          {difficulties.map(item => <option key={item} value={item}>{t(item)}</option>)}
+        <label>{t('Difficulty')}<select value={grade} onChange={event => setDifficulty(event.target.value as Difficulty)}>
+          {allowedDifficulties.map(item => <option key={item} value={item}>{t(item)}</option>)}
         </select></label>
         <button className="secondary" type="button" disabled={working} onClick={() => {
           setWorking(true); setNotice('')
-          void createQuickPlayLevel(difficulty).then(level => {
+          void createQuickPlayLevel(grade, undefined, undefined, size === 6 ? 6 : undefined).then(level => {
             replace({ grid: level.grid, seed: level.seed ?? undefined, generatorVersion: level.generatorVersion ?? undefined })
             setTool('manual')
           }).catch(() => setNotice(t('Could not prepare a Quick Play puzzle.'))).finally(() => setWorking(false))
@@ -100,7 +123,7 @@ export function SudokuLevelEditor({ puzzle, rules, update, trial, onCheck }: {
       {diagonal && <p className="studio-variant-label">{t('Diagonal Sudoku')}</p>}
       <Grid diagonal={diagonal} entries={entries} givens={entries} selected={cell} select={setCell} enter={enter} errors={errors} disabled={working}/>
       <div className="studio-digit-pad" aria-label={t('Digits')}>
-        {Array.from({ length: 9 }, (_, index) => <button className="secondary" type="button" key={index}
+        {Array.from({ length: size }, (_, index) => <button className="secondary" type="button" key={index}
           disabled={working} onClick={() => enter(index + 1)}>{index + 1}</button>)}
         <button className="secondary studio-erase" type="button" disabled={working} aria-label={t('Erase')} onClick={() => enter(0)}><Eraser size={18}/></button>
       </div>

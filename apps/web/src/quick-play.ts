@@ -3,11 +3,11 @@ import { quickPlayDescriptorSchema, quickPlayVersion } from '../../../packages/s
 import { quickPlayId, quickPlayLevel } from '../../../packages/sudoku/src/seed-code.js'
 import workerUrl from './quick-play-worker.ts?worker&url'
 
-export async function createQuickPlayLevel(difficulty: Difficulty, seed?: string, version?: number) {
+export async function createQuickPlayLevel(difficulty: Difficulty, seed?: string, version?: number, size?: 6) {
   if (version !== undefined && version !== quickPlayVersion) throw new Error('This Quick Play seed uses an unsupported version.')
   const randomSeed = () => Array.from(crypto.getRandomValues(new Uint8Array(8)),
     byte => byte.toString(16).padStart(2, '0')).join('')
-  const descriptor = quickPlayDescriptorSchema.parse({ difficulty, seed: seed ?? randomSeed(), version: quickPlayVersion })
+  const descriptor = quickPlayDescriptorSchema.parse({ difficulty, size, seed: seed ?? randomSeed(), version: quickPlayVersion })
   const id = await quickPlayId(descriptor)
   const worker = new Worker(workerUrl)
   try {

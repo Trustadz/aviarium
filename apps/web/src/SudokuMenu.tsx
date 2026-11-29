@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { Share2, Shuffle } from 'lucide-react'
 import { difficulties, type Difficulty } from '../../../packages/game-sdk/src/index.js'
 import { type GradedPack, type PackRules, type PublishedPack } from '../../../packages/sudoku/src/packs.js'
-import { quickPlayVersion } from '../../../packages/sudoku/src/contracts.js'
+import { miniDifficulties, quickPlayVersion } from '../../../packages/sudoku/src/contracts.js'
 import { formatSeedCode, parseSeedCode } from '../../../packages/sudoku/src/seed-code.js'
 import { errorMessage } from './api.js'
 import type { PackPresentation } from './GamePacks.js'
@@ -18,7 +18,7 @@ export function PuzzleShare({ level }: { level: PublishedLevel }) {
   const [show, setShow] = useState(false)
   const [copied, setCopied] = useState(false)
   if (!level.seed || level.pack || level.generatorVersion !== quickPlayVersion) return null
-  const seed = formatSeedCode(level.seed, level.difficulty, level.generatorVersion)
+  const seed = formatSeedCode(level.seed, level.difficulty, level.generatorVersion, level.ruleset === 3 ? 6 : undefined)
   async function share() {
     setCopied(false)
     if (typeof navigator.share === 'function') {
@@ -43,7 +43,7 @@ export function PuzzleShare({ level }: { level: PublishedLevel }) {
 
 export function QuickPlay({ canPlay, profile, generate }: {
   canPlay: boolean; profile: string
-  generate: (difficulty: Difficulty, seed?: string, version?: number) => Promise<void>
+  generate: (difficulty: Difficulty, seed?: string, version?: number, size?: 6) => Promise<void>
 }) {
   const t = useT()
   const params = new URLSearchParams(location.search)
@@ -54,6 +54,8 @@ export function QuickPlay({ canPlay, profile, generate }: {
     const saved = localStorage.getItem(difficultyKey)
     return difficulties.find(value => value === saved) ?? 'Easy'
   })
+  const sizeKey = 'aviarium:sudoku-size:' + profile
+  const [size, setSize] = useState(() => localStorage.getItem(sizeKey) === '6' ? 6 : 9)
   const [hasSeed, setHasSeed] = useState(() => params.has('seed') || Boolean(sharedCode))
   const [seed, setSeed] = useState(() => sharedCode ? received : params.get('seed')?.slice(0, 100) ?? '')
   const legacyForm = params.has('version') && seed === params.get('seed')
@@ -61,7 +63,10 @@ export function QuickPlay({ canPlay, profile, generate }: {
   const legacyDifficulty = hasSeed && seed === params.get('seed')
     ? difficulties.find(value => value === params.get('difficulty')) : undefined
   const seedDifficulty = embedded?.difficulty ?? legacyDifficulty
-  const selectedDifficulty = seedDifficulty ?? difficulty
+  const selectedSize = embedded ? ('size' in embedded ? 6 : 9) : legacyForm && hasSeed ? 9 : size
+  const availableDifficulties: readonly Difficulty[] = selectedSize === 6 ? miniDifficulties : difficulties
+  const chosenDifficulty = seedDifficulty ?? difficulty
+  const selectedDifficulty = availableDifficulties.includes(chosenDifficulty) ? chosenDifficulty : 'Easy'
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   return <section className="quick-play panel" aria-labelledby="quick-title">
@@ -70,7 +75,7 @@ export function QuickPlay({ canPlay, profile, generate }: {
       setProblem(''); setBusy(true)
       const legacyVersion = hasSeed && legacyForm ? Number(params.get('version')) : undefined
       void generate(selectedDifficulty, hasSeed ? (embedded?.seed ?? seed.trim()) : undefined,
-        embedded?.version ?? legacyVersion)
+        embedded?.version ?? legacyVersion, selectedSize === 6 ? 6 : undefined)
         .catch(error => setProblem(errorMessage(error))).finally(() => setBusy(false))
     }}>
       <div className="quick-play-header">
@@ -80,14 +85,23 @@ export function QuickPlay({ canPlay, profile, generate }: {
       </div>
       {hasSeed && <label className="quick-seed">{t("Puzzle seed")}<input maxLength={120} value={seed} required
         onChange={event => setSeed(event.target.value)}/></label>}
-      <div className="quick-play-actions">
+      <div className="quick-play-actions sudoku-options">
+        <select aria-label={t("Grid size")} value={selectedSize} disabled={busy || Boolean(embedded) || (hasSeed && legacyForm)}
+          onChange={event => {
+            const next = Number(event.target.value)
+            setSize(next)
+            localStorage.setItem(sizeKey, String(next))
+          }}>
+          <option value={9}>{t('Classic Sudoku')} · 9 × 9</option>
+          <option value={6}>{t('Mini Sudoku')} · 6 × 6</option>
+        </select>
         <select aria-label={t("Difficulty")} value={selectedDifficulty} disabled={busy || Boolean(seedDifficulty)}
           onChange={event => {
             const next = event.target.value as Difficulty
             setDifficulty(next)
             localStorage.setItem(difficultyKey, next)
           }}>
-          {difficulties.map(value => <option key={value} value={value}>{t(value)}</option>)}
+          {availableDifficulties.map(value => <option key={value} value={value}>{t(value)}</option>)}
         </select>
         <button type="submit" className="primary" disabled={!canPlay || busy || (hasSeed && (!seed.trim() || (!embedded && seed.trim().length > 100)))}>
           <Shuffle size={17}/>{busy ? t("Preparing puzzle…") : hasSeed ? t("Play seed") : t("New puzzle")}
@@ -126,7 +140,7 @@ export const sudokuPackPresentation: PackPresentation = {
   chapterTitle: (t, pack, chapter) => packChapterTitle(t, pack as PublishedPack, chapter),
   chapterDescription: (t, pack, chapter) => packChapterDescription(t, pack as PublishedPack, chapter),
   levelTitle: (t, level) => levelTitle(t, level as PublishedLevel),
-  detail: (t, level) => t((level as PublishedLevel).difficulty),
+  detail: (t, level) => [level.ruleset === 3 && t('Mini Sudoku'), t((level as PublishedLevel).difficulty)].filter(Boolean).join(' · '),
   details: (t, pack) => gradeRange(t, (pack as PublishedPack).data.chapters),
   chapterDetails: (t, _pack, chapter) => gradeRange(t, [chapter as GradedChapter]),
   ruleLabels: (t, _pack, chapter) => ruleLabels(t, chapter.rules as PackRules),

@@ -45,13 +45,12 @@ test('random puzzles match every requested size and difficulty', () => {
         assert.equal(puzzle.columns.length, size)
         const passes = solveByDeduction(puzzle)?.passes
         assert.ok(passes)
-        const medium = size === 5 ? 2 : 3
-        const hard = size === 5 ? 3 : 5
+        const [medium, hard] = size === 5 ? [2, 3] : size === 10 ? [3, 5] : [4, 6]
         assert.equal(passes >= hard ? 'Hard' : passes >= medium ? 'Medium' : 'Easy', difficulty)
         puzzles.add(JSON.stringify(puzzle))
       }
     }
   }
-  assert.equal(puzzles.size, 48)
+  assert.equal(puzzles.size, 8 * randomSizes.length * randomDifficulties.length)
   assert.equal(randomPuzzle({ size: 10, difficulty: 'Hard' }, () => 0), undefined)
 })
