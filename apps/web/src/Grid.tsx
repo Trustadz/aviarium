@@ -18,13 +18,17 @@ function cellClasses(cell: number, selected: number, given: boolean, size: Sudok
   ].filter(Boolean).join(' ')
 }
 
-export function SudokuPreview({ grid, entries }: { grid?: string; entries?: readonly number[] }) {
+export function SudokuPreview({ grid, entries, thumbnail = false }: {
+  grid?: string; entries?: readonly number[]; thumbnail?: boolean
+}) {
   const previewGivens = Array.from(grid ?? '', Number)
-  const previewSelection = entries ? -1 : previewGivens.indexOf(0)
+  const previewSelection = thumbnail || entries ? -1 : previewGivens.indexOf(0)
   const size = sudokuSize((entries ?? previewGivens).length)
-  return <div className={entries ? 'board saved-board' : 'board'} data-size={size} aria-hidden="true">
+  const classes = ['board', entries && 'saved-board', thumbnail && 'board-thumbnail'].filter(Boolean).join(' ')
+  return <div className={classes} data-size={size} aria-hidden="true">
     {(entries ?? previewGivens).map((value, cell) =>
-      <span key={cell} className={cellClasses(cell, previewSelection, Boolean(previewGivens[cell]), size, !entries)}>{value || ''}</span>)}
+      <span key={cell} className={cellClasses(cell, previewSelection, Boolean(previewGivens[cell]), size, !entries) +
+        (thumbnail && value ? ' filled' : '')}>{thumbnail ? '' : value || ''}</span>)}
   </div>
 }
 

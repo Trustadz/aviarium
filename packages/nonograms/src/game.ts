@@ -65,7 +65,7 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Nonogram
   play: {
     save: {
       schema: nonogramSaveSchema,
-      create: (level, context) => createNonogramAttempt(level, context.pack as NonogramPack | undefined),
+      create: (level, context) => createNonogramAttempt(level, context.pack as NonogramPack | undefined, context.playOptions),
       validate: (attempt, level) => validateNonogramAttempt(attempt, level),
     },
     rules: { schema: nonogramRulesSchema, defaults: defaultRules },
