@@ -1,5 +1,7 @@
+import type { LeaderboardStanding } from '../../../packages/game-sdk/src/leaderboards.js'
+import { CompactStandings } from './ResultStandingsPanel.js'
 import { useLayoutEffect, useRef } from 'react'
-import { Check, LockKeyhole, Timer } from 'lucide-react'
+import { Check, LockKeyhole } from 'lucide-react'
 
 export interface PackTrailStop {
   id: string
@@ -11,15 +13,17 @@ export interface PackTrailStop {
   challenge?: string
   actionLabel: string
   actionName: string
-  bestTime?: string
+  standings?: LeaderboardStanding[]
+  starterTime?: string
   play: () => void
 }
 
-export function PackTrail({ stops, canPlay, scrollToStop = true, playedLevelId }: {
+export function PackTrail({ stops, canPlay, scrollToStop = true, playedLevelId, returnScrollY }: {
   stops: readonly PackTrailStop[]
   canPlay: boolean
   scrollToStop?: boolean
   playedLevelId?: string
+  returnScrollY?: number
 }) {
   const trail = useRef<HTMLOListElement>(null)
   const playedIndex = stops.findIndex(stop => stop.id === playedLevelId)
@@ -29,19 +33,38 @@ export function PackTrail({ stops, canPlay, scrollToStop = true, playedLevelId }
     const played = list.children[playedIndex]
     const playedCard = played?.querySelector('.pack-stop-card')
     if (playedCard) {
-      // A history pop can restore its former scroll position before the next paint.
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const scrollInput = new AbortController()
+      const cancelFollow = () => { if (timer !== undefined) clearTimeout(timer) }
+      window.addEventListener('wheel', cancelFollow, { passive: true, signal: scrollInput.signal })
+      window.addEventListener('touchstart', cancelFollow, { passive: true, signal: scrollInput.signal })
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
       const frame = requestAnimationFrame(() => {
-        const navigation = list.parentElement?.querySelector<HTMLElement>('.pack-screen-navigation')
-        const rail = list.closest('.app-shell')?.querySelector('.app-rail')
-        const top = (navigation?.offsetHeight ?? 0) + 12
-        const bottom = (rail && getComputedStyle(rail).position === 'fixed'
-          ? rail.getBoundingClientRect().top : window.innerHeight) - 12
-        const nextAction = played.nextElementSibling?.querySelector('button:not(:disabled)')
-        const alignPlayed = playedCard.getBoundingClientRect().bottom - bottom
-        const revealNext = nextAction ? nextAction.getBoundingClientRect().top - top : alignPlayed
-        window.scrollBy({ top: Math.min(alignPlayed, revealNext), behavior: 'instant' })
+        if (returnScrollY !== undefined) window.scrollTo({ top: returnScrollY, behavior: 'instant' })
+        else playedCard.scrollIntoView({ block: 'center', behavior: 'instant' })
+
+        const next = list.querySelector('[aria-current="step"] .pack-stop-card')
+        if (!next || next === playedCard) return
+        const follow = () => {
+          const navigation = list.parentElement?.querySelector<HTMLElement>('.pack-screen-navigation')
+          const rail = list.closest('.app-shell')?.querySelector('.app-rail')
+          const top = (navigation?.offsetHeight ?? 0) + 12
+          const bottom = (rail && getComputedStyle(rail).position === 'fixed'
+            ? rail.getBoundingClientRect().top : window.innerHeight) - 12
+          const card = next.getBoundingClientRect()
+          const action = next.querySelector('button')
+          const bounds = action && card.height > bottom - top ? action.getBoundingClientRect() : card
+          const target = bounds.top + (bounds.height - top - bottom) / 2
+          window.scrollBy({ top: target, behavior: reduced ? 'instant' : 'smooth' })
+        }
+        if (reduced) follow()
+        else timer = setTimeout(follow, 240)
       })
-      return () => cancelAnimationFrame(frame)
+      return () => {
+        cancelAnimationFrame(frame)
+        cancelFollow()
+        scrollInput.abort()
+      }
     }
     const anchor = location.hash.slice(1)
     const linked = /^stop-\d+$/.test(anchor) ? list.querySelector('#' + anchor) : null
@@ -49,7 +72,7 @@ export function PackTrail({ stops, canPlay, scrollToStop = true, playedLevelId }
     // Keep the title and chapter line in view when the trail already fits;
     // only scroll the minimum needed to reveal the current stop.
     stop?.scrollIntoView({ block: 'nearest' })
-  }, [playedIndex, scrollToStop])
+  }, [playedIndex, returnScrollY, scrollToStop])
 
   return <ol className="pack-trail" ref={trail} role="list">
     {stops.map((stop, index) => <li id={`stop-${index + 1}`} key={stop.id} data-state={stop.state}
@@ -58,12 +81,13 @@ export function PackTrail({ stops, canPlay, scrollToStop = true, playedLevelId }
         {stop.state === 'solved' ? <Check size={23}/> : stop.state === 'locked' ? <LockKeyhole size={19}/> : index + 1}
       </span>
       <div className="pack-stop-card">
-        <h2>{stop.title}</h2>
+        <h2>{index + 1}. {stop.title}</h2>
         {stop.introduction && <p>{stop.introduction}</p>}
         {stop.detail && <p>{stop.detail}</p>}
         {stop.challenge && <p>{stop.challenge}</p>}
         {stop.statusLabel && <p className="pack-stop-status">{stop.statusLabel}</p>}
-        {stop.bestTime && <p className="pack-best"><Timer size={14} aria-hidden="true"/> {stop.bestTime}</p>}
+        {stop.starterTime && <p>{stop.starterTime}</p>}
+        {stop.standings && <CompactStandings rows={stop.standings}/>}
         {stop.state !== 'locked' && <button className={stop.state === 'next' ? 'primary' : 'secondary'}
           disabled={!canPlay} onClick={stop.play} aria-label={stop.actionName}>
           {stop.actionLabel}

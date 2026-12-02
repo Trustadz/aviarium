@@ -45,20 +45,14 @@ async function until(check, label) {
   throw new Error('Timed out waiting for ' + label)
 }
 async function roadmapReturnFits(page, played, next) {
+  await page.getByRole('button', { name: 'Replay ' + played, exact: true }).waitFor()
   const upcoming = page.getByRole('button', { name: 'Play ' + next, exact: true })
-  await upcoming.waitFor({ state: 'visible' })
-  await until(() => page.getByRole('button', { name: 'Replay ' + played, exact: true }).evaluate((action, nextName) => {
-    const roadmap = action.closest('.pack-roadmap')
-    const top = roadmap.querySelector('.pack-screen-navigation').getBoundingClientRect().bottom
-    const rail = document.querySelector('.app-rail')
-    const bottom = Math.min(window.innerHeight, rail.getBoundingClientRect().top)
-    const playedBottom = action.closest('.pack-stop-card').getBoundingClientRect().bottom
-    const next = [...roadmap.querySelectorAll('button')].find(button => button.getAttribute('aria-label') === nextName)
-    if (!next || next.disabled) return false
-    const nextBounds = next.getBoundingClientRect()
-    return playedBottom <= bottom && playedBottom >= bottom - 24 &&
-      nextBounds.top >= top && nextBounds.bottom <= bottom
-  }, 'Play ' + next), 'played puzzle near the bottom with the next action visible')
+  await until(() => upcoming.evaluate(action => {
+    const top = document.querySelector('.pack-screen-navigation').getBoundingClientRect().bottom
+    const bottom = Math.min(window.innerHeight, document.querySelector('.app-rail').getBoundingClientRect().top)
+    const bounds = action.getBoundingClientRect()
+    return !action.disabled && bounds.top >= top && bounds.bottom <= bottom
+  }), 'next puzzle in view after returning to the roadmap')
 }
 async function gameFits(page, label, boardSelector) {
   const bounds = await page.evaluate(selector => {
@@ -763,7 +757,7 @@ try {
     await adminPage.getByText('Twilight', { exact: true }).click()
     assert.equal(await adminPage.getByRole('radio', { name: 'Twilight', exact: true }).isChecked(), true)
     await adminPage.getByRole('button', { name: 'Preview', exact: true }).click()
-    await adminPage.getByRole('heading', { name: 'First chapter puzzle', exact: true }).waitFor()
+    await adminPage.getByRole('heading', { name: '1. First chapter puzzle', exact: true }).waitFor()
     await adminPage.getByText(/No hints/).waitFor()
     await adminPage.getByRole('button', { name: 'Dark', exact: true }).click()
     assert.equal(await adminPage.locator('.studio-preview').getAttribute('data-theme'), 'dark')
@@ -988,14 +982,17 @@ try {
   for (const [index, given] of firstGrid.entries()) {
     if (!given) await cells.nth(index).press(String(firstSolution[index]))
   }
+  const resultStanding = packPage.getByRole('dialog').getByRole('list', { name: 'Leaderboard standings' }).locator('[data-you=true]')
+  await resultStanding.waitFor()
+  assert.equal(await resultStanding.locator('.you-badge').count(), 0)
   await packPage.getByRole('button', { name: 'Back to roadmap', exact: true }).click()
   await current.getByRole('heading', { name: 'Eucalyptus Grove' }).waitFor()
-  assert.ok(await current.locator('.pack-stop-marker').evaluate(marker => {
-    const { top, bottom } = marker.getBoundingClientRect()
-    return top >= 0 && bottom <= innerHeight
-  }))
   assert.equal(await current.getByRole('button', { name: 'Play Eucalyptus Grove', exact: true }).isEnabled(), true)
   assert.equal(await packPage.getByRole('button', { name: 'Replay Garden Perch', exact: true }).isEnabled(), true)
+  const roadmapStanding = packPage.locator('#stop-1 .pack-mini-standings [data-you=true]')
+  await roadmapStanding.waitFor()
+  assert.equal(await roadmapStanding.locator('.you-badge').count(), 0)
+  assert.equal(await packPage.locator('#stop-1 h2').innerText(), '1. Garden Perch')
   await roadmapReturnFits(packPage, 'Garden Perch', 'Eucalyptus Grove')
 
   assert.ok(multiChapterPack)
@@ -1023,15 +1020,20 @@ try {
   await packPage.locator('.pack-chapter-card').first().waitFor()
   assert.equal(await packPage.locator('.pack-chapter-card').count(), 2)
   assert.equal(await packPage.locator('.pack-chapter-card').first().getByRole('button', { name: 'Follow the trail' }).isEnabled(), true)
-  assert.match(await packPage.locator('.pack-chapter-card').nth(1).innerText(), /Complete the previous chapter to unlock/)
+  const firstChapterCard = packPage.locator('.pack-chapter-card').first()
+  const secondChapterCard = packPage.locator('.pack-chapter-card').nth(1)
+  await secondChapterCard.getByText('Locked', { exact: true }).waitFor()
+  assert.match(await secondChapterCard.innerText(), /Complete the previous chapter to unlock/)
+  assert.equal(await secondChapterCard.getByRole('button', { name: 'Follow the trail' }).count(), 0)
 
   await packPage.goto(overview + '/chapters/second-chapter')
   await packPage.getByText('Complete the previous chapter to unlock this chapter.', { exact: true }).waitFor()
 
   await completeChapterLevel(firstChapterLevel)
   await packPage.goto(overview)
-  const secondChapterCard = packPage.locator('.pack-chapter-card').nth(1)
   await secondChapterCard.getByRole('button', { name: 'Follow the trail' }).waitFor()
+  await firstChapterCard.getByText('Completed', { exact: true }).waitFor()
+  assert.equal(await secondChapterCard.getByText('Locked', { exact: true }).count(), 0)
   await secondChapterCard.getByRole('button', { name: 'Follow the trail' }).click()
   const secondChapterLevelButton = packPage.getByRole('button', { name: 'Play Second chapter level', exact: true })
   await secondChapterLevelButton.waitFor()
@@ -1039,6 +1041,12 @@ try {
   await packPage.getByRole('button', { name: /^Back .+ pack$/ }).click()
   await packPage.locator('.pack-chapter-card').first().getByRole('button', { name: 'Follow the trail' }).click()
   await packPage.getByRole('button', { name: 'Replay First chapter level', exact: true }).waitFor()
+  await completeChapterLevel(secondChapterLevel)
+  await packPage.goto(origin + '/games/sudoku/packs')
+  const completedPack = packPage.locator('.pack-catalog-item.is-complete').filter({
+    has: packPage.getByRole('link', { name: 'Open ' + multiChapterPack.data.title + ' pack', exact: true }),
+  })
+  await completedPack.getByText('Completed', { exact: true }).waitFor()
   await packContext.close()
   console.info('Chapter overview checks passed: ordered unlock, locked direct link, server rejection, and back to the overview.')
   console.info('Pack trail checks passed: bottom-to-top pins, visible next stop, and unlocking the next stop.')
@@ -1217,6 +1225,10 @@ try {
   await nonogramPage.getByRole('link', { name: 'Open Sulphur-crested Cockatoos pack' }).tap()
   await nonogramPage.getByRole('button', { name: 'Follow the trail' }).tap()
   await nonogramPage.getByRole('button', { name: 'Play Cockatoo Egg' }).tap()
+  const nonogramHeading = nonogramPage.locator('.pack-play .play-heading')
+  await nonogramHeading.getByRole('heading', { name: 'Cockatoo Egg', exact: true }).waitFor()
+  assert.equal(await nonogramHeading.locator('.eyebrow').count(), 0)
+  assert.equal(await nonogramHeading.locator('.play-meta .badge').innerText(), '5 × 5')
   const squares = nonogramPage.locator('.nonogram-cell')
   assert.deepEqual(await nonogramPage.locator('.pack-play-art').boundingBox(), { x: 0, y: 0, width: 390, height: 844 })
   const middle = squares.nth(1)
@@ -1292,6 +1304,8 @@ try {
     'the game stays dimmed under the results card')
   await nonogramPage.setViewportSize({ width: 812, height: 375 })
   await nonogramPage.getByRole('button', { name: 'Back to roadmap' }).tap()
+  await nonogramPage.locator('#stop-1 .pack-mini-standings [data-you=true]').waitFor()
+  assert.equal(await nonogramPage.locator('#stop-1 h2').innerText(), '1. Cockatoo Egg')
   await roadmapReturnFits(nonogramPage, 'Cockatoo Egg', 'Nest Hollow')
   await nonogramPage.setViewportSize({ width: 390, height: 844 })
   await until(async () => (await request('/api/progress', { headers: playbackHeaders })).completions

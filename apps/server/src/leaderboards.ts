@@ -386,6 +386,40 @@ export function registerLeaderboards(app: FastifyInstance, serverGames: Readonly
     }
   })
 
+  app.get('/api/leaderboards/games/:game/board-windows', async request => {
+    const game = gameFor((request.params as { game: string }).game, serverGames)
+    const user = await requireUser(request)
+    const { boards } = z.object({ boards: z.string().max(4096) }).parse(request.query)
+    const keys = [...new Set(boards.split(','))]
+    if (keys.length > 30 || keys.some(key => !game.leaderboards!.parseBoard(key)))
+      throw new HttpError(404, 'leaderboard_board_not_found')
+
+    const { rows } = await pool.query<SummaryRow>(`WITH best AS (
+      SELECT DISTINCT ON (board_key, owner_id) board_key, owner_id, score_value, value_unit,
+        completed_at, recorded_at, id, rank_value
+      FROM leaderboard_results
+      WHERE game_id=$1 AND status='active' AND board_key=ANY($2::text[])
+      ORDER BY board_key, owner_id, rank_value, completed_at, id
+    ), ranked AS (
+      SELECT *, rank() OVER (PARTITION BY board_key ORDER BY rank_value)::int AS rank,
+        row_number() OVER (PARTITION BY board_key ORDER BY rank_value, completed_at, id)::int AS position,
+        count(*) OVER (PARTITION BY board_key)::int AS total
+      FROM best
+    ), windows AS (
+      SELECT board_key, greatest(1, least(position - 1, total - 2)) AS first_position
+      FROM ranked WHERE owner_id=$3
+    )
+    SELECT ranked.*, coalesce(u.display_name,u.name) AS name,
+      coalesce(u.custom_avatar,u.pocket_avatar) AS avatar
+    FROM ranked JOIN users u ON u.id=ranked.owner_id
+    LEFT JOIN windows USING (board_key)
+    WHERE ranked.position BETWEEN coalesce(windows.first_position,1) AND coalesce(windows.first_position,1)+2
+    ORDER BY ranked.board_key, ranked.position`, [game.id, keys, user.id])
+    const result = new Map<string, LeaderboardStanding[]>(keys.map(key => [key, []]))
+    for (const row of rows) result.get(row.board_key)!.push(standing(row, user.id))
+    return Object.fromEntries(result)
+  })
+
   app.get('/api/leaderboards/games/:game/boards/:key', async request => {
     const game = gameFor((request.params as { game: string }).game, serverGames)
     const user = await requireUser(request)
