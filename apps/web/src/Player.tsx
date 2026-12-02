@@ -12,6 +12,7 @@ import { createSave } from '../../../packages/sudoku/src/save.js'
 export { createSave } from '../../../packages/sudoku/src/save.js'
 import { validate } from '../../../packages/sudoku/src/solver.js'
 import { Grid } from './Grid.js'
+import { sudokuCompletionWave } from './sudoku-completion.js'
 import { HintDrawer, type Hint } from './HintDrawer.js'
 import { displayTime } from './SudokuMenu.js'
 import { CelebrationOverlay, type CelebrationAction } from './CelebrationOverlay.js'
@@ -81,6 +82,13 @@ export default function Player({ session, level, preferences: profilePreferences
   const [problem, setProblem] = useState('')
   const [display, setDisplay] = useState(data.elapsedMs)
   const [celebration, setCelebration] = useState<number>()
+  const [completionWave, setCompletionWave] = useState<NonNullable<ReturnType<typeof sudokuCompletionWave>> & { id: number }>()
+  const completionWaveId = useRef(0)
+  useEffect(() => {
+    if (!completionWave) return
+    const timer = setTimeout(() => setCompletionWave(undefined), completionWave.durationMs)
+    return () => clearTimeout(timer)
+  }, [completionWave])
   const started = useRef(Date.now())
   const press = useRef<{ pointer: number; x: number; y: number; timer: ReturnType<typeof setTimeout>; skipClick: boolean } | null>(null)
   useEffect(() => () => {
@@ -118,18 +126,31 @@ export default function Player({ session, level, preferences: profilePreferences
     setData(next)
     return persistRef.current(next).then(() => setProblem(''), error => setProblem(errorMessage(error)))
   }
-  function snapshot(next = latest.current, completedNow = false) {
+  function snapshot(next = latest.current, completedNow?: boolean) {
     const now = Date.now()
     const elapsedMs = paused || latest.current.completed || latest.current.lives === 0 ? latest.current.elapsedMs
       : latest.current.elapsedMs + Math.max(0, now - started.current)
     started.current = now
     setDisplay(elapsedMs)
-    if (completedNow) setCelebration(elapsedMs)
+    if (completedNow !== undefined) {
+      const before = latest.current.board.entries
+      const after = next.board.entries
+      if (!reader && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+          after.some((digit, cell) => digit !== before[cell])) {
+        const wave = sudokuCompletionWave(before, after, diagonal, completedNow)
+        setCompletionWave(wave && { ...wave, id: ++completionWaveId.current })
+      }
+      if (completedNow) setCelebration(elapsedMs)
+    }
     return commit({ ...next, elapsedMs })
   }
   const gameOver = data.lives === 0
   const finished = data.completed || gameOver
-  useEffect(() => { if (paused) setHintOpen(false) }, [paused])
+  useEffect(() => {
+    if (!paused) return
+    setHintOpen(false)
+    setCompletionWave(undefined)
+  }, [paused])
   useEffect(() => {
     if ((data.hintCooldownUntil ?? 0) <= Date.now()) return
     const timer = setTimeout(() => setCooldownNow(Date.now()), 1000)
@@ -138,6 +159,7 @@ export default function Player({ session, level, preferences: profilePreferences
   /** Clear the board only: keep the attempt, elapsed time, lives, aids and revisions. */
   function resetInput() {
     if (finished) return
+    setCompletionWave(undefined)
     excluded.current = []
     clearHint()
     setLostLife(undefined)
@@ -346,6 +368,7 @@ export default function Player({ session, level, preferences: profilePreferences
       <div className="board-wrap">
         {paused ? <div className="pause-panel"><h2>{t("Game paused")}</h2><button className="primary" onClick={() => { started.current = Date.now(); setPaused(false) }}><Play size={18}/>{" "}{t("Resume game")}</button></div>
           : <Grid entries={data.board.entries} notes={data.board.notes} givens={givens} selected={selected} select={selectCell}
+            completionWave={completionWave}
             enter={move} activate={cell => { collapseHint(); select(cell); if (lockedDigit) move(lockedDigit, cell) }}
             highlightedDigit={lockedDigit || data.board.entries[selected]} heldDigit={lockedDigit} hintCells={hintCells}
             errors={preferences.mistakes ? conflicts(data.board.entries, diagonal) : undefined} diagonal={diagonal} disabled={finished}/>}
@@ -423,7 +446,7 @@ export default function Player({ session, level, preferences: profilePreferences
         <p role="alert" className="error">{problem && t('Save failed. {detail}', { detail: knownMessage(t, problem) })}</p>
       </div>
     </div>
-    {celebration !== undefined && <CelebrationOverlay reader={reader}
+    {celebration !== undefined && !completionWave?.solved && <CelebrationOverlay reader={reader}
       result={{ elapsedMs: celebration, bestMs: trial ? undefined : bestMs, stats: celebrationStats,
         saveNote: trial ? t('Test complete') : problem ? t('Save failed. {detail}', { detail: knownMessage(t, problem) }) : undefined,
         saveError: Boolean(problem) && !trial }}
