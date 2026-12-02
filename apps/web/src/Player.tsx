@@ -333,7 +333,10 @@ export default function Player({ session, level, preferences: profilePreferences
         {openSettings && <button className="icon-button" title={t("Sudoku settings")} aria-label={t("Sudoku settings")} onClick={openSettings}><Settings2 size={18}/></button>}
       </div>
     </div>
-    <div className="play-heading"><div><div className="eyebrow">{challengeMode ? t('Daily challenge') : pack ? packName : 'Sudoku'}</div><h1>{levelTitle(t, level)}</h1></div>
+    <div className="play-heading"><div>
+      {(challengeMode || !pack) && <div className="eyebrow">{challengeMode ? t('Daily challenge') : 'Sudoku'}</div>}
+      <h1>{levelTitle(t, level)}</h1>
+    </div>
       <div className="play-meta">{size === 6 && level.source !== 'Generated' && <span className="badge">{t("Mini Sudoku")}</span>}<span className={'badge ' + level.difficulty.toLowerCase()}>{t(level.difficulty)}</span>
         {data.lives !== undefined && <span className="clock" aria-label={t('{count, plural, one {# life remaining} other {# lives remaining}}', { count: data.lives })}><Heart size={16}/>{data.lives}/{lifeLimit}</span>}
         {showTimer && <span className="clock"><Timer size={17}/>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>}

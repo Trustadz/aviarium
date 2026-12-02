@@ -55,6 +55,30 @@ try {
   await pool.query("INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",
     [createHash('sha256').update(token).digest('hex'), owner])
   await migrate()
+  // Simulate an existing release where only the first chapter reused the pack cover.
+  const { rows: campaigns } = await pool.query(`SELECT pack_id, revision, data FROM pack_revisions
+    WHERE pack_id IN ('budgies', 'nonograms-sulphur-crested-cockatoos') AND revision=2`)
+  assert.equal(campaigns.length, 2)
+  for (const { pack_id, revision, data } of campaigns) {
+    const chapters = data.chapters.map(({ cover: _cover, ...chapter }, index) =>
+      ({ ...chapter, ...(index === 0 ? { cover: data.cover } : {}) }))
+    assert.equal(new Set(data.chapters.map(chapter => chapter.cover)).size, 6)
+    assert.ok(data.chapters.every(chapter => chapter.cover?.startsWith('data:image/webp;base64,') &&
+      chapter.cover !== data.cover))
+    await pool.query('UPDATE pack_revisions SET data=$3 WHERE pack_id=$1 AND revision=$2',
+      [pack_id, revision, { ...data, chapters }])
+    await pool.query('UPDATE packs SET draft=$3 WHERE id=$1 AND published_revision=$2',
+      [pack_id, revision, { ...data, chapters }])
+  }
+  await migrate()
+  for (const { pack_id, revision, data } of campaigns) {
+    const { rows: [restored] } = await pool.query(`SELECT r.data, p.draft, p.published_revision
+      FROM pack_revisions r JOIN packs p ON p.id=r.pack_id WHERE r.pack_id=$1 AND r.revision=$2`, [pack_id, revision])
+    assert.equal(restored.published_revision, revision)
+    assert.deepEqual(restored.data, data)
+    assert.deepEqual(restored.draft, data)
+  }
+
   const { rows: migrated } = await pool.query('SELECT id,role FROM users WHERE id=ANY($1::uuid[])', [[owner, priorEditor, priorUser]])
   const roles = new Map(migrated.map(({ id, role }) => [id, role]))
   assert.equal(roles.get(owner), 'admin')

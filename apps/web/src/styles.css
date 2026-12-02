@@ -388,7 +388,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .game-navigation { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .play-page .game-navigation { margin-bottom: 4px; }
 .game-navigation .back { margin-bottom: 0; }
-.play-heading h1 { font-size: clamp(1.9rem, 4vw, 3rem); }
+.play-heading h1 { font-size: var(--play-title-size, clamp(1.9rem, 4vw, 3rem)); }
 .play-layout { grid-template-columns: minmax(0,var(--board-size)) minmax(210px,1fr); margin-top: 16px; }
 .board-wrap { width: 100%; }
 .board {
@@ -692,7 +692,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); margin-top: 8px;
     }
     .game-frame > .play-page .play-heading .eyebrow { display: none; }
-    .game-frame > .play-page .play-heading h1 { font-size: 1.5rem; }
+    .game-frame > .play-page .play-heading h1 { font-size: var(--play-title-size, 1.5rem); }
     .game-frame > .play-page .play-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .game-frame > .play-page .play-controls > .secondary { grid-column: auto; }
     .game-frame > .play-page .play-controls > .text-button:last-of-type:not(:only-of-type) {
@@ -937,11 +937,19 @@ button.chapter-card:focus-visible { outline: 3px solid var(--accent); outline-of
 .pack-trail [data-state=next] .pack-stop-marker { outline: 2px solid var(--accent); outline-offset: 3px; }
 .pack-trail [data-state=locked] .pack-stop-marker { color: var(--muted); }
 .reader .pack-trail:not(.studio-preview :is(.pack-trail)), .studio-preview.reader .pack-trail { --pack-road-width: 4px; background: var(--surface); }
-.pack-best { display: flex; align-items: center; gap: 4px; }
 .pack-play { isolation: isolate; position: relative; }
 .pack-play-art { z-index: -1; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
   opacity: .14; pointer-events: none; border-radius: var(--radius); }
-.pack-play .play-heading { padding: 8px 12px; background: var(--pack-surface); color: var(--pack-text); border-radius: 12px; }
+.pack-play .play-heading {
+  --play-title-size: clamp(1.125rem, 3.6vw, 1.5rem);
+  padding: 8px 12px;
+  background: var(--pack-surface);
+  color: var(--pack-text);
+  border-radius: 12px;
+}
+.pack-play .play-heading h1 { line-height: 1.15; letter-spacing: -.025em; }
+.pack-play .play-meta { flex-wrap: wrap; justify-content: flex-end; max-width: 48%; }
+.pack-play .play-meta > * { white-space: nowrap; }
 .reader [class*="pack-"]:not(.studio-preview :is([class*="pack-"])), .studio-preview.reader [class*="pack-"] { --pack-surface: var(--surface); --pack-text: var(--text); --pack-border: var(--border); }
 .history-list, .pack-editor-stops { display: grid; gap: 8px; padding: 0; list-style: none; margin: 13px 0; }
 .history-card { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 13px; }

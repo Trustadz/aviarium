@@ -117,6 +117,7 @@ try {
   await page.goto(origin + '/games/sudoku/packs/budgies/' + budgies.revision + '/chapters/chapter-1')
   await page.getByRole('button', { name: 'Spelen: Zitstok in de tuin' }).click()
   await page.getByRole('heading', { name: 'Zitstok in de tuin' }).waitFor()
+  assert.equal(await page.locator('.pack-play .play-heading .eyebrow').count(), 0)
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
   await page.waitForFunction(async () => Boolean(await caches.match('/__aviarium/last-played', { cacheName: 'aviarium-game-sudoku' })))
   const board = page.getByLabel('Sudokubord', { exact: true })

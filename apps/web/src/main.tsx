@@ -14,6 +14,7 @@ import type { LeaderboardRemovalNotice } from '../../../packages/game-sdk/src/le
 import { chapterProgress, packProgress, packStopAt, packTheme, upgradePackRevision, type PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { GameAttempt, PlayOptions } from '../../../packages/game-sdk/src/progress.js'
 import { api, ApiError, errorMessage, json, type SessionAccount, type TestRole } from './api.js'
+import { ResultStandingsPanel } from './ResultStandingsPanel.js'
 import { AccountMenu, ProfileForm } from './AccountSettings.js'
 import { News } from './News.js'
 import { ContinueGames, type ContinueGame } from './ContinueGames.js'
@@ -188,14 +189,14 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
   const [packStatuses, setPackStatuses] = useState<Record<string, PackLoadStatus>>({})
   const [packRetry, setPackRetry] = useState(0)
   const [viewedPack, setViewedPack] = useState<PackRevision>()
-  const [roadmapReturn, setRoadmapReturn] = useState<{ path: string; levelId: string }>()
+  const [roadmapReturn, setRoadmapReturn] = useState<{ path: string; levelId: string; scrollY?: number }>()
   const [packProblem, setPackProblem] = useState('')
   const [completions, setCompletions] = useState<string[]>([])
   const [prefs, setPrefs] = useState<ProfilePreferences>({})
   const [reader, setReader] = useState(() => localStorage.getItem('aviarium:reader') === 'on')
   const [manageInstalls, setManageInstalls] = useState(() => localStorage.getItem('aviarium:manage-installs') === 'on')
   const [active, setActive] = useState<{ session: LocalSession; level: GameLevel; game: WebGame; head: LocalSession; pack?: PackRevision
-    parent: string; from?: ScreenRef; persisted: boolean; playerPath?: string
+    parent: string; from?: ScreenRef; roadmapScrollY?: number; persisted: boolean; playerPath?: string
     replay?: { label: string; backLabel?: string }
     challenge?: { occurrenceId: string; slotId: string; game: string; attemptId: string; endsAt: string
       rules?: Record<string, string | number | boolean | null> } }>()
@@ -424,7 +425,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
     return result
   }
   async function open(game: WebGame, level: GameLevel, existing?: LocalSession, suppliedPack?: PackRevision,
-    options: { replace?: boolean; parent?: string; replay?: { label: string; backLabel?: string };
+    options: { replace?: boolean; parent?: string; roadmapScrollY?: number; replay?: { label: string; backLabel?: string };
       playOptions?: PlayOptions } = {}) {
     if (!canPlay(game)) throw new Error(game.connectMessage)
     if (level.source === 'Challenge' && !existing?.challenge)
@@ -450,7 +451,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
       pushLayer(game.url, { player: true, from: { path } })
     }
     const from = options.replace ? navigationLayer(history.state)?.from : { path }
-    setNotice(''); setActive({ game, session, level, head: session, pack, parent, from, persisted: Boolean(existing),
+    setNotice(''); setActive({ game, session, level, head: session, pack, parent, from, roadmapScrollY: options.roadmapScrollY, persisted: Boolean(existing),
       playerPath: game.url, replay: options.replay })
     setPath(game.url)
     window.scrollTo(0, 0)
@@ -539,7 +540,8 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
     const { pack, level } = attempt
     const chapter = level.pack?.chapter
     const target = pack ? chapter ? chapterPath(pack, chapter) : packPath(pack) : attempt.game.url
-    if (pack && chapter) setRoadmapReturn({ path: target, levelId: level.id })
+    if (pack && chapter) setRoadmapReturn({ path: target, levelId: level.id,
+      scrollY: attempt.from?.path === target ? attempt.roadmapScrollY : undefined })
     setActive(undefined)
     if (attempt.from?.path === target) {
       back(target)
@@ -549,7 +551,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
     setPath(target)
     if (!pack || !chapter) window.scrollTo(0, 0)
   }
-  async function resume(id: string) {
+  async function resume(id: string, roadmapScrollY?: number) {
     const session = await db.sessions.get(id)
     if (!session || session.profile !== profile || !isResumable(session)) throw new Error('This saved game is unavailable.')
     const game = findGame(session.data.game)
@@ -563,15 +565,18 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
     if (stored.level.pack && (!stored.level.pack.legacyStandalone || session.data.packRevision !== undefined)) {
       const pack = await findPack(game, stored.level.pack.id, session.data.packRevision ?? stored.level.pack.revision)
       const level = packLevels(game.id, pack).find(item => item.id === session.data.level && item.revision === session.data.levelRevision)
-      if (level) { await open(game, level, session, pack); return }
+      if (level) { await open(game, level, session, pack, { roadmapScrollY }); return }
     }
-    await open(game, stored.level, session)
+    await open(game, stored.level, session, undefined, { roadmapScrollY })
   }
   async function deleteAttempt(id: string) {
     await saves.current.catch(() => undefined)
     await deleteSavedGame(profile, id)
   }
   function perform(task: () => Promise<unknown>) { void task().catch(error => setNotice(errorMessage(error))) }
+  function syncSavedProgress() {
+    return saves.current.catch(() => undefined).then(() => sync(profile, mutationExtras))
+  }
   /** Flush the pending attempt and post it before opening a leaderboard. */
   function viewLeaderboard(href: string) {
     perform(async () => {
@@ -843,12 +848,15 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
           await saves.current.catch(() => undefined)
           try { await refreshLocal() } finally { await open(playing.game, level) }
         })}
-        sync={() => saves.current.catch(() => undefined).then(() => sync(profile, mutationExtras))}
+        sync={syncSavedProgress}
         challenge={playing.challenge ? { occurrenceId: playing.challenge.occurrenceId, slotId: playing.challenge.slotId,
           game: playing.challenge.game, attemptId: playing.challenge.attemptId, endsAt: playing.challenge.endsAt,
           rules: playing.challenge.rules } : undefined}
         standingsPanel={playing.challenge ? <ChallengeStandingsPanel occurrenceId={playing.challenge.occurrenceId}
-          gameId={playing.challenge.game} accountId={account?.id} online={online}/> : undefined}
+          gameId={playing.challenge.game} accountId={account?.id} online={online}/>
+          : playing.game.leaderboards && !playing.replay ? <ResultStandingsPanel game={playing.game.id} level={playing.level}
+            accountId={accountId} online={online}
+            syncResult={syncSavedProgress}/> : undefined}
         replay={playing.replay}
         leaderboard={playing.challenge
           ? { open: () => viewLeaderboard('/challenges/' + playing.challenge!.occurrenceId + '/' + playing.challenge!.game) }
@@ -865,7 +873,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
         })}
         reset={playing.challenge ? () => undefined : () => perform(async () => {
           await deleteAttempt(playing.head.id)
-          await open(playing.game, playing.level, undefined, playing.pack, { replace: true })
+          await open(playing.game, playing.level, undefined, playing.pack, { replace: true, roadmapScrollY: playing.roadmapScrollY })
         })}/>
       : inChallenges && challengeBoard ? <ChallengeBoard occurrenceId={challengeOccurrence!} gameId={challengeGame!}
         accountId={account?.id} online={online} back={() => back('/challenges/' + challengeOccurrence)}/>
@@ -901,6 +909,8 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
         ? <PackRoadmap game={openGame.id} presentation={openGame.packs} pack={viewedPack} chapterId={viewedChapterId}
           completed={completed} sessions={sessions} canPlay={canPlay(openGame)}
           playedLevelId={roadmapReturn?.path === path ? roadmapReturn.levelId : undefined}
+          returnScrollY={roadmapReturn?.path === path ? roadmapReturn.scrollY : undefined}
+          accountId={accountId} online={online} syncResult={syncSavedProgress}
           canExport={false}
           navigation={packNavigation?.(t('{pack} pack', { pack: openGame.packs.title(t, viewedPack) }),
             () => back(packPath(viewedPack)))}
@@ -908,9 +918,10 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
             ? t('{chapter} trail', { chapter: openGame.packs.chapterTitle(t, viewedPack, viewedChapter) })
             : t('Chapters'))}
           leave={() => back(packPath(viewedPack))} play={level => perform(() => {
+            const roadmapScrollY = window.scrollY
             const existing = sessions.find(item => isResumable(item) && item.data.game === openGame.id &&
               item.data.level === level.id && item.data.levelRevision === level.revision)
-            return existing ? resume(existing.id) : open(openGame, level, undefined, viewedPack)
+            return existing ? resume(existing.id, roadmapScrollY) : open(openGame, level, undefined, viewedPack, { roadmapScrollY })
           })}/>
         : viewedPack && path === packPath(viewedPack)
           ? <PackChapters presentation={openGame.packs} pack={viewedPack} completed={completed} sessions={sessions}

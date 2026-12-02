@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { chromium } from 'playwright'
 import { validate } from '../dist/packages/sudoku/src/solver.js'
@@ -206,6 +206,32 @@ try {
   assert.equal(await adminPage.getByRole('heading', { name: 'Leaderboards', exact: true }).count(), 1)
   assert.equal(pageErrors.length, 0, pageErrors.join('\n'))
   console.log('leaderboard browser checks passed')
+  // More than twenty players ensures the three-player window is computed
+  // from real positions, including viewers outside the full board's top list.
+  const neighbors = []
+  for (let index = 0; index < 26; index++) {
+    const token = randomUUID()
+    const { rows: [user] } = await db.query(
+      "INSERT INTO users(issuer,subject,name,role) VALUES('window-fixture',$1,$2,'user') RETURNING id",
+      [token, 'Window player ' + index])
+    await db.query("INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",
+      [createHash('sha256').update(token).digest('hex'), user.id])
+    const headers = { Cookie: 'aviarium=' + token }
+    await sudokuCompletion(headers, fixedLevel, index === 25 ? 400_000 : (index + 1) * 1000)
+    neighbors.push(headers)
+  }
+  const windows = '/api/leaderboards/games/sudoku/board-windows?' + new URLSearchParams({ boards: fixedKey })
+  const first = (await request(windows, { headers: neighbors[0] }))[fixedKey]
+  assert.deepEqual(first.map(row => row.rank), [1, 2, 3])
+  assert.equal(first[0].you, true)
+  const middle = (await request(windows, { headers: neighbors[22] }))[fixedKey]
+  assert.deepEqual(middle.map(row => row.rank), [22, 23, 24])
+  assert.equal(middle[1].you, true)
+  const last = (await request(windows, { headers: neighbors[25] }))[fixedKey]
+  assert.equal(last.length, 3)
+  assert.equal(last[2].you, true)
+  assert.equal(last[2].value, 400_000)
+
 } finally {
   if (browser) await browser.close()
   await db.end()

@@ -133,8 +133,4 @@ export const sudokuPackPresentation: PackPresentation = {
         ? t('{count, plural, one {# life} other {# lives}}', { count: rules.lives }) : t('Unlimited lives')),
     ].filter(Boolean).join(' · ')
   },
-  bestTime(t, _pack, chapter, stop, completions) {
-    if (effectiveChapterRules(chapter as PackChapter<PackEntry, PackRules>, stop).timeTrial && completions.length)
-      return t('Best {time}', { time: displayTime(Math.min(...completions.map(save => save.elapsedMs))) })
-  },
 }

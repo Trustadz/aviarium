@@ -34,35 +34,51 @@ async function publishRevision(db: PoolClient, game: ServerGame, pack: PackRevis
   }
 }
 
+async function bundledCover(file: string) {
+  const art = await readFile(new URL('../../../../dist/web/' + file, import.meta.url))
+  return 'data:image/webp;base64,' + art.toString('base64')
+}
+
 export async function seedPacks(db: PoolClient, game: ServerGame) {
-  for (const definition of game.packs.builtIn) {
-    const { id, revision, coverFile } = definition
-    const draft: PackDocument = { ...definition.data,
-      chapters: definition.data.chapters.map(chapter => ({ ...chapter, puzzles: chapter.puzzles.map(puzzle => ({ ...puzzle })) })) }
-    if (coverFile) {
-      const art = await readFile(new URL('../../../../dist/web/' + coverFile, import.meta.url))
-      draft.cover = 'data:image/webp;base64,' + art.toString('base64')
-      if (!draft.chapters[0].cover) draft.chapters[0].cover = draft.cover
-    }
+  for (const { id, revision, coverFile, chapterCoverFiles, data: source } of game.packs.builtIn) {
     const owner = (await db.query<{ game_id: string; owner_id: string | null }>('SELECT game_id,owner_id FROM packs WHERE id=$1', [id])).rows[0]
     if (owner && (owner.game_id !== game.id || owner.owner_id)) throw new Error('Conflicting built-in pack ID: ' + id)
-    if ((await db.query('SELECT 1 FROM pack_revisions WHERE pack_id=$1 AND revision=$2', [id, revision])).rowCount) {
-      // Replacing bundled cover art leaves the puzzle revision and existing progress pinned.
-      if (draft.cover) {
-        await db.query(`UPDATE pack_revisions r SET data=jsonb_set(jsonb_set(r.data,'{cover}',to_jsonb($3::text)),
-          '{chapters,0,cover}',to_jsonb($3::text))
-          FROM packs p WHERE p.id=r.pack_id AND p.owner_id IS NULL AND r.pack_id=$1 AND r.revision=$2
-          AND (r.data->>'cover' IS DISTINCT FROM $3 OR r.data->'chapters'->0->>'cover' IS DISTINCT FROM $3)`,
-        [id, revision, draft.cover])
-        await db.query(`UPDATE packs SET draft=jsonb_set(jsonb_set(draft,'{cover}',to_jsonb($3::text)),
-          '{chapters,0,cover}',to_jsonb($3::text))
-          WHERE id=$1 AND owner_id IS NULL AND published_revision=$2
-          AND (draft->>'cover' IS DISTINCT FROM $3 OR draft->'chapters'->0->>'cover' IS DISTINCT FROM $3)`,
-        [id, revision, draft.cover])
+
+    const cover = coverFile ? await bundledCover(coverFile) : undefined
+    const chapterCovers = new Map(await Promise.all(Object.entries(chapterCoverFiles ?? {}).map(async ([chapterId, file]) => {
+      if (!source.chapters.some(chapter => chapter.id === chapterId))
+        throw new Error('Unknown bundled artwork chapter: ' + chapterId)
+      return [chapterId, await bundledCover(file)] as const
+    })))
+    function withArtwork(pack: PackDocument): PackDocument {
+      return {
+        ...pack,
+        cover: cover ?? pack.cover,
+        chapters: pack.chapters.map((chapter, index) => ({
+          ...chapter,
+          cover: chapterCovers.get(chapter.id) ??
+            (index === 0 && !source.chapters[0].cover ? cover : undefined) ?? chapter.cover,
+        })),
+      }
+    }
+
+    const { rows: [existing] } = await db.query<{ data: PackDocument }>(
+      'SELECT data FROM pack_revisions WHERE pack_id=$1 AND revision=$2', [id, revision])
+    if (existing) {
+      // Artwork can be refreshed on an existing snapshot without republishing its puzzles.
+      if (cover || chapterCovers.size) {
+        const updated = withArtwork(existing.data)
+        if (updated.cover !== existing.data.cover ||
+            updated.chapters.some((chapter, index) => chapter.cover !== existing.data.chapters[index].cover)) {
+          readPackDraft(game.packs, updated)
+          await db.query('UPDATE pack_revisions SET data=$3 WHERE pack_id=$1 AND revision=$2', [id, revision, updated])
+          await db.query('UPDATE packs SET draft=$3 WHERE id=$1 AND owner_id IS NULL AND published_revision=$2',
+            [id, revision, updated])
+        }
       }
       continue
     }
-    const data = await game.packs.verify(readPackDraft(game.packs, draft), [])
+    const data = await game.packs.verify(readPackDraft(game.packs, withArtwork(source)), [])
     await db.query(`INSERT INTO packs(id,draft,published_revision,game_id) VALUES($1,$2,$3,$4)
       ON CONFLICT (id) DO UPDATE SET draft=excluded.draft,published_revision=excluded.published_revision
       WHERE packs.owner_id IS NULL AND packs.published_revision < excluded.published_revision`, [id, data, revision, game.id])

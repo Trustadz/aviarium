@@ -1,4 +1,4 @@
-import type { PackDocument } from '../../game-sdk/src/packs.js'
+import type { BuiltInPack } from '../../game-sdk/src/packs.js'
 import { nonogramsId } from './contracts.js'
 import { fromPicture, starterPack } from './puzzles.js'
 
@@ -17,7 +17,7 @@ function pictureLevel(id: number, title: string, rows: string, introduction?: st
 }
 
 // Seed the original revision first so old saves and links can still resolve.
-export const nonogramBuiltInPacks: readonly { id: string; revision: number; coverFile?: string; data: PackDocument }[] = [{
+export const nonogramBuiltInPacks: readonly BuiltInPack[] = [{
   id, revision: starterPack.revision, coverFile,
   data: {
     format: 2, game: nonogramsId, title: starterPack.title, description: starterPack.description,
@@ -31,6 +31,14 @@ export const nonogramBuiltInPacks: readonly { id: string; revision: number; cove
   },
 }, {
   id, revision: 2, coverFile,
+  chapterCoverFiles: {
+    'chapter-1': 'chapter-art/cockatoos-in-the-nest-hollow.webp',
+    'chapter-2': 'chapter-art/cockatoos-first-flight.webp',
+    'chapter-3': 'chapter-art/cockatoos-along-the-water.webp',
+    'chapter-4': 'chapter-art/cockatoos-a-trail-of-seeds.webp',
+    'chapter-5': 'chapter-art/cockatoos-over-the-ridge.webp',
+    'chapter-6': 'chapter-art/cockatoos-the-new-grove.webp',
+  },
   data: {
     format: 2, game: nonogramsId, title: starterPack.title,
     description: "From a hatchling’s first flight to a grove of its own, reveal the pictures that lead the cockatoos to a new nest.",

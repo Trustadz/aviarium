@@ -118,7 +118,7 @@ GamePlayerProps & { trial?: boolean }) {
   ] : []
 
   return <>
-    <PuzzleBoard puzzle={puzzle} title={title} pack={pack as NonogramPack | undefined} chapter={chapter} packName={packName} testMode={testMode}
+    <PuzzleBoard puzzle={puzzle} title={title} pack={pack as NonogramPack | undefined} chapter={chapter} testMode={testMode}
       leave={exit} finish={finish} reset={reset} resetInput={resetInput} openSettings={openSettings} seedShare={seedShare} committed={saved.board} undo={saved.undo}
       problem={problem} trial={trial} challengeMode={challengeMode} elapsedMs={display} showTimer={showTimer} hideClueConflicts={packRules?.hideClueConflicts} onMove={onMove} leaderboard={leaderboard} replay={replay}/>
     {celebration !== undefined && <CelebrationOverlay reader={reader}
@@ -131,12 +131,11 @@ GamePlayerProps & { trial?: boolean }) {
 }
 
 
-function PuzzleBoard({ puzzle, title, pack, chapter, packName, leave, finish, reset, resetInput, openSettings, seedShare, committed, undo, problem, trial, challengeMode = false, testMode, elapsedMs, showTimer, hideClueConflicts = false, onMove, leaderboard, replay }: {
+function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, resetInput, openSettings, seedShare, committed, undo, problem, trial, challengeMode = false, testMode, elapsedMs, showTimer, hideClueConflicts = false, onMove, leaderboard, replay }: {
   puzzle: NonogramLevel['content']
   title: string
   pack?: NonogramPack
   chapter?: PackChapter
-  packName: string
   leave: () => void
   finish?: () => void
   reset: () => void
@@ -230,7 +229,10 @@ function PuzzleBoard({ puzzle, title, pack, chapter, packName, leave, finish, re
       </div>
     </div>
     <div className="play-heading">
-      <div><div className="eyebrow">{challengeMode ? t('Daily challenge') : pack ? packName : 'Nonograms'}</div><h1 id="nonogram-puzzle-title">{title}</h1></div>
+      <div>
+        {(challengeMode || !pack) && <div className="eyebrow">{challengeMode ? t('Daily challenge') : 'Nonograms'}</div>}
+        <h1 id="nonogram-puzzle-title">{title}</h1>
+      </div>
       <div className="play-meta"><span className="badge">{height} × {width}</span>
         {showTimer && <span className="clock"><Timer size={17}/>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>}
       </div>
