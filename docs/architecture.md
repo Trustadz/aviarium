@@ -61,6 +61,11 @@ an origin.
   the shorter viewport dimension. Menus, catalogs, and long lists may
   still scroll because their content is not a fixed play surface. A new game
   should follow the same rule or explain why its play surface needs to scroll.
+- **Sudoku completion feedback is local to play.** A move that finishes a
+  conflict-free row, column, or box ripples through that region on either board
+  size. Solving the puzzle ripples through the whole board before the result
+  dialog. Progress saves immediately, and the ripples are skipped in e-reader
+  mode and when the device requests reduced motion.
 - **Shared game contracts with game-specific logic.** The renderer-neutral SDK
   defines common types. Each game owns its codecs, rules, and generation. A
   stable ruleset, save format, and generator version let the browser and
