@@ -35,7 +35,6 @@ test('leaderboard deep links keep the game and leaderboard layers', () => {
 })
 
 test('sections and Studio screens return to their entry layer', () => {
-  assert.deepEqual(routeTrail('/news'), ['/', '/news'])
   assert.deepEqual(routeTrail('/about'), ['/', '/about'])
   assert.deepEqual(routeTrail('/admin'), ['/', '/admin'])
   assert.deepEqual(routeTrail('/studio'), ['/', '/studio'])

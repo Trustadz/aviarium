@@ -7,7 +7,7 @@ import { I18n, LanguageSelector, knownMessage, useT } from './i18n.js'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { useIntl } from 'react-intl'
 import { createRoot } from 'react-dom/client'
-import { ArrowLeft, BookOpen, CalendarDays, CircleHelp, Download, History, KeyRound, LogIn, LogOut, Newspaper,
+import { ArrowLeft, BookOpen, CalendarDays, CircleHelp, Download, History, KeyRound, LogIn, LogOut,
   Package, Pencil, Trophy, Users, WifiOff } from 'lucide-react'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { LeaderboardRemovalNotice } from '../../../packages/game-sdk/src/leaderboards.js'
@@ -16,7 +16,6 @@ import type { GameAttempt, PlayOptions } from '../../../packages/game-sdk/src/pr
 import { api, ApiError, errorMessage, json, type SessionAccount, type TestRole } from './api.js'
 import { ResultStandingsPanel } from './ResultStandingsPanel.js'
 import { AccountMenu, ProfileForm } from './AccountSettings.js'
-import { News } from './News.js'
 import { ContinueGames, type ContinueGame } from './ContinueGames.js'
 import { LibraryHero } from './LibraryHero.js'
 import { GameCatalog } from './GameCatalog.js'
@@ -703,7 +702,6 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
   const inStudioCatalog = path === '/studio' && canEdit
   const catalogCategories = ['All games', ...new Set(games.flatMap(game => game.tags)), 'Favorites']
   const catalogPage = (game: (typeof games)[number]) => inStudioCatalog ? '/studio/' + game.id : game.url
-  const inNews = path === '/news'
   const inStudio = path === '/studio' || Boolean(studioGame) || inStudioRoute
   const studioOrigin = navigationLayer(history.state)?.studioOrigin
   const studioLeaveLabel = studioOrigin === 'game' && studioGame ? t('{game} menu', { game: studioGame.title }) : t('Studio')
@@ -807,7 +805,6 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
             <span>{t('Challenges')}</span></a>}
           {account && <a href="/leaderboards" aria-current={navLeaderboards ? 'page' : undefined}
             onClick={event => link(event, '/leaderboards')}><Trophy size={21}/><span>{t("Leaderboards")}</span></a>}
-          <a href="/news" aria-current={inNews ? 'page' : undefined} onClick={event => link(event, '/news')}><Newspaper size={21}/><span>{t("News")}</span></a>
         </nav>
         <div className="rail-account">
           {!online && <span className="offline-tag" aria-label={t("Offline")}><WifiOff size={16}/><span>{t("Offline")}</span></span>}
@@ -961,7 +958,6 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
           <GameMenuLinks items={menuItems} label={t('{game} menu', { game: openGame.title })}/>
         </GameMenu>
       })()
-      : inNews ? <News account={account} online={online}/>
       : inAbout ? <section className="panel about-page" aria-labelledby="about-heading">
         <h1 id="about-heading">{t("About Aviarium")}</h1>
         <p>{t('Version {version}', { version: import.meta.env.VITE_AVIARIUM_VERSION })}</p>

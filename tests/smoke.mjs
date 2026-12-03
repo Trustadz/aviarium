@@ -179,22 +179,6 @@ const updatedTitle = 'Smoke check ' + crypto.randomUUID().slice(0, 8)
 const feedHeaders = playerToken ? playerHeaders : adminHeaders
 const leaderboardHub = await request('/api/leaderboards/games/sudoku', { headers: feedHeaders })
 assert.equal('standalone' in leaderboardHub, false)
-const englishLaunch = (await request('/api/news?locale=en', { headers: feedHeaders })).posts
-  .filter(post => post.title === 'Nonograms joins the library')
-const dutchLaunch = (await request('/api/news?locale=nl', { headers: feedHeaders })).posts
-  .filter(post => post.title === 'Nonogrammen in de bibliotheek')
-assert.equal(englishLaunch.length, 1)
-assert.equal(dutchLaunch.length, 1)
-assert.equal(englishLaunch[0].id, dutchLaunch[0].id)
-assert.equal(englishLaunch[0].category, 'game')
-assert.equal(englishLaunch[0].hasHeaderImage, true)
-assert.equal(dutchLaunch[0].hasHeaderImage, true)
-assert.match(englishLaunch[0].headerAlt, /cockatoo in flight/)
-assert.match(dutchLaunch[0].headerAlt, /kaketoe vliegt/)
-const launchBanner = await fetch(origin + '/api/news/' + englishLaunch[0].id + '/header-image', { headers: feedHeaders })
-assert.equal(launchBanner.status, 200)
-assert.equal(launchBanner.headers.get('content-type'), 'image/webp')
-assert.equal(Buffer.from(await launchBanner.arrayBuffer()).toString('ascii', 8, 12), 'WEBP')
 
 let multiChapterPack
 if (adminToken && playerToken) {

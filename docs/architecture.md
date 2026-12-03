@@ -21,7 +21,7 @@ an origin.
 | Catalog and creation | [PackStudio.tsx](../apps/web/src/PackStudio.tsx), [SudokuStudio.tsx](../apps/web/src/SudokuStudio.tsx), [NonogramsStudio.tsx](../apps/web/src/NonogramsStudio.tsx), [packs.ts](../apps/server/src/packs.ts) | Preserve draft ownership, offline edits, publication revisions, visibility, and the ability to resume a prior revision. |
 | Downloads and updates | [offline.ts](../apps/web/src/offline.ts), [game-assets.ts](../apps/web/game-assets.ts), [vite.config.ts](../apps/web/vite.config.ts), [sw.txt](../apps/web/sw.txt) | Verify the generated build. Exercise first install, offline reopen, and upgrades when changing cached assets or routing. |
 | Authentication and roles | [auth.ts](../apps/server/src/auth.ts), [config.ts](../apps/server/src/config.ts) | Use the existing session and permission helpers. Exercise role changes and account switching. |
-| Translation and News | [messages.ts](../apps/web/src/messages.ts), [api-messages.ts](../packages/game-sdk/src/api-messages.ts), [news.ts](../apps/server/src/news.ts), [news-translation.ts](../apps/server/src/news-translation.ts) | Keep English and Dutch messages complete and preserve the shared announcement ID and likes across translations. |
+| Localization | [messages.ts](../apps/web/src/messages.ts), [api-messages.ts](../packages/game-sdk/src/api-messages.ts) | Keep English and Dutch messages complete and in sync. |
 | Startup, jobs, and persistence | [app.ts](../apps/server/src/app.ts), [migrate.ts](../apps/server/src/migrate.ts), [worker.ts](../apps/server/src/worker.ts), [backup-runner.ts](../apps/server/src/backup-runner.ts) | Check readiness, fresh installs and upgrades, and recovery from failed or interrupted work. |
 
 ## Design choices and compatibility
@@ -131,8 +131,7 @@ an origin.
 - **PostgreSQL coordinates durable work.** The puzzle worker claims jobs
   with a lease and runs expensive solving in a bounded worker thread.
   Validation results refer to a draft revision. A publish request must
-  still verify the current revision. Backups and optional News translation
-  also run inside the app process.
+  still verify the current revision. Backups also run inside the app process.
 - **Schema upgrades travel with the app.** Startup applies the sorted SQL
   files in [migrations](../apps/server/migrations/) in a transaction under an
   advisory lock. The ledger records filenames. Add a new numbered file for a
@@ -145,7 +144,6 @@ an origin.
   runs on explicit dispatch from `main`, verifies again, versions the image
   from Git tags, and publishes the corresponding release. Use
   [the release instructions](../README.md#publish-a-release) for a release.
-  In-app News is a separate, owner-requested change.
 
 ## Application and game registration
 
@@ -242,10 +240,6 @@ player/studio/presentation, pack presentation labels and Quick Play extras.
 
 The platform ships Sudoku, Nonograms, and 2048, player accounts and roles, draft review and publishing, local and server progress, completion history, leaderboards, and scheduled PostgreSQL backups. It also ships chaptered Sudoku and Nonograms packs and seeded Quick Play. Every completed game with a leaderboard declaration posts a result; Sudoku and Nonograms group their boards by difficulty, size, or level revision, while 2048 groups completed runs on one Classic score board and records the exact seed for its cooldown. Results can be times (lower is better) or scores (higher is better); the shared leaderboard and challenge UI label the unit. Daily challenges use the platform-owned scheduling and ranking model described above; Sudoku and Nonograms are in the default rotation, 2048 is challenge-capable and can be added through the normal game-selection settings, X is configured by an admin (1–2), and the feature is disabled until enabled.
 
-## Release announcements
-
-Create a release announcement only when the owner explicitly requests one. When requested, bundle it in a new SQL migration. Add one News post for the live environment and one for the test environment, using the release's public version and date. The first startup on an updated server applies the migration once, so the announcement appears automatically and existing local posts and likes stay in place.
-
 ## Localization
 
 React Intl loads the selected English or Dutch catalog from the offline shell.
@@ -253,10 +247,3 @@ Language is an account preference that syncs through the existing preferences
 API. The browser caches it for offline use and remembers the last known list
 of enabled locales. Built-in Sudoku content uses stable puzzle IDs for translated text.
 Creator-authored text is displayed as entered.
-
-Official announcements store both language versions under one news ID.
-Fastify validates both versions and writes them in one transaction. The feed
-returns the requested enabled locale or an available version for legacy posts.
-Admins can queue AI drafts from either language using the PostgreSQL-backed
-translation worker. Draft results are editable and publication requires an
-explicit admin action.
