@@ -442,6 +442,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 }
 .cell-notes { display: grid; grid-template: repeat(3,1fr)/repeat(3,1fr); width: 100%; height: 100%; padding: 2px; font-size: 2.5cqw; }
 .cell-notes span { display: grid; place-items: center; }
+.cell-notes .note-match { border-radius: 3px; background: var(--grid-match); color: var(--text); font-weight: 850; }
 .play-controls { position: relative; }
 .play-controls, .studio-side, .studio-board { display: grid; gap: 14px; }
 .play-footer { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }

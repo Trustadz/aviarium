@@ -65,8 +65,13 @@ export function Grid({ entries, givens, notes, selected, select, enter, activate
         aria-label={[t('Row {row}, column {column}, {value}', { row: row(cell) + 1, column: column(cell) + 1, value: value || t('empty') }),
           givens?.[cell] && t('given'), diagonal && onDiagonal(cell) && t('diagonal cell'), hinted && t('hint target')].filter(Boolean).join(', ')}
         onFocus={() => select(cell)} onClick={() => activate(cell)} onKeyDown={event => key(event, cell)}>
-        {value || (mask ? <span className="cell-notes">{Array.from({ length: size }, (_, i) =>
-          <span key={i}>{mask & bit(i + 1) ? i + 1 : ''}</span>)}</span> : '')}
+        {value || (mask ? <span className="cell-notes">{Array.from({ length: size }, (_, i) => {
+          const digit = i + 1
+          const present = Boolean(mask & bit(digit))
+          return <span key={digit} className={present && digit === highlightedDigit ? 'note-match' : undefined}>
+            {present ? digit : ''}
+          </span>
+        })}</span> : '')}
         {completionWave && pulseDelay !== undefined && <span key={completionWave.id} aria-hidden="true"
           className="sudoku-completion-pulse" data-solved={completionWave.solved}
           style={{ animationDelay: `${pulseDelay}ms`, animationDuration: `${sudokuPulseDurationMs}ms` }}/>}

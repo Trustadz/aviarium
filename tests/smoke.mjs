@@ -1118,9 +1118,18 @@ try {
     }
   }
   assert.ok(held, 'the seeded puzzle has a holdable digit and an empty peer')
-  await quickPlayPage.getByRole('button', {
+  const peer = quickPlayPage.getByRole('button', {
     name: `Row ${Math.floor(held.peer / 9) + 1}, column ${held.peer % 9 + 1}, empty`, exact: true,
-  }).tap()
+  })
+  await peer.tap()
+  const notesToggle = quickPlayPage.getByRole('button', { name: 'Notes', exact: true })
+  const otherNote = held.digit % 9 + 1
+  await notesToggle.tap()
+  await peer.press(String(held.digit))
+  await peer.press(String(otherNote))
+  await notesToggle.tap()
+  const highlightedNotes = quickBoard.locator('.note-match')
+  assert.equal(await highlightedNotes.count(), 0)
   const heldPad = quickPlayPage.locator('.number-pad button').nth(held.digit - 1)
   await heldPad.scrollIntoViewIfNeeded()
   const heldPadBox = await heldPad.boundingBox()
@@ -1129,6 +1138,9 @@ try {
   await quickPlayPage.mouse.down()
   await quickPlayPage.waitForTimeout(600)
   assert.equal(await heldPad.getAttribute('aria-pressed'), 'true')
+  assert.deepEqual(await highlightedNotes.allTextContents(), [String(held.digit)])
+  const noteWeight = note => note.evaluate(element => Number(getComputedStyle(element).fontWeight))
+  assert.ok(await noteWeight(highlightedNotes) > await noteWeight(peer.getByText(String(otherNote), { exact: true })))
   const markedCells = await quickBoard.locator('.cell').evaluateAll((cells, digit) => cells.map((cell, index) => {
     const style = getComputedStyle(cell)
     return { index, value: cell.textContent, className: cell.className,
@@ -1149,8 +1161,12 @@ try {
   await quickPlayPage.mouse.up()
   await quickPlayPage.waitForTimeout(150)
   assert.equal(await heldPad.getAttribute('aria-pressed'), 'true', 'the held digit stays locked')
-  await quickPlayPage.getByRole('button', { name: 'Erase', exact: true }).tap()
-  await quickPlayPage.waitForFunction(() => !document.querySelector('.play-page .cell.locked-match'))
+  await heldPad.tap()
+  await highlightedNotes.first().waitFor({ state: 'detached' })
+  await quickBoard.locator('.cell').nth(held.given).tap()
+  assert.deepEqual(await highlightedNotes.allTextContents(), [String(held.digit)])
+  assert.deepEqual(await peer.locator('.cell-notes span').allTextContents(),
+    Array.from({ length: 9 }, (_, i) => [held.digit, otherNote].includes(i + 1) ? String(i + 1) : ''))
 
   await quickPlayPage.getByRole('button', { name: quickCell + 'empty', exact: true }).press(String(solutionValues[blank]))
   await quickPlayPage.getByRole('button', { name: 'Back', exact: true }).click()
