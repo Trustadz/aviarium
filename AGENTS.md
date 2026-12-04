@@ -45,7 +45,6 @@ it specifies a narrower scope or a different workflow.
 
 ## Release
 
-- Create a News announcement only when the user explicitly requests one.
 - **Verify** runs automatically on PRs and pushes to `main`. Shipping uses
   the separate, manual **Publish container** workflow on `main`, which reruns
   verification. Trigger publishing only when the user authorizes it. The

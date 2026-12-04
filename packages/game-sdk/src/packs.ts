@@ -40,6 +40,14 @@ export interface PackDocument<Entry extends PackEntry = PackEntry, Rules extends
   cover?: string
 }
 
+export interface BuiltInPack<Data extends PackDocument = PackDocument> {
+  id: string
+  revision: number
+  coverFile?: string
+  chapterCoverFiles?: Readonly<Record<string, string>>
+  data: Data
+}
+
 export interface PackDraftRecord<Data extends PackDocument = PackDocument> {
   id: string
   version: number

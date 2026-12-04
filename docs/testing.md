@@ -19,9 +19,9 @@ Run `npm run test:oidc` with `AVIARIUM_OIDC_TEST_DATABASE_URL` pointing at a dis
 
 Run `npm run test:localization` after building, with
 `AVIARIUM_I18N_TEST_DATABASE_URL` pointing at a disposable PostgreSQL database.
-The test starts a local app with a simulated translation provider and checks
-admin review, bilingual publication, shared likes, and resuming a saved Sudoku
-puzzle after an offline language change. Set `AVIARIUM_CHROMIUM` to use a system Chromium.
+The test starts a local app and checks localized guide content, switching the
+interface language offline, resuming a saved Sudoku puzzle after that change,
+and syncing the language preference. Set `AVIARIUM_CHROMIUM` to use a system Chromium.
 
 
 To run the browser suites together, build the app and point the runner at a disposable PostgreSQL server with a user who can create databases:

@@ -4,7 +4,7 @@ This workflow assumes a local checkout, Git, and permission to push a feature
 branch and open a draft pull request on GitHub. Node 24 and npm run the project.
 The full browser suite also needs Chromium and disposable PostgreSQL 15.
 Docker is one way to supply PostgreSQL. A local test session needs no Pocket
-ID account or translation provider credentials.
+ID account.
 
 ## Pick up a change
 

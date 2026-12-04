@@ -52,7 +52,7 @@ On iPhone or iPad, open that HTTPS URL in Safari. Use **Share → Add to Home Sc
 
 To grant the first Aviarium admin role, set `OIDC_ADMIN_SUBJECT` to that user's Pocket ID subject before they sign in. Once someone signs in, they appear in **Account menu → Administration → Users**. New accounts are **User** and can see and play every game. Saves and game preferences sync with the signed-in account. Set the account role to **Editor** to let that person create, test, and publish puzzles for every game. **Admin** adds platform administration. Existing accounts with a game-specific editor grant upgrade to **Editor**.
 
-Open **News** from the main navigation to read announcements. An admin can publish an Aviarium update, new content, or a new game announcement there, with an optional header image and expandable details. Signed-in users can like each post once. The account menu opens **Device settings** and **Account settings**, where players can change their display name or upload an avatar. Aviarium imports the Pocket ID picture on sign-in when the provider includes it in the profile claims. A custom avatar takes precedence. [Pocket ID scopes and claims](https://pocket-id.org/docs/guides/scopes-and-claims)
+The account menu opens **Device settings** and **Account settings**, where players can change their display name or upload an avatar. Aviarium imports the Pocket ID picture on sign-in when the provider includes it in the profile claims. A custom avatar takes precedence. [Pocket ID scopes and claims](https://pocket-id.org/docs/guides/scopes-and-claims)
 
 ## Test without Pocket ID
 
@@ -87,7 +87,7 @@ SQL
 
 Keep the original database available. For a production cutover, have users export any newer local saves they want to retain. Stop `app`, switch `DATABASE_URL` to the verified restored database, and start the services. Sign in again and import newer local saves if needed. A save referencing a revision published after the archive was taken needs that level restored before it can sync. Rotate secrets independently if the incident involved credential exposure.
 
-## Languages and announcement translation
+## Languages
 
 Set `AVIARIUM_ENABLED_LOCALES` to `en,nl`, `en`, or `nl` and recreate the app
 container to change which interface languages visitors can select. The first
@@ -96,15 +96,3 @@ unavailable. Both interface catalogs ship with Aviarium for offline use.
 Players choose their language under **Account settings**. The choice follows
 their account across browsers and syncs after reconnecting. Local play uses
 **Player settings**.
-
-Official announcements require English and Dutch even when only one language is
-enabled. Set `OPENAI_API_KEY` and `AVIARIUM_TRANSLATION_MODEL` in the app's
-environment to enable AI draft generation in the admin news editor. Choose a
-model that supports structured outputs in the Responses API. The worker sends
-the source announcement text and optional image description to OpenAI. Admins
-can review or replace the draft before publishing, or enter both versions
-manually without configuring AI.
-
-The migration translates the bundled release announcements and preserves
-existing site-authored posts. Use **Edit translations** on any older
-English-only announcement to review and publish its Dutch version.

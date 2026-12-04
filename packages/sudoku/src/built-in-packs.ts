@@ -1,3 +1,4 @@
+import type { BuiltInPack } from '../../game-sdk/src/packs.js'
 import type { PackDraftData } from './packs.js'
 
 const title = 'Budgies'
@@ -17,7 +18,7 @@ function puzzle(id: number, title: string, grid: string, introduction?: string) 
   return { levelId: 'sudoku-budgies-' + id, levelRevision: 2, title, ruleset: 1 as const, grid, introduction }
 }
 
-export const builtInPacks: readonly { id: string; revision: number; coverFile?: string; data: PackDraftData }[] = [{
+export const builtInPacks: readonly BuiltInPack<PackDraftData>[] = [{
   id: 'budgies', revision: 1, coverFile,
   data: {
     format: 2, game: 'sudoku', title, description: legacyDescription,
@@ -28,6 +29,14 @@ export const builtInPacks: readonly { id: string; revision: number; coverFile?: 
   },
 }, {
   id: 'budgies', revision: 2, coverFile,
+  chapterCoverFiles: {
+    'chapter-1': 'chapter-art/budgies-after-the-storm.webp',
+    'chapter-2': 'chapter-art/budgies-seed-country.webp',
+    'chapter-3': 'chapter-art/budgies-across-the-creek.webp',
+    'chapter-4': 'chapter-art/budgies-the-windbreak.webp',
+    'chapter-5': 'chapter-art/budgies-the-roosting-ridge.webp',
+    'chapter-6': 'chapter-art/budgies-home-in-the-canopy.webp',
+  },
   data: {
     format: 2, game: 'sudoku', title,
     description: "A storm scatters the budgies. Follow their calls, cross the creek and guide the whole flock back to its roost.",

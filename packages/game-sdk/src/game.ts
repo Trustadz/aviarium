@@ -16,7 +16,7 @@ import type { z } from 'zod'
 import type { GameLevel, GameMetadata } from './index.js'
 import type { GameAttempt, PlayOptions } from './progress.js'
 import type { LeaderboardBoardKey, LeaderboardValueUnit } from './leaderboards.js'
-import type { PackDocument, PackEntry, PackRevision } from './packs.js'
+import type { BuiltInPack, PackDocument, PackEntry, PackRevision } from './packs.js'
 
 export const gameContractVersion = 1
 
@@ -110,7 +110,7 @@ export interface GamePacks<Level extends GameLevel, Rules extends GameRuleValues
     draft: z.ZodType<PackDocument>
     published: z.ZodType<PackDocument>
   }
-  builtIn: readonly { id: string; revision: number; coverFile?: string; data: PackDocument }[]
+  builtIn: readonly BuiltInPack[]
   verify(pack: PackDocument, prior: readonly StoredLevel[]): Promise<PackDocument>
   /** Pack document -> exact level rows. The platform owns ordering/revisions. */
   materialize(pack: PackRevision): Level[]

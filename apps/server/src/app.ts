@@ -9,8 +9,6 @@ import { runBackups } from './backup-runner.js'
 import { registerBackups } from './backups.js'
 import { registerChallenges } from './challenges/routes.js'
 import { enabledLocales, listenHost, origin, pool } from './config.js'
-import { registerNews } from './news.js'
-import { runNewsTranslations } from './news-translation.js'
 import { createServerGames } from './games.js'
 import { gameRegistry } from './game-registry.js'
 import { challengeGamesFromRegistry } from './challenges/registry.js'
@@ -63,7 +61,6 @@ export async function makeApp(registry: GameRegistry = gameRegistry) {
     catch { return reply.code(503).send({ status: 'unavailable' }) }
   })
   registerAuth(app)
-  registerNews(app)
   registerGameRoutes(app, registry)
   const legacyPackGame = serverGames.keys().next().value
   for (const game of serverGames.values()) {
@@ -85,7 +82,7 @@ export async function makeApp(registry: GameRegistry = gameRegistry) {
   app.setNotFoundHandler((request, reply) => {
     const path = request.url.split('?')[0].replace(/\/$/, '')
     const game = /^\/(?:games|studio)\/([a-z0-9-]+)(?:\/|$)/.exec(path)?.[1]
-    const standalonePage = ['', '/news', '/about', '/leaderboards', '/studio', '/studio/packs', '/admin'].includes(path)
+    const standalonePage = ['', '/about', '/leaderboards', '/studio', '/studio/packs', '/admin'].includes(path)
     const challengePage = path === '/challenges' || path.startsWith('/challenges/')
     if (request.method === 'GET' && (standalonePage || challengePage || (game && serverGames.has(game))))
       return reply.sendFile('index.html')
@@ -103,12 +100,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     await app.listen({ host: listenHost, port: Number(process.env.PORT || 4173) })
     const jobs = runPuzzleJobs(stop.signal)
-    const translations = runNewsTranslations(stop.signal)
     const backups = runBackups(stop.signal)
-    try { await Promise.all([jobs, backups, translations]) }
+    try { await Promise.all([jobs, backups]) }
     finally {
       stop.abort()
-      await Promise.allSettled([jobs, backups, translations, app.close()])
+      await Promise.allSettled([jobs, backups, app.close()])
     }
   } finally {
     await pool.end()
