@@ -43,3 +43,33 @@ its edge. Place it so the letters stay legible and it clears the app header.
   at the current stop, later stops explain how to unlock, and Back follows the
   navigation path. Use the authored-only Penpot concept to check that the menu
   also works with Packs as the main way to play.
+
+## Library app icons
+
+The Library's layout button beside Search cycles full cards, two columns, and
+four columns. Full cards stack on phones and sit side by side where space
+allows. The four-column grid uses a square icon and the game name. It
+keeps four columns on phones, with icons capped at 90 CSS pixels. Favorites
+sort first, then each group sorts alphabetically. The shared game menu offers
+the same favorite control as the card layouts and displays the game's tags.
+
+Use a square composition of the existing Library banner artwork. Keep its
+illustrated bird mascot, softly tinted background, and slightly tilted game
+board or tiles. Enlarge the bird and puzzle motif and overlap them diagonally,
+with the bird in front of the board or tiles. Favor broad shapes and restrained
+detail. Keep game titles outside the artwork and leave enough margin for the
+UI's rounded corners. Give each game a distinct palette drawn from its banner.
+Sudoku uses sage green, Nonograms slate blue, and 2048 warm amber.
+
+Save the square vector at `apps/web/src/art/game-menu/app-icons/<game-id>.svg`
+and register it as `WebGame.appIcon`. SVG stays sharp at 90 CSS pixels on
+high-DPI displays. If a game requires raster art, export a square of at least
+180 × 180 pixels. Check the icon at its actual size in the four-column grid.
+
+## Featured slides
+
+Add a new featured slide at the front of `featuredSlides` in
+`apps/web/src/LibraryHero.tsx` with a unique, stable announcement ID. New IDs
+show by default even if the player dismissed an older announcement about the
+same game. Keep IDs stable for copy edits. Dismissals are saved in the current
+browser and the space is reclaimed when all eligible slides are dismissed.

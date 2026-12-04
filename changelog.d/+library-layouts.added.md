@@ -1,0 +1,1 @@
+**More ways to browse the Library.** Cycle between full cards, two-column cards, and a four-column grid with illustrated game icons. Favorites sort first and can be changed from the game menu. Hide featured slides individually to make more room for games.

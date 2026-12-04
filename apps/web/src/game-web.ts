@@ -83,6 +83,8 @@ export interface WebGame extends GameMetadata {
   mascot?: string
   /** Optional 184px Library card illustration. */
   cardArt?: string
+  /** Square illustration for the four-column Library view. */
+  appIcon?: string
   /** Player-owned presentation options exposed by Quick Play. */
   playOptions?: readonly GamePlayOption[]
   /** Present when the game supports the shared seed review flow. */

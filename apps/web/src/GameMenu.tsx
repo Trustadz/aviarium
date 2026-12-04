@@ -1,6 +1,7 @@
 import { ArrowLeft, BookOpen, ChevronRight, History, Pencil, Settings2, Trophy } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { useT } from './i18n.js'
+import { GameFavorite } from './GameFavorite.js'
+import { knownMessage, useT } from './i18n.js'
 import './game-menu.css'
 
 export function GameNavigation({ leave, history, settings, leaderboard, extraTools }: {
@@ -95,12 +96,14 @@ export function GameMenuLinks({ items, label }: { items: readonly GameMenuItem[]
  * Player-facing game menu shell. Title, mascot and the back target stay in the
  * platform; the game supplies only its title, theme and optional mascot art.
  */
-export function GameMenu({ title, gameId, mascot, leave, backLabel, children }: {
+export function GameMenu({ title, gameId, mascot, leave, backLabel, tags, favorite, children }: {
   title: string
   gameId?: string
   mascot?: string
   leave: () => void
   backLabel?: string
+  tags: readonly string[]
+  favorite?: { active: boolean; toggle: () => void }
   children: ReactNode
 }) {
   const t = useT()
@@ -115,6 +118,9 @@ export function GameMenu({ title, gameId, mascot, leave, backLabel, children }: 
       <button className="text-button game-menu-back" onClick={leave}>
         <ArrowLeft size={17}/> {backLabel ?? t('Library')}
       </button>
+      {favorite && <div className="game-menu-favorite">
+        <GameFavorite title={title} favorite={favorite.active} toggle={favorite.toggle}/>
+      </div>}
       <div className="game-menu-title-row">
         <h1 id="game-menu-title" ref={titleRef}>
           <span className="game-menu-title-text">{title}</span>
@@ -122,6 +128,9 @@ export function GameMenu({ title, gameId, mascot, leave, backLabel, children }: 
             src={mascot} alt="" aria-hidden="true"/>}
         </h1>
       </div>
+      {tags.length > 0 && <div className="card-tags game-menu-tags">
+        {tags.map(tag => <span className="badge" key={tag}>{knownMessage(t, tag)}</span>)}
+      </div>}
     </div>
     {children}
   </section>

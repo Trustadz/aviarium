@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type Ref } from 'react'
+import { ArrowRight, X } from 'lucide-react'
 import { packCover, type PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import { starterPack } from '../../../packages/nonograms/src/puzzles.js'
 import challengeArt from './art/daily-challenges.webp'
@@ -8,21 +8,37 @@ import { useT } from './i18n.js'
 import type { Message } from './messages.js'
 import { findGame } from './registry.js'
 
-const gameSlides = [
+interface FeaturedSlide {
+  id: string
+  game: string
+  title?: Message
+  label: Message
+  description: Message
+}
+
+// New announcements go first. IDs identify announcements, independently of the game.
+const featuredSlides: readonly FeaturedSlide[] = [
   {
-    game: 'sudoku', title: 'Aviarium', label: 'PUZZLE LIBRARY',
-    description: 'A quiet place to play. Find your next puzzle or pick up where you left off.',
+    id: 'daily-challenges-launch', game: 'challenges', title: 'Daily challenges', label: 'New in Aviarium',
+    description: 'A fresh set of puzzles to solve before the next reset.',
   },
   {
-    game: 'nonograms', title: 'Nonograms', label: 'New game',
+    id: 'nonograms-launch', game: 'nonograms', label: 'New game',
     description: 'Use row and column clues to reveal a picture. Start with the Sulphur-crested Cockatoos pack.',
   },
-] as const satisfies readonly { game: string; title: string; label: Message; description: Message }[]
+]
 
-const challengeSlides = [{
-  game: 'challenges', title: 'Daily challenges', label: 'New in Aviarium',
-  description: 'A fresh set of puzzles to solve before the next reset.',
-}, ...gameSlides] as const
+const dismissalKey = 'aviarium:dismissed-featured-slides'
+
+function loadedDismissals(): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(dismissalKey) ?? '[]')
+    if (Array.isArray(value)) return value.filter((id): id is string => typeof id === 'string')
+  } catch {
+    // The carousel can still be dismissed for the current visit.
+  }
+  return []
+}
 
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
 const rotationInterval = 8_000
@@ -48,15 +64,52 @@ type DragState = {
   horizontal: boolean
 }
 
-export function LibraryHero({ packs, reader, open, openChallenges }: {
+interface HeroProps {
   packs: readonly PackRevision[]
   reader: boolean
   open: (game: WebGame) => void
   openChallenges?: () => void
+}
+
+export function LibraryHero(props: HeroProps) {
+  const [dismissed, setDismissed] = useState(loadedDismissals)
+  const [nextSlide, setNextSlide] = useState<string>()
+  const dismissalPending = useRef(false)
+  const dismissButton = useRef<HTMLButtonElement>(null)
+  const slides = featuredSlides.filter(slide =>
+    (slide.game !== 'challenges' || props.openChallenges) && !dismissed.includes(slide.id))
+
+  useLayoutEffect(() => {
+    if (!dismissalPending.current) return
+    dismissalPending.current = false
+    const target = dismissButton.current ?? document.getElementById('game-library-title')
+    target?.focus({ preventScroll: true })
+  }, [dismissed])
+
+  if (!slides.length) return null
+
+  function dismiss(index: number) {
+    const updated = [...new Set([...loadedDismissals(), ...dismissed, slides[index].id])]
+    setNextSlide(slides[(index + 1) % slides.length].id)
+    dismissalPending.current = true
+    setDismissed(updated)
+    try { localStorage.setItem(dismissalKey, JSON.stringify(updated)) }
+    catch { /* The current visit still honors the dismissal. */ }
+  }
+
+  return <FeaturedCarousel key={slides.map(slide => slide.id).join('/')} {...props} slides={slides}
+    initialIndex={Math.max(0, slides.findIndex(slide => slide.id === nextSlide))}
+    dismiss={dismiss} dismissButton={dismissButton}/>
+}
+
+function FeaturedCarousel({ packs, reader, open, openChallenges, slides, initialIndex, dismiss, dismissButton }: HeroProps & {
+  slides: readonly FeaturedSlide[]
+  initialIndex: number
+  dismiss: (index: number) => void
+  dismissButton: Ref<HTMLButtonElement>
 }) {
   const t = useT()
-  const slides = openChallenges ? challengeSlides : gameSlides
-  const [{ index, outgoing, direction }, setSlide] = useState({ index: 0, outgoing: null as number | null, direction: 1 })
+  const [{ index, outgoing, direction }, setSlide] = useState({ index: initialIndex, outgoing: null as number | null, direction: 1 })
   const [hovering, setHovering] = useState(false)
   const [focused, setFocused] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -64,14 +117,19 @@ export function LibraryHero({ packs, reader, open, openChallenges }: {
   const drag = useRef<DragState | null>(null)
   const track = useRef<HTMLDivElement>(null)
   const settleTimer = useRef<number | null>(null)
-  const canRotate = motionAllowed && !reader
+  const hasMultipleSlides = slides.length > 1
+  const canRotate = hasMultipleSlides && motionAllowed && !reader
   const rotating = canRotate && !hovering && !focused && !dragging
   const transitioning = canRotate && outgoing !== null
   const cockatooPack = packs.find(pack => pack.id === 'nonograms-' + starterPack.id)
   const cockatooCover = cockatooPack && packCover(cockatooPack)
 
+  function slideTitle(slide: FeaturedSlide) {
+    return slide.title ? t(slide.title) : findGame(slide.game)!.title
+  }
+
   function move(step: number) {
-    if (step === 0) return
+    if (step === 0 || !hasMultipleSlides) return
     setSlide(current => ({
       index: (current.index + step + slides.length) % slides.length,
       outgoing: canRotate ? current.index : null,
@@ -114,7 +172,7 @@ export function LibraryHero({ packs, reader, open, openChallenges }: {
 
   function startDrag(event: PointerEvent<HTMLElement>) {
     setFocused(false)
-    if (!event.isPrimary) return
+    if (!hasMultipleSlides || !event.isPrimary) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
     if (event.target instanceof Element && event.target.closest(interactiveSelector)) return
     if (settleTimer.current !== null) resetTrack()
@@ -182,7 +240,7 @@ export function LibraryHero({ packs, reader, open, openChallenges }: {
     const game = slide.game === 'challenges' ? undefined : findGame(slide.game)!
     const cover = slide.game === 'nonograms' && cockatooCover
 
-    return <div key={slide.game} className={'hero-slide hero-' + slide.game} inert={!active}
+    return <div key={slide.id} className={'hero-slide hero-' + slide.game} inert={!active}
       aria-hidden={!active || undefined} data-active={active || undefined} data-leaving={leaving || undefined}
       onAnimationEnd={event => {
         if (active && event.target === event.currentTarget) {
@@ -191,7 +249,7 @@ export function LibraryHero({ packs, reader, open, openChallenges }: {
       }}>
       <div className="hero-content">
         <p className="hero-kicker"><span/>{' '}{t(slide.label)}</p>
-        <h1>{slide.game === 'challenges' ? t(slide.title) : slide.title}</h1>
+        <h1>{slideTitle(slide)}</h1>
         <p>{t(slide.description)}</p>
         <div className="hero-actions">
           <button className="primary hero-action" onClick={game ? () => open(game) : openChallenges}>
@@ -205,7 +263,7 @@ export function LibraryHero({ packs, reader, open, openChallenges }: {
     </div>
   }
 
-  return <section className={'hero hero-' + slides[index].game} aria-label={t(openChallenges ? 'Featured' : 'Featured games')}
+  return <section className={'hero hero-' + slides[index].game} aria-label={t('Featured')}
     tabIndex={0} data-dragging={dragging || undefined}
     onPointerEnter={event => { if (event.pointerType === 'mouse') setHovering(true) }}
     onPointerLeave={() => setHovering(false)}
@@ -213,7 +271,7 @@ export function LibraryHero({ packs, reader, open, openChallenges }: {
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}
     onPointerDown={startDrag} onPointerMove={dragMove} onPointerUp={finishDrag} onPointerCancel={cancelDrag}
     onKeyDown={event => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      if (!hasMultipleSlides || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
       event.preventDefault()
       setFocused(true)
       move(event.key === 'ArrowRight' ? 1 : -1)
@@ -223,10 +281,14 @@ export function LibraryHero({ packs, reader, open, openChallenges }: {
       {/* Keep every slide mounted so the track is sized by the tallest slide. */}
       {slides.map((_, position) => renderSlide(position, position === index, position === outgoing))}
     </div>
-    <div className="hero-dots">
-      {slides.map((item, position) => <button key={item.game} type="button" className="hero-dot"
-        aria-label={t('Show {game}', { game: item.game === 'challenges' ? t(item.title) : findGame(item.game)!.title })} aria-controls="featured-game"
+    <button ref={dismissButton} type="button" className="hero-dismiss"
+      aria-label={t('Dismiss featured slide: {title}', {
+        title: slideTitle(slides[index]),
+      })} onClick={() => dismiss(index)}><X size={20} aria-hidden="true"/></button>
+    {hasMultipleSlides && <div className="hero-dots">
+      {slides.map((item, position) => <button key={item.id} type="button" className="hero-dot"
+        aria-label={t('Show {game}', { game: slideTitle(item) })} aria-controls="featured-game"
         aria-pressed={index === position} onClick={() => { if (position !== index) move(position - index) }}><span/></button>)}
-    </div>
+    </div>}
   </section>
 }

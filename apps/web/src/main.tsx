@@ -600,6 +600,12 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
       if (account && !active && online) await sync(profile, mutationExtras)
     })
   }
+  function gameFavorite(game: WebGame) {
+    const key = game.favorite
+    if (!key) return undefined
+    const active = Boolean(prefs[key])
+    return { active, toggle: () => changePrefs({ [key]: !active }) }
+  }
   function changeTestRole(role: TestRole) {
     if (!account?.testRole || !online || changingRole) return
     setChangingRole(true)
@@ -822,18 +828,20 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
       <Suspense fallback={<p role="status">{t("Loading…")}</p>}>
       {inLibrary || inStudioCatalog ? <>
         {inLibrary && continueRow()}
-        {inLibrary && <LibraryHero key={String(featureChallenges)} packs={packs} reader={reader} open={game => go(game.url)}
+        {inLibrary && <LibraryHero packs={packs} reader={reader} open={game => go(game.url)}
           openChallenges={featureChallenges ? () => go('/challenges') : undefined}/>}
         <GameCatalog studio={inStudioCatalog}
           action={inLibrary && canEdit && <a className="secondary studio-door" href="/studio"
             onClick={event => link(event, '/studio')}><Pencil size={16} aria-hidden="true"/> {t('Studio')}</a>}
-          games={games.filter(game => (!inStudioCatalog || game.Studio) && (!reader || game.eReader)).map(game => ({
-            ...game, description: t(inStudioCatalog ? game.studioDescription ?? game.description : game.description), href: catalogPage(game),
-            artClass: game.theme, art: game.preview(game.sample?.(packs)),
-            favorite: Boolean(game.favorite && prefs[game.favorite]),
-            toggleFavorite: game.favorite ? () => changePrefs({ [game.favorite!]: !prefs[game.favorite!] }) : undefined,
-            removeDownload: manageInstalls && installed.includes(game.id) ? () => perform(() => remove(game.id)) : undefined,
-          }))} categories={catalogCategories} category={category} setCategory={setCategory} query={query} setQuery={setQuery} link={link}/>
+          games={games.filter(game => (!inStudioCatalog || game.Studio) && (!reader || game.eReader)).map(game => {
+            const favorite = gameFavorite(game)
+            return {
+              ...game, description: t(inStudioCatalog ? game.studioDescription ?? game.description : game.description), href: catalogPage(game),
+              artClass: game.theme, art: game.preview(game.sample?.(packs)),
+              favorite: favorite?.active ?? false, toggleFavorite: favorite?.toggle,
+              removeDownload: manageInstalls && installed.includes(game.id) ? () => perform(() => remove(game.id)) : undefined,
+            }
+          })} categories={catalogCategories} category={category} setCategory={setCategory} query={query} setQuery={setQuery} link={link}/>
       </>
       : inLeaderboards ? <LeaderboardCatalog games={games} sessions={sessions} accountId={account?.id} online={online} link={link}/>
       : playing ? <playing.game.Player key={playing.session.id} session={playing.session} level={playing.level} pack={playing.pack}
@@ -944,7 +952,8 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
         if (openGame.guide) menuItems.push({ key: 'guide', label: t('How to play'),
           icon: <CircleHelp size={24}/>, href: openGame.url + '/how-to',
           open: event => link(event, openGame.url + '/how-to') })
-        return <GameMenu title={openGame.title} gameId={openGame.id} mascot={openGame.mascot} leave={() => back('/')}>
+        return <GameMenu title={openGame.title} gameId={openGame.id} mascot={openGame.mascot} tags={openGame.tags}
+          favorite={gameFavorite(openGame)} leave={() => back('/')}>
           {continueRow(openGame.id)}
           {!canPlay(openGame) && <p className="notice">{t(openGame.connectMessage)}</p>}
           {openGame.menu?.({ canPlay: canPlay(openGame), online, profile, preferences: prefs,
