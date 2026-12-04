@@ -48,7 +48,15 @@ export interface GameOptionGroup {
   key: string
   label: string
   kind: 'generation' | 'rule'
-  choices: readonly { id: string; label: string; value: string | number | boolean | null }[]
+  /** `single` renders one choice, such as a variation dropdown. Defaults to multiple. */
+  mode?: 'single' | 'multiple'
+  choices: readonly {
+    id: string
+    label: string
+    value: string | number | boolean | null
+    /** Group choice ids that must be selected for this value to be usable. */
+    requires?: Readonly<Record<string, readonly string[]>>
+  }[]
   defaultEnabled: readonly string[]
 }
 
@@ -154,7 +162,10 @@ export interface GameDefinition<
     options?: Options
     /** Daily default rules; defaults to play.rules.defaults. */
     rules?: Rules
-    /** Reserved extension point; not used by the first build. */
+    /**
+     * Extra challenge groups. A group with the same key as a generation field
+     * refines that field's challenge defaults and choice dependencies.
+     */
     optionGroups?: readonly GameOptionGroup[]
   }
 }

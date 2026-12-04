@@ -55,9 +55,9 @@ export type {
   LeaderboardSummary, LeaderboardValueUnit,
 } from './leaderboards.js'
 
-export { emptyChallengeStandings } from './challenges.js'
+export { challengeChoiceEnabled, emptyChallengeStandings } from './challenges.js'
 export type {
-  ChallengeDayView, ChallengeGameDefinition, ChallengeGeneratedLevel, ChallengeKind, ChallengeLevelView, ChallengeOccurrenceView,
+  ChallengeDayView, ChallengeGameDefinition, ChallengeGeneratedLevel, ChallengeGroupSelection, ChallengeKind, ChallengeLevelView, ChallengeOccurrenceView,
   ChallengeOptionChoice, ChallengeOptionGroup, ChallengeOptionValue, ChallengePlayerResult, ChallengePlayerSlot,
   ChallengePlayerStatus, ChallengeReplay, ChallengeResult, ChallengeSelection, ChallengeSeriesView, ChallengeSlotRecipe,
   ChallengeSlotStatus, ChallengeSlotView, ChallengeStandings,

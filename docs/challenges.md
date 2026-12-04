@@ -11,8 +11,13 @@ The first release uses each game's **default rules**. Admins configure a list of
 game selections in **Administration → Daily Challenge**; each selection picks a
 game and the option choices available to that candidate. A game may appear more
 than once with different option sets, but a day still uses each game at most
-once. Pack-rule variants (hints, lives, timer, diagonal) are deliberately
-deferred and remain a future option-group extension.
+once. For example, a Classic Sudoku selection can enable every difficulty while
+a separate Mini Sudoku selection enables only Easy and Medium. Sudoku uses a
+single-choice **Variation** dropdown so future variants can join the list. A
+choice may declare which choices in another group it needs; the admin form
+disables the incompatible values and the scheduler only combines valid values.
+Pack-rule variants (hints, lives, timer, diagonal) are deliberately deferred and
+remain a future option-group extension.
 
 
 ## How a game becomes challenge-capable
@@ -175,9 +180,11 @@ settings.
   **Add game selection** to choose a game, its generation choices and its
   game-setting choices, and add the same game again for a different option set
   (for example Nonograms 5 × 5 with Easy/Medium/Hard and Nonograms 10 × 10 with
-  Easy/Medium, or Sudoku Medium with Auto notes off and Easy with Auto notes on).
-  The same game is still used at most once per day. Added selections are shown
-  as compact rows with their settings and a Remove action only;
+  Easy/Medium, or Sudoku Classic with all difficulties and Sudoku Mini with
+  Easy/Medium). Sudoku's **Variation** field is a dropdown so Killer Sudoku and
+  later variants can join it. The same game is still used at most once per day.
+  Added selections are shown as compact rows with their settings and a Remove
+  action only;
 - reset time as 24-hour hour/minute selects;
 - read-only timezone from the environment, rendered as static text rather than
   an input;

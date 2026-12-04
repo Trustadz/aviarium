@@ -42,6 +42,34 @@ test('Sudoku challenge generation is deterministic and records elapsed time', as
   assert.match(result.puzzleContent, /\|1$/)
 })
 
+test('Sudoku challenges offer Mini Sudoku with its supported difficulties', async () => {
+  const sudoku = challengeGames.find(game => game.id === 'sudoku')!
+  const size = sudoku.optionGroups.find(group => group.key === 'size')!
+  assert.equal(size.label, 'Variation')
+  assert.equal(size.mode, 'single')
+  assert.deepEqual(size.choices.map(choice => choice.id), ['9', '6'])
+  assert.deepEqual(size.choices.map(choice => choice.label), ['Classic Sudoku', 'Mini Sudoku'])
+  assert.deepEqual(size.defaultEnabled, ['9'])
+  const difficulty = sudoku.optionGroups.find(group => group.key === 'difficulty')!
+  assert.deepEqual(difficulty.choices.find(choice => choice.id === 'Hard')?.requires, { size: ['9'] })
+  assert.equal(difficulty.choices.find(choice => choice.id === 'Easy')?.requires, undefined)
+
+  assert.equal(sudoku.validateOptions({ size: 6, difficulty: 'Easy' }), true)
+  assert.equal(sudoku.validateOptions({ size: 6, difficulty: 'Medium' }), true)
+  assert.equal(sudoku.validateOptions({ size: 6, difficulty: 'Hard' }), false)
+
+  const recipe = {
+    ...sudokuRecipe,
+    selection: { groups: { size: '6', difficulty: 'Easy' }, options: { size: 6, difficulty: 'Easy' }, rules: {} },
+  }
+  const first = await sudoku.generate(recipe)
+  const second = await sudoku.generate(recipe)
+  assert.equal(first.grid?.length, 36)
+  assert.equal(first.ruleset, 3)
+  assert.equal(first.difficulty, 'Easy')
+  assert.equal(first.grid, second.grid)
+})
+
 test('Nonograms challenge generation is deterministic and records elapsed time', async () => {
   const nonograms = challengeGames.find(game => game.id === 'nonograms')!
   const first = await nonograms.generate(nonogramRecipe)

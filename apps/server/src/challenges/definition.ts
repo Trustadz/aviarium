@@ -24,16 +24,43 @@ export function challengeGameFromDefinition(
     defaultEnabled: field.choices.map(choice => String(choice.value)),
   }))
   const extraGroups: ChallengeOptionGroup[] = (definition.challenge?.optionGroups ?? []).map(group => ({
-    key: group.key, label: group.label, kind: group.kind,
-    choices: group.choices.map(choice => ({ id: choice.id, label: choice.label, value: choice.value })),
+    key: group.key, label: group.label, kind: group.kind, mode: group.mode,
+    choices: group.choices.map(choice => ({
+      id: choice.id, label: choice.label, value: choice.value,
+      ...(choice.requires ? { requires: choice.requires } : {}),
+    })),
     defaultEnabled: group.defaultEnabled,
   }))
-  const optionGroups = [...generationGroups,
-    ...extraGroups.filter(group => !generationGroups.some(existing => existing.key === group.key))]
+  // A game may refine one of its generation groups with challenge-only
+  // defaults and dependencies (for example Sudoku's difficulty-by-grid-size
+  // rules). Extra groups also decide the order shown in the admin form.
+  const extraByKey = new Map(extraGroups.map(group => [group.key, group]))
+  const byKey = new Map(generationGroups.map(group => [group.key, group]))
+  for (const extra of extraGroups) {
+    const base = byKey.get(extra.key)
+    byKey.set(extra.key, base ? {
+      ...base,
+      mode: extra.mode ?? base.mode,
+      defaultEnabled: extra.defaultEnabled,
+      choices: base.choices.map(choice => {
+        const refinement = extra.choices.find(item => item.id === choice.id)
+        return refinement?.requires ? { ...choice, requires: refinement.requires } : choice
+      }),
+    } : extra)
+  }
+  const order = [...extraGroups.map(group => group.key),
+    ...generationGroups.map(group => group.key).filter(key => !extraByKey.has(key))]
+  const optionGroups = [...new Set(order)].flatMap(key => {
+    const group = byKey.get(key)
+    return group ? [group] : []
+  })
   return {
     id: definition.id,
     label: definition.meta.title,
     optionGroups,
+    validateOptions(options) {
+      return generation.options.schema.safeParse(options).success
+    },
     async generate(recipe) {
       const options = generation.options.schema.parse(recipe.selection.options)
       const generated = await generation.generate(recipe.seed, options)

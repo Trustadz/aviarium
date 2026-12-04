@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { Pool, PoolClient } from 'pg'
 import type {
-  ChallengeGeneratedLevel, ChallengeGameSelection, ChallengeOptionChoice, ChallengeOptionGroup, ChallengeOptionValue,
+  ChallengeGeneratedLevel, ChallengeGameSelection, ChallengeOptionValue,
   ChallengeSelection, ChallengeSeriesView, ChallengeSlotRecipe, ChallengeSlotStatus,
 } from '../../../../packages/game-sdk/src/challenges.js'
 import type { ChallengeGameRuntime } from './types.js'
+import { challengeChoicesFor, validChallengeSelection } from './options.js'
 import { occurrenceFor } from './time.js'
 
 export const minimumWindowMinutes = 120
@@ -196,13 +197,8 @@ function selectionsFor(series: SeriesRow, games: readonly ChallengeGameRuntime[]
   return grouped
 }
 
-function choicesFor(game: ChallengeGameRuntime, selection: ChallengeGameSelection, group: ChallengeOptionGroup): ChallengeOptionChoice[] {
-  const ids = new Set(normalizeIds(selection.options[group.key] ?? group.defaultEnabled))
-  return group.choices.filter(choice => ids.has(choice.id))
-}
-
 function selectionIsUsable(game: ChallengeGameRuntime, selection: ChallengeGameSelection): boolean {
-  return game.optionGroups.every(group => choicesFor(game, selection, group).length > 0)
+  return validChallengeSelection(game, selection).combinations.length > 0
 }
 
 /** A game is eligible when at least one of its selections defines every group. */
@@ -236,13 +232,23 @@ export function selectSlate(series: SeriesRow, occurrence: OccurrenceRow, games:
     digest(occurrence.seed + '|slate|' + a.id).localeCompare(digest(occurrence.seed + '|slate|' + b.id)) || a.id.localeCompare(b.id))
   const count = Math.min(snapshot.game_limit, ordered.length)
   return ordered.slice(0, count).map((game, position) => {
-    const profiles = (grouped.get(game.id) ?? []).filter(selection => selectionIsUsable(game, selection))
-    const profile = pick(profiles, occurrence.seed + '|selection|' + game.id)
+    const profiles = (grouped.get(game.id) ?? [])
+      .filter(selection => selectionIsUsable(game, selection))
+      .map(selection => ({ selection, valid: validChallengeSelection(game, selection) }))
+    const { selection: profile, valid } = pick(profiles, occurrence.seed + '|selection|' + game.id)
     const groups: Record<string, string> = {}
     const options: Record<string, ChallengeOptionValue> = {}
     const rules: Record<string, ChallengeOptionValue> = {}
     for (const group of game.optionGroups) {
-      const choices = choicesFor(game, profile, group)
+      let choices = challengeChoicesFor(game, profile, group)
+      if (valid.keys.includes(group.key)) {
+        // Only keep choices that still have a valid full combination with the
+        // groups already picked, so dependent choices never combine wrongly.
+        choices = choices.filter(choice => valid.combinations.some(combination =>
+          combination[group.key] === choice.id &&
+          valid.keys.every(key => groups[key] === undefined || combination[key] === groups[key])))
+      }
+      if (!choices.length) throw new Error('challenge_selection_unusable')
       const choice = pick(choices, occurrence.seed + '|slot|' + game.id + '|' + group.key + '|' +
         JSON.stringify(normalizeIds(profile.options[group.key] ?? group.defaultEnabled)))
       groups[group.key] = choice.id

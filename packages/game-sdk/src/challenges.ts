@@ -24,6 +24,33 @@ export interface ChallengeOptionChoice {
   /** Message key or English label for the admin/player UI. */
   label: string
   value: ChallengeOptionValue
+  /**
+   * Choice ids that must be selected in the named groups for this choice to be
+   * usable. This keeps dependent option groups valid without adding game-
+   * specific logic to the scheduler; for example, a difficulty that Mini Sudoku
+   * does not support can require the Classic grid size.
+   */
+  requires?: Readonly<Record<string, readonly string[]>>
+}
+
+/** A selected choice id or ids per option-group key. */
+export type ChallengeGroupSelection = Readonly<Record<string, string | readonly string[]>>
+
+/**
+ * Whether a choice's cross-group requirements are met by the current selection.
+ * A group may hold one picked id (the scheduler) or several enabled ids (the
+ * admin form).
+ */
+export function challengeChoiceEnabled(
+  choice: Pick<ChallengeOptionChoice, 'requires'>, selected: ChallengeGroupSelection,
+): boolean {
+  if (!choice.requires) return true
+  return Object.entries(choice.requires).every(([group, allowed]) => {
+    const current = selected[group]
+    if (current === undefined) return false
+    const ids = typeof current === 'string' ? [current] : current
+    return ids.some(id => allowed.includes(id))
+  })
 }
 
 /**
@@ -35,6 +62,8 @@ export interface ChallengeOptionGroup {
   key: string
   label: string
   kind: 'generation' | 'rule'
+  /** `single` renders one choice, such as a variation dropdown. Defaults to multiple. */
+  mode?: 'single' | 'multiple'
   choices: readonly ChallengeOptionChoice[]
   /** Choice ids enabled on a fresh series. */
   defaultEnabled: readonly string[]
