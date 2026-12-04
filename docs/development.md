@@ -8,8 +8,9 @@ ID account.
 
 ## Pick up a change
 
-1. Read [AGENTS.md](../AGENTS.md), the request, and the relevant parts of the
-   [architecture](architecture.md) and [verification guide](testing.md). If
+1. Read [AGENTS.md](../AGENTS.md), any local instructions it points to, the
+   request, and the relevant parts of the [architecture](architecture.md) and
+   [verification guide](testing.md). If
    the task names an issue or PR, read its description and discussion with
    `gh issue view NUMBER --comments` or `gh pr view NUMBER --comments`.
 2. Inspect `git status --short --branch`, `git worktree list`, and the open
@@ -31,7 +32,10 @@ ID account.
    npm ci
    ```
 
-4. Trace the change through its normal entry points. Preserve existing
+4. Re-read the repository and optional local instructions from the new
+   worktree before editing. The primary checkout's local instructions are
+   available by following the lookup in [AGENTS.md](../AGENTS.md).
+5. Trace the change through its normal entry points. Preserve existing
    behavior outside the requested scope. Include any affected user-visible
    strings in both locale catalogs and check existing data when changing
    saved state or published content. Document durable decisions with their
@@ -59,10 +63,10 @@ release flow renders fragments into the release notes and folds them into
 
 ## Run an isolated preview
 
-Start with a database dedicated to this change. For example, the following
-starts PostgreSQL in a disposable container with a Docker-assigned loopback
-port. Choose a unique container name, and wait until the readiness command
-reports that it is accepting connections.
+For a requested preview, start with a database dedicated to the change. This
+example starts PostgreSQL in a disposable container with a Docker-assigned
+loopback port. Choose a unique container name and wait for the readiness
+command to report that PostgreSQL is accepting connections.
 
 ```sh
 export AVIARIUM_DEV_DB=aviarium-db-short-description
@@ -73,24 +77,11 @@ docker exec "$AVIARIUM_DEV_DB" pg_isready -h 127.0.0.1 -U postgres
 export AVIARIUM_DEV_DB_URL="postgresql://postgres:aviarium-local-test@$(docker port "$AVIARIUM_DEV_DB" 5432/tcp)/postgres"
 ```
 
-Build and run the same Fastify entry point used by the app container. For a
-review preview, listen on all interfaces and set `PUBLIC_ORIGIN` to the URL
-clients will open. Replace the example address with the host's LAN address.
-Choose a free port. The combined browser suite reserves port 4183.
-
-```sh
-npm run build
-export AVIARIUM_DEV_BACKUP_DIR="$(mktemp -d)"
-export AVIARIUM_PREVIEW_ORIGIN="http://192.168.1.50:4175"
-DATABASE_URL="$AVIARIUM_DEV_DB_URL" HOST=0.0.0.0 APP_BIND=0.0.0.0 \
-  PORT=4175 PUBLIC_ORIGIN="$AVIARIUM_PREVIEW_ORIGIN" BACKUP_ROOT="$AVIARIUM_DEV_BACKUP_DIR" \
-  TEST_ENVIRONMENT=true TEST_ENVIRONMENT_ALLOW_LAN=true npm start
-```
-
-Use a trusted network. Anyone who can reach the preview can create a test
-account and switch to Admin. For a host-only session, omit
-`TEST_ENVIRONMENT_ALLOW_LAN`, set `HOST` and `APP_BIND` to `127.0.0.1`, and use
-`http://127.0.0.1:4175` as the origin.
+Build and run the same Fastify entry point used by the app container. Choose a
+free port and set `PUBLIC_ORIGIN` to the URL reviewers will open. The combined
+browser suite reserves port 4183. Follow the [deployment guide's test-mode
+settings](deployment.md#test-without-pocket-id) and any applicable local
+instructions for the preview.
 
 Check `/health/ready` at the configured origin to verify startup. Open
 the preview URL and use **Account menu → Device settings → Test user
@@ -130,9 +121,9 @@ per host and leave that port free. The OIDC and localization apps default to
 documentation-only work, also check changed internal links and examples
 against the checkout.
 
-Inspect `git status` and the full local diff. Give the user the preview URL
-for application changes or point to the local diff for documentation changes.
-Share the check results and the manual scenarios the user can review.
+Inspect `git status` and the full local diff. Share the check results, the
+local diff, and the manual scenarios the user can review. If the user requested
+a preview, include its URL.
 
 Ask the user to approve the local changes for GitHub. Wait for an explicit
 approval before pushing or opening or updating a PR. If the user asks for
@@ -162,7 +153,8 @@ there is one. Use `enhancement` or `feature` for features and `bug` or `fix`
 for fixes. State the fragment filename, or why the pull request has the
 `changelog-not-required` label.
 
-Read the PR thread and check results with `gh pr view NUMBER --comments` and
+After publishing, apply any local cleanup instructions. Read the PR thread and
+check results with `gh pr view NUMBER --comments` and
 `gh pr checks NUMBER`. GitHub runs **Verify** and **Changelog** on drafts and
 ready PRs. Address feedback on the same branch, rerun affected checks, and
 obtain local approval before pushing the revised commit and updating the PR.
