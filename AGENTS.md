@@ -5,6 +5,10 @@ it specifies a narrower scope or a different workflow.
 
 ## Start here
 
+- Read the optional, untracked `AGENTS.local.md` before starting work. In a
+  linked worktree, check its root first, then fall back to the primary
+  checkout listed first by `git worktree list --porcelain`. Repeat this
+  lookup after creating or switching to a worktree.
 - Use the [development workflow](docs/development.md) for local setup, parallel
   work, and local approval before GitHub handoff. It uses the checkout, Git,
   and GitHub CLI.
@@ -26,13 +30,10 @@ it specifies a narrower scope or a different workflow.
   edit `CHANGELOG.md`. Follow [the fragment contract](changelog.d/README.md) and
   run `npm run changelog:check`. Chores, tests, refactors, and the post-release
   fold PR use the `changelog-not-required` label instead.
-- For changes the user wants to test, run a local preview from the feature
-  branch with a dedicated database and localhost-only test mode where needed.
-  Give the user the preview URL. A local preview does not put code on GitHub.
 - Before requesting local approval, run `npm run typecheck`, `npm test`, and
   `npm run build`. Run `npm run test:browser` against disposable PostgreSQL
   for changes that affect the application, migrations, or release workflow.
-  Share the check results and the local preview or diff for the user to review.
+  Share the check results and point the user to the local diff.
 - Ask for explicit approval of the local changes before pushing the branch or
   opening or updating a PR. Wait for approval. If the user asks for revisions,
   run the affected checks and request approval of the revised local changes.
