@@ -9,6 +9,7 @@ import { challengeTimeZone, challengesEnabled, pool, testEnvironment, transactio
 import type { ServerGame } from '../game-runtime.js'
 import { boardSummaries } from '../leaderboards.js'
 import { requestNow } from './now.js'
+import { validChallengeSelection } from './options.js'
 import {
   addCivilDays, localBoundary, nextOccurrenceStart, occurrenceFor, parsePeriodKey,
 } from './time.js'
@@ -462,8 +463,10 @@ export function registerChallenges(app: FastifyInstance, serverGames: ReadonlyMa
         const ids = normalize(selection.options[group.key] ?? group.defaultEnabled)
           .filter(id => group.choices.some(choice => choice.id === id))
         if (!ids.length) throw new HttpError(422, 'challenge_options_required', { game: selection.game })
-        selection.options[group.key] = ids
+        selection.options[group.key] = group.mode === 'single' ? [ids[0]!] : ids
       }
+      if (!validChallengeSelection(game, selection).combinations.length)
+        throw new HttpError(422, 'challenge_options_incompatible', { game: selection.game })
     }
     const distinctGames = [...new Set(selections.map(selection => selection.game))]
     const options: Record<string, Record<string, string[]>> = {}

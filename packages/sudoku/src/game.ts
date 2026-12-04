@@ -34,11 +34,28 @@ const challengeSettingGroups = [
   settingGroup('mistakes', 'Highlight conflicts', defaults.mistakes),
   settingGroup('timer', 'Show timer', defaults.timer),
 ]
+const sizeGroup = {
+  key: 'size',
+  label: 'Variation',
+  kind: 'generation' as const,
+  mode: 'single' as const,
+  choices: [
+    { id: '9', label: 'Classic Sudoku', value: 9 },
+    { id: '6', label: 'Mini Sudoku', value: 6 },
+  ],
+  defaultEnabled: ['9'],
+}
 const difficultyGroup = {
   key: 'difficulty',
   label: 'Difficulty',
   kind: 'generation' as const,
-  choices: difficulties.map(difficulty => ({ id: difficulty, label: difficulty, value: difficulty })),
+  choices: difficulties.map(difficulty => ({
+    id: difficulty,
+    label: difficulty,
+    value: difficulty,
+    // Mini Sudoku only ships Easy and Medium puzzles.
+    ...(difficulty === 'Easy' || difficulty === 'Medium' ? {} : { requires: { size: ['9'] } }),
+  })),
   defaultEnabled: ['Easy', 'Medium', 'Hard'],
 }
 
@@ -155,8 +172,8 @@ export const sudokuGame: GameDefinition<PublishedLevel, SudokuSave, PackRules, Q
     },
   },
   challenge: {
-    options: { difficulty: 'Medium' },
+    options: { size: 9, difficulty: 'Medium' },
     rules: defaultRules,
-    optionGroups: [difficultyGroup, ...challengeSettingGroups],
+    optionGroups: [sizeGroup, difficultyGroup, ...challengeSettingGroups],
   },
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { ChallengeGameSelection } from '../../../packages/game-sdk/src/challenges.js'
 import { challengeGames } from './challenges/registry.js'
+import { validChallengeSelection } from './challenges/options.js'
 import { selectSlate, type OccurrenceRow, type SeriesRow } from './challenges/store.js'
 
 const gameSelections: ChallengeGameSelection[] = [
@@ -52,4 +53,45 @@ test('a duplicated game still occupies only one daily slot', () => {
     { ...occurrence, settings: { gameLimit: 2, gameSelections: onlyNonograms } }, challengeGames)
   assert.equal(slate.length, 1)
   assert.equal(slate[0]!.game.id, 'nonograms')
+})
+
+test('a Mini Sudoku selection generates a 6 × 6 slot', () => {
+  const mini: ChallengeGameSelection[] = [
+    { game: 'sudoku', options: { size: ['6'], difficulty: ['Easy', 'Medium'], autoNotes: ['off'] } },
+  ]
+  const slate = selectSlate({ ...series, game_selections: mini },
+    { ...occurrence, settings: { gameLimit: 1, gameSelections: mini } }, challengeGames)
+  assert.equal(slate.length, 1)
+  const sudoku = slate[0]!
+  assert.equal(sudoku.game.id, 'sudoku')
+  assert.equal(sudoku.groups.size, '6')
+  assert.equal(sudoku.options.size, 6)
+  assert.ok(sudoku.options.difficulty === 'Easy' || sudoku.options.difficulty === 'Medium')
+  assert.equal(sudoku.rules.autoNotes, false)
+})
+
+test('dependent choices only combine with compatible options', () => {
+  const sudoku = challengeGames.find(game => game.id === 'sudoku')!
+  const mini: ChallengeGameSelection = {
+    game: 'sudoku', options: { size: ['6'], difficulty: ['Easy', 'Hard'] },
+  }
+  const valid = validChallengeSelection(sudoku, mini)
+  assert.ok(valid.combinations.length > 0)
+  assert.ok(valid.combinations.every(combination =>
+    combination.size === '6' && combination.difficulty === 'Easy'))
+
+  // Variation is single-select: the first enabled id wins if old settings
+  // contain more than one.
+  const single = validChallengeSelection(sudoku, {
+    game: 'sudoku', options: { size: ['6', '9'], difficulty: ['Medium'] },
+  })
+  assert.ok(single.combinations.every(combination => combination.size === '6'))
+
+  const impossible: ChallengeGameSelection = {
+    game: 'sudoku', options: { size: ['6'], difficulty: ['Hard'] },
+  }
+  assert.equal(validChallengeSelection(sudoku, impossible).combinations.length, 0)
+  const slate = selectSlate({ ...series, game_selections: [impossible] },
+    { ...occurrence, settings: { gameLimit: 1, gameSelections: [impossible] } }, challengeGames)
+  assert.deepEqual(slate, [])
 })

@@ -66,6 +66,7 @@ export const apiMessages = {
   challenge_reset_time_invalid: "Enter a valid reset time.",
   challenge_prepare_failed: "The challenge could not be prepared. Try again.",
   challenge_options_required: "Enable at least one option for every challenge game.",
+  challenge_options_incompatible: "Choose a combination of options this game can generate.",
   session_id_conflict: "The session ID is already in use.",
   admin_role_self_change: "Another admin must change your role.",
   account_not_found: "Account was not found.",

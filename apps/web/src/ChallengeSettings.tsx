@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CalendarDays, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react'
 import { useIntl } from 'react-intl'
+import { challengeChoiceEnabled } from '../../../packages/game-sdk/src/challenges.js'
 import { api, errorMessage, json } from './api.js'
 import { knownMessage, useT } from './i18n.js'
 import { formatChallengeDate, formatChallengeTime, formatResetMinute } from './Challenges.js'
@@ -11,7 +12,13 @@ interface OptionGroup {
   key: string
   label: string
   kind: 'generation' | 'rule'
-  choices: { id: string; label: string; value: string | number | boolean | null }[]
+  mode?: 'single' | 'multiple'
+  choices: {
+    id: string
+    label: string
+    value: string | number | boolean | null
+    requires?: Record<string, string[]>
+  }[]
   defaultEnabled: string[]
 }
 
@@ -44,8 +51,32 @@ interface ChallengeSettingsData {
   minimumWindowMinutes: number
 }
 
+function normalizeOptions(game: RegisteredGame, options: Record<string, string[]>): Record<string, string[]> {
+  let current: Record<string, string[]> = Object.fromEntries(game.optionGroups.map(group => [
+    group.key, (options[group.key] ?? []).map(String),
+  ]))
+  // Removing a choice can invalidate another dependent choice, so repeat until
+  // the selection is stable.
+  for (let pass = 0; pass <= game.optionGroups.length; pass++) {
+    let changed = false
+    const next: Record<string, string[]> = {}
+    for (const group of game.optionGroups) {
+      const allowed = current[group.key]!.filter(id => {
+        const choice = group.choices.find(item => item.id === id)
+        return Boolean(choice && challengeChoiceEnabled(choice, current))
+      })
+      const kept = group.mode === 'single' ? allowed.slice(0, 1) : allowed
+      if (kept.length !== current[group.key]!.length) changed = true
+      next[group.key] = kept
+    }
+    current = next
+    if (!changed) break
+  }
+  return current
+}
+
 function defaultsFor(game: RegisteredGame): Record<string, string[]> {
-  return Object.fromEntries(game.optionGroups.map(group => [group.key, group.defaultEnabled.map(String)]))
+  return normalizeOptions(game, Object.fromEntries(game.optionGroups.map(group => [group.key, group.defaultEnabled.map(String)])))
 }
 
 function normalizeSelection(selection: GameSelection, game: RegisteredGame | undefined): GameSelection {
@@ -53,9 +84,9 @@ function normalizeSelection(selection: GameSelection, game: RegisteredGame | und
   const defaults = defaultsFor(game)
   return {
     game: game.id,
-    options: Object.fromEntries(game.optionGroups.map(group => [
+    options: normalizeOptions(game, Object.fromEntries(game.optionGroups.map(group => [
       group.key, (selection.options[group.key] ?? defaults[group.key] ?? []).map(String),
-    ])),
+    ]))),
   }
 }
 
@@ -186,18 +217,38 @@ export function ChallengeSettings({ accountId }: { accountId: string }) {
       group.choices.some(choice => choice.value === false)
   }
 
+  function requirementLabels(choice: OptionGroup['choices'][number], game: RegisteredGame) {
+    return Object.entries(choice.requires ?? {}).flatMap(([key, ids]) => {
+      const group = game.optionGroups.find(item => item.key === key)
+      return ids.flatMap(id => {
+        const required = group?.choices.find(item => item.id === id)
+        return required ? [knownMessage(t, required.label)] : []
+      })
+    })
+  }
+
   function setDraftBoolean(group: OptionGroup, on: boolean) {
     const choice = group.choices.find(item => item.value === on)
-    if (!choice) return
-    setDraft(current => current ? { ...current, options: { ...current.options, [group.key]: [choice.id] } } : current)
+    if (!choice || !draftGame) return
+    setDraft(current => current ? { ...current, options: normalizeOptions(draftGame, {
+      ...current.options, [group.key]: [choice.id],
+    }) } : current)
+  }
+
+  function setDraftSingle(group: OptionGroup, choiceId: string) {
+    if (!draftGame) return
+    setDraft(current => current ? { ...current, options: normalizeOptions(draftGame, {
+      ...current.options, [group.key]: [choiceId],
+    }) } : current)
   }
 
   function toggleDraft(groupKey: string, choiceId: string, checked: boolean) {
+    if (!draftGame) return
     setDraft(current => {
       if (!current) return current
       const selected = current.options[groupKey] ?? []
-      return { ...current, options: { ...current.options, [groupKey]: checked
-        ? [...new Set([...selected, choiceId])] : selected.filter(id => id !== choiceId) } }
+      return { ...current, options: normalizeOptions(draftGame, { ...current.options, [groupKey]: checked
+        ? [...new Set([...selected, choiceId])] : selected.filter(id => id !== choiceId) }) }
     })
   }
 
@@ -318,6 +369,19 @@ export function ChallengeSettings({ accountId }: { accountId: string }) {
           <div className="challenge-add-options">
             {draftGame.optionGroups.map(group => {
               const label = t(group.label as never)
+              if (group.mode === 'single') {
+                const value = (draft.options[group.key] ?? [])[0] ?? group.defaultEnabled[0] ?? ''
+                return <label className="challenge-add-select" key={group.key}>
+                  <span>{label}</span>
+                  <BrandSelect value={value} disabled={busy} aria-label={label}
+                    onChange={event => setDraftSingle(group, event.target.value)}>
+                    {group.choices.map(choice => <option key={choice.id} value={choice.id}
+                      disabled={!challengeChoiceEnabled(choice, draft.options)}>
+                      {knownMessage(t, choice.label)}
+                    </option>)}
+                  </BrandSelect>
+                </label>
+              }
               if (isBooleanGroup(group)) {
                 const on = group.choices.find(choice => choice.value === true)!
                 return <label className="challenge-add-boolean" key={group.key}>
@@ -330,11 +394,16 @@ export function ChallengeSettings({ accountId }: { accountId: string }) {
               return <div className="challenge-add-group" key={group.key}>
                 <h4>{label}</h4>
                 <div className="challenge-add-choices">
-                  {group.choices.map(choice => <label key={choice.id} className="setting-row">
-                    {knownMessage(t, choice.label)}
-                    <input type="checkbox" checked={(draft.options[group.key] ?? []).includes(choice.id)}
-                      disabled={busy} onChange={event => toggleDraft(group.key, choice.id, event.target.checked)}/>
-                  </label>)}
+                  {group.choices.map(choice => {
+                    const allowed = challengeChoiceEnabled(choice, draft.options)
+                    const requirements = requirementLabels(choice, draftGame)
+                    return <label key={choice.id} className="setting-row">
+                      <span>{knownMessage(t, choice.label)}{!allowed && requirements.length > 0 &&
+                        <small className="muted"> · {t('Requires {options}', { options: requirements.join(' / ') })}</small>}</span>
+                      <input type="checkbox" checked={allowed && (draft.options[group.key] ?? []).includes(choice.id)}
+                        disabled={busy || !allowed} onChange={event => toggleDraft(group.key, choice.id, event.target.checked)}/>
+                    </label>
+                  })}
                 </div>
               </div>
             })}
