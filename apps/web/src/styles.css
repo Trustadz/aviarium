@@ -226,6 +226,13 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 23px; align-self: end; }
 .hero-action { background: var(--hero-button); color: var(--hero-button-text); }
 .hero-action:focus-visible, .hero-dots button:focus-visible { outline-color: var(--hero-text); }
+.hero-dismiss {
+  position: absolute; z-index: 4; inset: 9px 9px auto auto;
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 50%; color: var(--hero-button-text); background: var(--hero-button);
+}
+.hero-dismiss:hover { background: var(--hero-button-hover); }
+.hero-dismiss:focus-visible { outline-color: var(--hero-text); }
 .hero-action:hover:not(:disabled) { background: var(--hero-button-hover); }
 .hero-art {
   position: absolute; width: var(--art-size); --art-size: min(53%, 440px);
@@ -304,12 +311,13 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   .library .catalog-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 12px; }
   .library .catalog-heading .catalog-title { grid-area: 1 / 1; }
   .library .catalog-heading .catalog-action { grid-area: 1 / 2; margin-left: 0; }
-  .library .catalog-heading .search { grid-area: 2 / 1 / auto / -1; }
+  .library .catalog-heading .catalog-search-tools { grid-area: 2 / 1 / auto / -1; }
 }
+.catalog-search-tools .search { width: 100%; }
 .search { display: flex; align-items: center; gap: 9px; padding: 0 11px; border: 1px solid var(--border); border-radius: 11px;
   background: var(--surface); color: var(--muted); }
 .search:focus-within { border-color: color-mix(in srgb, var(--border) 50%, var(--text)); }
-.search input:not([type]) { border: 0; padding-inline: 0; width: 165px; }
+.search input:not([type]) { border: 0; padding-inline: 0; width: min(165px, 100%); }
 .search input::placeholder { color: var(--muted); opacity: 1; }
 .tabs { display: flex; flex-wrap: wrap; gap: 7px; margin: 16px 0; }
 .tabs button { min-height: 37px; padding: 6px 13px; color: var(--muted); background: var(--surface); border: 1px solid var(--border);

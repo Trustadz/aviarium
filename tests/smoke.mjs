@@ -423,7 +423,6 @@ try {
     'https://github.com/Trustadz/aviarium')
   await page.getByRole('link', { name: 'Library', exact: true }).click()
 
-  await page.locator('.hero-art .board').waitFor()
   const cardArt = page.locator('.game-card-image .game-card-art').first()
   await cardArt.waitFor()
   assert.equal(await page.locator('.game-card-image .board').count(), 0)
@@ -451,61 +450,66 @@ try {
   await featured.getByRole('button', { name: 'View challenges' }).tap()
   await page.waitForURL('**/challenges')
   await page.getByRole('link', { name: 'Library', exact: true }).click()
-  await featured.getByRole('button', { name: 'Show Sudoku' }).tap()
+  await dailyDot.tap()
   const heroTrack = featured.locator('.hero-track')
-  const swipeHero = async distance => {
-    const box = await heroTrack.boundingBox()
-    assert.ok(box)
-    const session = await context.newCDPSession(page)
-    const startX = box.x + 24
-    const startY = box.y + 24
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y: startY }] })
-    for (let step = 1; step <= 6; step++) {
-      await session.send('Input.dispatchTouchEvent', {
-        type: 'touchMove', touchPoints: [{ x: startX + (distance * step) / 6, y: startY }],
-      })
-      await new Promise(resolve => setTimeout(resolve, 16))
-    }
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await session.detach()
+  const box = await heroTrack.boundingBox()
+  assert.ok(box)
+  const session = await context.newCDPSession(page)
+  const startX = box.x + 24
+  const startY = box.y + 24
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y: startY }] })
+  for (let step = 1; step <= 6; step++) {
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [{ x: startX - 20 * step, y: startY }],
+    })
+    await new Promise(resolve => setTimeout(resolve, 16))
   }
-  assert.equal(await featured.locator('.hero-controls, .hero-timer').count(), 0)
-  const sudokuSlide = featured.locator('.hero-slide.hero-sudoku')
-  const sudokuLayout = () => sudokuSlide.evaluate(slide => {
-    const description = slide.querySelector('.hero-content > p:not(.hero-kicker)')
-    return {
-      boardRotation: getComputedStyle(slide.querySelector('.hero-art')).transform,
-      headingSize: getComputedStyle(slide.querySelector('h1')).fontSize,
-      descriptionWidth: description.offsetWidth,
-      descriptionHeight: description.offsetHeight,
-    }
-  })
-  const sudokuAtRest = await sudokuLayout()
-  assert.notEqual(sudokuAtRest.boardRotation, 'none')
-  const heroGeometry = () => featured.evaluate(hero => {
-    const active = hero.querySelector('.hero-slide[data-active]')
-    const bounds = element => element.getBoundingClientRect()
-    return {
-      height: bounds(hero).height,
-      kickerTop: bounds(active.querySelector('.hero-kicker')).top,
-      actionBottom: bounds(active.querySelector('.hero-action')).bottom,
-    }
-  })
-  const geometryAtRest = await heroGeometry()
-  await swipeHero(-120)
-  assert.deepEqual(await sudokuLayout(), sudokuAtRest)
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await session.detach()
   await featured.getByRole('heading', { name: 'Nonograms' }).waitFor()
-  assert.deepEqual(await heroGeometry(), geometryAtRest)
-  assert.equal(await featured.getByRole('button', { name: 'Show Nonograms' }).getAttribute('aria-pressed'), 'true')
   await featured.locator('.hero-cover img').evaluate(image => image.decode())
   await featured.press('ArrowLeft')
-  await featured.getByRole('heading', { name: 'Aviarium' }).waitFor()
-  assert.equal(await featured.getByRole('button', { name: 'Show Sudoku' }).getAttribute('aria-pressed'), 'true')
-  await featured.getByRole('button', { name: 'Show Nonograms' }).tap()
+  await featured.getByRole('heading', { name: 'Daily challenges' }).waitFor()
+  await featured.getByRole('button', { name: 'Dismiss featured slide: Daily challenges' }).tap()
+  await featured.getByRole('heading', { name: 'Nonograms' }).waitFor()
+  assert.equal(await featured.getByRole('button', { name: 'Show Daily challenges' }).count(), 0)
+  assert.equal(await featured.locator('.hero-dots').count(), 0)
   await featured.getByRole('button', { name: 'Explore Nonograms' }).tap()
   await page.waitForURL('**/games/nonograms')
   await page.getByRole('button', { name: 'Library' }).tap()
-  await featured.getByRole('heading', { name: 'Daily challenges' }).waitFor()
+  await featured.getByRole('button', { name: 'Dismiss featured slide: Nonograms' }).tap()
+  await featured.waitFor({ state: 'detached' })
+
+  const layoutToggle = page.getByRole('button', { name: /^Library layout:/ })
+  const catalog = page.locator('[data-library-layout]')
+  await layoutToggle.tap()
+  assert.equal(await catalog.getAttribute('data-library-layout'), 'columns')
+  assert.equal(await catalog.locator('.game-card-body p').count(), 0)
+  assert.ok(await catalog.locator('.card-tags .badge').count())
+  await layoutToggle.tap()
+  assert.equal(await catalog.getAttribute('data-library-layout'), 'icons')
+  const tiles = catalog.locator('.game-list')
+  assert.equal(await tiles.evaluate(list => getComputedStyle(list).gridTemplateColumns.split(' ').length), 4)
+  const tileIcons = tiles.locator('.game-app-icon img')
+  assert.equal(await tileIcons.count(), 3)
+  await tileIcons.evaluateAll(images => Promise.all(images.map(image => image.decode())))
+  assert.ok(await tileIcons.evaluateAll(images => images.every(image =>
+    image.clientWidth >= 64 && image.clientWidth <= 90 && image.clientWidth === image.clientHeight)))
+  assert.deepEqual(await tiles.getByRole('link').allTextContents(), ['2048', 'Nonograms', 'Sudoku'])
+  await tiles.getByRole('link', { name: 'Sudoku' }).tap()
+  const menu = page.locator('.game-menu-page')
+  assert.ok(await menu.locator('.game-menu-tags .badge').count())
+  await menu.getByRole('button', { name: 'Add Sudoku to favorites' }).tap()
+  await menu.getByRole('button', { name: 'Remove Sudoku from favorites', pressed: true }).waitFor()
+  await page.getByRole('button', { name: 'Library' }).tap()
+  assert.deepEqual(await tiles.getByRole('link').allTextContents(), ['Sudoku', '2048', 'Nonograms'])
+  await page.reload()
+  await tiles.getByRole('link', { name: 'Sudoku' }).waitFor()
+  assert.equal(await catalog.getAttribute('data-library-layout'), 'icons')
+  assert.equal(await featured.count(), 0)
+  await layoutToggle.tap()
+  const catalogSudoku = catalog.locator('.game-card').filter({ has: page.getByRole('heading', { name: 'Sudoku', exact: true }) })
+  await catalogSudoku.getByRole('button', { name: 'Remove Sudoku from favorites' }).tap()
   const cardSurface = await page.locator('.game-card').filter({ has: page.getByRole('heading', { name: 'Sudoku', exact: true }) }).evaluate(card => getComputedStyle(card).backgroundColor)
   assert.equal(cardSurface, 'rgb(255, 253, 242)')
   await page.getByRole('button', { name: 'Add Sudoku to favorites' }).click()
@@ -1453,6 +1457,16 @@ try {
   await desktopPage.goto(origin)
   await desktopPage.locator('.app-rail .rail-brand .brand').waitFor()
   assert.equal(await desktopPage.getByRole('banner').count(), 0)
+  const desktopCards = desktopPage.locator('[data-library-layout="rows"] .game-card')
+  await desktopCards.nth(1).waitFor()
+  const desktopCardBounds = await desktopCards.evaluateAll(cards =>
+    cards.slice(0, 2).map(card => {
+      const { x, y, height } = card.querySelector('.game-card-image').getBoundingClientRect()
+      return { x, y, height }
+    }))
+  assert.equal(desktopCardBounds[0].y, desktopCardBounds[1].y, 'full cards sit side by side on desktop')
+  assert.ok(desktopCardBounds[1].x > desktopCardBounds[0].x)
+  assert.ok(desktopCardBounds.every(card => card.height === 184), 'desktop card artwork keeps its height')
   await desktopPage.getByRole('link', { name: 'Sudoku', exact: true }).click()
   await desktopPage.locator('.app-rail .rail-brand .brand').waitFor()
   assert.equal(await desktopPage.getByRole('banner').count(), 0)

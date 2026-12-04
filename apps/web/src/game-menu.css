@@ -130,3 +130,8 @@
 
 /* Give a menu without a Continue row breathing room below its title. */
 .game-menu-top + .quick-play-card { margin-top: 32px; }
+
+.game-menu-top { position: relative; }
+.game-menu-favorite { position: absolute; z-index: 1; inset: 0 0 auto auto; }
+.game-menu-favorite .icon-button { min-width: 44px; min-height: 44px; }
+.game-menu-tags { margin-top: 8px; }
