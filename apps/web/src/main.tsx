@@ -838,6 +838,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
             return {
               ...game, description: t(inStudioCatalog ? game.studioDescription ?? game.description : game.description), href: catalogPage(game),
               artClass: game.theme, art: game.preview(game.sample?.(packs)),
+              appIcon: theme === 'dark' ? game.darkAppIcon ?? game.appIcon : game.appIcon,
               favorite: favorite?.active ?? false, toggleFavorite: favorite?.toggle,
               removeDownload: manageInstalls && installed.includes(game.id) ? () => perform(() => remove(game.id)) : undefined,
             }

@@ -28,9 +28,10 @@ it.
      `builtInGameDefinitions`.
   3. `apps/web/src/game-definitions.ts` adds it to `webGameDefinitions`, and
      `apps/web/src/registry.ts` adds its `WebGame` presentation.
-- Supply a square Library `WebGame.appIcon` based on the game's banner art.
-  Follow the [Library app icon style](game-menu-design.md#library-app-icons)
-  and check it in the four-column layout on a phone.
+- Supply square Library icons based on the game's banner art for both themes.
+  Register them as `WebGame.appIcon` and `WebGame.darkAppIcon`. Follow the
+  [Library app icon style](game-menu-design.md#library-app-icons) and check both
+  variants in the four-column layout on a phone.
 - Declare a unique boolean favorite key in the game's preferences schema and
   expose that key as `WebGame.favorite`. The shared Library and game menu use
   that key to display and update the same favorite. Provide localized game tags
