@@ -10,6 +10,7 @@ import { knownMessage, useT, type Translate } from './i18n.js'
 import { randomId } from './random.js'
 import nonogramsCardArt from './art/game-menu/library-cards/nonograms-card-art.svg'
 import nonogramsAppIcon from './art/game-menu/app-icons/nonograms.svg'
+import nonogramsDarkAppIcon from './art/game-menu/app-icons/nonograms-dark.svg'
 import nonogramsMascot from './art/game-menu/mascots/nonograms-mascot.svg'
 import type { GameMenuContext, WebGame } from './game-web.js'
 import { QuickPlayCard } from './QuickPlay.js'
@@ -106,7 +107,7 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
   id: nonogramsId, title: 'Nonograms', description: 'Use row and column clues to reveal a picture.',
   studioDescription: 'Draw Nonograms and publish them in puzzle packs.',
   tags: ['Logic', 'Picross'], eReader: true, input: ['keyboard', 'pointer', 'touch'], theme: 'nonogram-theme',
-  mascot: nonogramsMascot, cardArt: nonogramsCardArt, appIcon: nonogramsAppIcon,
+  mascot: nonogramsMascot, cardArt: nonogramsCardArt, appIcon: nonogramsAppIcon, darkAppIcon: nonogramsDarkAppIcon,
   connectMessage: 'Connect to install Nonograms on this device.',
   guide: [
     { title: 'The goal', paragraphs: [

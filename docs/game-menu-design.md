@@ -62,9 +62,15 @@ UI's rounded corners. Give each game a distinct palette drawn from its banner.
 Sudoku uses sage green, Nonograms slate blue, and 2048 warm amber.
 
 Save the square vector at `apps/web/src/art/game-menu/app-icons/<game-id>.svg`
-and register it as `WebGame.appIcon`. SVG stays sharp at 90 CSS pixels on
-high-DPI displays. If a game requires raster art, export a square of at least
-180 × 180 pixels. Check the icon at its actual size in the four-column grid.
+and register it as `WebGame.appIcon`. Save the matching dark variant as
+`<game-id>-dark.svg` and register it as `WebGame.darkAppIcon`. Keep the mascot and
+composition consistent. Use a deeper shade of the game's palette for the
+background and retain enough contrast to distinguish the board and tiles.
+The Library selects the variant using the active app theme.
+
+SVG stays sharp at 90 CSS pixels on high-DPI displays. If a game requires
+raster art, export each variant at 180 × 180 pixels or larger. Check both
+variants at their actual size in the four-column grid.
 
 ## Featured slides
 
