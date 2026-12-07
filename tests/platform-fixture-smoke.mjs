@@ -63,6 +63,8 @@ try {
     game_selections='[{"game":"fixture","options":{"difficulty":["normal"]}}]'::jsonb,
     reset_minute=$1, timezone='UTC' WHERE id='daily'`, [resetMinute])
 
+  const preferences = await request('/api/preferences', { method: 'PATCH', body: { showBetaGames: false } })
+  assert.equal(preferences.data.showBetaGames, false)
   const quick = await request('/api/games/fixture/quick-play', { method: 'POST',
     body: { difficulty: 'normal', seed: 'fixture-smoke' } })
   assert.equal(quick.id, 'fixture-fixture-smoke')

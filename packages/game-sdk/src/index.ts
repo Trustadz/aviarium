@@ -5,6 +5,8 @@ export interface GameMetadata {
   tags: readonly string[]
   eReader: boolean
   input: readonly ('keyboard' | 'pointer' | 'touch')[]
+  /** The game is still being tested; the Library marks it and accounts may hide it. */
+  beta?: boolean
 }
 
 export interface GameRules<Level, State, Move, Solution> {
@@ -62,6 +64,9 @@ export type {
   ChallengePlayerStatus, ChallengeReplay, ChallengeResult, ChallengeSelection, ChallengeSeriesView, ChallengeSlotRecipe,
   ChallengeSlotStatus, ChallengeSlotView, ChallengeStandings,
 } from './challenges.js'
+export {
+  betaGamesEnabled, platformPreferences, showBetaGamesKey, visibleGames,
+} from './preferences.js'
 export {
   GameRuleError, gameContractVersion, validateGameRegistry,
 } from './game.js'

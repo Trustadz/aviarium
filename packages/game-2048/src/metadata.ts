@@ -7,4 +7,5 @@ export const twenty48 = {
   tags: ['Logic', 'Numbers', 'Sliding'],
   eReader: true,
   input: ['keyboard', 'pointer', 'touch'],
+  beta: true,
 } as const satisfies GameMetadata

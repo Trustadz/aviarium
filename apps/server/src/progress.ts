@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import type { PoolClient } from 'pg'
 import { z } from 'zod'
 import { locales } from '../../../packages/game-sdk/src/locales.js'
+import { platformPreferences } from '../../../packages/game-sdk/src/preferences.js'
 import { isResumable, mutationHeader, savedGameLimit, type AttemptMutation, type SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
 import { chapterProgress, effectiveChapterRules, packProgress, packProgressPath, type PackCompletion, type PackDocument, type PackRevision, type ProgressionRules } from '../../../packages/game-sdk/src/packs.js'
 import type { LevelRecord, ServerGame } from './game-runtime.js'
@@ -141,7 +142,8 @@ async function handleChallengeMutation(db: PoolClient, user: User, game: ServerG
 
 export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<string, ServerGame>,
   challengeGames: readonly ChallengeGameRuntime[]) {
-  const preferencesPatch = z.object({ ...preferenceFields(serverGames), locale: z.enum(locales) }).partial()
+  const preferencesPatch = z.object({ ...platformPreferences.shape, ...preferenceFields(serverGames),
+    locale: z.enum(locales) }).partial()
   app.get('/api/progress', async request => {
     const user = await requireUser(request)
     const [saves, completions, prefs, levels] = await Promise.all([

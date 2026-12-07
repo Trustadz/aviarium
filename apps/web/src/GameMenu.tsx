@@ -96,13 +96,14 @@ export function GameMenuLinks({ items, label }: { items: readonly GameMenuItem[]
  * Player-facing game menu shell. Title, mascot and the back target stay in the
  * platform; the game supplies only its title, theme and optional mascot art.
  */
-export function GameMenu({ title, gameId, mascot, leave, backLabel, tags, favorite, children }: {
+export function GameMenu({ title, gameId, mascot, leave, backLabel, tags, beta, favorite, children }: {
   title: string
   gameId?: string
   mascot?: string
   leave: () => void
   backLabel?: string
   tags: readonly string[]
+  beta?: boolean
   favorite?: { active: boolean; toggle: () => void }
   children: ReactNode
 }) {
@@ -128,7 +129,8 @@ export function GameMenu({ title, gameId, mascot, leave, backLabel, tags, favori
             src={mascot} alt="" aria-hidden="true"/>}
         </h1>
       </div>
-      {tags.length > 0 && <div className="card-tags game-menu-tags">
+      {(tags.length > 0 || beta) && <div className="card-tags game-menu-tags">
+        {beta && <span className="badge beta">{t('Beta')}</span>}
         {tags.map(tag => <span className="badge" key={tag}>{knownMessage(t, tag)}</span>)}
       </div>}
     </div>

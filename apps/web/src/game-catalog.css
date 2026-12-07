@@ -59,10 +59,12 @@
 
 .game-app-tile:hover { text-decoration: underline; }
 
+.game-app-tile-icon { position: relative; display: block; width: min(100%, 90px); }
+
 .game-app-icon {
   display: grid;
   place-items: center;
-  width: min(100%, 90px);
+  width: 100%;
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 22%;
@@ -72,4 +74,15 @@
 }
 
 .game-app-icon img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.game-app-beta {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  padding: 3px 7px;
+  font-size: .65rem;
+  line-height: 1.2;
+  box-shadow: 0 2px 6px #0004;
+}
 .library-downloads { margin-top: 24px; }
