@@ -27,7 +27,7 @@ import { GameHeading, GameMenu, GameMenuLinks, type GameMenuItem } from './GameM
 import { GameGuide } from './GameGuide.js'
 import { SeedScreen, SeedShare } from './SeedScreen.js'
 import { seedCode } from './seed.js'
-import { CelebrationOverlay } from './CelebrationOverlay.js'
+import { CelebrationOverlay, type CelebrationVariant } from './CelebrationOverlay.js'
 import { registerOffline, useGameDownloads } from './offline.js'
 import { randomId } from './random.js'
 import { findGame, games } from './registry.js'
@@ -206,7 +206,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('All games')
   const [dialog, showDialog] = useState<'display' | 'game' | 'account'>()
-  const [celebrationPreview, setCelebrationPreview] = useState(false)
+  const [celebrationPreview, setCelebrationPreview] = useState<CelebrationVariant>()
   const [changingRole, setChangingRole] = useState(false)
   const [notice, setNotice] = useState('')
   const [networkNotice, setNetworkNotice] = useState('')
@@ -1022,7 +1022,8 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
             </BrandSelect></label>
             <h3>{t("Preview puzzle celebration")}</h3>
             <div className="celebration-test-grid">
-              <button type="button" className="secondary" onClick={() => setCelebrationPreview(true)}>{t("Budgies")}</button>
+              <button type="button" className="secondary" onClick={() => setCelebrationPreview('budgies')}>{t("Budgies")}</button>
+              <button type="button" className="secondary" onClick={() => setCelebrationPreview('cockatiel')}>{t("Cockatiel Landing")}</button>
             </div>
           </>}
         </>}
@@ -1053,10 +1054,10 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
         </>}
       </section>
     </div>}
-    {celebrationPreview && <CelebrationOverlay preview reader={reader}
+    {celebrationPreview && <CelebrationOverlay preview reader={reader} variant={celebrationPreview}
       result={{ elapsedMs: 0, stats: [{ label: t('Test environment'), value: t('Preview') }] }}
-      actions={[{ label: t('Close'), onClick: () => setCelebrationPreview(false) }]}
-      onClose={() => setCelebrationPreview(false)}/>}
+      actions={[{ label: t('Close'), onClick: () => setCelebrationPreview(undefined) }]}
+      onClose={() => setCelebrationPreview(undefined)}/>}
   </div>
 }
 

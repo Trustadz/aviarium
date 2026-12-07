@@ -1312,10 +1312,16 @@ try {
   const scrim = nonogramPage.locator('.celebration-scrim')
   const card = nonogramPage.locator('.celebration-results-card')
   assert.equal(await scrim.evaluate(element => getComputedStyle(element).opacity), '1')
-  assert.notEqual(await card.evaluate(element => getComputedStyle(element).filter), 'none',
-    'results card starts dimmed at the beginning of the fly-by')
-  await until(() => card.evaluate(element => getComputedStyle(element).filter === 'brightness(1)'), 'results card at full brightness')
-  assert.ok(await nonogramPage.locator('.celebration-flock').count(), 'results card is revealed while the flock is still flying')
+  if (await nonogramPage.locator('.celebration-flock').count()) {
+    assert.notEqual(await card.evaluate(element => getComputedStyle(element).filter), 'none',
+      'results card starts dimmed at the beginning of the budgie flyby')
+    await until(() => card.evaluate(element => getComputedStyle(element).filter === 'brightness(1)'), 'results card at full brightness')
+  } else {
+    assert.equal(await card.evaluate(element => getComputedStyle(element).filter), 'none',
+      'the perch is visible as the cockatiel glides in')
+  }
+  assert.equal(await nonogramPage.locator('.celebration-flock, .celebration-cockatiel').count(), 1,
+    'results card is revealed while a parrot celebration is active')
   await nonogramPage.locator('.celebration-overlay[data-phase="results"]').waitFor({ timeout: 5000 })
   assert.equal(await scrim.evaluate(element => getComputedStyle(element).opacity), '1',
     'the game stays dimmed under the results card')

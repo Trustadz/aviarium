@@ -287,6 +287,7 @@ export const dutch = {
   "Backups": "Back-ups",
   "Best {time}": "Snelste tijd {time}",
   "Budgies": "Grasparkieten",
+  "Cockatiel Landing": "Landing van de valkparkiet",
   "Build a puzzle and run the checks before publishing it to the shared catalog.": "Maak een puzzel en controleer die voordat je haar in de gedeelde catalogus publiceert.",
   "Built-in": "Ingebouwd",
   "Catalog puzzle": "Puzzel uit de catalogus",
