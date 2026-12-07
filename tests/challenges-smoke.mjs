@@ -252,6 +252,74 @@ try {
     await page.locator('.nav-badge').first().waitFor()
     assert.equal((await page.locator('.nav-badge').first().innerText()).trim(), '1')
 
+    await page.getByRole('button', { name: 'Account menu' }).click()
+    await page.getByRole('button', { name: 'Device settings', exact: true }).click()
+    const deviceSettings = page.getByRole('dialog', { name: 'Device settings' })
+    const previewButton = deviceSettings.getByRole('button', { name: 'Cockatiel Landing' })
+    const preview = page.getByRole('dialog', { name: 'Celebration preview' })
+    const cockatiel = preview.locator('.celebration-cockatiel')
+    const card = preview.locator('.celebration-results-card')
+    await previewButton.click()
+    const motion = await cockatiel.evaluate(async bird => {
+      const wing = bird.querySelector('.cockatiel-near-wing')
+      const crest = bird.querySelector('.cockatiel-crest')
+      const eye = bird.querySelector('.cockatiel-eye')
+      const feet = bird.querySelector('.cockatiel-feet')
+      const wingStyle = getComputedStyle(wing)
+      const art = new Image()
+      art.src = wingStyle.backgroundImage.slice(5, -2)
+      await art.decode()
+      const animations = bird.getAnimations({ subtree: true })
+      animations.forEach(animation => animation.pause())
+      const seek = time => animations.forEach(animation => { animation.currentTime = time })
+      const angleAt = (style, time) => {
+        seek(time)
+        const { a, b } = new DOMMatrix(style.transform)
+        return Math.atan2(b, a)
+      }
+      const angles = [224, 480, 736].map(time => angleAt(wingStyle, time))
+      const crestStyle = getComputedStyle(crest)
+      const crestAngles = [1450, 1952, 2240].map(time => angleAt(crestStyle, time))
+      const eyeStyle = getComputedStyle(eye)
+      const eyeOpenness = [1280, 1360, 1440].map(time => {
+        seek(time)
+        const { c, d } = new DOMMatrix(eyeStyle.transform)
+        return Math.hypot(c, d)
+      })
+      const grips = [1400, 1952, 2240].map(time => {
+        seek(time)
+        const { x, y, width, height } = feet.getBoundingClientRect()
+        return { x, y, width, height }
+      })
+      return { angles, crestAngles, eyeOpenness, grips, width: parseFloat(wingStyle.width) }
+    })
+    const [upstroke, downstroke, recovery] = motion.angles
+    assert.ok(downstroke > upstroke && downstroke > recovery, 'the cockatiel flaps before landing')
+    const [lowered, lifted, settled] = motion.crestAngles
+    assert.ok(lifted < lowered && lifted < settled, 'the crest perks up and settles after landing')
+    const [open, blink, reopened] = motion.eyeOpenness
+    assert.ok(open > .9 && blink < .2 && reopened > .9, 'the cockatiel blinks on touchdown')
+    assert.deepEqual(motion.grips, Array(3).fill(motion.grips[0]), 'the toes stay planted through the crest lift')
+    assert.equal(await preview.locator('.celebration-flash').isVisible(), false, 'the cockatiel lands without a flash')
+    assert.ok(motion.width >= 200, 'the cockatiel has a prominent silhouette on a phone')
+    for (const viewport of [{ width: 390, height: 844 }, { width: 812, height: 375 }]) {
+      await page.setViewportSize(viewport)
+      const birdBox = await cockatiel.boundingBox()
+      const cardBox = await card.boundingBox()
+      assert.ok(birdBox && cardBox && birdBox.y >= 0
+        && Math.abs(birdBox.y + birdBox.height - cardBox.y) <= 1.5
+        && Math.abs(birdBox.x + birdBox.width / 2 - cardBox.x - cardBox.width / 2) <= 1,
+      'the cockatiel is perched on the results card after a layout change')
+    }
+    await preview.getByRole('button', { name: 'Close' }).click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await previewButton.click()
+    assert.equal(await preview.getAttribute('data-phase'), 'results')
+    assert.equal(await cockatiel.count(), 0, 'reduced motion skips the cockatiel')
+    await preview.getByRole('button', { name: 'Close' }).click()
+    await deviceSettings.getByRole('button', { name: 'Close' }).click()
+
     // Completing a challenge used to navigate to the leaderboard before the
     // completion had been posted, so the board opened without the player's
     // time. Delay the progress POST and check that View leaderboard still

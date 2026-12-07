@@ -87,6 +87,26 @@ export function BudgieFlock() {
   </div>
 }
 
+export function Cockatiel() {
+  return <div className="celebration-cockatiel" aria-hidden="true">
+    <div className="cockatiel-shadow"/>
+    <div className="cockatiel-flight">
+      <div className="cockatiel-feet"/>
+      <div className="cockatiel-bird">
+        <div className="cockatiel-far-wing"/>
+        <div className="cockatiel-body"/>
+        <div className="cockatiel-airborne-body"/>
+        <div className="cockatiel-head">
+          <div className="cockatiel-crest"/>
+          <div className="cockatiel-face"/>
+          <span className="cockatiel-eye"><span className="cockatiel-pupil"/></span>
+        </div>
+        <div className="cockatiel-near-wing"/>
+      </div>
+    </div>
+  </div>
+}
+
 type PieceShape = 'leaf' | 'feather' | 'seed' | 'petal'
 
 interface BurstPiece {

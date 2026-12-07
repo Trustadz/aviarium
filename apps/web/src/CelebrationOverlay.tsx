@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowRight } from 'lucide-react'
-import { BudgieFlock, CelebrationBurst, CelebrationSparkle } from './celebrations.js'
+import { BudgieFlock, CelebrationBurst, CelebrationSparkle, Cockatiel } from './celebrations.js'
 import { useT } from './i18n.js'
 import { displayTime } from './SudokuMenu.js'
 import './celebrations.css'
@@ -38,20 +38,26 @@ export interface CelebrationResult {
 
 const resultsLeadMs = 2500
 
-export function CelebrationOverlay({ result, actions, onClose, reader, preview = false, celebrate = true, children, heading }: {
+export type CelebrationVariant = 'budgies' | 'cockatiel'
+
+export function CelebrationOverlay({ result, actions, onClose, reader, preview = false, celebrate = true, variant, children, heading }: {
   result: CelebrationResult
   actions: readonly CelebrationAction[]
   onClose: () => void
   reader: boolean
   preview?: boolean
-  /** A loss may show the result card without the flock and confetti. */
+  /** A loss may show the result card without the animation and confetti. */
   celebrate?: boolean
+  variant?: CelebrationVariant
   children?: ReactNode
   heading?: string
 }) {
   const t = useT()
   const [reduced] = useState(() => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [celebrating, setCelebrating] = useState(() => celebrate && !reduced)
+  const [animation] = useState(() => celebrate && !reduced
+    ? variant ?? (Math.random() < .5 ? 'budgies' : 'cockatiel')
+    : undefined)
+  const [celebrating, setCelebrating] = useState(() => animation !== undefined)
   const overlay = useRef<HTMLDivElement>(null)
   const results = useRef<HTMLElement>(null)
   const closeRef = useRef(onClose)
@@ -120,42 +126,46 @@ export function CelebrationOverlay({ result, actions, onClose, reader, preview =
 
   return createPortal(<div ref={overlay} className="celebration-overlay" data-reader={reader}
     role="dialog" aria-modal="true" data-phase={celebrating ? 'celebrate' : 'results'}
+    data-variant={animation}
     aria-label={title}
     style={{ '--results-reveal-at': `${duration - resultsLeadMs}ms` } as CSSProperties}>
     <div className="celebration-scrim" aria-hidden="true"/>
     <div className="celebration-glow" aria-hidden="true"/>
-    {celebrating && <BudgieFlock/>}
+    {celebrating && animation === 'budgies' && <BudgieFlock/>}
     <div className="celebration-burst" aria-hidden="true"><CelebrationBurst/></div>
     <div className="celebration-sparkle" aria-hidden="true"><CelebrationSparkle/></div>
     <div className="celebration-flash" aria-hidden="true"/>
     <section ref={results} className="celebration-results" tabIndex={-1}>
-      <div className="celebration-results-card">
-        <div className="celebration-result-head">
-          <h2 id="celebration-result-title">{title}</h2>
-        </div>
-        {!preview && primary && <div className="celebration-time">
-          <span>{primary.label}</span>
-          <strong>{primary.value}</strong>
-          {primary.newBest ? <span className="celebration-best is-new">{result.primary ? t('New best') : t('New best time')}</span>
-            : primary.best !== undefined ? <span className="celebration-best">{result.primary ? t('Best {value}', { value: primary.best }) : t('Best {time}', { time: primary.best })}</span>
-              : null}
-        </div>}
-        {result.description && <p className="celebration-line">{result.description}</p>}
-        <dl className="celebration-stats">
-          {result.stats.map(stat => <div key={stat.label}>
-            <dt>{stat.label}</dt>
-            <dd>{stat.value}</dd>
-          </div>)}
-        </dl>
-        {children}
-        {result.saveNote && <p className={result.saveError ? 'celebration-save error' : 'celebration-save'}
-          role={result.saveError ? 'alert' : undefined}>{result.saveNote}</p>}
-        <div className="celebration-actions">
-          {actions.map(action => <button type="button" key={action.label}
-            className={action.kind === 'primary' ? 'primary' : action.kind === 'text' ? 'text-button' : 'secondary'}
-            onClick={action.onClick}>
-            {action.kind === 'primary' && <ArrowRight size={17}/>} {action.label}
-          </button>)}
+      <div className="celebration-card-frame">
+        {celebrating && animation === 'cockatiel' && <Cockatiel/>}
+        <div className="celebration-results-card">
+          <div className="celebration-result-head">
+            <h2 id="celebration-result-title">{title}</h2>
+          </div>
+          {!preview && primary && <div className="celebration-time">
+            <span>{primary.label}</span>
+            <strong>{primary.value}</strong>
+            {primary.newBest ? <span className="celebration-best is-new">{result.primary ? t('New best') : t('New best time')}</span>
+              : primary.best !== undefined ? <span className="celebration-best">{result.primary ? t('Best {value}', { value: primary.best }) : t('Best {time}', { time: primary.best })}</span>
+                : null}
+          </div>}
+          {result.description && <p className="celebration-line">{result.description}</p>}
+          <dl className="celebration-stats">
+            {result.stats.map(stat => <div key={stat.label}>
+              <dt>{stat.label}</dt>
+              <dd>{stat.value}</dd>
+            </div>)}
+          </dl>
+          {children}
+          {result.saveNote && <p className={result.saveError ? 'celebration-save error' : 'celebration-save'}
+            role={result.saveError ? 'alert' : undefined}>{result.saveNote}</p>}
+          <div className="celebration-actions">
+            {actions.map(action => <button type="button" key={action.label}
+              className={action.kind === 'primary' ? 'primary' : action.kind === 'text' ? 'text-button' : 'secondary'}
+              onClick={action.onClick}>
+              {action.kind === 'primary' && <ArrowRight size={17}/>} {action.label}
+            </button>)}
+          </div>
         </div>
       </div>
     </section>

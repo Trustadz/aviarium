@@ -74,11 +74,16 @@
   padding: clamp(58px, 9vh, 94px) clamp(14px, 4vw, 34px) clamp(18px, 4vh, 40px);
   overflow: auto;
 }
+.celebration-card-frame {
+  position: relative;
+  width: min(640px, 100%);
+  min-width: 0;
+}
 .celebration-results-card {
   position: relative;
   display: grid;
   gap: 16px;
-  width: min(640px, 100%);
+  width: 100%;
   max-height: calc(100dvh - 110px);
   padding: clamp(20px, 4vw, 34px);
   overflow: auto;
@@ -88,7 +93,7 @@
   border-radius: 24px;
   box-shadow: 0 34px 100px #0006;
 }
-.celebration-overlay[data-phase=celebrate] .celebration-results-card {
+.celebration-overlay[data-variant=budgies][data-phase=celebrate] .celebration-results-card {
   --reveal-fade: .35s;
   animation: celebration-reveal var(--reveal-fade) ease
     calc(var(--results-reveal-at) - var(--reveal-fade)) both;
@@ -218,6 +223,215 @@
   52% { transform: rotate(10deg) scaleY(-.78); }
 }
 
+.celebration-overlay[data-variant=cockatiel] {
+  --cockatiel-width: min(410px, 88vw, 59dvh);
+  --perch-space: calc(var(--cockatiel-width) * .55 + 8px);
+}
+.celebration-overlay[data-variant=cockatiel]
+  :is(.celebration-burst, .celebration-sparkle, .celebration-flash, .celebration-glow) {
+  display: none;
+}
+.celebration-overlay[data-variant=cockatiel] .celebration-results {
+  padding-top: var(--perch-space);
+}
+.celebration-overlay[data-variant=cockatiel] .celebration-results-card {
+  max-height: calc(100dvh - var(--perch-space) - clamp(18px, 4vh, 40px));
+}
+.celebration-cockatiel {
+  --landing-duration: 3.2s;
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% - 1px);
+  left: 50%;
+  width: var(--cockatiel-width);
+  /* The toe grip is registered at (290, 318) in each 580 × 360 frame. */
+  aspect-ratio: 580 / 318;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.cockatiel-flight {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  aspect-ratio: 580 / 360;
+  animation: cockatiel-approach var(--landing-duration) both;
+}
+.cockatiel-bird {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 88.33%;
+  animation: cockatiel-settle var(--landing-duration) ease-in-out both;
+}
+.cockatiel-bird > div,
+.cockatiel-head > div,
+.cockatiel-feet {
+  position: absolute;
+  inset: 0;
+}
+.cockatiel-body,
+.cockatiel-airborne-body,
+.cockatiel-face,
+.cockatiel-crest,
+.cockatiel-near-wing,
+.cockatiel-far-wing,
+.cockatiel-feet {
+  background: url('./art/cockatiel-landing.webp') calc(var(--cockatiel-frame, 0) * 100% / 6) 0 / 700% 100% no-repeat;
+}
+.cockatiel-body {
+  animation: cockatiel-folded-body var(--landing-duration) both;
+}
+.cockatiel-airborne-body {
+  --cockatiel-frame: 5;
+  animation: cockatiel-airborne-body var(--landing-duration) both;
+}
+.cockatiel-head {
+  transform-origin: 47% 50%;
+  animation: cockatiel-head-pitch var(--landing-duration) ease-in-out both;
+}
+.cockatiel-face { --cockatiel-frame: 1; }
+.cockatiel-crest {
+  --cockatiel-frame: 6;
+  transform-origin: 44% 34%;
+  animation: cockatiel-crest-lift var(--landing-duration) ease-in-out both;
+}
+.cockatiel-eye {
+  position: absolute;
+  left: 42.45%;
+  top: 40.55%;
+  width: 2.45%;
+  height: 3.5%;
+  overflow: hidden;
+  border-radius: 54% 46% 52% 48%;
+  background: #865432;
+  translate: -50% -50%;
+  animation: cockatiel-blink var(--landing-duration) ease-in-out both;
+}
+.cockatiel-pupil {
+  position: absolute;
+  inset: 5% 12% 9% 17%;
+  border-radius: 50%;
+  background: #30241f;
+  animation: cockatiel-glance var(--landing-duration) ease-in-out both;
+}
+.cockatiel-pupil::after {
+  content: '';
+  position: absolute;
+  top: 16%;
+  left: 24%;
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  background: #fff3d4;
+}
+.cockatiel-near-wing {
+  --cockatiel-frame: 2;
+  transform-origin: 51% 56.8%;
+  animation: cockatiel-near-stroke var(--landing-duration) ease-in-out both;
+}
+.cockatiel-far-wing {
+  --cockatiel-frame: 3;
+  transform-origin: 44.4% 56.5%;
+  animation: cockatiel-far-stroke var(--landing-duration) ease-in-out both;
+}
+.cockatiel-feet {
+  --cockatiel-frame: 4;
+  transform-origin: 52% 74%;
+  animation: cockatiel-grip var(--landing-duration) ease-in-out both;
+}
+.cockatiel-shadow {
+  position: absolute;
+  bottom: -3px;
+  left: 43%;
+  width: 14%;
+  height: 6px;
+  border-radius: 50%;
+  background: #232836;
+  filter: blur(2px);
+  animation: cockatiel-contact var(--landing-duration) ease-out both;
+}
+@keyframes cockatiel-approach {
+  0% { opacity: 0; transform: translate(51vw, -35%); animation-timing-function: cubic-bezier(.15, .55, .4, 1); }
+  8% { opacity: 1; }
+  30% { transform: translate(7%, -14%); animation-timing-function: cubic-bezier(.35, .1, .67, 1); }
+  42%, 90% { opacity: 1; transform: translate(0, 0); }
+  100% { opacity: 0; transform: translate(0, 0); }
+}
+@keyframes cockatiel-settle {
+  0% { transform: rotate(12deg) scale(1); }
+  25% { transform: rotate(7deg) scale(1); }
+  39% { transform: rotate(-1deg) scale(1, .99); }
+  44% { transform: rotate(-8deg) scale(1.02, .94); }
+  54% { transform: rotate(-4deg) scale(1); }
+  62% { transform: rotate(-2deg) scale(.99, 1.025); }
+  72% { transform: rotate(-6deg) scale(1.015, .995); }
+  83%, 100% { transform: rotate(-5deg) scale(1); }
+}
+@keyframes cockatiel-head-pitch {
+  0%, 15% { transform: rotate(-3deg); }
+  34% { transform: rotate(2deg); }
+  46% { transform: rotate(-4deg); }
+  55% { transform: rotate(1deg); }
+  63% { transform: rotate(9deg); }
+  71% { transform: rotate(-6deg); }
+  84%, 100% { transform: rotate(1deg); }
+}
+@keyframes cockatiel-crest-lift {
+  0%, 37% { transform: rotate(4deg); }
+  46% { transform: rotate(9deg); }
+  61% { transform: rotate(-29deg); }
+  67% { transform: rotate(-20deg); }
+  74% { transform: rotate(-24deg); }
+  88%, 100% { transform: rotate(-15deg); }
+}
+@keyframes cockatiel-blink {
+  0%, 40%, 45%, 74%, 79%, 100% { transform: rotate(-10deg) scaleY(1); }
+  42.5%, 76.5% { transform: rotate(-10deg) scaleY(.13); }
+}
+@keyframes cockatiel-glance {
+  0%, 34%, 100% { transform: translate(-12%, 4%); }
+  43% { transform: translate(-15%, 11%); }
+  60%, 70% { transform: translate(10%, -8%); }
+  84% { transform: translate(-8%, -3%); }
+}
+@keyframes cockatiel-folded-body {
+  0%, 40% { opacity: 0; }
+  48%, 100% { opacity: 1; }
+}
+@keyframes cockatiel-airborne-body {
+  0%, 44% { opacity: 1; }
+  52%, 100% { opacity: 0; }
+}
+@keyframes cockatiel-near-stroke {
+  0% { opacity: 1; transform: rotate(29deg) scale(.93, .8); }
+  7% { transform: rotate(-8deg) scale(.92, .95); }
+  15% { transform: rotate(52deg) scale(.91, .73); }
+  23% { transform: rotate(-10deg) scale(.96, 1); }
+  32% { transform: rotate(44deg) scale(.94, .8); }
+  40% { opacity: 1; transform: rotate(15deg) scale(1, .96); }
+  47% { opacity: .7; transform: rotate(49deg) scale(.79, .55); }
+  55%, 100% { opacity: 0; transform: rotate(75deg) scale(.46, .28); }
+}
+@keyframes cockatiel-far-stroke {
+  0% { opacity: 1; transform: rotate(-20deg) scale(.93, .8); }
+  8% { transform: rotate(7deg) scale(.93, .96); }
+  16% { transform: rotate(-61deg) scale(.91, .74); }
+  24% { transform: rotate(8deg) scale(.95, 1); }
+  33% { transform: rotate(-49deg) scale(.93, .78); }
+  41% { opacity: 1; transform: rotate(-14deg) scale(.99, .94); }
+  49% { opacity: .35; transform: rotate(-68deg) scale(.62, .46); }
+  55%, 100% { opacity: 0; transform: rotate(-107deg) scale(.45, .28); }
+}
+@keyframes cockatiel-grip {
+  0%, 14% { opacity: 0; transform: rotate(28deg) scaleY(.52); }
+  22% { opacity: 1; transform: rotate(26deg) scaleY(.64); }
+  33% { transform: rotate(12deg) scaleY(.91); }
+  42%, 100% { opacity: 1; transform: rotate(0) scaleY(1); }
+}
+@keyframes cockatiel-contact {
+  0%, 36%, 100% { opacity: 0; transform: scaleX(.55); }
+  45%, 90% { opacity: .22; transform: scaleX(1); }
+}
+
 /* The confetti cannon fires from below the screen. */
 .sparkle-piece {
   transform-box: fill-box;
@@ -243,6 +457,7 @@
 .celebration-overlay[data-reader=true] .celebration-glow,
 .celebration-overlay[data-reader=true] .celebration-flash { display: none; }
 .celebration-overlay[data-reader=true] .celebration-flock,
+.celebration-overlay[data-reader=true] .celebration-cockatiel,
 .celebration-overlay[data-reader=true] .celebration-burst,
 .celebration-overlay[data-reader=true] .celebration-sparkle { filter: grayscale(1) contrast(1.18); }
 .celebration-overlay[data-reader=true] .celebration-burst *,
@@ -257,6 +472,9 @@
 
 @media (max-width: 600px) {
   .celebration-results { place-items: end center; padding: 58px 0 0; }
+  .celebration-overlay[data-variant=cockatiel] .celebration-results-card {
+    max-height: calc(100dvh - var(--perch-space));
+  }
   .celebration-results-card {
     width: 100%;
     max-height: calc(100dvh - 58px);
@@ -268,6 +486,9 @@
   .celebration-actions .text-button { margin-left: 0; }
 }
 @media (max-height: 560px) and (orientation: landscape) {
+  .celebration-overlay[data-variant=cockatiel] .celebration-results-card {
+    max-height: calc(100dvh - var(--perch-space) - 10px);
+  }
   .celebration-results { padding: 48px 12px 10px; }
   .celebration-results-card { max-height: calc(100dvh - 58px); padding: 16px 18px; gap: 10px; }
   .celebration-result-head h2 { font-size: 1.9rem; }
@@ -279,5 +500,5 @@
     animation: none !important;
     transition: none !important;
   }
-  .celebration-flock, .celebration-burst, .celebration-sparkle, .celebration-flash, .celebration-glow { display: none; }
+  .celebration-flock, .celebration-cockatiel, .celebration-burst, .celebration-sparkle, .celebration-flash, .celebration-glow { display: none; }
 }
