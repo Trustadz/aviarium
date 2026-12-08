@@ -12,9 +12,9 @@ export const platformPreferences = z.object({
   [showBetaGamesKey]: z.boolean(),
 })
 
-/** Beta games are opt-out: an account that has never chosen still sees them. */
+/** Beta games are opt-in: an account that has never chosen does not see them. */
 export function betaGamesEnabled(preferences: Readonly<Record<string, unknown>> | undefined): boolean {
-  return preferences?.[showBetaGamesKey] !== false
+  return preferences?.[showBetaGamesKey] === true
 }
 
 /**

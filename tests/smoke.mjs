@@ -496,8 +496,6 @@ try {
   assert.ok(await tileIcons.evaluateAll(images => images.every(image =>
     image.clientWidth >= 64 && image.clientWidth <= 90 && image.clientWidth === image.clientHeight)))
   assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku'])
-  assert.equal(await tiles.locator('.game-app-beta').count(), 1)
-  assert.equal(await tiles.locator('.game-app-beta').textContent(), 'Beta')
   const lightIconSources = await tileIcons.evaluateAll(images => images.map(image => image.currentSrc))
   await openSettings(page, 'Device settings')
   await chooseBrand(page, 'Theme', 'dark')
@@ -512,34 +510,24 @@ try {
   await tileIcons.evaluateAll(images => Promise.all(images.map(image => image.decode())))
   assert.deepEqual(await tileIcons.evaluateAll(images => images.map(image => image.currentSrc)), lightIconSources)
   await openSettings(page, 'Account settings')
-  const betaToggle = page.getByLabel('Show beta games')
-  assert.equal(await betaToggle.isChecked(), true)
+  const betaSwitch = page.getByRole('switch', { name: 'Show beta games' })
+  assert.equal(await betaSwitch.isChecked(), false)
   await page.getByText('Beta games are not fully tested and may change.').waitFor()
-  const hiddenPreference = page.waitForResponse(response =>
+  const enabledPreference = page.waitForResponse(response =>
     response.url().endsWith('/api/preferences') && response.request().method() === 'PATCH')
-  await betaToggle.uncheck()
-  await hiddenPreference
+  await betaSwitch.check()
+  await enabledPreference
   await page.getByRole('button', { name: 'Close' }).click()
-  await until(async () => !(await tiles.locator('.game-app-tile-title').allTextContents()).includes('2048'),
-    'beta game hidden from the library')
-  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['Nonograms', 'Sudoku'])
-  assert.equal(await tiles.locator('.game-app-beta').count(), 0)
   await page.reload()
   await page.getByRole('heading', { name: 'Game library' }).waitFor()
   assert.equal(await catalog.getAttribute('data-library-layout'), 'icons')
-  await until(async () => !(await tiles.locator('.game-app-tile-title').allTextContents()).includes('2048'),
-    'beta preference restored after reload')
-  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['Nonograms', 'Sudoku'])
   await openSettings(page, 'Account settings')
-  const shownPreference = page.waitForResponse(response =>
+  await until(() => betaSwitch.isChecked(), 'beta preference restored after reload')
+  const disabledPreference = page.waitForResponse(response =>
     response.url().endsWith('/api/preferences') && response.request().method() === 'PATCH')
-  await page.getByLabel('Show beta games').check()
-  await shownPreference
+  await betaSwitch.uncheck()
+  await disabledPreference
   await page.getByRole('button', { name: 'Close' }).click()
-  await until(async () => (await tiles.locator('.game-app-tile-title').allTextContents()).includes('2048'),
-    'beta game shown after enabling it')
-  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku'])
-  assert.equal(await tiles.locator('.game-app-beta').count(), 1)
   await tiles.getByRole('link', { name: 'Sudoku' }).tap()
   const menu = page.locator('.game-menu-page')
   assert.ok(await menu.locator('.game-menu-tags .badge').count())

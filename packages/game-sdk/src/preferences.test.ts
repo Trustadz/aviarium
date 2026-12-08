@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { betaGamesEnabled, platformPreferences, showBetaGamesKey, visibleGames } from './preferences.js'
 
-test('beta games are visible until an account turns them off', () => {
-  assert.equal(betaGamesEnabled(undefined), true)
-  assert.equal(betaGamesEnabled({}), true)
-  assert.equal(betaGamesEnabled({ [showBetaGamesKey]: true }), true)
+test('beta games are hidden until an account opts in', () => {
+  assert.equal(betaGamesEnabled(undefined), false)
+  assert.equal(betaGamesEnabled({}), false)
   assert.equal(betaGamesEnabled({ [showBetaGamesKey]: false }), false)
-  // A value written by an older client must not hide games by accident.
-  assert.equal(betaGamesEnabled({ [showBetaGamesKey]: 'false' }), true)
+  assert.equal(betaGamesEnabled({ [showBetaGamesKey]: true }), true)
+  // Only the boolean opt-in enables beta games; a malformed value stays hidden.
+  assert.equal(betaGamesEnabled({ [showBetaGamesKey]: 'true' }), false)
 })
 
 test('the platform preference schema accepts only a boolean beta switch', () => {

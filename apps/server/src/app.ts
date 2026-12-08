@@ -8,7 +8,7 @@ import { HttpError, pocketAvatarOrigin, registerAuth } from './auth.js'
 import { runBackups } from './backup-runner.js'
 import { registerBackups } from './backups.js'
 import { registerChallenges } from './challenges/routes.js'
-import { enabledLocales, listenHost, origin, pool } from './config.js'
+import { enabledLocales, listenHost, origin, pool, testEnvironment } from './config.js'
 import { createServerGames } from './games.js'
 import { gameRegistry } from './game-registry.js'
 import { challengeGamesFromRegistry } from './challenges/registry.js'
@@ -22,7 +22,7 @@ import type { GameRegistry } from '../../../packages/game-sdk/src/game.js'
 
 export async function makeApp(registry: GameRegistry = gameRegistry) {
   const serverGames = createServerGames(registry)
-  const challengeGames = challengeGamesFromRegistry(registry)
+  const challengeGames = challengeGamesFromRegistry(registry, testEnvironment)
   const app = Fastify({
     logger: {
       serializers: {

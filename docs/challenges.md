@@ -37,6 +37,13 @@ list. A result can be a time (`ms`, lower is better) or a score (`score`,
 higher is better); the challenge board and the normal game board use the same
 unit.
 
+A game marked `meta.beta` is withheld from production challenge selection and
+scheduling even when it declares generation and a leaderboard. A stored
+selection for a game that later becomes beta is ignored by the production
+scheduler. `TEST_ENVIRONMENT=true` includes beta games so they can be selected
+and exercised there; remove the beta flag before enabling the game in
+production.
+
 ## Entities
 
 - **Series** (`challenge_series`): the configured daily challenge. One row,

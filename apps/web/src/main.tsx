@@ -1035,8 +1035,10 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
         {dialog === 'account' && <>
           <LanguageSelector/>
           {languageError && <p role="status" className="error">{knownMessage(t, languageError)}</p>}
-          <label className="setting-row">{t('Show beta games')}
-            <input type="checkbox" checked={showBetaGames} aria-describedby="beta-games-help"
+          <label className="setting-row">
+            <span>{t('Show beta games')}</span>
+            <input className="switch-control" type="checkbox" role="switch" checked={showBetaGames}
+              aria-describedby="beta-games-help"
               onChange={event => changePrefs({ [showBetaGamesKey]: event.target.checked })}/>
           </label>
           <p id="beta-games-help" className="settings-explainer">
