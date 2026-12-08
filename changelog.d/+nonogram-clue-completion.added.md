@@ -1,1 +1,0 @@
-**Fulfilled clue feedback.** A row or column clue now changes color once its filled squares form exactly the groups it asks for, so you can see which lines already satisfy their clues. This confirms the line's shape, not that its squares match the picture. E-reader mode uses a gray ink tone and a dotted underline instead.

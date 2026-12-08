@@ -58,8 +58,9 @@ and validate with `npm run changelog:check`.
 
 Pull requests with no user-visible change (chores, tests, refactors, and the
 post-release fold PR) apply the `changelog-not-required` label instead. The
-release flow renders fragments into the release notes and folds them into
-`CHANGELOG.md` with `npm run changelog:release -- X.Y.Z`.
+release flow renders the fragments added since the previous tag into the
+release notes and folds them into `CHANGELOG.md` with
+`npm run changelog:release -- X.Y.Z`.
 
 ## Run an isolated preview
 

@@ -102,7 +102,11 @@ jobs:
           fi
 
           notes_file=$(mktemp)
-          pending=$(node scripts/changelog.mjs pending)
+          if [[ -n "$PREVIOUS_TAG" ]]; then
+            pending=$(node scripts/changelog.mjs pending --since "$PREVIOUS_TAG")
+          else
+            pending=$(node scripts/changelog.mjs pending)
+          fi
           if [[ -n "$pending" ]]; then
             printf '%s\n\n' "$pending" > "$notes_file"
           fi

@@ -54,10 +54,10 @@ it specifies a narrower scope or a different workflow.
   or major increment and sets that version in the Docker build.
 - Use `enhancement` or `feature` for PRs that add features and `bug` or `fix`
   for PRs that fix bugs so the generated release notes group them correctly.
-- Release notes combine curated `## Unreleased` content, rendered `changelog.d/`
-  fragments, and GitHub's generated pull-request list. After publishing, open
-  the small post-release fold PR with `npm run changelog:release -- X.Y.Z` and
-  apply `changelog-not-required`; do not leave fragments for the next release
-  to publish again.
+- Release notes combine curated `## Unreleased` content, `changelog.d/`
+  fragments added since the previous tag, and GitHub's generated pull-request
+  list. After publishing, open the small post-release fold PR with
+  `npm run changelog:release -- X.Y.Z` and apply `changelog-not-required`; do
+  not leave fragments for the next release to publish again.
 - After publishing, verify that the version and `latest` image tags match and
   that a GitHub Release exists for the version. See [release instructions](README.md#publish-a-release).

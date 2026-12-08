@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -10,6 +11,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { after, test } from 'node:test'
 
 import {
@@ -23,6 +25,7 @@ import {
   validateFragments,
 } from './changelog.mjs'
 
+const changelogCliPath = fileURLToPath(new URL('./changelog.mjs', import.meta.url))
 const temporaryDirectories = []
 
 function temporaryDirectory() {
@@ -42,6 +45,35 @@ function changelogPath(source) {
   const path = join(temporaryDirectory(), 'CHANGELOG.md')
   writeFileSync(path, source)
   return path
+}
+
+function git(cwd, ...args) {
+  return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
+}
+
+function createReleaseRepository() {
+  const dir = join(temporaryDirectory(), 'repo')
+  mkdirSync(dir)
+  git(dir, 'init', '-q', '-b', 'main')
+  git(dir, 'config', 'user.name', 'Changelog test')
+  git(dir, 'config', 'user.email', 'changelog@example.com')
+  git(dir, 'config', 'commit.gpgsign', 'false')
+  writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## Unreleased\n')
+  mkdirSync(join(dir, 'changelog.d'))
+  return dir
+}
+
+function commitAll(dir, message) {
+  git(dir, 'add', '-A')
+  git(dir, 'commit', '-q', '-m', message)
+  return git(dir, 'rev-parse', 'HEAD')
+}
+
+function runChangelogCli(cwd, ...args) {
+  return spawnSync(process.execPath, [changelogCliPath, ...args], {
+    cwd,
+    encoding: 'utf8',
+  })
 }
 
 after(() => {
@@ -451,4 +483,37 @@ test('releaseChangelog folds legacy content when no fragments remain', () => {
   assert.equal(count, 0)
   assert.match(readFileSync(changelog, 'utf8'), /## 0\.3\.0 — 2025-12-01\n\nLegacy only\./)
   assert.deepEqual(readdirSync(dir), ['README.md'])
+})
+
+test('pending --since renders only fragments added after the ref', () => {
+  const dir = createReleaseRepository()
+  writeFileSync(join(dir, 'changelog.d', 'old.added.md'), 'Already released.\n')
+  commitAll(dir, 'previous release')
+  git(dir, 'tag', 'v1.0.0')
+
+  writeFileSync(join(dir, 'changelog.d', 'new.fixed.md'), 'New fix.\n')
+  commitAll(dir, 'new change')
+
+  const result = runChangelogCli(dir, 'pending', '--since', 'v1.0.0')
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.stdout.trim(), '### Fixed\n- New fix.')
+  assert.doesNotMatch(result.stdout, /Already released/)
+})
+
+test('pending --since is empty when no fragments were added after the ref', () => {
+  const dir = createReleaseRepository()
+  writeFileSync(join(dir, 'changelog.d', 'old.added.md'), 'Already released.\n')
+  commitAll(dir, 'previous release')
+  git(dir, 'tag', 'v1.0.0')
+
+  const result = runChangelogCli(dir, 'pending', '--since', 'v1.0.0')
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.stdout.trim(), '')
+})
+
+test('--since is rejected outside pending and render', () => {
+  const dir = createReleaseRepository()
+  const result = runChangelogCli(dir, 'check', '--since', 'HEAD')
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /--since is only valid with pending or render/)
 })
