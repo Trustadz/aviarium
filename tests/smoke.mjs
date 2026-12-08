@@ -1267,6 +1267,31 @@ try {
   assert.equal(await nonogramHeading.locator('.play-meta .badge').innerText(), '5 × 5')
   const squares = nonogramPage.locator('.nonogram-cell')
   assert.deepEqual(await nonogramPage.locator('.pack-play-art').boundingBox(), { x: 0, y: 0, width: 390, height: 844 })
+  // Progressive hints: a line, its forced squares, then one revealed square.
+  const hint = nonogramPage.locator('.nonogram-hint')
+  await hint.tap()
+  const hintPanel = nonogramPage.locator('#nonogram-hint')
+  await hintPanel.waitFor()
+  assert.equal(await hintPanel.getAttribute('data-open'), 'true')
+  assert.ok(await nonogramPage.locator('.nonogram-cell[data-hint-line=true]').count() > 0,
+    'a hint highlights the line to inspect')
+  assert.ok(await nonogramPage.locator('.nonogram-hint .hint-cooldown').count() > 0,
+    'the hint box shows the cooldown progress bar')
+  const hintAction = nonogramPage.locator('.hint-drawer-action')
+  await until(() => hintAction.isDisabled(), 'the first hint stage starts on cooldown')
+  await until(async () => !(await hintAction.isDisabled()), 'the first hint stage is available')
+  await nonogramPage.getByRole('button', { name: 'Show me where', exact: true }).tap()
+  assert.ok(await nonogramPage.locator('.nonogram-cell[data-hint-cell=true]').count() > 0,
+    'a hint highlights the squares the clues force')
+  await until(() => hintAction.isDisabled(), 'the deeper hint resets the cooldown')
+  await until(async () => !(await hintAction.isDisabled()), 'the deeper hint is available')
+  await nonogramPage.getByRole('button', { name: 'Reveal the deduction', exact: true }).tap()
+  assert.equal(await nonogramPage.locator('.nonogram-cell[data-hint-target=true]').count(), 1,
+    'the final hint stage names one square')
+  await nonogramPage.getByRole('button', { name: 'Close hint', exact: true }).tap()
+  await nonogramPage.waitForTimeout(250)
+  assert.equal(await nonogramPage.locator('#nonogram-hint').count(), 0)
+  assert.equal(await hint.isDisabled(), true, 'a successful hint starts the cooldown')
   const middle = squares.nth(1)
   await nonogramPage.getByRole('button', { name: 'Mark blank', exact: true }).tap()
   await middle.tap()

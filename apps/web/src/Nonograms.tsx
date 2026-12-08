@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
-import { ArrowLeft, RotateCcw, Settings2, Timer, Undo2, WandSparkles } from 'lucide-react'
-import { resetNonogramInput, type NonogramLevel, type NonogramPack, type NonogramSave } from '../../../packages/nonograms/src/contracts.js'
-import { fillsFitClues, lineMatchesClues, matchesClues, solveByDeduction, type Cell } from '../../../packages/nonograms/src/puzzles.js'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { ArrowLeft, Lightbulb, RotateCcw, Settings2, Timer, Undo2, WandSparkles } from 'lucide-react'
+import {
+  hintCooldownMs, hintCooldownRemaining, resetNonogramInput, type NonogramLevel, type NonogramPack, type NonogramSave,
+} from '../../../packages/nonograms/src/contracts.js'
+import {
+  fillsFitClues, findHint, lineMatchesClues, matchesClues, solveByDeduction, type Cell,
+} from '../../../packages/nonograms/src/puzzles.js'
 import type { GamePlayerProps } from './game-web.js'
 import { knownMessage, useT } from './i18n.js'
 import { errorMessage } from './api.js'
@@ -9,6 +13,9 @@ import { displayTime } from './SudokuMenu.js'
 import { effectiveChapterRules, packStopAt, packTheme, type PackChapter } from '../../../packages/game-sdk/src/packs.js'
 import { CelebrationOverlay, type CelebrationAction } from './CelebrationOverlay.js'
 import { markValue, useNonogramStroke } from './nonogram-stroke.js'
+import {
+  HintCooldownBar, NonogramHintDrawer, useHintCooldown, type NonogramHintView,
+} from './NonogramHintDrawer.js'
 import './nonograms.css'
 
 export default function Nonograms({ level, pack, session, preferences: profilePreferences, leave, finish, persist, reset, openSettings, seedShare, reader, bestMs, trial = false, testMode = false, leaderboard, challenge, standingsPanel, replay }:
@@ -32,10 +39,37 @@ GamePlayerProps & { trial?: boolean }) {
   const packLocation = pack && level.pack ? packStopAt(pack as NonogramPack, level.pack.stop) : undefined
   const packRules = packLocation ? effectiveChapterRules(packLocation.chapter, packLocation.chapterStop) : undefined
   const showTimer = packRules?.timeTrial || (preferences.nonogramTimer !== false && !reader)
+  const showHints = preferences.nonogramHints !== false && packRules?.hints !== false
   const chapter = packLocation?.chapter
   const chapterTitle = chapter ? (pack?.builtIn ? knownMessage(t, chapter.title) : chapter.title) : ''
   const packTitle = pack ? (pack.builtIn ? knownMessage(t, pack.data.title) : pack.data.title) : ''
   const packName = chapterTitle && chapterTitle !== packTitle ? packTitle + ' · ' + chapterTitle : packTitle
+  const [hint, setHint] = useState<NonogramHintView>()
+  const [hintOpen, setHintOpen] = useState(false)
+  const hintTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  useEffect(() => () => clearTimeout(hintTimer.current), [])
+
+  /** Show a new hint. The count is shown with the result but never ranked. */
+  function showHint(next: NonogramHintView) {
+    clearTimeout(hintTimer.current)
+    setHint(next)
+    setHintOpen(true)
+  }
+
+  /** Animate the panel out, then drop the board highlight and the hint text. */
+  function dismissHint() {
+    setHintOpen(false)
+    clearTimeout(hintTimer.current)
+    hintTimer.current = setTimeout(() => setHint(undefined), 220)
+  }
+
+  /** Drop a hint immediately when the board changes underneath it. */
+  function clearHint() {
+    clearTimeout(hintTimer.current)
+    setHintOpen(false)
+    setHint(undefined)
+  }
 
   function takeElapsed() {
     const now = Date.now()
@@ -72,10 +106,54 @@ GamePlayerProps & { trial?: boolean }) {
     leave()
   }
 
-  /** Clear the marks only: keep the attempt, elapsed time and revisions. */
+  /** Clear the marks only: keep the attempt, elapsed time, hints and revisions. */
   function resetInput() {
     if (previous.current.completed) return
+    clearHint()
     void commit(resetNonogramInput({ ...previous.current, elapsedMs: takeElapsed() }))
+  }
+
+  /** Request a fresh line deduction. A successful hint starts the cooldown. */
+  function requestHint() {
+    if (previous.current.completed) return
+    if (hint) {
+      clearTimeout(hintTimer.current)
+      setHintOpen(true)
+      return
+    }
+    if (hintCooldownRemaining(previous.current) > 0) return
+    const result = findHint(puzzle, previous.current.board)
+    if (result.kind === 'none') {
+      showHint({ kind: 'none' })
+      return
+    }
+    if (result.kind === 'conflict') {
+      showHint({ kind: 'conflict', conflict: result.conflict })
+      return
+    }
+    showHint({ kind: 'deduction', deduction: result.deduction, stage: 1 })
+    void commit({ ...previous.current, elapsedMs: takeElapsed(),
+      hintsUsed: (previous.current.hintsUsed ?? 0) + 1,
+      hintCooldownUntil: Date.now() + hintCooldownMs })
+  }
+
+  /** Reveal the next hint stage, which is also gated by and resets the cooldown. */
+  function advanceHint() {
+    if (hint?.kind !== 'deduction' || hint.stage >= 3) return
+    if (hintCooldownRemaining(previous.current) > 0) return
+    setHint({ ...hint, stage: (hint.stage + 1) as 2 | 3 })
+    void commit({ ...previous.current, elapsedMs: takeElapsed(),
+      hintCooldownUntil: Date.now() + hintCooldownMs })
+  }
+
+  /** Apply the single square the final hint stage reveals. */
+  function applyHint() {
+    if (hint?.kind !== 'deduction' || hint.stage !== 3) return
+    const target = hint.deduction.forced[0]
+    const board = [...previous.current.board]
+    if (board[target.index] === target.value) return
+    board[target.index] = target.value
+    onMove(board, [...previous.current.undo.slice(-99), previous.current.board])
   }
 
   useEffect(() => {
@@ -104,11 +182,13 @@ GamePlayerProps & { trial?: boolean }) {
     }
   }, [saved.completed, showTimer])
 
+  const hintsUsed = saved.hintsUsed ?? 0
   const celebrationStats = celebration !== undefined ? [
     { label: t('Grid size'), value: puzzle.rows.length + ' × ' + puzzle.columns.length },
     ...((level as NonogramLevel).difficulty ? [{ label: t('Difficulty'), value: t((level as NonogramLevel).difficulty!) }] : []),
     ...(pack && packLocation ? [{ label: t('Pack'), value: packName +
       ' · ' + t('Stop {stop} of {total}', { stop: packLocation.chapterStop, total: chapter?.puzzles.length ?? 0 }) }] : []),
+    ...(showHints ? [{ label: t('Hints used'), value: hintsUsed === 0 ? t('None') : String(hintsUsed) }] : []),
   ] : []
   const celebrationActions: CelebrationAction[] = celebration !== undefined ? [
     { kind: 'primary', label: trial ? t('Back to editor') : replay?.backLabel ?? t(challengeMode ? 'Back to challenges' : pack ? 'Back to roadmap' : 'Choose another puzzle'), onClick: finish ?? leave },
@@ -120,7 +200,10 @@ GamePlayerProps & { trial?: boolean }) {
   return <>
     <PuzzleBoard puzzle={puzzle} title={title} pack={pack as NonogramPack | undefined} chapter={chapter} testMode={testMode}
       leave={exit} finish={finish} reset={reset} resetInput={resetInput} openSettings={openSettings} seedShare={seedShare} committed={saved.board} undo={saved.undo}
-      problem={problem} trial={trial} challengeMode={challengeMode} elapsedMs={display} showTimer={showTimer} hideClueConflicts={packRules?.hideClueConflicts} onMove={onMove} leaderboard={leaderboard} replay={replay}/>
+      problem={problem} trial={trial} challengeMode={challengeMode} elapsedMs={display} showTimer={showTimer}
+      hideClueConflicts={packRules?.hideClueConflicts} onMove={onMove} leaderboard={leaderboard} replay={replay}
+      showHints={showHints} hint={hint} hintOpen={hintOpen} hintsUsed={hintsUsed} hintCooldownUntil={saved.hintCooldownUntil}
+      requestHint={requestHint} dismissHint={dismissHint} advanceHint={advanceHint} applyHint={applyHint} reader={reader}/>
     {celebration !== undefined && <CelebrationOverlay reader={reader}
       result={{ elapsedMs: celebration, bestMs: trial ? undefined : bestMs, stats: celebrationStats,
         saveNote: trial ? t('Test complete') : problem ? t('Save failed. {detail}', { detail: knownMessage(t, problem) }) : undefined,
@@ -131,7 +214,7 @@ GamePlayerProps & { trial?: boolean }) {
 }
 
 
-function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, resetInput, openSettings, seedShare, committed, undo, problem, trial, challengeMode = false, testMode, elapsedMs, showTimer, hideClueConflicts = false, onMove, leaderboard, replay }: {
+function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, resetInput, openSettings, seedShare, committed, undo, problem, trial, challengeMode = false, testMode, elapsedMs, showTimer, hideClueConflicts = false, onMove, leaderboard, replay, showHints, hint, hintOpen, hintsUsed, hintCooldownUntil, requestHint, dismissHint, advanceHint, applyHint, reader }: {
   puzzle: NonogramLevel['content']
   title: string
   pack?: NonogramPack
@@ -154,6 +237,16 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
   onMove: (cells: Cell[], undo: Cell[][]) => void
   leaderboard?: { open: () => void }
   replay?: { label: string; backLabel?: string }
+  showHints: boolean
+  hint?: NonogramHintView
+  hintOpen: boolean
+  hintsUsed: number
+  hintCooldownUntil?: number
+  requestHint: () => void
+  dismissHint: () => void
+  advanceHint: () => void
+  applyHint: () => void
+  reader: boolean
 }) {
   const t = useT()
   const width = puzzle.columns.length
@@ -178,9 +271,52 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
     lineMatchesClues(cells.slice(row * width, (row + 1) * width), runs))
   const columnFulfilled = puzzle.columns.map((runs, column) =>
     lineMatchesClues(puzzle.rows.map((_, row) => cells[row * width + column]), runs))
+  const visibleHint = showHints && !solved ? hint : undefined
+  const hintLine = visibleHint && visibleHint.kind === 'deduction' ? visibleHint.deduction
+    : visibleHint?.kind === 'conflict' ? visibleHint.conflict : undefined
+  const hintCells = visibleHint?.kind === 'conflict' ? new Set(visibleHint.conflict.indexes)
+    : visibleHint?.kind === 'deduction' && visibleHint.stage >= 2
+      ? new Set(visibleHint.deduction.forced.map(cell => cell.index)) : undefined
+  const hintTarget = visibleHint?.kind === 'deduction' && visibleHint.stage >= 3
+    ? visibleHint.deduction.forced[0].index : undefined
+  const hintRow = hintLine?.orientation === 'row' ? hintLine.line : undefined
+  const hintColumn = hintLine?.orientation === 'column' ? hintLine.line : undefined
+  const hintLayout = visibleHint ? visibleHint.kind + ':' + (visibleHint.kind === 'deduction' ? visibleHint.stage : '') : 'none'
   const seconds = Math.floor(elapsedMs / 1000)
   const [focus, setFocus] = useState(0)
   const squares = useRef<(HTMLButtonElement | null)[]>([])
+  const board = useRef<HTMLDivElement>(null)
+  const boardRect = useRef<DOMRect | undefined>(undefined)
+  const previousHintLayout = useRef('none')
+  // FLIP the board whenever the hint layout changes: open, close, or a stage
+  // with a different card height. E-reader and reduced-motion stay instant.
+  useLayoutEffect(() => {
+    const element = board.current
+    if (!element) return
+    const changed = hintLayout !== previousHintLayout.current
+    const motion = !reader && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (changed && motion) {
+      element.style.transition = 'none'
+      element.style.transform = ''
+    }
+    const next = element.getBoundingClientRect()
+    const previous = boardRect.current
+    boardRect.current = next
+    previousHintLayout.current = hintLayout
+    if (!changed || !previous || !motion) return
+    const dx = previous.left - next.left
+    const dy = previous.top - next.top
+    const scaleX = previous.width / Math.max(1, next.width)
+    const scaleY = previous.height / Math.max(1, next.height)
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(scaleX - 1) < 0.001 && Math.abs(scaleY - 1) < 0.001) return
+    element.style.transformOrigin = 'top left'
+    element.style.transform = `translate(${dx}px, ${dy}px) scale(${scaleX}, ${scaleY})`
+    void element.offsetWidth
+    requestAnimationFrame(() => {
+      element.style.transition = 'transform 180ms ease-in-out'
+      element.style.transform = 'translate(0, 0) scale(1, 1)'
+    })
+  })
 
   function move(index: number, mark: Cell) {
     const value = markValue(cells[index], mark, cells[index] === mark ? 0 : mark)
@@ -216,7 +352,7 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
   }
   const art = chapter?.background ?? chapter?.cover
   return <section className={pack ? 'play-page nonogram-play pack-play pack-' + (chapter?.theme ?? packTheme(pack)) : 'play-page nonogram-play'}
-    aria-labelledby="nonogram-puzzle-title">
+    data-hint-open={visibleHint ? true : undefined} aria-labelledby="nonogram-puzzle-title">
     {art && <img className="pack-play-art" src={art} alt=""/>}
     <div className="game-navigation">
       <button className="text-button back" onClick={leave}><ArrowLeft size={17}/> {trial ? t('Back to editor') : replay?.backLabel ?? t(challengeMode ? 'Back to challenges' : 'Back')}</button>
@@ -241,7 +377,7 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
     {problem && <p className="error" role="alert">{knownMessage(t, problem)}</p>}
     <div className="play-layout">
       <div className="board-wrap">
-        <div className="nonogram-board" data-solved={solved} data-size={width} style={{
+        <div ref={board} className="nonogram-board" data-solved={solved} data-size={width} style={{
           '--columns': width,
           '--row-clues': maxRowClues,
           '--cell-width-factor': widthFactor,
@@ -251,19 +387,22 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
           '--cell-cap': `${410 / widthFactor}px`,
         } as CSSProperties}>
           <div className="nonogram-column-clues" aria-hidden="true">
-            {puzzle.columns.map((runs, column) => <div key={column} data-conflict={columnConflicts[column]} data-complete={columnFulfilled[column]}>{runs.map((run, index) => <span key={index}>{run}</span>)}</div>)}
+            {puzzle.columns.map((runs, column) => <div key={column} data-conflict={columnConflicts[column]} data-complete={columnFulfilled[column]} data-hint={hintColumn === column || undefined}>{runs.map((run, index) => <span key={index}>{run}</span>)}</div>)}
           </div>
           <div className="nonogram-cells" role="group" aria-label={t('Puzzle grid')}
             {...pointerHandlers}>
             {puzzle.rows.map((runs, row) => <div className="nonogram-row" key={row} role="group"
               aria-label={t('Row {row}, clues {clues}', { row: row + 1, clues: runs.join(', ') })}>
-              <div className="nonogram-row-clue" data-conflict={rowConflicts[row]} data-complete={rowFulfilled[row]} aria-hidden="true">{runs.join(' ')}</div>
+              <div className="nonogram-row-clue" data-conflict={rowConflicts[row]} data-complete={rowFulfilled[row]} data-hint={hintRow === row || undefined} aria-hidden="true">{runs.join(' ')}</div>
               {puzzle.columns.map((columnRuns, column) => {
                 const index = row * width + column
                 const state = cells[index]
                 return <button key={column} className="nonogram-cell"
                   ref={element => { squares.current[index] = element }}
                   type="button" tabIndex={focus === index ? 0 : -1} data-mark={state} data-cell={index}
+                  data-hint-line={hintLine?.indexes.includes(index) || undefined}
+                  data-hint-cell={hintCells?.has(index) || undefined}
+                  data-hint-target={hintTarget === index || undefined}
                   aria-disabled={solved}
                   aria-description={[
                     rowConflicts[row] && t('Filled squares conflict with the row clues.'),
@@ -296,17 +435,61 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
           <button className="primary" onClick={finish ?? leave}>{t(trial ? 'Back to editor' : challengeMode ? 'Back to challenges' : pack ? 'Back to roadmap' : 'Choose another puzzle')}</button>
           {!trial && leaderboard && <button className="secondary" onClick={leaderboard.open}>{t('View leaderboard')}</button>}
         </section>}
+        {showHints && visibleHint && <NonogramHintDrawer hint={visibleHint} open={hintOpen} hintsUsed={hintsUsed}
+          cooldownUntil={hintCooldownUntil} onClose={dismissHint} onAdvance={advanceHint} onApply={applyHint}/>}
         <div className="tools nonogram-tools" role="group" aria-label={t('Mark squares')}>
           {([['Fill', '■', 1], ['Mark blank', '×', 2], ['Erase', '□', 0]] as const).map(([label, symbol, mark]) =>
             <button key={mark} aria-pressed={mode === mark} disabled={solved} onClick={() => setMode(mark)}>
               <span aria-hidden="true">{symbol}</span> {t(label)}
             </button>)}
           <button disabled={solved || !undo.length} onClick={() => onMove(undo[undo.length - 1], undo.slice(0, -1))}><Undo2 size={18}/> {t('Undo')}</button>
+          {showHints && !solved && <NonogramHintButton hint={visibleHint} open={hintOpen}
+            cooldownUntil={hintCooldownUntil} requestHint={requestHint} dismissHint={dismissHint}/>}
         </div>
-        {!trial && !solved && <button className="text-button" onClick={() => {
-          if (confirm(t('Reset the board? Your board clears, the game stays saved, and the timer keeps running.'))) resetInput()
-        }}><RotateCcw size={16}/> {t('Reset puzzle')}</button>}
+        {!trial && !solved && <div className="play-footer">
+          <button className="text-button" onClick={() => {
+            if (confirm(t('Reset the board? Your board clears, the game stays saved, and the timer keeps running.'))) resetInput()
+          }}><RotateCcw size={16}/> {t('Reset puzzle')}</button>
+        </div>}
       </div>
     </div>
   </section>
+}
+
+
+/** The Hint tool button; its own cooldown clock keeps the board from
+ * re-rendering while the progress bar advances. */
+function NonogramHintButton({ hint, open, cooldownUntil, requestHint, dismissHint }: {
+  hint?: NonogramHintView
+  open: boolean
+  cooldownUntil?: number
+  requestHint: () => void
+  dismissHint: () => void
+}) {
+  const t = useT()
+  const cooldown = useHintCooldown(cooldownUntil)
+  const cooling = Boolean(cooldown)
+  const stage = hint?.kind === 'deduction' ? hint.stage : undefined
+  const seconds = cooldown ? Math.ceil(cooldown.remaining / 1000) : 0
+  return <button type="button" className="hint-trigger nonogram-hint"
+    disabled={cooling && !hint}
+    aria-haspopup="dialog" aria-controls={hint ? 'nonogram-hint' : undefined}
+    aria-expanded={open && Boolean(hint)}
+    aria-label={stage ? t('Hint, step {step} of 3', { step: stage })
+      : cooling && !hint ? t('{count, plural, one {Hint available in # second} other {Hint available in # seconds}}', { count: seconds })
+        : t('Hint')}
+    title={cooling && !hint
+      ? t('{count, plural, one {Hint available in # second} other {Hint available in # seconds}}', { count: seconds })
+      : undefined}
+    onClick={open ? dismissHint : requestHint}>
+    <Lightbulb size={18} aria-hidden="true"/><span>{t('Hint')}</span>
+    {/* Only render the status slot when there is a status, so the idle label stays centered. */}
+    {(stage || (cooling && !hint)) && <span className="hint-steps" aria-hidden="true"
+      data-visible={stage ? true : undefined}
+      data-cooldown={cooling && !hint ? true : undefined}>
+      {cooling && !hint ? seconds + 's'
+        : [1, 2, 3].map(step => <span key={step} data-on={stage && step <= stage ? true : undefined}/>)}
+    </span>}
+    {cooldown && <HintCooldownBar cooldown={cooldown} className="hint-trigger-cooldown"/>}
+  </button>
 }

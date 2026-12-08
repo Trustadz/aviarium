@@ -61,7 +61,7 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Nonogram
   contractVersion: gameContractVersion,
   id: nonograms.id,
   meta: nonograms,
-  preferences: z.object({ favoriteNonograms: z.boolean(), nonogramTimer: z.boolean() }),
+  preferences: z.object({ favoriteNonograms: z.boolean(), nonogramTimer: z.boolean(), nonogramHints: z.boolean() }),
   play: {
     save: {
       schema: nonogramSaveSchema,

@@ -40,13 +40,16 @@ export const nonogramPresentation: PackPresentation = {
   ruleLabels: (t, _pack, chapter) => {
     const rules = chapter.rules as NonogramRules
     return [t(rules.inOrder ? 'In order' : 'Pick & choose'),
+      !rules.hints && t('No hints'),
       ...(rules.hideClueConflicts ? [t('Clue conflicts hidden')] : []),
-      ...(rules.timeTrial ? [t('Always show timer')] : [])]
+      ...(rules.timeTrial ? [t('Always show timer')] : [])].filter((label): label is string => typeof label === 'string')
   },
   challenge(t, _pack, chapter, stop) {
     const defaults = chapter.rules as NonogramRules
     const rules = effectiveChapterRules(chapter as PackChapter<NonogramEntry, NonogramRules>, stop)
     return [
+      (rules.hints === false) !== (defaults.hints === false) &&
+        t(rules.hints === false ? 'No hints' : 'Hints available'),
       Boolean(rules.hideClueConflicts) !== Boolean(defaults.hideClueConflicts) &&
         t(rules.hideClueConflicts ? 'Clue conflicts hidden' : 'Clue conflicts highlighted'),
       Boolean(rules.timeTrial) !== Boolean(defaults.timeTrial) &&
@@ -72,7 +75,10 @@ function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, p
     try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* The current selection stays usable. */ }
   }
   const timer = Boolean(preferences.nonogramTimer ?? true)
-  const summary = options.size + ' × ' + options.size + ' · ' + t('Timer') + ' ' + (timer ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase())
+  const hints = Boolean(preferences.nonogramHints ?? true)
+  const summary = options.size + ' × ' + options.size + ' · ' + t('Hints') + ' ' +
+    (hints ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()) + ' · ' +
+    t('Timer') + ' ' + (timer ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase())
   return <QuickPlayCard primary={{
     key: 'difficulty', label: t('Difficulty'), value: options.difficulty,
     choices: randomDifficulties.map(value => ({ value, label: t(value) })),
@@ -86,6 +92,8 @@ function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, p
       choices: randomSizes.map(size => ({ value: size, label: size + ' × ' + size })),
       disabled: busy,
       onChange: (value: string) => update({ ...options, size: gridSizeSchema.parse(Number(value)) }) },
+    { key: 'hints', label: t('Hints'), checked: hints,
+      onChange: (checked: boolean) => updatePreferences({ nonogramHints: checked }) },
     { key: 'timer', label: t('Show timer'), checked: timer,
       onChange: (checked: boolean) => updatePreferences({ nonogramTimer: checked }) },
   ]} summary={summary} actionLabel={t('Start puzzle')} busyLabel={t('Preparing puzzle…')}
@@ -97,7 +105,7 @@ function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, p
         try {
           const level = await quickNonogram({ ...options, seed: randomId(), version: 1 })
           if (!level) throw new Error('No random puzzle found. Try again.')
-          await launch(level, { playOptions: { timer } })
+          await launch(level, { playOptions: { nonogramTimer: timer, nonogramHints: hints } })
         } finally { setBusy(false) }
       })
     }}/>
@@ -120,12 +128,19 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
       'Drag across the grid to mark several squares. Start on a matching mark to clear those marks. Fill and Mark blank preserve each other’s marks. Use Erase to clear either kind. Undo reverses one stroke.',
       'With a keyboard, use the arrow keys to move between squares, Space to use the selected tool, and X to mark a blank.',
     ] },
+    { title: 'Use hints', paragraphs: [
+      'Hint opens a panel that points out a row or column. Ask it to highlight the squares the clues force, then reveal one square you can fill or cross out. The hint stays open while you mark squares, so you can re-read it. Each step has its own eight-second cooldown, and some packs turn them off.',
+      'Hints are informational: they are saved with the puzzle and shown when you finish, but they never change your leaderboard rank.',
+    ] },
   ],
   Player: lazy(() => import('./Nonograms.js')),
   Studio: lazy(() => import('./NonogramsStudio.js')),
   packs: nonogramPresentation,
   menu: context => <QuickPlay {...context}/>,
-  playOptions: [{ key: 'nonogramTimer', label: 'Show timer', default: true }],
+  playOptions: [
+    { key: 'nonogramHints', label: 'Hints', default: true },
+    { key: 'nonogramTimer', label: 'Show timer', default: true },
+  ],
   seed: {
     generate: async (seed, board) => {
       const level = await quickNonogram({ seed, size: gridSizeSchema.parse(Number(board.size)),

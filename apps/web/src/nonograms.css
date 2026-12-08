@@ -67,6 +67,73 @@
 .nonogram-pack-cover { object-position: center 70%; }
 .nonogram-play .pack-play-art { position: fixed; border-radius: 0; }
 
+/* Hint feedback: the current line gets a quiet wash, the squares the clues
+   force get a ring, and the final square gets a stronger ring. */
+.nonogram-board .nonogram-cell[data-hint-line=true] {
+  background: color-mix(in srgb, var(--grid-hint) 16%, var(--surface));
+}
+.nonogram-cell[data-hint-cell=true] { box-shadow: inset 0 0 0 2px var(--grid-hint); }
+.nonogram-cell[data-hint-target=true] { box-shadow: inset 0 0 0 3px var(--accent-strong); z-index: 1; }
+.nonogram-column-clues > div[data-hint], .nonogram-row-clue[data-hint] {
+  color: var(--accent-strong);
+  background: var(--tint);
+  border-radius: 4px;
+}
+.reader .nonogram-column-clues > div[data-hint], .reader .nonogram-row-clue[data-hint] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+/* The cooldown fills across the top edge of the hint button and the open hint
+   box, so the next available hint is visible without reading the clock. */
+.nonogram-hint { position: relative; overflow: hidden; }
+.hint-cooldown {
+  position: absolute; inset: 0 0 auto; height: 3px; display: block;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  pointer-events: none;
+}
+.hint-cooldown-fill {
+  display: block; height: 100%; width: 0;
+  background: var(--accent);
+  transition: width .1s linear;
+}
+.nonogram-hint-drawer { overflow: hidden; }
+.hint-drawer-cooldown { height: 4px; border-radius: 0; }
+/* The Hint control is one of the mark tools. Its card sits in the controls
+   flow between the grid and the tools, so it never covers the board or the
+   buttons. On a phone the title and timer step aside while a hint is open. */
+.nonogram-tools .nonogram-hint { justify-content: center; min-height: 41px; }
+.nonogram-play .play-controls .nonogram-hint-drawer {
+  position: relative; inset: auto; width: 100%; height: auto;
+  grid-column: 1 / -1;
+  max-height: min(190px, 36dvh);
+  visibility: visible; opacity: 1; transform: none;
+  animation: none; transition: none;
+}
+.nonogram-play .play-controls .nonogram-hint-drawer[data-open=true] {
+  animation: nonogram-hint-in 180ms ease-out both;
+}
+@keyframes nonogram-hint-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.app.reader .nonogram-hint-drawer { animation: none !important; }
+@media (max-width: 800px), (max-height: 520px) {
+  .nonogram-play[data-hint-open] .play-heading { display: none; }
+}
+@media (max-width: 800px) {
+  .nonogram-hint-drawer { gap: 5px; padding: 5px 11px 10px; max-height: min(180px, 34dvh); }
+  .nonogram-hint-drawer .hint-drawer-grip { display: none; }
+  .nonogram-hint-drawer .hint-drawer-icon { width: 28px; height: 28px; }
+  .nonogram-hint-drawer .hint-drawer-heading h2 { font-size: 1rem; }
+  .nonogram-hint-drawer .hint-drawer-body { font-size: .84rem; line-height: 1.35; }
+  .nonogram-hint-drawer .hint-drawer-action { min-height: 34px; padding-inline: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hint-cooldown-fill { transition: none; }
+  .nonogram-hint-drawer { animation: none !important; }
+}
+
 .nonogram-editor {
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
