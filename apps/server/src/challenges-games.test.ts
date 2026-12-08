@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fixtureGame } from '../../../packages/game-fixture/src/index.js'
 import { createGameRegistry } from './game-registry.js'
+import { challengeGameFromDefinition } from './challenges/definition.js'
 import { challengeGames, challengeGamesFromRegistry } from './challenges/registry.js'
+import { zipGame } from '../../../packages/game-zip/src/game.js'
+import { generateZipPuzzle, zipPathIssue, zipSolve, type ZipContent } from '../../../packages/game-zip/src/rules.js'
 
 const seed = 'a'.repeat(64)
 const sudokuRecipe = {
@@ -127,4 +130,58 @@ test('2048 challenge generation uses the score result', async () => {
   assert.equal(result.value, 512)
   assert.equal(result.unit, 'score')
   assert.equal(result.lowerIsBetter, false)
+})
+
+test('Zip challenge generation matches the requested measured tier and records a time result', async () => {
+  const game = challengeGamesFromRegistry(createGameRegistry([zipGame]), true).find(item => item.id === 'zip')!
+  assert.equal(game.optionGroups.length, 1)
+  assert.deepEqual(game.optionGroups.map(group => group.key), ['tier'])
+  const recipe = {
+    seriesId: 'daily', occurrenceId: '00000000-0000-4000-8000-000000000000', periodKey: '2026-11-24',
+    game: 'zip', seed,
+    selection: { groups: { tier: 'Medium' }, options: { tier: 'Medium' }, rules: {} },
+  }
+  const first = await game.generate(recipe)
+  const second = await game.generate(recipe)
+  assert.deepEqual(first.content, second.content)
+  assert.equal(first.difficulty, 'Medium')
+  const content = first.content as ZipContent
+  assert.equal(zipPathIssue(content, zipSolve(content, 1, 1_500_000).solutions[0] ?? [], true), undefined)
+  const solved = zipSolve(content, 1, 1_500_000).solutions[0]!
+  const level = {
+    id: 'challenge-zip', revision: 1, ruleset: first.ruleset, title: 'Daily challenge',
+    source: 'Challenge' as const, seed, generatorVersion: first.generatorVersion,
+    difficulty: first.difficulty, content,
+  }
+  const save = {
+    game: 'zip', level: level.id, levelRevision: 1, ruleset: 2, format: 2,
+    path: solved, undos: 1, elapsedMs: 9000, completed: true,
+  }
+  const result = game.record(level, save, {})
+  assert.equal(result.value, 9000)
+  assert.equal(result.unit, 'ms')
+  assert.equal(result.lowerIsBetter, true)
+  const aids = result.aids as { difficulty?: string; shape?: string; cells?: number; undos?: number }
+  assert.equal(aids.difficulty, 'Medium')
+  assert.equal(aids.cells, content.cells?.length)
+  assert.equal(aids.undos, 1)
+})
+
+test('a rated challenge reserves an unplayed approved pool seed', async () => {
+  const calls: unknown[][] = []
+  const game = challengeGameFromDefinition(zipGame, {
+    draw: async (gameId, version, tier, selectionKey) => {
+      calls.push([gameId, version, tier, selectionKey])
+      return { seed: 'pool-seed', tier }
+    },
+  })!
+  const recipe = {
+    seriesId: 'daily', occurrenceId: '00000000-0000-4000-8000-000000000000', periodKey: '2026-11-24',
+    game: 'zip', seed,
+    selection: { groups: { tier: 'Hard' }, options: { tier: 'Hard' }, rules: {} },
+  }
+  const result = await game.generate(recipe)
+  assert.equal(result.difficulty, 'Hard')
+  assert.deepEqual(result.content, generateZipPuzzle('pool-seed').content)
+  assert.deepEqual(calls, [['zip', 3, 'Hard', seed]])
 })

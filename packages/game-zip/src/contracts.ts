@@ -1,0 +1,138 @@
+import { z } from 'zod'
+import type { GameLevel } from '../../game-sdk/src/index.js'
+import {
+  definePackSchemas, packLevelFields, progressionRules, type PackDocument, type PackEntry,
+} from '../../game-sdk/src/packs.js'
+import {
+  attemptIdentity, attemptOutcome, attemptPlayOptions, packRevisionField, type PlayOptions,
+} from '../../game-sdk/src/progress.js'
+import { GameRuleError } from '../../game-sdk/src/game.js'
+import {
+  generateZipContent, generateZipPuzzle, parseZipContent, zipCellCount, zipContentSchema, zipMaxCells,
+  zipPathIssue, zipRulesVersion, zipShapeName, zipShapeTitles, zipTierSchema,
+  type ZipContent, type ZipTier,
+} from './rules.js'
+import { seedHash, zipGeneratorVersion } from './random.js'
+
+export const zipId = 'zip'
+export const zipSaveFormat = 2
+export const zipLevelRevision = 1
+export const zipSeedCodeSchema = z.string().trim().min(1).max(200).regex(/^[A-Za-z0-9._~-]+$/)
+
+export { zipGeneratorVersion, zipRulesVersion, zipTierSchema }
+export type { ZipContent, ZipTier }
+
+export const quickDescriptor = z.object({
+  seed: zipSeedCodeSchema,
+  version: z.literal(zipGeneratorVersion),
+})
+export type QuickDescriptor = z.infer<typeof quickDescriptor>
+
+const entry = z.object({
+  ...packLevelFields,
+  ruleset: z.literal(zipRulesVersion),
+  content: zipContentSchema,
+})
+export type ZipEntry = z.infer<typeof entry>
+
+export const zipPacks = definePackSchemas(zipId, z.literal('classic'), progressionRules, entry, entry)
+
+export interface ZipLevel extends GameLevel {
+  content: ZipContent
+  difficulty?: ZipTier
+}
+
+export function zipLevelId(seed: string, version = zipGeneratorVersion) {
+  return 'zip-' + seedHash(version + '|' + seed, version)
+}
+
+/** Build a level from content that was just generated. */
+export function zipLevelFromContent(seed: string, content: ZipContent, difficulty?: ZipTier,
+  version = zipGeneratorVersion): ZipLevel {
+  const shape = zipShapeTitles[zipShapeName(content)]
+  return {
+    game: zipId,
+    id: zipLevelId(seed, version),
+    revision: zipLevelRevision,
+    ruleset: zipRulesVersion,
+    title: (difficulty ? difficulty + ' · ' : '') + shape,
+    source: 'Generated',
+    seed,
+    generatorVersion: version,
+    ...(difficulty ? { difficulty } : {}),
+    content,
+  }
+}
+
+/** Synchronous so the game menu can prepare and launch offline. */
+export function quickZip(seed: string, difficulty?: ZipTier, version = zipGeneratorVersion): ZipLevel {
+  return zipLevelFromContent(seed, generateZipContent(seed, version), difficulty, version)
+}
+
+export const zipSaveSchema = z.object({
+  ...attemptIdentity,
+  ...attemptOutcome,
+  ...attemptPlayOptions,
+  packRevision: packRevisionField,
+  game: z.literal(zipId),
+  ruleset: z.literal(zipRulesVersion),
+  format: z.literal(zipSaveFormat),
+  /** Cell indices in drawing order. A prefix is a saved, unfinished path. */
+  path: z.array(z.number().int().min(0).max(zipMaxCells - 1)).max(zipMaxCells),
+  /** Steps reversed by undo, dragging back, or reset. Informational only. */
+  undos: z.number().int().min(0).max(1_000_000),
+})
+export type ZipSave = z.infer<typeof zipSaveSchema>
+
+export function createZipAttempt(level: ZipLevel, playOptions?: PlayOptions): ZipSave {
+  const content = parseZipContent(level.content)
+  return {
+    game: zipId,
+    level: level.id,
+    levelRevision: level.revision,
+    ruleset: zipRulesVersion,
+    format: zipSaveFormat,
+    elapsedMs: 0,
+    completed: false,
+    path: [content.checkpoints[0]!],
+    undos: 0,
+    ...(playOptions ? { playOptions } : {}),
+  }
+}
+
+/**
+ * The server's source of truth. A prefix is checked against the visible walls,
+ * playable cells and checkpoint order; a completed path must cover the whole
+ * playable area and end on the last checkpoint.
+ */
+export function validateZipAttempt(input: unknown, level: ZipLevel): void {
+  const save = zipSaveSchema.parse(input)
+  const content = parseZipContent(level.content)
+  if (save.level !== level.id || save.levelRevision !== level.revision ||
+      save.ruleset !== level.ruleset || save.format !== zipSaveFormat)
+    throw new GameRuleError('zip_level_invalid')
+  if (save.path.length > zipCellCount(content)) throw new GameRuleError('zip_path_length')
+  const issue = zipPathIssue(content, save.path, save.completed)
+  if (issue) throw new GameRuleError(issue)
+}
+
+export function zipPackLevel(entry: ZipEntry, pack: { id: string; revision: number; builtIn: boolean },
+  stop: number): ZipLevel {
+  return {
+    game: zipId,
+    id: entry.levelId ?? ('pack:' + pack.id + ':' + stop),
+    revision: entry.levelRevision ?? pack.revision,
+    ruleset: entry.ruleset,
+    title: entry.title,
+    source: pack.builtIn ? 'Built-in' : 'Creator',
+    content: entry.content,
+    pack: { id: pack.id, revision: pack.revision, stop },
+  }
+}
+
+export const zipPackDocument = zipPacks.published as unknown as z.ZodType<PackDocument>
+export type ZipPackEntry = PackEntry & { content: ZipContent }
+
+export function zipGeneratedPuzzle(seed: string, version = zipGeneratorVersion) {
+  return generateZipPuzzle(seed, version)
+}

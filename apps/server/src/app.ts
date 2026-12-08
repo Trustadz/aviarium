@@ -18,11 +18,14 @@ import { registerPacks } from './packs.js'
 import { registerProgress } from './progress.js'
 import { migrate } from './migrate.js'
 import { runPuzzleJobs } from './worker.js'
+import { configureSeedPoolRegistry, drawChallengeSeed, runSeedPools } from './seed-pools.js'
+import { registerSeedPoolRoutes } from './seed-pool-routes.js'
 import type { GameRegistry } from '../../../packages/game-sdk/src/game.js'
 
 export async function makeApp(registry: GameRegistry = gameRegistry) {
+  configureSeedPoolRegistry(registry)
   const serverGames = createServerGames(registry)
-  const challengeGames = challengeGamesFromRegistry(registry, testEnvironment)
+  const challengeGames = challengeGamesFromRegistry(registry, testEnvironment, { draw: drawChallengeSeed })
   const app = Fastify({
     logger: {
       serializers: {
@@ -62,6 +65,7 @@ export async function makeApp(registry: GameRegistry = gameRegistry) {
   })
   registerAuth(app)
   registerGameRoutes(app, registry)
+  registerSeedPoolRoutes(app, registry)
   const legacyPackGame = serverGames.keys().next().value
   for (const game of serverGames.values()) {
     game.routes?.(app)
@@ -101,10 +105,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     await app.listen({ host: listenHost, port: Number(process.env.PORT || 4173) })
     const jobs = runPuzzleJobs(stop.signal)
     const backups = runBackups(stop.signal)
-    try { await Promise.all([jobs, backups]) }
+    const pools = runSeedPools(gameRegistry, stop.signal)
+    try { await Promise.all([jobs, backups, pools]) }
     finally {
       stop.abort()
-      await Promise.allSettled([jobs, backups, app.close()])
+      await Promise.allSettled([jobs, backups, pools, app.close()])
     }
   } finally {
     await pool.end()

@@ -59,6 +59,7 @@ export function QuickPlayCard({ title, primary, options, summary, actionLabel, b
           </BrandSelect>
         </label>)}
         <button className="primary quick-play-start" type="submit" disabled={disabled || busy}>
+          {busy && <span className="loading-spinner" aria-hidden="true"/>}
           {busy ? busyLabel ?? t('Preparing puzzle…') : actionLabel}
         </button>
       </div>

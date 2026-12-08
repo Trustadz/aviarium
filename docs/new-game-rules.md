@@ -55,7 +55,7 @@ The game supplies:
 - `meta` (title, description, tags, e-reader/input metadata);
 - the save schema, `create`, and `validate`;
 - the rules schema and defaults;
-- optional generation (option schema, defaults, fields, pure `generate`);
+- optional generation (option schema, defaults, fields, pure `generate`, optional `rate`/`ratingTiers` for a measured difficulty pool);
 - optional leaderboard interpretation;
 - optional challenge defaults and option groups;
 - pack schemas, even when the game has no authored packs;
@@ -69,10 +69,11 @@ The platform supplies:
 - pack tables, revisions, publication, import/export, and progress;
 - leaderboard tables, board keys, cooldowns, moderation, and avatars;
 - daily-challenge series, occurrences, slots, attempts, boards, and history;
-- admin settings, localization plumbing, and API error envelopes.
+- admin settings, localization plumbing, API error envelopes, and the generic rated seed pool/worker for games that expose `generation.rate`;
 
-A game must not add a pack table, a leaderboard table, a resume route, or a
-challenge scheduler.
+A game must not add a pack table, a leaderboard table, a resume route, a
+challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
+`generation.rate`/`ratingTiers` and reuse the platform seed pool instead.
 
 ## 3. Save and run semantics
 
@@ -258,7 +259,8 @@ Before requesting review, a new game must have:
 - a registry test proving the server and web registries see the game, and that
   it is challenge-capable exactly when it should be;
 - a contract smoke test through the real HTTP paths: generic Quick Play,
-  progress/save, leaderboard posting, cooldown, and (if capable) a challenge
+  progress/save, leaderboard posting, cooldown, seed pool list/draw/report (if
+  rated), and (if capable) a challenge
   slot;
 - a browser check for keyboard and touch play, viewport fit, reload/resume,
   game over, new best, leaderboard link, offline reopen, and reader mode;

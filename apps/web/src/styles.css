@@ -134,6 +134,34 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   --card-art: linear-gradient(135deg, #3a2a18, #6b4a1c);
   color: var(--text);
 }
+.zip-theme {
+  --game-page: #f1f7ef;
+  --surface: #fffdf7; --text: #10312e; --muted: #49635e;
+  --accent: #0e7c7b; --accent-strong: #0a5f5e; --button-text: #fffdf7;
+  --tint: #d8ece4; --border: #a8cbc0;
+  --error-background: #fbe4dc; --error-text: #8a3524; --feedback: #0b5a4e;
+  --zip-board: #f8f5e7; --zip-board-edge: #d7d2b8;
+  --zip-grid: #b9cbbf;
+  --zip-line: #0e7c7b; --zip-line-soft: #4fb3a8; --zip-line-head: #f26b4b;
+  --zip-wall: #123b3a; --zip-checkpoint: #0b3d3b; --zip-checkpoint-text: #fff8ec;
+  --zip-checkpoint-next: #f26b4b; --zip-cell-tint: #0e7c7b;
+  --card-art: linear-gradient(135deg, #cfe8de, #f7f4e8);
+  color: var(--text);
+}
+.app[data-theme=dark] .zip-theme {
+  --game-page: #0b1c1a;
+  --surface: #122f2c; --text: #f6f1e4; --muted: #bfd6cc;
+  --accent: #4fd1c5; --accent-strong: #8ff0e2; --button-text: #08201d;
+  --tint: #1d403b; --border: #37645d;
+  --error-background: #4a2822; --error-text: #ffc6b4; --feedback: #c9f3e9;
+  --zip-board: #122f2c; --zip-board-edge: #2e5751;
+  --zip-grid: #2e5751;
+  --zip-line: #4fd1c5; --zip-line-soft: #2a9088; --zip-line-head: #ff8b6a;
+  --zip-wall: #f2ead8; --zip-checkpoint: #f6f1e4; --zip-checkpoint-text: #0b1c1a;
+  --zip-checkpoint-next: #ff8b6a; --zip-cell-tint: #4fd1c5;
+  --card-art: linear-gradient(135deg, #173e3b, #0b1c1a);
+  color: var(--text);
+}
 .nonogram-theme {
   --game-page: #e5edf3;
   --surface: #fffbf0; --text: #17374b; --muted: #455c6d;
@@ -592,6 +620,12 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .reader .cell.given:not(.studio-preview :is(.cell.given)), .studio-preview.reader .cell.given { background: var(--given-bg); }
 .reader .cell.selected:not(.studio-preview :is(.cell.selected)), .studio-preview.reader .cell.selected { box-shadow: inset 0 0 0 3px var(--text); }
 .reader .cell.wrong:not(.studio-preview :is(.cell.wrong)), .studio-preview.reader .cell.wrong { text-decoration: underline double; }
+.app.reader .zip-theme {
+  --zip-board: var(--surface); --zip-board-edge: var(--border); --zip-grid: var(--border);
+  --zip-line: var(--text); --zip-line-soft: var(--muted); --zip-line-head: var(--text);
+  --zip-wall: var(--text); --zip-checkpoint: var(--text); --zip-checkpoint-text: var(--surface);
+  --zip-checkpoint-next: var(--text); --zip-cell-tint: var(--muted); --card-art: var(--tint);
+}
 .settings-panel > .section-heading { margin-bottom: 12px; }
 @media (max-width: 800px) {
   .frame, .app-shell { --frame-gutter: 18px; }
@@ -1974,6 +2008,9 @@ input:not([type=checkbox], [type=file], [type=radio]):focus-visible, textarea:fo
 @media (max-width: 800px) { .app-shell { --frame-gutter: 18px; } }
 @media (max-width: 530px) { .app-shell { --frame-gutter: 13px; } }
 /* Administration tabs and game-selection draft */
+.pool-targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin: 14px 0; }
+.pool-targets label { display: grid; gap: 5px; }
+.pool-counts { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
 .admin-tabs { display: flex; gap: 2px; overflow-x: auto; margin: 18px 0 0; border-bottom: 1px solid var(--border); scrollbar-width: thin; }
 .admin-tabs button { flex: 0 0 auto; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent;
   color: var(--muted); padding: 9px 14px; font: inherit; font-weight: 700; cursor: pointer; }

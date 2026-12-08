@@ -6,6 +6,7 @@ import { chromium } from 'playwright'
 import { generateQuickPuzzle, quickPlayVersion } from '../dist/packages/sudoku/src/quick-play.js'
 import { quickPlayId } from '../dist/packages/sudoku/src/seed-code.js'
 import { formatSeedCode as formatGameSeedCode } from '../dist/packages/game-sdk/src/seed-code.js'
+import { generateZipPuzzle, zipColumn, zipRow } from '../dist/packages/game-zip/src/rules.js'
 import { validate } from '../dist/packages/sudoku/src/solver.js'
 import { rules } from '../dist/packages/sudoku/src/rules.js'
 import { createNonogramAttempt, nonogramLevels } from '../dist/packages/nonograms/src/contracts.js'
@@ -165,6 +166,76 @@ async function practiceGameGuides(browser, token) {
     assert.deepEqual(await tiles.getByRole('img').allTextContents(), ['2', '2'])
     await tiles.press('ArrowRight')
     await tiles.getByRole('img', { name: 'Row 1, column 4, 4', exact: true }).waitFor()
+
+    await open('zip')
+    const zipBoard = page.getByRole('group', { name: 'Zip practice board', exact: true })
+    await zipBoard.focus()
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown',
+      'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowDown',
+      'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown',
+      'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowDown',
+      'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight']) await zipBoard.press(key)
+    await page.getByText('You filled every square and finished on the last number.').waitFor()
+    await page.getByRole('button', { name: 'Reset example' }).tap()
+    await page.getByText('Start on 1 and follow the line to the last number.').waitFor()
+    await zipBoard.press('ArrowRight')
+    await page.getByText('2 of 25 squares filled.', { exact: false }).waitFor()
+
+    // Rated Quick Play and the new drag rule. The practice board uses the same
+    // path rules, but this checks the pre-generated seed list and real player.
+    await page.goto(origin + '/games/zip')
+    await page.getByRole('button', { name: 'Start puzzle', exact: true }).waitFor()
+    await page.getByRole('combobox', { name: 'Difficulty', exact: true }).click()
+    assert.deepEqual(await page.locator('.brand-select-option').allTextContents(),
+      ['Easy', 'Medium', 'Hard', 'Extreme', 'Genius'])
+    await page.locator('.brand-select-option[data-value="Easy"]').click()
+    await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
+    const ratedBoard = page.getByRole('group', { name: 'Zip board', exact: true })
+    await ratedBoard.waitFor()
+    assert.match(await page.locator('.zip-level-tier').innerText(), /^Easy · /)
+
+    const dragSeed = 'smoke-drag-check'
+    const dragPuzzle = generateZipPuzzle(dragSeed)
+    const dragCode = formatGameSeedCode({ game: 'zip', version: 3, seed: dragSeed, board: {}, options: {} })
+    await page.goto(origin + '/games/zip/seed?code=' + encodeURIComponent(dragCode))
+    await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
+    await page.getByRole('group', { name: 'Zip board', exact: true }).waitFor()
+    const dragBounds = await page.getByRole('group', { name: 'Zip board', exact: true }).boundingBox()
+    const cellPoint = cell => ({ x: dragBounds.x + (zipColumn(cell, dragPuzzle.content.width) + 0.5) *
+      dragBounds.width / dragPuzzle.content.width,
+      y: dragBounds.y + (zipRow(cell, dragPuzzle.content.width) + 0.5) *
+      dragBounds.height / dragPuzzle.content.height })
+    const zipCdp = await context.newCDPSession(page)
+    const zipTouch = async (type, point) => zipCdp.send('Input.dispatchTouchEvent', { type,
+      touchPoints: point ? [{ x: point.x, y: point.y }] : [] })
+    const dragStats = async () => (await page.locator('.zip-stats').innerText()).replace(/\s+/g, ' ')
+    await zipTouch('touchStart', cellPoint(dragPuzzle.solution[0]))
+    for (const cell of dragPuzzle.solution.slice(1, 6)) await zipTouch('touchMove', cellPoint(cell))
+    await zipTouch('touchEnd')
+    await page.waitForTimeout(150)
+    assert.match(await dragStats(), new RegExp('6/' + dragPuzzle.content.cells.length))
+    const dragHead = dragPuzzle.solution[5]
+    const jumpIndex = dragPuzzle.solution.slice(1, 5).findIndex(cell =>
+      zipRow(cell, dragPuzzle.content.width) !== zipRow(dragHead, dragPuzzle.content.width) &&
+      zipColumn(cell, dragPuzzle.content.width) !== zipColumn(dragHead, dragPuzzle.content.width)) + 1
+    assert.ok(jumpIndex > 0, 'the drag test needs an earlier diagonal cell')
+    await zipTouch('touchStart', cellPoint(dragHead))
+    await zipTouch('touchMove', cellPoint(dragPuzzle.solution[jumpIndex]))
+    await zipTouch('touchEnd')
+    await page.waitForTimeout(150)
+    assert.match(await dragStats(), new RegExp('6/' + dragPuzzle.content.cells.length),
+      'a sideways drag must not truncate the line')
+    await zipTouch('touchStart', cellPoint(dragPuzzle.solution[jumpIndex]))
+    await zipTouch('touchEnd')
+    await page.waitForTimeout(150)
+    assert.match(await dragStats(), new RegExp((jumpIndex + 1) + '/' + dragPuzzle.content.cells.length),
+      'a released tap must truncate to the earlier point')
+    await zipTouch('touchStart', cellPoint(dragPuzzle.solution[jumpIndex]))
+    await zipTouch('touchMove', cellPoint(dragPuzzle.solution[jumpIndex - 1]))
+    await zipTouch('touchEnd')
+    await page.waitForTimeout(150)
+    assert.match(await dragStats(), new RegExp(jumpIndex + '/' + dragPuzzle.content.cells.length),
+      'dragging back over the exact route must erase one square')
   } finally {
     await context.close()
   }
@@ -195,7 +266,7 @@ if (adminToken && playerToken) {
   await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: { role: 'unknown' }, expected: 400 })
   const editor = await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: editorPatch(true) })
   assert.equal(editor.role, 'editor')
-  assert.deepEqual(editor.editorGames, ['sudoku', 'nonograms', '2048'])
+  assert.deepEqual(editor.editorGames, ['sudoku', 'nonograms', '2048', 'zip'])
   await request('/api/drafts', { headers: playerHeaders })
   await request('/api/games/nonograms/pack-drafts', { headers: playerHeaders })
   await request('/api/admin/users', { headers: playerHeaders, expected: 403 })
@@ -503,7 +574,8 @@ try {
   assert.equal(await page.locator('.app').getAttribute('data-theme'), 'dark')
   await tileIcons.evaluateAll(images => Promise.all(images.map(image => image.decode())))
   const darkIconSources = await tileIcons.evaluateAll(images => images.map(image => image.currentSrc))
-  assert.ok(darkIconSources.every((src, index) => src.includes('-dark-') && src !== lightIconSources[index]))
+  assert.ok(darkIconSources.every((src, index) =>
+    src !== lightIconSources[index] && (src.startsWith('data:') || src.includes('-dark-'))))
   await openSettings(page, 'Device settings')
   await chooseBrand(page, 'Theme', 'light')
   await page.getByRole('button', { name: 'Close' }).click()
@@ -521,6 +593,10 @@ try {
   await page.reload()
   await page.getByRole('heading', { name: 'Game library' }).waitFor()
   assert.equal(await catalog.getAttribute('data-library-layout'), 'icons')
+  await until(async () => (await tiles.locator('.game-app-tile-title').allTextContents()).includes('Zip'),
+    'beta game shown after enabling it')
+  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku', 'Zip'])
+  assert.equal(await tiles.locator('.game-app-beta').count(), 1)
   await openSettings(page, 'Account settings')
   await until(() => betaSwitch.isChecked(), 'beta preference restored after reload')
   const disabledPreference = page.waitForResponse(response =>
