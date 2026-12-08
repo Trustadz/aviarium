@@ -73,6 +73,16 @@ an origin.
   stable ruleset, save format, and generator version let the browser and
   server agree on the meaning of older saves and shared seeds. Check the
   legacy version paths before changing generation or decoding.
+- **Beta is per-game metadata.** A game declares `meta.beta` in its own shared
+  definition, so parallel game work never edits a shared beta list and several
+  games can be in beta at once. The Library marks beta games with a Beta badge
+  and tag, and the account preference `showBetaGames` (default off) keeps them
+  out of the Library, Continue, the featured carousel, and the leaderboard
+  catalog until the account enables it. Studio and direct game links remain
+  available so editors can keep working and saved games are not lost; daily
+  challenges still follow the server rotation regardless of the preference.
+  Beta games are also withheld from daily-challenge selection and scheduling in
+  production; test mode includes them so they can be exercised.
 - **Offline play with server-verified sync.** The service worker handles assets
   and app navigation. IndexedDB stores gameplay data and pending mutations.
   The API verifies account, puzzle version, and claimed completion when

@@ -6,7 +6,7 @@ import { GameFavorite } from './GameFavorite.js'
 import { knownMessage, useT } from './i18n.js'
 import './game-catalog.css'
 
-interface CatalogCard extends Pick<GameMetadata, 'id' | 'title' | 'tags' | 'eReader'> {
+interface CatalogCard extends Pick<GameMetadata, 'id' | 'title' | 'tags' | 'eReader' | 'beta'> {
   description: string
   href: string
   artClass: string
@@ -92,11 +92,14 @@ export function GameCatalog({ studio = false, action, games, categories, query, 
       <button key={name} aria-pressed={name === category} onClick={() => setCategory(name)}>{knownMessage(t, name)}</button>)}</div>
     <div className="game-list">{matches.map(game => icons
       ? <a key={game.id} className="game-app-tile" href={game.href} onClick={event => link(event, game.href)}>
-        <span className={'game-app-icon ' + game.artClass} aria-hidden="true">
-          {game.appIcon || game.cardArt ? <img src={game.appIcon ?? game.cardArt} alt="" width={180} height={180}/>
-            : game.title.slice(0, 1)}
+        <span className="game-app-tile-icon">
+          <span className={'game-app-icon ' + game.artClass} aria-hidden="true">
+            {game.appIcon || game.cardArt ? <img src={game.appIcon ?? game.cardArt} alt="" width={180} height={180}/>
+              : game.title.slice(0, 1)}
+          </span>
+          {game.beta && <span className="badge beta game-app-beta">{t('Beta')}</span>}
         </span>
-        <span>{game.title}</span>
+        <span className="game-app-tile-title">{game.title}</span>
       </a>
       : <article className="game-card" key={game.id}>
         <a className={'game-card-image ' + game.artClass} href={game.href} onClick={event => link(event, game.href)}
@@ -104,6 +107,7 @@ export function GameCatalog({ studio = false, action, games, categories, query, 
           {!studio && game.cardArt
             ? <img className="game-card-art" src={game.cardArt} alt="" aria-hidden="true"/>
             : game.art}
+          {game.beta && <span className="badge beta beta-overlay" aria-hidden="true">{t('Beta')}</span>}
         </a>
         <div className="game-card-body">
           <div className="card-title">
@@ -114,6 +118,7 @@ export function GameCatalog({ studio = false, action, games, categories, query, 
           {game.removeDownload && <DownloadControl game={game}/>}
           <div className="card-footer">
             <div className="card-tags">
+              {game.beta && <span className="badge beta" key="__beta">{t('Beta')}</span>}
               {game.tags.map(tag => <span className="badge" key={tag}>{knownMessage(t, tag)}</span>)}
               {game.eReader && <span className="badge e-ink"><BookOpen size={13}/> {t('E-reader')}</span>}
             </div>

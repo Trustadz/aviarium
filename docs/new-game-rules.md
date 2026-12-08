@@ -32,6 +32,12 @@ it.
   Register them as `WebGame.appIcon` and `WebGame.darkAppIcon`. Follow the
   [Library app icon style](game-menu-design.md#library-app-icons) and check both
   variants in the four-column layout on a phone.
+- Mark a game that is still being tested with `beta: true` in its shared
+  `meta`. The Library adds a Beta badge to the card art and four-column icon
+  and a Beta tag to the card and game menu. Beta games stay hidden until an
+  account enables **Show beta games** in Account settings. The flag is per
+  game, so several games can be in beta at once without a shared list. Remove
+  the flag when the game is ready.
 - Declare a unique boolean favorite key in the game's preferences schema and
   expose that key as `WebGame.favorite`. The shared Library and game menu use
   that key to display and update the same favorite. Provide localized game tags
@@ -161,6 +167,10 @@ per-game challenge route.
 - A game is challenge-capable when it declares both `generation` and
   `leaderboard`. `GameRegistry.challengeCapable()` derives this; do not add a
   challenge adapter.
+- A game with `meta.beta` is not challenge-eligible in production, even when it
+  declares generation and a leaderboard. `TEST_ENVIRONMENT=true` includes beta
+  games so they can be selected and tested. Remove the beta flag before adding
+  the game to the live rotation.
 - The platform builds the challenge capability with
   `challengeGameFromDefinition`. It reads:
   - `generation.options.fields` for the admin option groups;

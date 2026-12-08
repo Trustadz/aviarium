@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { challengeGames } from './challenges/registry.js'
+import { fixtureGame } from '../../../packages/game-fixture/src/index.js'
+import { createGameRegistry } from './game-registry.js'
+import { challengeGames, challengeGamesFromRegistry } from './challenges/registry.js'
 
 const seed = 'a'.repeat(64)
 const sudokuRecipe = {
@@ -22,6 +24,17 @@ test('the challenge registry is derived from the game registry', () => {
       assert.ok(group.defaultEnabled.length > 0)
     }
   }
+})
+
+test('beta games are exempt from production daily challenges but available in test mode', () => {
+  const betaFixture = {
+    ...fixtureGame,
+    id: 'beta-fixture',
+    meta: { ...fixtureGame.meta, id: 'beta-fixture', beta: true },
+  }
+  const registry = createGameRegistry([fixtureGame, betaFixture])
+  assert.deepEqual(challengeGamesFromRegistry(registry).map(game => game.id), ['fixture'])
+  assert.deepEqual(challengeGamesFromRegistry(registry, true).map(game => game.id), ['fixture', 'beta-fixture'])
 })
 
 test('Sudoku challenge generation is deterministic and records elapsed time', async () => {

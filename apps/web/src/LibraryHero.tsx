@@ -67,6 +67,8 @@ type DragState = {
 interface HeroProps {
   packs: readonly PackRevision[]
   reader: boolean
+  /** Beta games are advertised only while the account shows beta games. */
+  showBeta: boolean
   open: (game: WebGame) => void
   openChallenges?: () => void
 }
@@ -77,6 +79,7 @@ export function LibraryHero(props: HeroProps) {
   const dismissalPending = useRef(false)
   const dismissButton = useRef<HTMLButtonElement>(null)
   const slides = featuredSlides.filter(slide =>
+    (props.showBeta || !findGame(slide.game)?.beta) &&
     (slide.game !== 'challenges' || props.openChallenges) && !dismissed.includes(slide.id))
 
   useLayoutEffect(() => {

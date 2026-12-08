@@ -34,6 +34,10 @@ function playToEnd(seed: string) {
   return { level, board, score, moves }
 }
 
+test('2048 is not marked beta', () => {
+  assert.equal(twenty48Game.meta.beta, undefined)
+})
+
 test('the 2048 definition exposes a save, a generator and a score board', () => {
   assert.equal(twenty48Game.id, '2048')
   assert.equal(twenty48Game.meta.title, '2048')

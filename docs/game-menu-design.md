@@ -72,6 +72,18 @@ SVG stays sharp at 90 CSS pixels on high-DPI displays. If a game requires
 raster art, export each variant at 180 × 180 pixels or larger. Check both
 variants at their actual size in the four-column grid.
 
+## Beta games
+
+A game declared with `meta.beta: true` is not fully tested. Add a small Beta
+badge to the upper corner of its Library card art and four-column icon, and a
+Beta tag in the card tags and game menu tags. Keep the badge clear of the
+artwork's focal point and use readable text; reader mode uses an outlined badge.
+Account settings has **Show beta games**, off by default, with the explainer
+that beta games are not fully tested. Enabling it shows beta games with the
+badge and tag; disabling it removes them from the Library, Continue, the
+featured carousel, and the leaderboard catalog while direct links and Studio
+remain available.
+
 ## Featured slides
 
 Add a new featured slide at the front of `featuredSlides` in

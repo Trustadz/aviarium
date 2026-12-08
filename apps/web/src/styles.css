@@ -327,6 +327,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .game-card, .panel, .continue-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .game-card { display: flex; flex-direction: column; overflow: hidden; }
 .game-card-image {
+  position: relative;
   display: grid; place-items: center; flex: 0 0 184px; height: 184px; min-height: 0;
   overflow: hidden; background: var(--card-art, var(--tint)); border-bottom: 1px solid var(--border);
 }
@@ -347,6 +348,9 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .game-download button { font-size: .8rem; }
 .badge, .eyebrow { font-size: .73rem; font-weight: 730; }
 .badge { display: inline-flex; gap: 5px; align-items: center; border-radius: 99px; padding: 6px 9px; background: var(--tint); color: var(--accent-strong); }
+.badge.beta { background: var(--coral); color: #2a1710; }
+.beta-overlay { position: absolute; z-index: 1; inset-block-start: 10px; inset-inline-end: 10px; box-shadow: 0 2px 6px #0003; }
+.app.reader .badge.beta { background: transparent; color: var(--text); border: 1px solid var(--text); }
 .e-ink { background: var(--tint); color: var(--muted); }
 .easy { background: var(--easy-bg); color: var(--easy-fg); }
 .medium { background: var(--medium-bg); color: var(--medium-fg); }
@@ -555,6 +559,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .settings-panel { width: min(100%, 440px); overflow: auto; background: var(--surface); padding: 24px; box-shadow: -10px 0 38px #16103c22; }
 .settings-panel h3 { margin-top: 25px; margin-bottom: 9px; }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-block: 8px; font-size: .94rem; }
+.settings-explainer { margin: -2px 0 10px; font-size: .82rem; line-height: 1.45; }
 .settings-actions { margin-top: 10px; }
 .app.reader, .app.reader > .game-theme, .app.reader .settings-panel.game-theme {
   --text: #000; --muted: #353535; --accent: #111; --accent-strong: #111; --tint: #eee;

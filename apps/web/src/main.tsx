@@ -1,6 +1,7 @@
 import './brand-select.css'
 import { BrandSelect } from './BrandSelect.js'
 import { canEditGames } from '../../../packages/game-sdk/src/roles.js'
+import { betaGamesEnabled, showBetaGamesKey, visibleGames } from '../../../packages/game-sdk/src/preferences.js'
 import { liveQuery } from 'dexie'
 import type { Locale } from '../../../packages/game-sdk/src/locales.js'
 import { I18n, LanguageSelector, knownMessage, useT } from './i18n.js'
@@ -192,6 +193,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
   const [packProblem, setPackProblem] = useState('')
   const [completions, setCompletions] = useState<string[]>([])
   const [prefs, setPrefs] = useState<ProfilePreferences>({})
+  const showBetaGames = betaGamesEnabled(prefs)
   const [reader, setReader] = useState(() => localStorage.getItem('aviarium:reader') === 'on')
   const [manageInstalls, setManageInstalls] = useState(() => localStorage.getItem('aviarium:manage-installs') === 'on')
   const [active, setActive] = useState<{ session: LocalSession; level: GameLevel; game: WebGame; head: LocalSession; pack?: PackRevision
@@ -708,7 +710,8 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
   function continueRow(gameId?: string) {
     const slot = dailySlotFor(gameId)
     const daily = slot && dailyCard(slot)
-    const cards = [...(daily ? [daily] : []), ...continueCards.filter(card => !gameId || card.game === gameId)]
+    const cards = [...(daily ? [daily] : []), ...continueCards.filter(card =>
+      gameId ? card.game === gameId : showBetaGames || !findGame(card.game)?.beta)]
     return <ContinueGames games={cards}
       resume={id => {
         if (id.startsWith('daily:') && challengeDay) {
@@ -738,7 +741,8 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
   const inLibrary = path === '/'
   const inLeaderboards = path === '/leaderboards'
   const inStudioCatalog = path === '/studio' && canEdit
-  const catalogCategories = ['All games', ...new Set(games.flatMap(game => game.tags)), 'Favorites']
+  const catalogGames = inStudioCatalog ? games : visibleGames(games, showBetaGames)
+  const catalogCategories = ['All games', ...new Set(catalogGames.flatMap(game => game.tags)), 'Favorites']
   const catalogPage = (game: (typeof games)[number]) => inStudioCatalog ? '/studio/' + game.id : game.url
   const inStudio = path === '/studio' || Boolean(studioGame) || inStudioRoute
   const studioOrigin = navigationLayer(history.state)?.studioOrigin
@@ -860,12 +864,13 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
       <Suspense fallback={<p role="status">{t("Loading…")}</p>}>
       {inLibrary || inStudioCatalog ? <>
         {inLibrary && continueRow()}
-        {inLibrary && <LibraryHero packs={packs} reader={reader} open={game => go(game.url)}
+        {inLibrary && <LibraryHero packs={packs} reader={reader} showBeta={showBetaGames} open={game => go(game.url)}
           openChallenges={featureChallenges ? () => go('/challenges') : undefined}/>}
         <GameCatalog studio={inStudioCatalog}
           action={inLibrary && canEdit && <a className="secondary studio-door" href="/studio"
             onClick={event => link(event, '/studio')}><Pencil size={16} aria-hidden="true"/> {t('Studio')}</a>}
-          games={games.filter(game => (!inStudioCatalog || game.Studio) && (!reader || game.eReader)).map(game => {
+          games={visibleGames(games, inStudioCatalog || showBetaGames)
+            .filter(game => (!inStudioCatalog || game.Studio) && (!reader || game.eReader)).map(game => {
             const favorite = gameFavorite(game)
             return {
               ...game, description: t(inStudioCatalog ? game.studioDescription ?? game.description : game.description), href: catalogPage(game),
@@ -876,7 +881,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
             }
           })} categories={catalogCategories} category={category} setCategory={setCategory} query={query} setQuery={setQuery} link={link}/>
       </>
-      : inLeaderboards ? <LeaderboardCatalog games={games} sessions={sessions} accountId={account?.id} online={online} link={link}/>
+      : inLeaderboards ? <LeaderboardCatalog games={visibleGames(games, showBetaGames)} sessions={sessions} accountId={account?.id} online={online} link={link}/>
       : playing ? <playing.game.Player key={playing.session.id} session={playing.session} level={playing.level} pack={playing.pack}
         preferences={{ ...prefs, ...playing.session.data.playOptions }} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode}/> : undefined}
         bestMs={playing.challenge ? undefined : Number.isFinite(bestMs) ? bestMs : undefined}
@@ -986,8 +991,8 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
         if (openGame.guide) menuItems.push({ key: 'guide', label: t('How to play'),
           icon: <CircleHelp size={24}/>, href: openGame.url + '/how-to',
           open: event => link(event, openGame.url + '/how-to') })
-        return <GameMenu title={openGame.title} gameId={openGame.id} mascot={openGame.mascot} tags={openGame.tags}
-          favorite={gameFavorite(openGame)} leave={() => back('/')}>
+        return <GameMenu title={openGame.title} gameId={openGame.id} mascot={openGame.mascot} beta={openGame.beta}
+          tags={openGame.tags} favorite={gameFavorite(openGame)} leave={() => back('/')}>
           {continueRow(openGame.id)}
           {!canPlay(openGame) && <p className="notice">{t(openGame.connectMessage)}</p>}
           {openGame.menu?.({ canPlay: canPlay(openGame), online, profile, preferences: prefs,
@@ -1063,6 +1068,15 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
         {dialog === 'account' && <>
           <LanguageSelector/>
           {languageError && <p role="status" className="error">{knownMessage(t, languageError)}</p>}
+          <label className="setting-row">
+            <span>{t('Show beta games')}</span>
+            <input className="switch-control" type="checkbox" role="switch" checked={showBetaGames}
+              aria-describedby="beta-games-help"
+              onChange={event => changePrefs({ [showBetaGamesKey]: event.target.checked })}/>
+          </label>
+          <p id="beta-games-help" className="settings-explainer">
+            {t('Beta games are not fully tested and may change.')}
+          </p>
         </>}
         {dialog === 'account' && account && <>
           <ProfileForm account={account} online={online} refresh={refreshSession}/>
