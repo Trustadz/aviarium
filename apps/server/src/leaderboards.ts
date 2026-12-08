@@ -53,6 +53,7 @@ function boardInfo(game: ServerGame, board: LeaderboardBoardKey, level?: LevelRe
     game: game.id, key: board.key, kind: board.kind,
     difficulty: typeof meta.difficulty === 'string' ? meta.difficulty : undefined,
     size: typeof meta.size === 'number' ? meta.size : undefined,
+    color: meta.color === 1 ? true : undefined,
     levelId: board.levelId, levelRevision: board.levelRevision,
     levelTitle: level?.title, packTitle,
   }

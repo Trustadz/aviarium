@@ -63,6 +63,8 @@ feedback. See [guide smoke coverage](../tests/smoke.mjs) and
 - [Sudoku](../apps/web/src/SudokuGuide.tsx) shows rows, columns, and boxes,
   lets players fill a missing digit, and demonstrates holding a digit.
 - [Nonograms](../apps/web/src/NonogramGuide.tsx) uses a partially solved 5×5
-  board to teach marking and clue feedback with the real stroke helper.
+  board to teach marking and clue feedback with the real stroke helper. A
+  text-only section explains how Color clues add a color to each run and how
+  Quick Play supports Classic and Color variations.
 - [2048](../apps/web/src/Twenty48Guide.tsx) starts with two mergeable tiles
   and uses the real board and move logic to teach movement and scoring.

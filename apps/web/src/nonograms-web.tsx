@@ -1,10 +1,10 @@
 import { NonogramExample } from './NonogramGuide.js'
 import { lazy, useState } from 'react'
 import {
-  createNonogramAttempt, gridSizeSchema, nonogramsId, quickNonogram, quickDescriptor,
+  createNonogramAttempt, gridSizeSchema, nonogramsId, quickDescriptor, quickNonogram, quickSettingsSchema,
   type NonogramEntry, type NonogramLevel, type NonogramRules, type NonogramSave,
 } from '../../../packages/nonograms/src/contracts.js'
-import { randomDifficulties, randomSizes, type RandomOptions } from '../../../packages/nonograms/src/puzzles.js'
+import { isColorPuzzle, randomDifficulties, randomSizes, type RandomOptions } from '../../../packages/nonograms/src/puzzles.js'
 import { nonogramBoardKey } from '../../../packages/nonograms/src/leaderboards.js'
 import { knownMessage, useT, type Translate } from './i18n.js'
 import { randomId } from './random.js'
@@ -31,16 +31,18 @@ export const nonogramPresentation: PackPresentation = {
   chapterTitle: (t, pack, chapter) => pack.builtIn ? knownMessage(t, chapter.title) : chapter.title,
   chapterDescription: (t, pack, chapter) => pack.builtIn ? knownMessage(t, chapter.description) : chapter.description,
   levelTitle: title,
-  detail: (_t, level) => {
-    const { rows, columns } = (level as NonogramLevel).content
-    return rows.length + ' × ' + columns.length
+  detail: (t, level) => {
+    const content = (level as NonogramLevel).content
+    const { rows, columns } = content
+    return rows.length + ' × ' + columns.length +
+      (isColorPuzzle(content) ? ' · ' + t('{count, plural, one {# color} other {# colors}}', { count: content.colors.length }) : '')
   },
   details: () => undefined,
   chapterDetails: () => undefined,
   ruleLabels: (t, _pack, chapter) => {
     const rules = chapter.rules as NonogramRules
     return [t(rules.inOrder ? 'In order' : 'Pick & choose'),
-      !rules.hints && t('No hints'),
+      rules.hints === false && t('No hints'),
       ...(rules.hideClueConflicts ? [t('Clue conflicts hidden')] : []),
       ...(rules.timeTrial ? [t('Always show timer')] : [])].filter((label): label is string => typeof label === 'string')
   },
@@ -58,36 +60,48 @@ export const nonogramPresentation: PackPresentation = {
   },
 }
 
+type QuickOptions = Required<Pick<RandomOptions, 'size' | 'difficulty'>> & { variation: 'classic' | 'color' }
+
 function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, perform }: GameMenuContext) {
   const t = useT()
   const key = 'aviarium:nonograms-options:' + profile
-  const [options, setOptions] = useState<RandomOptions>(() => {
+  const [options, setOptions] = useState<QuickOptions>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
-      const parsed = quickDescriptor.pick({ size: true, difficulty: true }).safeParse(saved)
+      const parsed = quickSettingsSchema.safeParse(saved)
       if (parsed.success) return parsed.data
     } catch { /* Use the starting options if storage is unavailable. */ }
-    return { size: 10, difficulty: 'Medium' }
+    return { size: 10, difficulty: 'Medium', variation: 'classic' }
   })
   const [busy, setBusy] = useState(false)
-  function update(next: RandomOptions) {
+  function update(next: QuickOptions) {
     setOptions(next)
     try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* The current selection stays usable. */ }
   }
   const timer = Boolean(preferences.nonogramTimer ?? true)
   const hints = Boolean(preferences.nonogramHints ?? true)
-  const summary = options.size + ' × ' + options.size + ' · ' + t('Hints') + ' ' +
-    (hints ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()) + ' · ' +
-    t('Timer') + ' ' + (timer ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase())
+  const summary = [
+    options.variation === 'color' ? t('Color') : t('Classic'),
+    options.size + ' × ' + options.size,
+    t(options.difficulty),
+    t('Hints') + ' ' + (hints ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()),
+    t('Timer') + ' ' + (timer ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()),
+  ].join(' · ')
   return <QuickPlayCard primary={{
-    key: 'difficulty', label: t('Difficulty'), value: options.difficulty,
-    choices: randomDifficulties.map(value => ({ value, label: t(value) })),
+    key: 'variation', label: t('Variation'), value: options.variation,
+    choices: [{ value: 'classic', label: t('Classic') }, { value: 'color', label: t('Color') }],
     disabled: busy,
     onChange: value => {
-      const difficulty = randomDifficulties.find(item => item === value)
-      if (difficulty) update({ ...options, difficulty })
+      if (value === 'classic' || value === 'color') update({ ...options, variation: value })
     },
   }} options={[
+    { key: 'difficulty', label: t('Difficulty'), value: options.difficulty,
+      choices: randomDifficulties.map(value => ({ value, label: t(value) })),
+      disabled: busy,
+      onChange: (value: string) => {
+        const difficulty = randomDifficulties.find(item => item === value)
+        if (difficulty) update({ ...options, difficulty })
+      } },
     { key: 'size', label: t('Grid size'), value: options.size,
       choices: randomSizes.map(size => ({ value: size, label: size + ' × ' + size })),
       disabled: busy,
@@ -112,8 +126,8 @@ function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, p
 }
 
 export const nonogramsWeb: Omit<WebGame, 'url'> = {
-  id: nonogramsId, title: 'Nonograms', description: 'Use row and column clues to reveal a picture.',
-  studioDescription: 'Draw Nonograms and publish them in puzzle packs.',
+  id: nonogramsId, title: 'Nonograms', description: 'Use row and column clues to reveal a picture, in monochrome or color.',
+  studioDescription: 'Draw monochrome or color Nonograms and publish them in puzzle packs.',
   tags: ['Logic', 'Picross'], eReader: true, input: ['keyboard', 'pointer', 'touch'], theme: 'nonogram-theme',
   mascot: nonogramsMascot, cardArt: nonogramsCardArt, appIcon: nonogramsAppIcon, darkAppIcon: nonogramsDarkAppIcon,
   connectMessage: 'Connect to install Nonograms on this device.',
@@ -121,7 +135,7 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
     { title: 'The goal', paragraphs: [
       'Reveal a picture by filling some squares and leaving the others blank. The numbers beside a row or above a column tell you how many filled squares go together.',
       'Read row clues from left to right and column clues from top to bottom. A clue of 2 1 means two filled squares together, then at least one blank, then one filled square. A 0 means every square in that line is blank.',
-      'A row or column clue changes color once its filled squares form exactly the groups it asks for. That confirms the clue is fulfilled, not that the squares are part of the picture.',
+      'A check appears in the row or column status rail once its filled squares form exactly the groups it asks for. That confirms the line is fulfilled, not that the squares are part of the picture.',
     ], Example: NonogramExample },
     { title: 'Use the controls', paragraphs: [
       'Choose Fill to draw the picture, Mark blank to put an × where you know a square stays empty, or Erase to clear either mark. The picture is solved as soon as the filled squares match all clues. Marking blanks is optional.',
@@ -131,6 +145,12 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
     { title: 'Use hints', paragraphs: [
       'Hint opens a panel that points out a row or column. Ask it to highlight the squares the clues force, then reveal one square you can fill or cross out. The hint stays open while you mark squares, so you can re-read it. Each step has its own eight-second cooldown, and some packs turn them off.',
       'Hints are informational: they are saved with the puzzle and shown when you finish, but they never change your leaderboard rank.',
+    ] },
+    { title: 'Color Nonograms', paragraphs: [
+      'Some puzzles use several colors. Every clue has a number and a color, and a filled square must have the color of its run.',
+      'Different colors may touch, so a color change ends one run and starts another without a blank square. Two runs of the same color still need at least one blank between them.',
+      'Choose a color from the palette, then fill squares with it. Mark blank and Erase work as before. The board is solved when every line’s colored runs match its clues.',
+      'Quick Play can generate a Color puzzle too. Easy uses two colors, Medium three, and Hard up to four.',
     ] },
   ],
   Player: lazy(() => import('./Nonograms.js')),
@@ -144,11 +164,13 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
   seed: {
     generate: async (seed, board) => {
       const level = await quickNonogram({ seed, size: gridSizeSchema.parse(Number(board.size)),
-        difficulty: randomDifficulties.find(value => value === board.difficulty) ?? 'Medium', version: 1 })
+        difficulty: randomDifficulties.find(value => value === board.difficulty) ?? 'Medium',
+        variation: board.variation === 'color' ? 'color' : 'classic', version: 1 })
       if (!level) throw new Error('Could not prepare this seed.')
       return level
     },
-    summary: (t, board) => [t(randomDifficulties.find(value => value === board.difficulty) ?? 'Medium'),
+    summary: (t, board) => [t(board.variation === 'color' ? 'Color' : 'Classic'),
+      t(randomDifficulties.find(value => value === board.difficulty) ?? 'Medium'),
       String(board.size) + ' × ' + String(board.size)].join(' · '),
   },
   preview: (level, data, thumbnail) => <NonogramsPreview puzzle={(level as NonogramLevel | undefined)?.content}
@@ -164,7 +186,8 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
     const level = input as NonogramLevel | undefined
     if (level?.source !== 'Generated') return
     const parsed = quickDescriptor.safeParse({ seed: level.seed, size: level.content.rows.length,
-      difficulty: level.difficulty, version: level.generatorVersion })
+      difficulty: level.difficulty, variation: isColorPuzzle(level.content) ? 'color' : 'classic',
+      version: level.generatorVersion })
     return parsed.success ? { quickPlay: parsed.data } : undefined
   },
   favorite: 'favoriteNonograms',

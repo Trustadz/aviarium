@@ -4,11 +4,13 @@ import { upgradePackDocument, type PackDocument } from '../../game-sdk/src/packs
 import { nonogramBuiltInPacks } from './built-in-packs.js'
 import {
   createNonogramAttempt, gridSizeSchema, nonogramLevels, nonogramPacks, nonogramRulesSchema, nonogramsId, nonogramSaveSchema,
-  puzzleSchema, quickDescriptor, quickNonogram, sameNonogramLevel, type NonogramEntry, type NonogramLevel, type NonogramPack,
+  puzzleContentSchema, quickDescriptor, quickNonogram, quickVariations, sameNonogramLevel, type NonogramEntry, type NonogramLevel, type NonogramPack,
   type NonogramRules, type NonogramSave,
 } from './contracts.js'
 import { nonograms } from './metadata.js'
-import { matchesClues, randomDifficulties, randomSizes, solveByDeduction, type Puzzle, type RandomOptions } from './puzzles.js'
+import {
+  isColorPuzzle, matchesPuzzle, randomDifficulties, randomSizes, solvePuzzle, type PuzzleContent, type RandomOptions,
+} from './puzzles.js'
 import {
   nonogramBoardKey, nonogramLeaderboardRulesVersion, nonogramPuzzleContent, nonogramQuickBoards, parseNonogramBoard,
 } from './leaderboards.js'
@@ -40,19 +42,27 @@ export function verifyNonogramPack(input: unknown, _prior: readonly StoredLevel[
   if (!draft.chapters.some(chapter => chapter.puzzles.length)) throw new GameRuleError('pack_empty')
   for (const chapter of draft.chapters) {
     if (!chapter.puzzles.length) throw new GameRuleError('pack_chapter_empty', { chapter: chapter.title })
-    for (const entry of chapter.puzzles)
-      if (!entry.content.rows.some(runs => runs[0] > 0) || !solveByDeduction(entry.content))
+    for (const entry of chapter.puzzles) {
+      const hasFill = isColorPuzzle(entry.content)
+        ? entry.content.rows.some(runs => runs.length > 0)
+        : entry.content.rows.some(runs => runs[0] > 0)
+      if (!hasFill || !solvePuzzle(entry.content))
         throw new GameRuleError('pack_puzzle_unverified', { title: entry.title })
+    }
   }
   return nonogramPacks.published.parse(draft) as PackDocument
 }
 
 export function validateNonogramAttempt(input: unknown, level: StoredLevel) {
   const save = nonogramSaveSchema.parse(input)
-  const puzzle = puzzleSchema.parse(level.content)
+  const puzzle = puzzleContentSchema.parse(level.content)
   const length = puzzle.rows.length * puzzle.columns.length
-  if ([save.board, ...save.undo].some(board => board.length !== length) ||
-      save.completed !== matchesClues(puzzle, save.board))
+  const wrongFormat = isColorPuzzle(puzzle) ? save.format !== 2 : save.format !== 1
+  const outOfPalette = isColorPuzzle(puzzle) &&
+    [save.board, ...save.undo].some(board => board.some(mark => mark > puzzle.colors.length + 1))
+  if (wrongFormat || outOfPalette ||
+      [save.board, ...save.undo].some(board => board.length !== length) ||
+      save.completed !== matchesPuzzle(puzzle, save.board))
     throw new GameRuleError('saved_solution_invalid')
 }
 
@@ -74,26 +84,29 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Nonogram
     version: 1,
     quickPlay: quickDescriptor,
     describe(level) {
+      const variation = isColorPuzzle(level.content) ? 'color' : 'classic'
       const parsed = quickDescriptor.safeParse({ seed: level.seed, size: level.content.rows.length,
-        difficulty: level.difficulty, version: level.generatorVersion })
+        difficulty: level.difficulty, variation, version: level.generatorVersion })
       return level.source === 'Generated' && parsed.success ? { quickPlay: parsed.data } : undefined
     },
     options: {
-      schema: z.object({ size: gridSizeSchema, difficulty: z.enum(randomDifficulties) }),
-      defaults: { size: 10, difficulty: 'Medium' },
+      schema: z.object({ size: gridSizeSchema, difficulty: z.enum(randomDifficulties), variation: z.enum(quickVariations).default('classic') }),
+      defaults: { size: 10, difficulty: 'Medium', variation: 'classic' },
+      // Variation is a Quick Play control, not a daily-challenge option. Keep
+      // it out of the generation fields so the challenge selector stays Classic.
       fields: [
-        { key: 'size', label: 'Grid size', choices: randomSizes.map(size => ({ value: size, label: size + ' × ' + size })) },
         { key: 'difficulty', label: 'Difficulty', choices: randomDifficulties.map(difficulty => ({ value: difficulty, label: difficulty })) },
+        { key: 'size', label: 'Grid size', choices: randomSizes.map(size => ({ value: size, label: size + ' × ' + size })) },
       ],
     },
     generate: async (seed, options) => {
-      const level = await quickNonogram({ ...options, seed, version: 1 })
+      const level = await quickNonogram({ ...options, variation: options.variation ?? 'classic', seed, version: 1 })
       if (!level) return undefined
       return { ruleset: 1, title: level.title, difficulty: level.difficulty, content: level.content,
         rules: {}, generatorVersion: level.generatorVersion ?? 1 }
     },
     materialize: async (seed, options, _content) => {
-      const level = await quickNonogram({ ...options, seed, version: 1 })
+      const level = await quickNonogram({ ...options, variation: options.variation ?? 'classic', seed, version: 1 })
       if (!level) throw new GameRuleError('challenge_generation_failed')
       return level
     },
@@ -118,12 +131,12 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Nonogram
       return {
         value: save.elapsedMs, unit: 'ms', lowerIsBetter: true,
         rulesVersion: nonogramLeaderboardRulesVersion,
-        puzzleContent: nonogramPuzzleContent(level.content as Puzzle),
+        puzzleContent: nonogramPuzzleContent(level.content as PuzzleContent),
       }
     },
   },
   challenge: {
-    options: { size: 10, difficulty: 'Medium' },
+    options: { size: 10, difficulty: 'Medium', variation: 'classic' },
     rules: defaultRules,
     optionGroups: [sizeGroup, difficultyGroup, ...challengeSettingGroups],
   },

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
 import { Lightbulb, X } from 'lucide-react'
 import type { HintDeduction, HintLine } from '../../../packages/nonograms/src/puzzles.js'
 import { hintCooldownMs } from '../../../packages/nonograms/src/contracts.js'
+import { colorName } from './nonogram-color.js'
 import { useT } from './i18n.js'
 import type { Message } from './messages.js'
 
@@ -144,11 +145,16 @@ export function NonogramHintDrawer({ hint, open, hintsUsed, cooldownUntil, onClo
     if (stage === 3) {
       const row = Math.floor(target.index / deduction.width) + 1
       const column = target.index % deduction.width + 1
+      const color = target.value >= 2 && deduction.colors ? deduction.colors[target.value - 2] : undefined
       return {
         title: t('The deduction'),
-        body: target.value === 1
-          ? t('Fill row {row}, column {column}.', { row, column })
-          : t('Mark row {row}, column {column} blank.', { row, column }),
+        body: color
+          ? t('Fill row {row}, column {column} with {color}.', { row, column, color: colorName(t, color) })
+          : deduction.colors
+            ? t('Mark row {row}, column {column} blank.', { row, column })
+            : target.value === 1
+              ? t('Fill row {row}, column {column}.', { row, column })
+              : t('Mark row {row}, column {column} blank.', { row, column }),
         action: { label: t('Apply deduction'), run: onApply },
       }
     }
