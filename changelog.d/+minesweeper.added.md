@@ -1,0 +1,1 @@
+**Minesweeper.** A new beta game with seeded Easy through Genius boards, calculated board ratings, server-rated seed pools, a first-click-safe generator, flags and chording, fastest-sweep leaderboards, and a coastal puffin theme.

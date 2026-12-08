@@ -13,6 +13,7 @@ Sudoku's pack catalog and Budgies trail, and an authored-only game concept.
 | Sudoku | [Sage budgie](design/game-menu/mascots/sudoku-mascot.svg) | [Grid and budgie](design/game-menu/library-cards/sudoku-card-art.svg) |
 | Nonograms | [Slate-blue cockatoo](design/game-menu/mascots/nonograms-mascot.svg) | [Picture grid and cockatoo](design/game-menu/library-cards/nonograms-card-art.svg) |
 | 2048 | [Amber macaw](design/game-menu/mascots/2048-mascot.svg) | [Merge tiles and macaw](design/game-menu/library-cards/2048-card-art.svg) |
+| Minesweeper | [Coastal puffin](design/game-menu/mascots/minesweeper-mascot.svg) | [Tilted board and puffin](design/game-menu/library-cards/minesweeper-card-art.svg) |
 
 Use the transparent, editable SVGs in the 184 px artwork panel at the top of
 each Library game card (`GameCatalog` and `.game-card-image`). Center the art
@@ -59,7 +60,8 @@ board or tiles. Enlarge the bird and puzzle motif and overlap them diagonally,
 with the bird in front of the board or tiles. Favor broad shapes and restrained
 detail. Keep game titles outside the artwork and leave enough margin for the
 UI's rounded corners. Give each game a distinct palette drawn from its banner.
-Sudoku uses sage green, Nonograms slate blue, and 2048 warm amber.
+Sudoku uses sage green, Nonograms slate blue, 2048 warm amber, and Minesweeper
+sea-mist teal and sand.
 
 Save the square vector at `apps/web/src/art/game-menu/app-icons/<game-id>.svg`
 and register it as `WebGame.appIcon`. Save the matching dark variant as

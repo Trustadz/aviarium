@@ -115,11 +115,13 @@ signals.
 
 ## Pre-generated seed pools
 
-The platform owns a generic, opt-in rated seed pool. Zip is the first game to
-use it:
+The platform owns a generic, opt-in rated seed pool. Zip introduced it; the
+beta Minesweeper game now reuses it with tier-encoded seeds:
 
 - A game opts in by exposing `generation.rate` and `generation.ratingTiers`.
-  Sudoku and Nonograms do not opt in and are unchanged.
+  Sudoku and Nonograms do not opt in and are unchanged. Games whose board also
+  depends on a generation option can add `seedForTier` and `ratingTierKey`;
+  Zip does not need them because its seed fully determines the board.
 - The server pre-generates seeds and rates each board with the game's rater.
   Rated seeds are stored by game, generator version, seed, tier, score,
   metrics, and shape/size metadata.
@@ -149,7 +151,8 @@ use it:
 - A daily challenge reserves one approved seed that **no player has played**
   (`play_count = 0`) for its tier and marks it as challenge-used, so the same
   board is not scheduled twice. The nightly fill tops the daily reserve back up
-  to its target.
+  to its target. If the pool cannot provide a tier seed, challenge generation
+  falls back to the normal generate-and-rate loop instead of failing.
 - A pasted seed is assumed to be solvable for the current generator version.
   The seed screen looks up its rating; if the server has already rated it, the
   tier is shown and the result is placed on that tier's leaderboard. If the

@@ -81,6 +81,21 @@ async function practiceGameGuides(browser, token) {
   try {
     await context.addCookies([{ name: 'aviarium', value: token, url: origin }])
     const page = await context.newPage()
+    async function latestSave() {
+      return page.evaluate(async () => {
+        const request = indexedDB.open('aviarium')
+        const db = await new Promise((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+        const records = await new Promise((resolve, reject) => {
+          const read = db.transaction('sessions', 'readonly').objectStore('sessions').getAll()
+          read.onsuccess = () => resolve(read.result)
+          read.onerror = () => reject(read.error)
+        })
+        return records.sort((left, right) => (right.updated || 0) - (left.updated || 0))[0]?.data
+      })
+    }
     async function open(game) {
       await page.goto(origin + '/games/' + game)
       await page.getByRole('link', { name: 'How to play', exact: true }).click()
@@ -236,6 +251,77 @@ async function practiceGameGuides(browser, token) {
     await page.waitForTimeout(150)
     assert.match(await dragStats(), new RegExp(jumpIndex + '/' + dragPuzzle.content.cells.length),
       'dragging back over the exact route must erase one square')
+
+    await open('minesweeper')
+    const practice = page.getByRole('grid', { name: 'Minesweeper practice board' })
+    await practice.locator('.ms-cell').nth(14).tap()
+    await page.getByText('The number counts the mines in the eight neighbouring squares.', { exact: false }).waitFor()
+    await page.getByRole('button', { name: 'Flag mode', exact: true }).tap()
+    await practice.locator('.ms-cell:not(.is-revealed)').first().tap()
+    await page.getByText('Flag toggled.', { exact: false }).waitFor()
+    await page.getByRole('button', { name: 'Reset example' }).tap()
+    assert.equal(await practice.locator('.ms-cell.is-revealed').count(), 0)
+
+    // A real Quick Play board: reveal, flag, then lose. Resume and seed
+    // replay are covered by the game's unit tests and the manual checklist.
+    await page.goto(origin + '/games/minesweeper')
+    await page.getByRole('button', { name: 'Start sweep', exact: true }).tap()
+    const board = page.getByRole('grid', { name: 'Minesweeper board' })
+    await board.waitFor()
+    // A long press places exactly one flag and must not toggle it again when
+    // the browser follows the gesture with contextmenu and click events.
+    const firstCell = board.locator('.ms-cell').first()
+    const firstBounds = await firstCell.boundingBox()
+    const minesweeperTouch = await context.newCDPSession(page)
+    await minesweeperTouch.send('Input.dispatchTouchEvent', { type: 'touchStart',
+      touchPoints: [{ x: firstBounds.x + firstBounds.width / 2, y: firstBounds.y + firstBounds.height / 2 }] })
+    await page.waitForTimeout(650)
+    await minesweeperTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForTimeout(200)
+    assert.equal(await board.locator('.ms-cell.is-flagged').count(), 1, 'long press places one flag')
+    assert.equal(await board.locator('.ms-cell.is-revealed').count(), 0, 'long press does not reveal')
+    await minesweeperTouch.detach()
+    await board.locator('.ms-cell').nth(40).tap()
+    assert.equal(await board.locator('.ms-cell.is-flagged').count(), 1, 'the flag survives the reveal')
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+      document.documentElement.scrollHeight <= innerHeight), 'Minesweeper fits a phone')
+    const minesweeperSeconds = async () => {
+      const value = await page.locator('.minesweeper-scores > div').nth(1).locator('strong').innerText()
+      const [minutes, seconds] = value.split(':').map(Number)
+      return minutes * 60 + seconds
+    }
+    await page.waitForTimeout(1200)
+    await page.getByRole('button', { name: 'Pause', exact: true }).tap()
+    await page.locator('.minesweeper-pause').waitFor()
+    const pausedAt = await minesweeperSeconds()
+    await page.waitForTimeout(1400)
+    assert.equal(await minesweeperSeconds(), pausedAt, 'the timer is frozen while paused')
+    await page.getByRole('button', { name: 'Resume game' }).tap()
+    await page.waitForTimeout(1400)
+    assert.ok(await minesweeperSeconds() > pausedAt, 'the timer resumes from the paused value')
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await page.locator('.minesweeper-pause').waitFor()
+    const blurredAt = await minesweeperSeconds()
+    await page.waitForTimeout(1400)
+    assert.equal(await minesweeperSeconds(), blurredAt, 'the timer is frozen while the window is unfocused')
+    await page.getByRole('button', { name: 'Resume game' }).tap()
+    // Reset lives in the top bar, not beside the board/minimap.
+    await page.getByRole('button', { name: 'Reset', exact: true }).tap()
+    await page.waitForTimeout(400)
+    assert.equal(await board.locator('.ms-cell.is-revealed').count(), 0, 'top-bar reset clears the board')
+    await board.locator('.ms-cell').nth(40).tap()
+    await until(async () => {
+      const data = await latestSave()
+      return data?.game === 'minesweeper' && data.completed === false
+    }, 'Minesweeper save persisted')
+    const saved = await latestSave()
+    assert.ok(saved?.mines?.length, 'the Mine layout is saved')
+    const loseAt = saved.mines.find(cell => !saved.flags.includes(cell))
+    assert.ok(loseAt !== undefined, 'a hidden mine is available')
+    await page.getByRole('grid', { name: 'Minesweeper board' }).locator('.ms-cell').nth(loseAt).tap()
+    await page.getByRole('heading', { name: 'Mine hit!' }).waitFor()
+    await page.getByRole('button', { name: 'Back to menu', exact: true }).tap()
+
   } finally {
     await context.close()
   }
@@ -266,7 +352,7 @@ if (adminToken && playerToken) {
   await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: { role: 'unknown' }, expected: 400 })
   const editor = await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: editorPatch(true) })
   assert.equal(editor.role, 'editor')
-  assert.deepEqual(editor.editorGames, ['sudoku', 'nonograms', '2048', 'zip'])
+  assert.deepEqual(editor.editorGames, ['sudoku', 'nonograms', '2048', 'zip', 'minesweeper'])
   await request('/api/drafts', { headers: playerHeaders })
   await request('/api/games/nonograms/pack-drafts', { headers: playerHeaders })
   await request('/api/admin/users', { headers: playerHeaders, expected: 403 })
@@ -441,7 +527,9 @@ if (adminToken && playerToken) {
 
 const browser = await chromium.launch({ executablePath: process.env.AVIARIUM_CHROMIUM, args: ['--no-sandbox'] })
 try {
-  await practiceGameGuides(browser, playbackToken)
+  // Keep the guide and game checks on an account without the API fixtures'
+  // resumable saves; the save cap would otherwise be part of what is tested.
+  await practiceGameGuides(browser, adminToken ?? playbackToken)
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
   for (const route of ['/', '/games/sudoku', '/studio', '/admin']) {
@@ -567,6 +655,7 @@ try {
   assert.ok(await tileIcons.evaluateAll(images => images.every(image =>
     image.clientWidth >= 64 && image.clientWidth <= 90 && image.clientWidth === image.clientHeight)))
   assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku'])
+  assert.equal(await tiles.locator('.game-app-beta').count(), 0)
   const lightIconSources = await tileIcons.evaluateAll(images => images.map(image => image.currentSrc))
   await openSettings(page, 'Device settings')
   await chooseBrand(page, 'Theme', 'dark')
@@ -593,10 +682,13 @@ try {
   await page.reload()
   await page.getByRole('heading', { name: 'Game library' }).waitFor()
   assert.equal(await catalog.getAttribute('data-library-layout'), 'icons')
-  await until(async () => (await tiles.locator('.game-app-tile-title').allTextContents()).includes('Zip'),
-    'beta game shown after enabling it')
-  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku', 'Zip'])
-  assert.equal(await tiles.locator('.game-app-beta').count(), 1)
+  await until(async () => (await tiles.locator('.game-app-tile-title').allTextContents()).includes('Zip') &&
+    (await tiles.locator('.game-app-tile-title').allTextContents()).includes('Minesweeper'),
+    'beta games shown after enabling them')
+  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(),
+    ['2048', 'Minesweeper', 'Nonograms', 'Sudoku', 'Zip'])
+  assert.equal(await tiles.locator('.game-app-icon img').count(), 5)
+  assert.equal(await tiles.locator('.game-app-beta').count(), 2)
   await openSettings(page, 'Account settings')
   await until(() => betaSwitch.isChecked(), 'beta preference restored after reload')
   const disabledPreference = page.waitForResponse(response =>
@@ -604,6 +696,10 @@ try {
   await betaSwitch.uncheck()
   await disabledPreference
   await page.getByRole('button', { name: 'Close' }).click()
+  await until(async () => !(await tiles.locator('.game-app-tile-title').allTextContents()).includes('Minesweeper') &&
+    !(await tiles.locator('.game-app-tile-title').allTextContents()).includes('Zip'),
+    'beta games hidden after disabling them')
+  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku'])
   await tiles.getByRole('link', { name: 'Sudoku' }).tap()
   const menu = page.locator('.game-menu-page')
   assert.ok(await menu.locator('.game-menu-tags .badge').count())

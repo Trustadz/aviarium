@@ -881,9 +881,10 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
             }
           })} categories={catalogCategories} category={category} setCategory={setCategory} query={query} setQuery={setQuery} link={link}/>
       </>
-      : inLeaderboards ? <LeaderboardCatalog games={visibleGames(games, showBetaGames)} sessions={sessions} accountId={account?.id} online={online} link={link}/>
+      : inLeaderboards ? <LeaderboardCatalog games={games.filter(game => showBetaGames || !game.beta ||
+        sessions.some(session => session.data.game === game.id))} sessions={sessions} accountId={account?.id} online={online} link={link}/>
       : playing ? <playing.game.Player key={playing.session.id} session={playing.session} level={playing.level} pack={playing.pack}
-        preferences={{ ...prefs, ...playing.session.data.playOptions }} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode}/> : undefined}
+        preferences={{ ...prefs, ...playing.session.data.playOptions }} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode} compact={playing.game.id === 'minesweeper'}/> : undefined}
         bestMs={playing.challenge ? undefined : Number.isFinite(bestMs) ? bestMs : undefined}
         bestScore={playing.challenge ? undefined : bestScore || undefined}
         testMode={Boolean(account?.testRole)} persist={playing.review ? () => Promise.resolve() : data => record(playing, data)}

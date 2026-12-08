@@ -12,7 +12,7 @@ process.on('unhandledRejection', error => { console.error(error); process.exit(1
 
 const database = process.env.AVIARIUM_CHALLENGE_TEST_DATABASE_URL
 if (!database) throw new Error('Set AVIARIUM_CHALLENGE_TEST_DATABASE_URL.')
-const port = '4184'
+const port = process.env.AVIARIUM_CHALLENGE_TEST_PORT || '4184'
 const origin = 'http://127.0.0.1:' + port
 const app = spawn(process.execPath, ['dist/apps/server/src/app.js'], {
   env: { ...process.env, DATABASE_URL: database, HOST: '127.0.0.1', PORT: port, PUBLIC_ORIGIN: origin,

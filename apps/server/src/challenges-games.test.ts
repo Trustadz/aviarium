@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fixtureGame } from '../../../packages/game-fixture/src/index.js'
-import { createGameRegistry } from './game-registry.js'
+import { createGameRegistry, gameRegistry } from './game-registry.js'
 import { challengeGameFromDefinition } from './challenges/definition.js'
 import { challengeGames, challengeGamesFromRegistry } from './challenges/registry.js'
 import { zipGame } from '../../../packages/game-zip/src/game.js'
+import { minesweeperGame } from '../../../packages/game-minesweeper/src/game.js'
+import { seedForTier } from '../../../packages/game-minesweeper/src/contracts.js'
 import { generateZipPuzzle, zipPathIssue, zipSolve, type ZipContent } from '../../../packages/game-zip/src/rules.js'
 
 const seed = 'a'.repeat(64)
@@ -184,4 +186,58 @@ test('a rated challenge reserves an unplayed approved pool seed', async () => {
   assert.equal(result.difficulty, 'Hard')
   assert.deepEqual(result.content, generateZipPuzzle('pool-seed').content)
   assert.deepEqual(calls, [['zip', 3, 'Hard', seed]])
+})
+
+test('Minesweeper challenge generation uses the seeded board options', async () => {
+  const testGames = challengeGamesFromRegistry(gameRegistry, true)
+  const game = testGames.find(item => item.id === 'minesweeper')!
+  const recipe = {
+    seriesId: 'daily', occurrenceId: '00000000-0000-4000-8000-000000000000', periodKey: '2026-11-24',
+    game: 'minesweeper', seed,
+    selection: { groups: { difficulty: 'medium' }, options: { difficulty: 'medium' }, rules: {} },
+  }
+  const first = await game.generate(recipe)
+  const second = await game.generate(recipe)
+  assert.equal(first.difficulty, 'medium')
+  assert.deepEqual(first.content, second.content)
+  assert.equal(game.validateOptions({ difficulty: 'genius' }), true)
+  assert.equal(game.validateOptions({ difficulty: 'nope' }), false)
+  const group = game.optionGroups.find(item => item.key === 'difficulty')!
+  assert.equal(group.mode, 'single')
+  assert.deepEqual(group.defaultEnabled, ['medium'])
+  assert.deepEqual(group.choices.map(choice => choice.id), ['easy', 'medium', 'hard', 'extreme', 'genius'])
+
+})
+
+
+test('Minesweeper rated challenges reserve a tier-encoded pool seed', async () => {
+  const calls: unknown[][] = []
+  const game = challengeGameFromDefinition(minesweeperGame, {
+    draw: async (gameId, version, tier, selectionKey) => {
+      calls.push([gameId, version, tier, selectionKey])
+      return { seed: seedForTier('medium', 'pool'), tier }
+    },
+  })!
+  const recipe = {
+    seriesId: 'daily', occurrenceId: '00000000-0000-4000-8000-000000000000', periodKey: '2026-11-24',
+    game: 'minesweeper', seed,
+    selection: { groups: { difficulty: 'medium' }, options: { difficulty: 'medium' }, rules: {} },
+  }
+  const result = await game.generate(recipe)
+  assert.equal(result.difficulty, 'medium')
+  assert.equal((result.content as { difficultyBand?: string }).difficultyBand, 'medium')
+  assert.deepEqual(calls, [['minesweeper', 3, 'medium', seed]])
+})
+
+
+test('Minesweeper challenges fall back locally when the rated pool is empty', async () => {
+  const game = challengeGameFromDefinition(minesweeperGame, { draw: async () => undefined })!
+  const recipe = {
+    seriesId: 'daily', occurrenceId: '00000000-0000-4000-8000-000000000000', periodKey: '2026-11-24',
+    game: 'minesweeper', seed,
+    selection: { groups: { difficulty: 'medium' }, options: { difficulty: 'medium' }, rules: {} },
+  }
+  const result = await game.generate(recipe)
+  assert.equal(result.difficulty, 'medium')
+  assert.equal((result.content as { difficultyBand?: string }).difficultyBand, 'medium')
 })

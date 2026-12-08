@@ -57,6 +57,11 @@ export const apiMessages = {
   zip_generation_failed: "Zip could not prepare this board.",
   zip_level_cells: "This Zip board has invalid playable squares.",
   zip_level_unsolved: "This Zip board has no verified solution.",
+  minesweeper_level_invalid: "This Minesweeper board does not match its seed.",
+  minesweeper_move_invalid: "This Minesweeper save contains an invalid move.",
+  minesweeper_state_invalid: "This Minesweeper save does not match its moves.",
+  minesweeper_finished_invalid: "This Minesweeper run has an inconsistent finish.",
+
   attempt_level_mismatch: "A saved attempt is bound to one level revision.",
   attempt_reset_required: "Start a new attempt to reset lives.",
   leaderboard_game_not_found: "Leaderboards are not available for that game.",
