@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, CalendarDays, Clock3, Play, RotateCcw, Trophy } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Clock3, Eye, Play, RotateCcw, Trophy } from 'lucide-react'
 import { useIntl } from 'react-intl'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { LeaderboardStanding } from '../../../packages/game-sdk/src/leaderboards.js'
@@ -125,9 +125,10 @@ function MiniTop({ rows, total, href, link }: { rows: LeaderboardStanding[]; tot
   </ol>
 }
 
-function SlotCard({ day, slot, past, start, replay, link }: {
+function SlotCard({ day, slot, past, start, replay, finished, link }: {
   day: ChallengeDayView; slot: ChallengeSlotView; past: boolean
-  start: () => void; replay: (replay: ChallengeReplayView) => void; link: Link
+  start: () => void; replay: (replay: ChallengeReplayView) => void
+  finished: (day: ChallengeDayView, slot: ChallengeSlotView) => void; link: Link
 }) {
   const t = useT()
   const game = findGame(slot.game)
@@ -135,12 +136,14 @@ function SlotCard({ day, slot, past, start, replay, link }: {
   const size = typeof slot.options.size === 'number' ? slot.options.size : undefined
   const detail = [size ? size + ' × ' + size : '', slot.level?.difficulty ? t(slot.level.difficulty as Message) : ''].filter(Boolean).join(' · ')
   const result = slot.player.result
+  const canViewFinished = Boolean(slot.level && slot.player.status === 'completed' && slot.player.sessionId)
   const [starting, setStarting] = useState(false)
   const begin = async () => {
     if (starting) return
     setStarting(true)
     try { await start() } finally { setStarting(false) }
   }
+  const preview = <>{game?.preview && slot.level ? game.preview(slot.level) : null}</>
   const boardHref = '/challenges/' + day.occurrence!.id + '/' + slot.game
   return <section className="challenge-slot panel challenge-row" aria-label={title}>
     <div className="challenge-row-body">
@@ -168,14 +171,22 @@ function SlotCard({ day, slot, past, start, replay, link }: {
       </div>
       {slot.status === 'failed' && <p className="error" role="alert">{t('This challenge game is unavailable. Try again later.')}</p>}
     </div>
-    <div className={'challenge-preview' + (game ? ' ' + game.theme : '')}>{game?.preview && slot.level ? game.preview(slot.level) : null}</div>
+    {canViewFinished
+      ? <button type="button" className={'challenge-preview challenge-preview-button' + (game ? ' ' + game.theme : '')}
+          onClick={() => finished(day, slot)} title={t('View your finished {game} puzzle', { game: title })}
+          aria-label={t('View your finished {game} puzzle', { game: title })}>
+          {preview}
+          <span className="challenge-preview-badge" aria-hidden="true"><Eye size={14}/></span>
+        </button>
+      : <div className={'challenge-preview' + (game ? ' ' + game.theme : '')}>{preview}</div>}
   </section>
 }
 
-export function ChallengesPage({ occurrenceId, accountId, online, link, start, replay, openDay, openToday }: {
+export function ChallengesPage({ occurrenceId, accountId, online, link, start, replay, finished, openDay, openToday }: {
   occurrenceId?: string; accountId?: string; online: boolean; link: Link
   start: (day: ChallengeDayView, slot: ChallengeSlotView) => void
   replay: (replay: ChallengeReplayView) => void
+  finished: (day: ChallengeDayView, slot: ChallengeSlotView) => void
   openDay: (occurrenceId: string) => void
   openToday: () => void
 }) {
@@ -264,14 +275,14 @@ export function ChallengesPage({ occurrenceId, accountId, online, link, start, r
       </div>}
       <div className="challenge-slots">
         {openSlots.map(slot => <SlotCard key={slot.id} day={day} slot={slot} past={Boolean(past)}
-          link={link} start={() => start(day, slot)} replay={replay}/>)}
+          link={link} start={() => start(day, slot)} replay={replay} finished={finished}/>)}
       </div>
       {!day.slots.length && <p className="empty">{t('Today’s challenge is being prepared. Try again in a moment.')}</p>}
       {finishedSlots.length > 0 && <section className="challenge-completed">
         <div className="section-heading"><h2>{t('Completed')}</h2></div>
         <div className="challenge-slots">
           {finishedSlots.map(slot => <SlotCard key={slot.id} day={day} slot={slot} past={Boolean(past)}
-            link={link} start={() => start(day, slot)} replay={replay}/>)}
+            link={link} start={() => start(day, slot)} replay={replay} finished={finished}/>)}
         </div>
       </section>}
     </>}

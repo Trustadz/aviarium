@@ -230,6 +230,16 @@ try {
     const replayPage = await replayContext.context.newPage()
     await replayPage.goto(origin + '/challenges/' + day.occurrence.id, { waitUntil: 'networkidle' })
     const sudokuSlot = replayPage.locator('.challenge-slot').filter({ hasText: 'Sudoku' })
+    // A completed slot's preview reopens the saved attempt read-only. This
+    // account finished through the API, so the board also proves that a save
+    // synced from another device can back the review.
+    await sudokuSlot.getByRole('button', { name: /View your finished Sudoku puzzle/ }).click()
+    await replayPage.waitForURL(/\/challenges\/[^/]+\/sudoku\/finished$/, { timeout: 10000 })
+    await replayPage.locator('.success').waitFor({ timeout: 10000 })
+    assert.match(await replayPage.locator('.success h2').innerText(), /Daily challenge completed/)
+    assert.equal(await replayPage.locator('.number-pad').count(), 0, 'the finished puzzle is read-only')
+    await replayPage.locator('.game-navigation .back').click()
+    await replayPage.waitForURL(new RegExp('/challenges/' + day.occurrence.id + '$'), { timeout: 10000 })
     await sudokuSlot.getByRole('button', { name: /Play this game/ }).click()
     await replayPage.waitForURL(/\/games\/sudoku/, { timeout: 10000 })
     await replayPage.locator('.replay-notice').waitFor()
@@ -344,6 +354,16 @@ try {
     const youRow = finishPage.locator('.challenge-board .leaderboard-table tr[data-you="true"]')
     await youRow.waitFor({ timeout: 5000 })
     assert.match(await youRow.innerText(), /\d+:\d{2}/, 'the completed challenge time appears on its leaderboard')
+
+    // Opening the finished puzzle from the Challenges screen itself returns
+    // there, not to a synthetic day page.
+    await finishPage.goto(origin + '/challenges', { waitUntil: 'networkidle' })
+    const completedSlot = finishPage.locator('.challenge-completed .challenge-slot').filter({ hasText: 'Sudoku' })
+    await completedSlot.getByRole('button', { name: /View your finished Sudoku puzzle/ }).click()
+    await finishPage.waitForURL(/\/challenges\/[^/]+\/sudoku\/finished$/, { timeout: 10000 })
+    await finishPage.locator('.success').waitFor({ timeout: 10000 })
+    await finishPage.locator('.game-navigation .back').click()
+    await finishPage.waitForURL(url => new URL(url).pathname === '/challenges', { timeout: 10000 })
     await finishContext.close()
 
     // Continue only offers a daily challenge that is still open. Token 3 has
@@ -387,4 +407,4 @@ try {
     await exited
   }
 }
-console.log('Challenge lifecycle checks passed: two slots, one attempt, active time, late close, history, replay and badge.')
+console.log('Challenge lifecycle checks passed: two slots, one attempt, active time, late close, history, replay, finished review and badge.')

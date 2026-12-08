@@ -48,7 +48,9 @@ an origin.
   from a chapter trail. Browser, hardware, and in-app back pop the screen the player actually
   visited. Opening a game from Continue, History, or a leaderboard returns to
   that screen; a directly opened URL is seeded with its canonical parents,
-  including a pack overview and chapter trail. Back never starts or resumes a
+  including a pack overview and chapter trail. A completed daily challenge
+  opened from its preview image returns to the Challenges screen that showed
+  it and never resumes or edits the attempt. Back never starts or resumes a
   level, and the completion screen's roadmap or choose-another action is a
   separate forward action. Studio pack editing and test play keep their
   existing layers. Keep this rule when adding screens under a game or Studio.
