@@ -108,7 +108,7 @@
   inset: 0 0 auto;
   height: 6px;
   border-radius: 24px 24px 0 0;
-  background: linear-gradient(90deg, #7fbf5f, #f4d35e, #5a9bb5);
+  background: var(--celebration-accent, linear-gradient(90deg, #7fbf5f, #f4d35e, #5a9bb5));
 }
 .celebration-result-head { display: grid; gap: 3px; }
 .celebration-result-head .eyebrow { color: var(--accent-strong); letter-spacing: .12em; text-transform: uppercase; }

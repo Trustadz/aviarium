@@ -1,4 +1,4 @@
-import { useId, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
 import {
   zipCheckpointAt, zipColumn, zipEdgeKey, zipNextCheckpoint, zipPlayableSet, zipRow,
   type ZipContent,
@@ -69,6 +69,62 @@ function wallStyle(wall: string, content: ZipContent): CSSProperties | undefined
   return undefined
 }
 
+function ZipPath({ path, width, height }: { path: readonly number[]; width: number; height: number }) {
+  const [length, setLength] = useState(Math.max(0, path.length - 1))
+  const drawn = useRef(length)
+  const previous = useRef({ path, width, height })
+  const svg = useRef<SVGSVGElement>(null)
+
+  useLayoutEffect(() => {
+    const target = Math.max(0, path.length - 1)
+    const before = previous.current
+    previous.current = { path, width, height }
+    const extendsPath = before.width === width && before.height === height && before.path.length > 0 &&
+      before.path.every((cell, index) => cell === path[index])
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const from = drawn.current
+    function show(value: number) {
+      drawn.current = value
+      setLength(value)
+    }
+    // Resuming, undoing, and changing boards display the real path immediately.
+    if (!extendsPath || from >= target || motion.matches || svg.current?.closest('.reader')) {
+      show(target)
+      return
+    }
+    // Several cells can arrive in one pointer event. Let the tip catch up in
+    // one short animation, following every corner in the accepted path.
+    const duration = Math.min(130, (target - from) * 85 + 15)
+    const start = performance.now()
+    let frame = requestAnimationFrame(advance)
+    function advance(now: number) {
+      const progress = motion.matches ? 1 : Math.min(1, Math.max(0, (now - start) / duration))
+      show(progress === 1 ? target : from + progress * (target - from))
+      if (progress < 1) frame = requestAnimationFrame(advance)
+    }
+    return () => cancelAnimationFrame(frame)
+  }, [path, width, height])
+
+  const distance = Math.min(length, Math.max(0, path.length - 1))
+  const last = Math.floor(distance)
+  const fraction = distance - last
+  const head = path[last]
+  const next = path[last + 1] ?? head
+  const x = (cell: number) => zipColumn(cell, width) + .5
+  const y = (cell: number) => zipRow(cell, width) + .5
+  const points = path.slice(0, last + 1).map(cell => `${x(cell)},${y(cell)}`)
+  const tip = head === undefined || next === undefined ? undefined : {
+    x: x(head) + fraction * (x(next) - x(head)), y: y(head) + fraction * (y(next) - y(head)),
+  }
+  if (fraction > 0 && tip) points.push(`${tip.x},${tip.y}`)
+  const line = points.join(' ')
+  return <svg ref={svg} className="zip-path" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+    {distance > 0 && <polyline className="zip-line-shadow" points={line}/>}
+    {distance > 0 && <polyline className="zip-line" points={line}/>}
+    {tip && <circle className="zip-line-head" cx={tip.x} cy={tip.y} r={0.17}/>}
+  </svg>
+}
+
 export function ZipBoard({ content, path, onCell, onDragCell, onTapCell, onDirection, onUndo, onReset, label, className, boardRef,
   disabled = false }: ZipBoardProps) {
   const t = useT()
@@ -80,8 +136,6 @@ export function ZipBoard({ content, path, onCell, onDragCell, onTapCell, onDirec
   const next = zipNextCheckpoint(content, path)
   const head = path[path.length - 1]
   const onPath = new Set(path)
-  const points = path.map(cell =>
-    (zipColumn(cell, content.width) + 0.5) + ',' + (zipRow(cell, content.width) + 0.5)).join(' ')
   const checkpointSummary = content.checkpoints.map((cell, index) =>
     t('Checkpoint {number} at row {row}, column {column}', {
       number: index + 1, row: zipRow(cell, content.width) + 1, column: zipColumn(cell, content.width) + 1,
@@ -171,6 +225,9 @@ export function ZipBoard({ content, path, onCell, onDragCell, onTapCell, onDirec
   return <div ref={boardRef} className={'zip-board' + (className ? ' ' + className : '')}
     role="group" aria-label={label} aria-describedby={helpId} tabIndex={disabled ? -1 : 0}
     style={{ '--zip-columns': content.width, '--zip-rows': content.height,
+      '--zip-line-width': `${1.7 / content.width}px`,
+      '--zip-line-shadow-width': `${2.15 / content.width}px`,
+      '--zip-reader-line-width': `${2 / content.width}px`,
       aspectRatio: content.width + ' / ' + content.height } as CSSProperties}
     onKeyDown={keyboard} onPointerDown={pointerDown} onPointerMove={pointerMove}
     onPointerUp={event => pointerEnd(event, true)} onPointerCancel={event => pointerEnd(event, false)}
@@ -195,12 +252,7 @@ export function ZipBoard({ content, path, onCell, onDragCell, onTapCell, onDirec
         </div>
       })}
     </div>
-    <svg className="zip-path" viewBox={'0 0 ' + content.width + ' ' + content.height} aria-hidden="true">
-      {path.length > 1 && <polyline className="zip-line-shadow" points={points}/>}
-      {path.length > 1 && <polyline className="zip-line" points={points}/>}
-      {head !== undefined && <circle className="zip-line-head" cx={zipColumn(head, content.width) + 0.5}
-        cy={zipRow(head, content.width) + 0.5} r={0.17}/>}
-    </svg>
+    <ZipPath path={path} width={content.width} height={content.height}/>
     <div className="zip-walls" aria-hidden="true">
       {content.walls.map(wall => {
         const style = wallStyle(wall, content)

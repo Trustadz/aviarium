@@ -940,7 +940,8 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
         revision={leaderboardPack.revision} accountId={account?.id} online={online}
         back={() => back(openGame.url + '/leaderboards')} link={link}/>
       : openGame?.guide && path === openGame.url + '/how-to' ? <GameGuide game={openGame.title} menuUrl={openGame.url}
-        sections={openGame.guide} leave={event => backLink(event, openGame.url)}/>
+        sections={openGame.guide} cardArt={openGame.cardArt} wideArt={openGame.wideArt}
+        leave={event => backLink(event, openGame.url)}/>
       : openGame?.history && path === openGame.url + '/history' ? <GameHistory game={openGame} sessions={sessions} levels={savedLevels} packs={packs}
         leave={() => back(openGame.url)} replay={level => perform(() => open(openGame, level))} canPlay={canPlay(openGame)}/>
       : openGame?.packs && path === openGame.url + '/packs' ? <PackCatalog gameTitle={openGame.title}
