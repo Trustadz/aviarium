@@ -26,6 +26,9 @@ function review(entry: NonogramEntry): LevelReview {
 const checkKey = (entry: NonogramEntry) => JSON.stringify(entry.content)
 
 const ruleGroups: readonly RuleGroup[] = [
+  { label: 'Player aids', fields: [
+    { key: 'hints', label: 'Allow hints', kind: 'switch', fallback: true },
+  ] },
   { label: 'Challenge rules', fields: [
     { key: 'hideClueConflicts', label: 'Hide clue conflicts', kind: 'switch' },
     { key: 'timeTrial', label: 'Always show timer', kind: 'switch' },

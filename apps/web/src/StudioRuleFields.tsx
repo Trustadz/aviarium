@@ -7,7 +7,7 @@ import type { Message } from './messages.js'
 type Value = boolean | number | null
 type Values = Partial<Record<string, Value>>
 type Field =
-  | { key: string; label: Message; kind: 'switch'; description?: Message }
+  | { key: string; label: Message; kind: 'switch'; description?: Message; fallback?: boolean }
   | { key: string; label: Message; kind: 'lives'; description: Message }
 export interface RuleGroup { label: Message; fields: readonly Field[] }
 
@@ -60,13 +60,14 @@ export function StudioRuleFields({ values, defaults, groups, update }: {
         if (field.kind === 'switch') return <div className="studio-rule-line" key={key}>
           <label className="studio-rule-toggle">
             <span>{label}
-              {inherited && chosen[key] !== undefined && <small className="studio-rule-state">{status(key, false)}</small>}
+              {inherited && chosen[key] !== undefined && <small className="studio-rule-state">{status(key, field.fallback ?? false)}</small>}
               {description && <small>{t(description)}</small>}
             </span>
-            <input className="switch-control" type="checkbox" role="switch" aria-label={label} checked={Boolean(current[key])}
-              onChange={event => set(key, event.target.checked, false)}/>
+            <input className="switch-control" type="checkbox" role="switch" aria-label={label}
+              checked={Boolean(current[key] ?? field.fallback ?? false)}
+              onChange={event => set(key, event.target.checked, field.fallback ?? false)}/>
           </label>
-          {inherited && <span className="studio-rule-reset-slot">{reset(key, label, false, false)}</span>}
+          {inherited && <span className="studio-rule-reset-slot">{reset(key, label, field.fallback ?? false, false)}</span>}
         </div>
         const lives = current[key]
         return <div key={key}>

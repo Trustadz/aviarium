@@ -147,6 +147,83 @@ export function solveByDeduction(puzzle: Puzzle) {
   }
 }
 
+export type HintTechnique = 'single' | 'full' | 'empty' | 'overlap' | 'marks' | 'unreachable'
+
+export interface HintLine {
+  orientation: 'row' | 'column'
+  /** Zero-based row or column index. */
+  line: number
+  /** Board indexes that belong to this line. */
+  indexes: readonly number[]
+}
+
+export interface HintDeduction extends HintLine {
+  technique: HintTechnique
+  /** Board width, so a cell index can be described as a row and column. */
+  width: number
+  /** Unmarked cells every compatible placement agrees on. */
+  forced: readonly { index: number; value: 1 | 2 }[]
+}
+
+export type HintResult =
+  | { kind: 'deduction'; deduction: HintDeduction }
+  | { kind: 'conflict'; conflict: HintLine }
+  | { kind: 'none' }
+
+/**
+ * Find one line-based deduction from the marks already on the board. Like a
+ * careful solver, this compares every legal placement of each line's runs and
+ * only reports a square that all remaining placements agree on; it never
+ * guesses. A line with no compatible placement is reported as a conflict.
+ */
+export function findHint(puzzle: Puzzle, board: readonly Cell[]): HintResult {
+  const width = puzzle.columns.length
+  const height = puzzle.rows.length
+  if (board.length !== width * height) return { kind: 'none' }
+  const lines = [
+    ...puzzle.rows.map((runs, row) => ({
+      orientation: 'row' as const, line: row,
+      indexes: puzzle.columns.map((_, column) => row * width + column),
+      placements: patterns(width, runs),
+    })),
+    ...puzzle.columns.map((runs, column) => ({
+      orientation: 'column' as const, line: column,
+      indexes: puzzle.rows.map((_, row) => row * width + column),
+      placements: patterns(height, runs),
+    })),
+  ]
+  let best: HintDeduction | undefined
+  let bestScore = -1
+  for (const line of lines) {
+    const compatible = line.placements.filter(placement => line.indexes.every((index, offset) =>
+      !board[index] || board[index] === ((placement & (1 << offset)) ? 1 : 2)))
+    if (!compatible.length)
+      return { kind: 'conflict', conflict: { orientation: line.orientation, line: line.line, indexes: line.indexes } }
+    const filled = compatible.reduce((all, placement) => all & placement, -1)
+    const possible = compatible.reduce((any, placement) => any | placement, 0)
+    const forced: { index: number; value: 1 | 2 }[] = []
+    line.indexes.forEach((index, offset) => {
+      if (board[index]) return
+      const bit = 1 << offset
+      if (filled & bit) forced.push({ index, value: 1 })
+      else if (!(possible & bit)) forced.push({ index, value: 2 })
+    })
+    if (!forced.length) continue
+    const hasMarks = line.indexes.some(index => board[index] !== 0)
+    // Prefer a line the player has already touched, then the most constrained
+    // line. A later line only wins when it is genuinely easier to explain.
+    const score = (hasMarks ? 10_000 : 0) + (100 - Math.min(100, compatible.length)) * 10 + Math.min(9, forced.length)
+    if (score <= bestScore) continue
+    const technique: HintTechnique = compatible.length === 1
+      ? compatible[0] === 0 ? 'empty'
+        : line.indexes.every((_, offset) => compatible[0] & (1 << offset)) ? 'full' : 'single'
+      : forced[0].value === 2 ? 'unreachable' : hasMarks ? 'marks' : 'overlap'
+    best = { orientation: line.orientation, line: line.line, indexes: line.indexes, technique, width, forced }
+    bestScore = score
+  }
+  return best ? { kind: 'deduction', deduction: best } : { kind: 'none' }
+}
+
 // A line's fills satisfy its clues once their runs match exactly, wherever they
 // sit. Blank marks do not separate runs: only filled cells count.
 export function lineMatchesClues(line: readonly Cell[], runs: Line) {

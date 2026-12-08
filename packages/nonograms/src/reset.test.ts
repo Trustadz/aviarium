@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { resetNonogramInput, type NonogramSave } from './contracts.js'
+import { hintCooldownRemaining, resetNonogramInput, type NonogramSave } from './contracts.js'
 import type { Cell } from './puzzles.js'
 
 const size = 5
@@ -12,6 +12,7 @@ function save(overrides: Partial<NonogramSave> = {}): NonogramSave {
     game: 'nonograms', level: 'egg', levelRevision: 1, ruleset: 1, format: 1,
     elapsedMs: 4_321, completed: false, packRevision: 2,
     board: [...filled], undo: [Array<Cell>(size * size).fill(0)],
+    hintsUsed: 2, hintCooldownUntil: 1_700_000_000_000,
     ...overrides,
   }
 }
@@ -27,6 +28,8 @@ test('resetting Nonogram input clears marks and undo only', () => {
   assert.equal(reset.level, original.level)
   assert.equal(reset.levelRevision, original.levelRevision)
   assert.equal(reset.packRevision, original.packRevision)
+  assert.equal(reset.hintsUsed, original.hintsUsed)
+  assert.equal(reset.hintCooldownUntil, original.hintCooldownUntil)
   // The save handed in is untouched.
   assert.deepEqual(original.board, filled)
 })
@@ -34,4 +37,10 @@ test('resetting Nonogram input clears marks and undo only', () => {
 test('resetting Nonogram input leaves a solved run unavailable', () => {
   const solved = save({ completed: true, completedAt: 1_700_000_000_000 })
   assert.equal(resetNonogramInput(solved), solved)
+})
+
+test('the saved hint deadline drives the remaining cooldown', () => {
+  assert.equal(hintCooldownRemaining({ hintCooldownUntil: 12_000 }, 10_000), 2_000)
+  assert.equal(hintCooldownRemaining({ hintCooldownUntil: 12_000 }, 12_000), 0)
+  assert.equal(hintCooldownRemaining({}, 10_000), 0)
 })

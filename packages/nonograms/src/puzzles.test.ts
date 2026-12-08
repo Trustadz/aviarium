@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { clues, fillsFitClues, lineMatchesClues, matchesClues, randomDifficulties, randomPuzzle, randomSizes, solveByDeduction, starterPack } from './puzzles.js'
+import {
+  clues, fillsFitClues, findHint, lineMatchesClues, matchesClues, randomDifficulties, randomPuzzle, randomSizes,
+  solveByDeduction, starterPack, type Cell, type Puzzle,
+} from './puzzles.js'
 
 test('clues encode separate runs and empty lines', () => {
   assert.deepEqual(clues([1, 1, 2, 1, 0]), [2, 1])
@@ -39,6 +42,113 @@ test('all five pack puzzles solve by deduction without explicit blank marks', ()
     assert.ok(result, id)
     assert.ok(matchesClues(puzzle, result.cells.map(cell => cell === 1 ? 1 : 0)), id)
   }
+})
+
+test('hints report the overlap shared by every legal line placement', () => {
+  const puzzle: Puzzle = {
+    rows: Array.from({ length: 10 }, () => [7]),
+    columns: Array.from({ length: 10 }, () => [7]),
+  }
+  const hint = findHint(puzzle, Array<Cell>(100).fill(0))
+  assert.equal(hint.kind, 'deduction')
+  if (hint.kind !== 'deduction') return
+  assert.equal(hint.deduction.orientation, 'row')
+  assert.equal(hint.deduction.line, 0)
+  assert.equal(hint.deduction.technique, 'overlap')
+  assert.deepEqual(hint.deduction.forced, [
+    { index: 3, value: 1 }, { index: 4, value: 1 }, { index: 5, value: 1 }, { index: 6, value: 1 },
+  ])
+})
+
+test('hints explain a line with only one remaining placement', () => {
+  const puzzle: Puzzle = {
+    rows: Array.from({ length: 10 }, () => [7]),
+    columns: Array.from({ length: 10 }, () => [7]),
+  }
+  const board = Array<Cell>(100).fill(0)
+  board[0] = 1
+  const hint = findHint(puzzle, board)
+  assert.equal(hint.kind, 'deduction')
+  if (hint.kind !== 'deduction') return
+  assert.equal(hint.deduction.orientation, 'row')
+  assert.equal(hint.deduction.technique, 'single')
+  assert.deepEqual(hint.deduction.forced, [
+    { index: 1, value: 1 }, { index: 2, value: 1 }, { index: 3, value: 1 },
+    { index: 4, value: 1 }, { index: 5, value: 1 }, { index: 6, value: 1 },
+    { index: 7, value: 2 }, { index: 8, value: 2 }, { index: 9, value: 2 },
+  ])
+})
+
+test('hints use marks to narrow a line that still has several placements', () => {
+  const puzzle: Puzzle = {
+    rows: Array.from({ length: 10 }, () => [7]),
+    columns: Array.from({ length: 10 }, () => [7]),
+  }
+  const board = Array<Cell>(100).fill(0)
+  board[0] = 2
+  const hint = findHint(puzzle, board)
+  assert.equal(hint.kind, 'deduction')
+  if (hint.kind !== 'deduction') return
+  assert.equal(hint.deduction.orientation, 'row')
+  assert.equal(hint.deduction.technique, 'marks')
+  assert.deepEqual(hint.deduction.forced, [
+    { index: 3, value: 1 }, { index: 4, value: 1 }, { index: 5, value: 1 },
+    { index: 6, value: 1 }, { index: 7, value: 1 },
+  ])
+})
+
+test('hints recognize a full line and an empty line as single placements', () => {
+  const full: Puzzle = {
+    rows: Array.from({ length: 5 }, () => [5]),
+    columns: Array.from({ length: 5 }, () => [5]),
+  }
+  const fullHint = findHint(full, Array<Cell>(25).fill(0))
+  assert.equal(fullHint.kind, 'deduction')
+  if (fullHint.kind !== 'deduction') return
+  assert.equal(fullHint.deduction.technique, 'full')
+  assert.deepEqual(fullHint.deduction.forced, [
+    { index: 0, value: 1 }, { index: 1, value: 1 }, { index: 2, value: 1 },
+    { index: 3, value: 1 }, { index: 4, value: 1 },
+  ])
+
+  const empty: Puzzle = {
+    rows: Array.from({ length: 5 }, () => [0]),
+    columns: Array.from({ length: 5 }, () => [0]),
+  }
+  const emptyHint = findHint(empty, Array<Cell>(25).fill(0))
+  assert.equal(emptyHint.kind, 'deduction')
+  if (emptyHint.kind !== 'deduction') return
+  assert.equal(emptyHint.deduction.technique, 'empty')
+  assert.ok(emptyHint.deduction.forced.every(cell => cell.value === 2))
+})
+
+test('hints report a line that conflicts with its marks', () => {
+  const puzzle: Puzzle = {
+    rows: Array.from({ length: 5 }, () => [1]),
+    columns: Array.from({ length: 5 }, () => [1]),
+  }
+  const board = Array<Cell>(25).fill(0)
+  board[0] = 1
+  board[1] = 1
+  const hint = findHint(puzzle, board)
+  assert.equal(hint.kind, 'conflict')
+  if (hint.kind !== 'conflict') return
+  assert.equal(hint.conflict.orientation, 'row')
+  assert.equal(hint.conflict.line, 0)
+})
+
+test('applying one forced square at a time solves a deducible puzzle', () => {
+  const puzzle = starterPack.puzzles[0].puzzle
+  const board = Array<Cell>(puzzle.rows.length * puzzle.columns.length).fill(0)
+  for (let step = 0; step < board.length + 1 && !matchesClues(puzzle, board); step++) {
+    const hint = findHint(puzzle, board)
+    assert.equal(hint.kind, 'deduction', 'a deducible puzzle always offers a forced square until it is solved')
+    if (hint.kind !== 'deduction') return
+    const force = hint.deduction.forced[0]
+    assert.equal(board[force.index], 0)
+    board[force.index] = force.value
+  }
+  assert.ok(matchesClues(puzzle, board))
 })
 
 test('random puzzles match every requested size and difficulty', () => {

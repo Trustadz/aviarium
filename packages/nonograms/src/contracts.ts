@@ -6,6 +6,8 @@ import { fromPicture, randomDifficulties, randomPuzzle, randomSizes, type Cell, 
 import { sha256 } from '../../game-sdk/src/sha256.js'
 
 export const nonogramsId = 'nonograms'
+/** A new hint can be requested again after this many milliseconds. */
+export const hintCooldownMs = 8_000
 export const gridSizeSchema = z.literal(randomSizes)
 const largestGridSize = Math.max(...randomSizes)
 const line = z.array(z.number().int().min(0).max(largestGridSize)).min(1).max(Math.ceil(largestGridSize / 2))
@@ -20,8 +22,20 @@ export const nonogramSaveSchema = z.object({
   ...attemptIdentity, ...attemptOutcome, ...attemptPlayOptions, packRevision: packRevisionField,
   game: z.literal(nonogramsId), ruleset: z.literal(1), format: z.literal(1),
   board: marksSchema, undo: z.array(marksSchema).max(100),
+  /**
+   * How many distinct hints this attempt has requested. Informational only;
+   * older saves and clients omit it, so it stays optional.
+   */
+  hintsUsed: z.number().int().min(0).max(100_000).optional(),
+  /** Wall-clock time when the next new hint becomes available. */
+  hintCooldownUntil: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
 })
 export type NonogramSave = z.infer<typeof nonogramSaveSchema>
+
+/** Remaining cooldown before another new hint can be requested. */
+export function hintCooldownRemaining(save: Pick<NonogramSave, 'hintCooldownUntil'>, now = Date.now()) {
+  return Math.max(0, (save.hintCooldownUntil ?? 0) - now)
+}
 
 /**
  * Clear the player's marks while keeping the attempt intact. Outcome and
@@ -41,6 +55,7 @@ type QuickDescriptor = z.infer<typeof quickDescriptor>
 
 const pictureSchema = z.array(z.string().regex(/^[.#]+$/).max(largestGridSize)).max(largestGridSize)
 export const nonogramRulesSchema = progressionRules.extend({
+  hints: z.boolean().optional(),
   hideClueConflicts: z.boolean().optional(),
   timeTrial: z.boolean().optional(),
 })
@@ -75,6 +90,7 @@ export function nonogramLevels(pack: NonogramPack): NonogramLevel[] {
 
 export function sameNonogramLevel(entry: NonogramEntry, rules: NonogramRules, previous: NonogramEntry, oldRules: NonogramRules) {
   return JSON.stringify(entry.content) === JSON.stringify(previous.content) &&
+    (rules.hints !== false) === (oldRules.hints !== false) &&
     Boolean(rules.hideClueConflicts) === Boolean(oldRules.hideClueConflicts) &&
     Boolean(rules.timeTrial) === Boolean(oldRules.timeTrial)
 }
