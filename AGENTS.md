@@ -21,6 +21,13 @@ it specifies a narrower scope or a different workflow.
   lasting decisions in the relevant repository doc and change-specific decisions
   in the PR so another contributor can continue from the branch and PR.
 
+## User-facing copy
+
+- Do not add explanatory prose about difficulty, scoring, or other
+  behind-the-scenes logic unless the user explicitly asks for that text. Keep
+  Quick Play cards to controls and actions; use How to play only for requested
+  instructions.
+
 ## Branch, test, and review
 
 - Use a dedicated branch under `agent/` for each distinct change. Keep

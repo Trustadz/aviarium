@@ -66,3 +66,6 @@ feedback. See [guide smoke coverage](../tests/smoke.mjs) and
   board to teach marking and clue feedback with the real stroke helper.
 - [2048](../apps/web/src/Twenty48Guide.tsx) starts with two mergeable tiles
   and uses the real board and move logic to teach movement and scoring.
+- [Zip](../apps/web/src/ZipGuide.tsx) starts on a 5 × 5 board with four
+  checkpoints and one wall, using the real path rules to teach tracing,
+  exact-route dragging, tap-to-jump, and the final-number rule.

@@ -64,6 +64,10 @@ export interface GamePlayOption {
 export interface GameSeed {
   generate(seed: string, board: Record<string, unknown>): Promise<GameLevel>
   summary(t: Translate, board: Record<string, unknown>): string
+  /** Optional server rating for a shared seed. */
+  rating?(seed: string, board: Record<string, unknown>): Promise<{ tier: string } | undefined>
+  /** Optional play report so unrated shared seeds enter the rating queue. */
+  played?(seed: string, board: Record<string, unknown>): Promise<{ tier: string } | undefined>
 }
 
 /** A short, non-ranking annotation shown beside a leaderboard player name. */
