@@ -83,10 +83,12 @@ export interface WebGame extends GameMetadata {
   studioDescription?: Message
   url: string
   theme: string
-  /** Optional title decoration (a transparent SVG of the game mascot). */
+  /** Optional transparent mascot illustration beside the game title. */
   mascot?: string
   /** Optional 184px Library card illustration. */
   cardArt?: string
+  /** Optional wide illustration for the guide header and Featured slide. */
+  wideArt?: string
   /** Square illustration for the four-column Library view. */
   appIcon?: string
   /** Dark-theme variant of the square Library illustration. */

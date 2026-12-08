@@ -40,7 +40,7 @@ const resultsLeadMs = 2500
 
 export type CelebrationVariant = 'budgies' | 'cockatiel'
 
-export function CelebrationOverlay({ result, actions, onClose, reader, preview = false, celebrate = true, variant, children, heading }: {
+export function CelebrationOverlay({ result, actions, onClose, reader, preview = false, celebrate = true, variant, children, heading, theme }: {
   result: CelebrationResult
   actions: readonly CelebrationAction[]
   onClose: () => void
@@ -49,6 +49,7 @@ export function CelebrationOverlay({ result, actions, onClose, reader, preview =
   /** A loss may show the result card without the animation and confetti. */
   celebrate?: boolean
   variant?: CelebrationVariant
+  theme?: string
   children?: ReactNode
   heading?: string
 }) {
@@ -124,7 +125,7 @@ export function CelebrationOverlay({ result, actions, onClose, reader, preview =
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  return createPortal(<div ref={overlay} className="celebration-overlay" data-reader={reader}
+  return createPortal(<div ref={overlay} className={'celebration-overlay' + (theme ? ' game-theme ' + theme : '')} data-reader={reader}
     role="dialog" aria-modal="true" data-phase={celebrating ? 'celebrate' : 'results'}
     data-variant={animation}
     aria-label={title}

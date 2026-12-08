@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { RotateCcw, Undo2 } from 'lucide-react'
 import {
-  zipCellCount, zipNextCheckpoint, zipPlayableSet, zipStep, type ZipContent, type ZipStepIssue,
+  zipCellCount, zipNextCheckpoint, zipStep, type ZipContent, type ZipStepIssue,
 } from '../../../packages/game-zip/src/rules.js'
 import { useT } from './i18n.js'
 import { ZipBoard } from './ZipBoard.js'
@@ -13,16 +13,21 @@ const practice: ZipContent = {
   walls: ['2-7'],
 }
 
-const startPath = [practice.checkpoints[0]!]
+const correction: ZipContent = { width: 4, height: 3, checkpoints: [0, 2, 8, 11], walls: [] }
+const practiceStart = [practice.checkpoints[0]!]
+const correctionStart = [0, 1, 2, 6, 5]
 
-export function ZipExample() {
+export function ZipExample() { return <ZipPractice/> }
+export function ZipCorrectionExample() { return <ZipPractice correct/> }
+
+function ZipPractice({ correct = false }: { correct?: boolean }) {
   const t = useT()
-  const playable = zipPlayableSet(practice)
+  const content = correct ? correction : practice
+  const startPath = correct ? correctionStart : practiceStart
   const [path, setPath] = useState<number[]>(startPath)
   const pathRef = useRef<number[]>(startPath)
-  const [feedback, setFeedback] = useState(t('Start on 1 and follow the line to the last number.'))
+  const [feedback, setFeedback] = useState('')
   const [done, setDone] = useState(false)
-  const next = zipNextCheckpoint(practice, path)
 
   function apply(nextPath: number[]) {
     pathRef.current = nextPath
@@ -33,7 +38,7 @@ export function ZipExample() {
     switch (issue) {
       case 'zip_move_start': return t('Start on 1.')
       case 'zip_move_wall': return t('A wall blocks that move. Try another direction.')
-      case 'zip_move_checkpoint': return t('Visit {number} next.', { number: zipNextCheckpoint(practice, pathRef.current) })
+      case 'zip_move_checkpoint': return t('Visit {number} next.', { number: zipNextCheckpoint(content, pathRef.current) })
       case 'zip_move_finish': return t('Save the last number for the final square.')
       default: return t('Stay on squares that share a side.')
     }
@@ -57,7 +62,7 @@ export function ZipExample() {
 
   function step(cell: number) {
     if (done) return
-    const result = zipStep(practice, pathRef.current, cell)
+    const result = zipStep(content, pathRef.current, cell)
     if (result.issue) { setFeedback(messageFor(result.issue)); return }
     if (result.path.length === pathRef.current.length && !result.truncated) return
     apply(result.path)
@@ -67,25 +72,11 @@ export function ZipExample() {
     } else if (result.truncated) {
       setFeedback(t('Stepped back to {count} squares.', { count: result.path.length }))
     } else {
-      const nextAfter = zipNextCheckpoint(practice, result.path)
+      const nextAfter = zipNextCheckpoint(content, result.path)
       setFeedback(t('{filled} of {total} squares filled. Next checkpoint {number}.', {
-        filled: result.path.length, total: zipCellCount(practice), number: nextAfter,
+        filled: result.path.length, total: zipCellCount(content), number: nextAfter,
       }))
     }
-  }
-
-  function direction(direction: 'up' | 'down' | 'left' | 'right') {
-    if (done) return
-    const current = pathRef.current
-    const head = current[current.length - 1]
-    if (head === undefined) return
-    const row = Math.floor(head / practice.width)
-    const column = head % practice.width
-    const target = direction === 'up' ? (row > 0 ? head - practice.width : undefined)
-      : direction === 'down' ? (row + 1 < practice.height ? head + practice.width : undefined)
-        : direction === 'left' ? (column > 0 ? head - 1 : undefined)
-          : (column + 1 < practice.width ? head + 1 : undefined)
-    if (target !== undefined && playable.has(target)) step(target)
   }
 
   function undo() {
@@ -98,19 +89,20 @@ export function ZipExample() {
   function reset() {
     apply(startPath)
     setDone(false)
-    setFeedback(t('Start on 1 and follow the line to the last number.'))
+    setFeedback('')
   }
 
   return <>
-    <p>{t('Start on 1. Tap or drag through connecting squares. The line must pass 2 and 3 before it can finish on 4.')}</p>
-    <ZipBoard content={practice} path={path} onCell={step} onDragCell={dragCell} onTapCell={tapCell}
-      onDirection={direction} onUndo={undo} onReset={reset} label={t('Zip practice board')}
+    <p>{t(correct ? 'Try dragging the tip back one square. Then tap 2 to rewind to it.'
+      : 'Try filling this board. Go through 2 and 3 before you finish on 4.')}</p>
+    <ZipBoard content={content} path={path} onCell={step} onDragCell={dragCell} onTapCell={tapCell}
+      onUndo={undo} onReset={reset} label={t(correct ? 'Zip practice board for correcting the line' : 'Zip practice board')}
       className="guide-zip" disabled={done}/>
     <div className="guide-buttons" role="group" aria-label={t('Practice controls')}>
       <button type="button" onClick={undo} disabled={path.length <= 1 || done}><Undo2 size={17} aria-hidden="true"/> {t('Undo')}</button>
       <button type="button" onClick={reset}><RotateCcw size={17} aria-hidden="true"/> {t('Reset example')}</button>
     </div>
-    <p className="guide-feedback" role="status">{feedback}</p>
-    <p className="muted">{t('Use the arrow keys to extend the line, Backspace to step back, or R to reset.')}</p>
+    <p className="guide-feedback" role="status">{feedback || t(correct ? 'The line is already drawn past 2.' : 'The line starts on 1.')}</p>
+    {correct && <p className="muted">{t('Use the arrow keys to move, Backspace or Delete to undo, and R to reset.')}</p>}
   </>
 }

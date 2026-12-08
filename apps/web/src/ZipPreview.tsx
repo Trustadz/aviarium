@@ -2,7 +2,7 @@ import { quickZip, type ZipLevel, type ZipSave } from '../../../packages/game-zi
 import {
   zipCheckpointAt, zipColumn, zipPlayableCells, zipRow, type ZipContent,
 } from '../../../packages/game-zip/src/rules.js'
-import zipMascot from './art/game-menu/mascots/zip-mascot.svg'
+import zipMascot from './art/game-menu/mascots/zip-mascot.webp'
 import './zip.css'
 
 const fallback: ZipContent = quickZip('preview').content

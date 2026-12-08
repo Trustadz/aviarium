@@ -4,7 +4,6 @@
   gap: 8px;
   height: 100%;
   min-height: 0;
-  --zip-wall-thickness: clamp(4px, 1.2vmin, 7px);
 }
 
 .zip-heading {
@@ -46,6 +45,7 @@
 }
 
 .zip-board {
+  --zip-wall-thickness: clamp(4px, 1.2vmin, 7px);
   position: relative;
   width: min(100%, 56dvh, 560px);
   aspect-ratio: 1;
@@ -141,16 +141,14 @@
 .zip-line-shadow {
   fill: none;
   stroke: color-mix(in srgb, var(--zip-line) 22%, transparent);
-  stroke-width: .38;
-  stroke-width: calc(2.15 / var(--zip-columns));
+  stroke-width: var(--zip-line-shadow-width);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .zip-line {
   fill: none;
   stroke: var(--zip-line);
-  stroke-width: .3;
-  stroke-width: calc(1.7 / var(--zip-columns));
+  stroke-width: var(--zip-line-width);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -221,7 +219,7 @@
 .app.reader .zip-preview { filter: grayscale(1); }
 .app.reader .zip-checkpoint.is-next,
 .app.reader .zip-checkpoint.is-start { animation: none; }
-.app.reader .zip-line { stroke-width: calc(2 / var(--zip-columns)); }
+.app.reader .zip-line { stroke-width: var(--zip-reader-line-width); }
 
 @media (prefers-reduced-motion: reduce) {
   .zip-checkpoint.is-next { animation: none; }

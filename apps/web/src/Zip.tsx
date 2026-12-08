@@ -279,7 +279,7 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
           : t('All checkpoints reached.'))}{' '}
       {t('{filled} of {total} squares filled.', { filled: save.path.length, total: cells })}
     </p>
-    {result && <CelebrationOverlay reader={reader}
+    {result && <CelebrationOverlay reader={reader} theme="zip-theme"
       heading={t('Path complete!')}
       result={{
         elapsedMs: result.elapsedMs,
