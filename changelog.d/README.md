@@ -58,6 +58,7 @@ Run these from the repository root with Node 24:
 npm run changelog:check                 # validate every fragment, report all errors
 npm run changelog:render                # print the pending release sections
 npm run changelog:pending               # print curated Unreleased content + fragments
+npm run changelog:pending -- --since v1.2.3  # print only fragments added since a ref
 npm run changelog:release -- X.Y.Z      # fold into CHANGELOG.md and delete fragments
 ```
 
@@ -87,8 +88,10 @@ label reruns only this cheap check instead of the full browser suite.
 
 1. Pull requests add fragments. They do not edit `CHANGELOG.md`.
 2. **Publish container** combines, in order, any curated `## Unreleased`
-   content, the rendered fragments (`npm run changelog:pending`), and GitHub's
-   generated pull-request notes.
+   content, the rendered fragments added since the previous tag
+   (`npm run changelog:pending -- --since <previous-tag>`), and GitHub's
+   generated pull-request notes. Filtering by the previous tag means a late
+   fold cannot republish an older release's entries.
 3. After publishing, open a small post-release pull request and run
    `npm run changelog:release -- X.Y.Z`. That folds the remaining curated
    content and fragments into `## X.Y.Z — YYYY-MM-DD`, leaves `## Unreleased`
