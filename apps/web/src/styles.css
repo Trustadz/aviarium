@@ -1821,9 +1821,15 @@ input:not([type=checkbox], [type=file], [type=radio]):focus-visible, textarea:fo
 .challenge-slot { position: relative; display: block; overflow: hidden; padding: 0; }
 .challenge-row { display: grid; grid-template-columns: minmax(0, 1fr) 128px; }
 .challenge-row-body { position: relative; z-index: 1; display: grid; gap: 4px; padding: 10px 12px; min-width: 0; }
-.challenge-preview { display: grid; place-items: center; min-height: 82px; overflow: hidden; background: var(--card-art, var(--tint)); border-left: 1px solid var(--border); }
+.challenge-preview { position: relative; display: grid; place-items: center; min-height: 82px; overflow: hidden; background: var(--card-art, var(--tint)); border-left: 1px solid var(--border); }
 .challenge-preview .board { width: 92px; box-shadow: 0 6px 14px #142c2633; }
 .challenge-preview .nonogram-preview { width: 92px; box-shadow: none; }
+.challenge-preview-button { border: 0; border-left: 1px solid var(--border); padding: 0; color: inherit; background: var(--card-art, var(--tint)); -webkit-appearance: none; appearance: none; }
+.challenge-preview-button:hover { filter: brightness(1.04); }
+.challenge-preview-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.challenge-preview-badge { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 24px; height: 24px;
+  border-radius: 999px; background: color-mix(in srgb, var(--surface) 86%, transparent); color: var(--muted);
+  box-shadow: 0 1px 4px #142c2626; pointer-events: none; }
 .challenge-slot-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .challenge-slot-head h2 { margin: 0; font-size: 1rem; }
 .challenge-detail { margin: 1px 0 0; color: var(--muted); font-size: .74rem; }

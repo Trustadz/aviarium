@@ -57,7 +57,9 @@ For the API and browser flow, use a disposable instance with
    the normal History/Continue replay. A general progress mutation for a
    `source='Challenge'` level is rejected.
 6. A past day shows its final board and **Play this seed**. The replay is a
-   normal generated game and posts to the general board.
+   normal generated game and posts to the general board. Clicking a completed
+   slot's preview opens the finished board read-only, including from a save
+   synced from another device, and Back returns to the challenge day.
 7. Admin settings enable/disable the feature, change the reset minute and
    enabled difficulties, and **Prepare now** for today or a past `periodKey`.
 8. Check the nav badge, 360/393 px and 200% text, English/Dutch, offline and

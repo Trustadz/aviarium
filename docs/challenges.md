@@ -125,6 +125,12 @@ unit.
   divider, so a jump from rank 3 to rank 7 is not mistaken for consecutive
   ranks. The current player is highlighted in every leaderboard table and mini
   list.
+- A completed slot's preview image opens the saved attempt as a read-only
+  finished puzzle: the final board, elapsed time and result, with **Back to
+  challenges** and **View leaderboard**. It never writes or re-posts the
+  attempt, and it uses a save synced from another device when the local copy is
+  missing. Slots the player did not complete keep their non-interactive
+  preview.
 - The challenge summary/hub returns a **replay descriptor** for past slots:
   `{ game, seed, options, rules, generatorVersion }`. **Play this game** launches
   a normal Quick Play/generated game, not a new challenge attempt. Its result

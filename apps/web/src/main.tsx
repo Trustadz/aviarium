@@ -197,6 +197,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
   const [active, setActive] = useState<{ session: LocalSession; level: GameLevel; game: WebGame; head: LocalSession; pack?: PackRevision
     parent: string; from?: ScreenRef; roadmapScrollY?: number; persisted: boolean; playerPath?: string
     replay?: { label: string; backLabel?: string }
+    review?: boolean
     challenge?: { occurrenceId: string; slotId: string; game: string; attemptId: string; endsAt: string
       rules?: Record<string, string | number | boolean | null> } }>()
   const [challengeSummary, setChallengeSummary] = useState<{ enabled: boolean; open: number }>()
@@ -456,27 +457,32 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
     window.scrollTo(0, 0)
   }
 
-  async function openChallengeSession(session: LocalSession, level: GameLevel, game: WebGame) {
+  async function openChallengeSession(session: LocalSession, level: GameLevel, game: WebGame,
+    options: { review?: boolean } = {}) {
     const claim = session.challenge
     const occurrenceId = claim?.occurrenceId
     const slotId = claim?.slotId
     const endsAt = claim?.endsAt
     if (!claim || !occurrenceId || !slotId || !endsAt) throw new Error('This daily challenge is unavailable.')
+    const review = Boolean(options.review)
     const dayPath = '/challenges/' + occurrenceId
-    const playerPath = dayPath + '/' + game.id + '/play'
+    const playerPath = dayPath + '/' + game.id + (review ? '/finished' : '/play')
+    // A review returns to the screen the image was opened from; starting a
+    // challenge still seeds the day it belongs to.
+    const fromPath = review ? path : dayPath
     const challenge = { attemptId: claim.attemptId, status: claim.status, ranked: claim.ranked, invalid: claim.invalid,
       slotId, occurrenceId, endsAt, game: game.id, rules: claim.rules }
-    if (path !== dayPath) {
+    if (!review && path !== dayPath) {
       if (path.startsWith('/challenges/')) replaceLayer(dayPath)
       else pushLayer(dayPath)
     }
-    pushLayer(playerPath, { player: true, from: { path: dayPath } })
+    pushLayer(playerPath, { player: true, from: { path: fromPath } })
     recordActivity(game.id)
     setNotice('')
-    setActive({ game, session, level, head: session, parent: dayPath, playerPath, challenge,
-      from: { path: dayPath }, persisted: true })
+    setActive({ game, session, level, head: session, parent: fromPath, playerPath, challenge, review,
+      from: { path: fromPath }, persisted: true })
     setPath(playerPath)
-    setChallengeRefresh(value => value + 1)
+    if (!review) setChallengeRefresh(value => value + 1)
     window.scrollTo(0, 0)
   }
 
@@ -520,6 +526,32 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
             profile, updated: Date.now(), dirty: true, challenge }
     await saveLocal(session)
     await openChallengeSession(session, level, game)
+  }
+
+  /** Open a completed challenge attempt as a read-only finished puzzle. */
+  async function openFinishedChallenge(day: ChallengeDayView, slot: ChallengeSlotView) {
+    const occurrence = day.occurrence
+    const level = slot.level
+    const game = findGame(slot.game)
+    const attemptId = slot.player.attemptId
+    const sessionId = slot.player.sessionId
+    if (!occurrence || !level || !game || !attemptId || !sessionId)
+      throw new Error('This finished daily challenge is unavailable.')
+    if (slot.player.status !== 'completed')
+      throw new Error('This finished daily challenge is unavailable.')
+    await saves.current.catch(() => undefined)
+    let session = await db.sessions.get(sessionId)
+    if ((!session || session.profile !== profile) && accountId && online) {
+      await sync(profile, mutationExtras).catch(() => undefined)
+      session = await db.sessions.get(sessionId)
+    }
+    if (!session || session.profile !== profile || !session.data.completed)
+      throw new Error('This finished daily challenge is not available on this device.')
+    await cacheLevels([level])
+    await openChallengeSession({ ...session, challenge: {
+      attemptId, status: 'completed', slotId: slot.id, occurrenceId: occurrence.id,
+      endsAt: occurrence.endsAt, game: slot.game, rules: slot.rules,
+    } }, level, game, { review: true })
   }
 
   async function playReplay(replay: ChallengeReplayView) {
@@ -849,7 +881,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
         preferences={{ ...prefs, ...playing.session.data.playOptions }} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode}/> : undefined}
         bestMs={playing.challenge ? undefined : Number.isFinite(bestMs) ? bestMs : undefined}
         bestScore={playing.challenge ? undefined : bestScore || undefined}
-        testMode={Boolean(account?.testRole)} persist={data => record(playing, data)}
+        testMode={Boolean(account?.testRole)} persist={playing.review ? () => Promise.resolve() : data => record(playing, data)}
         launch={playing.challenge || playing.replay ? undefined : level => perform(async () => {
           await saves.current.catch(() => undefined)
           try { await refreshLocal() } finally { await open(playing.game, level) }
@@ -886,6 +918,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
       : inChallenges ? <ChallengesPage occurrenceId={challengeOccurrence} accountId={account?.id} online={online} link={link}
         start={(day, slot) => perform(() => startChallenge(day, slot))}
         replay={replay => perform(() => playReplay(replay))}
+        finished={(day, slot) => perform(() => openFinishedChallenge(day, slot))}
         openDay={occurrenceId => go('/challenges/' + occurrenceId)}
         openToday={() => go('/challenges')}/>
       : openGame?.seed && path === openGame.url + '/seed' ? <SeedScreen key={openGame.id + ':' + (seedCodeParam ?? '')}
