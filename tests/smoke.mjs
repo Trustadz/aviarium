@@ -1389,7 +1389,6 @@ try {
     Boolean(await caches.match('/__aviarium/last-played', { cacheName: 'aviarium-game-nonograms' }))), 'Nonograms offline download')
   await nonogramContext.setOffline(true)
   await nonogramPage.reload()
-  await nonogramPage.getByRole('button', { name: /Options/ }).tap()
   await chooseBrand(nonogramPage, 'Grid size', '15')
   await nonogramPage.getByRole('button', { name: 'Start puzzle', exact: true }).tap()
   await squares.first().tap()
@@ -1422,6 +1421,19 @@ try {
   const colorContext = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   await colorContext.addCookies([{ name: 'aviarium', value: playbackToken, url: origin }])
   const colorPage = await colorContext.newPage()
+  await colorPage.goto(origin + '/games/nonograms')
+  await colorPage.getByRole('combobox', { name: 'Difficulty' }).waitFor()
+  await colorPage.getByRole('combobox', { name: 'Grid size' }).waitFor()
+  assert.equal(await colorPage.getByRole('combobox', { name: /Variation/ }).count(), 0,
+    'the single Classic variation is not shown while beta games are disabled')
+  await colorPage.goto(origin + '/games/nonograms/packs')
+  assert.equal(await colorPage.getByRole('link', { name: 'Open Painted Aviary pack' }).count(), 0,
+    'the Color pack stays hidden while beta games are disabled')
+  await request('/api/preferences', { method: 'PATCH', headers: playbackHeaders, body: { showBetaGames: true } })
+  await colorPage.goto(origin + '/games/nonograms')
+  await colorPage.getByRole('combobox', { name: /Variation/ }).waitFor()
+  await colorPage.getByRole('combobox', { name: 'Difficulty' }).waitFor()
+  await colorPage.getByRole('combobox', { name: 'Grid size' }).waitFor()
   await colorPage.goto(origin + '/games/nonograms/packs')
   await colorPage.getByRole('link', { name: 'Open Painted Aviary pack' }).tap()
   await colorPage.getByRole('button', { name: 'Follow the trail' }).tap()
@@ -1449,7 +1461,7 @@ try {
   await colorPage.goto(origin + '/games/nonograms')
   const variation = colorPage.getByRole('combobox', { name: /Variation/ })
   await variation.tap()
-  await colorPage.getByRole('option', { name: 'Color', exact: true }).tap()
+  await colorPage.getByRole('option', { name: /^Color/ }).tap()
   await colorPage.getByRole('button', { name: 'Start puzzle', exact: true }).tap()
   await colorPage.locator('.nonogram-palette .nonogram-color').first().waitFor()
   assert.ok(await colorPage.locator('.nonogram-palette .nonogram-color').count() >= 2,
@@ -1457,6 +1469,7 @@ try {
   assert.equal(await colorPage.locator('#nonogram-puzzle-title').innerText(), 'Color')
   await gameFits(colorPage, 'Random Color Nonogram phone portrait 390x844', '.nonogram-board')
   await colorContext.close()
+  await request('/api/preferences', { method: 'PATCH', headers: playbackHeaders, body: { showBetaGames: false } })
 
   if (adminToken) {
     const studio = await browser.newContext()

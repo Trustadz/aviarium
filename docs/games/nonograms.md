@@ -131,6 +131,11 @@ card and chapter overview. The play backdrop is deliberately faded.
 
 ## Quick Play and generated Color levels
 
+- Color is beta: its Quick Play variation and the built-in Painted Aviary pack
+  are listed only while **Show beta games** is enabled. Classic is unaffected.
+- **Variation**, **Difficulty**, and **Grid size** are the primary Quick Play
+  controls because they change the board substantially. **Variation** is hidden
+  when it would only offer Classic. Hints and the timer stay under **Options**.
 - Quick Play has a **Variation** choice: Classic or Color. The choice is stored
   with the player's board settings.
 - Color difficulty controls the palette width: Easy uses two colors, Medium

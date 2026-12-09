@@ -15,10 +15,12 @@ import nonogramsMascot from './art/game-menu/mascots/nonograms-mascot.svg'
 import type { GameMenuContext, WebGame } from './game-web.js'
 import { QuickPlayCard } from './QuickPlay.js'
 import type { PackPresentation } from './GamePacks.js'
+import type { PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import { effectiveChapterRules, type PackChapter } from '../../../packages/game-sdk/src/packs.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import { NonogramsPreview } from './NonogramsPreview.js'
 import { displayTime } from './SudokuMenu.js'
+import { betaGamesEnabled } from '../../../packages/game-sdk/src/preferences.js'
 
 function title(t: Translate, level: GameLevel) {
   return level.source === 'Built-in' || level.source === 'Generated' ? knownMessage(t, level.title) : level.title
@@ -65,15 +67,17 @@ type QuickOptions = Required<Pick<RandomOptions, 'size' | 'difficulty'>> & { var
 function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, perform }: GameMenuContext) {
   const t = useT()
   const key = 'aviarium:nonograms-options:' + profile
+  const colorEnabled = betaGamesEnabled(preferences)
   const [options, setOptions] = useState<QuickOptions>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
       const parsed = quickSettingsSchema.safeParse(saved)
-      if (parsed.success) return parsed.data
+      if (parsed.success) return { ...parsed.data, variation: colorEnabled && parsed.data.variation === 'color' ? 'color' : 'classic' }
     } catch { /* Use the starting options if storage is unavailable. */ }
     return { size: 10, difficulty: 'Medium', variation: 'classic' }
   })
   const [busy, setBusy] = useState(false)
+  const variation = colorEnabled && options.variation === 'color' ? 'color' : 'classic'
   function update(next: QuickOptions) {
     setOptions(next)
     try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* The current selection stays usable. */ }
@@ -81,20 +85,20 @@ function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, p
   const timer = Boolean(preferences.nonogramTimer ?? true)
   const hints = Boolean(preferences.nonogramHints ?? true)
   const summary = [
-    options.variation === 'color' ? t('Color') : t('Classic'),
-    options.size + ' × ' + options.size,
+    ...(colorEnabled ? [variation === 'color' ? t('Color') : t('Classic')] : []),
     t(options.difficulty),
+    options.size + ' × ' + options.size,
     t('Hints') + ' ' + (hints ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()),
     t('Timer') + ' ' + (timer ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()),
   ].join(' · ')
-  return <QuickPlayCard primary={{
-    key: 'variation', label: t('Variation'), value: options.variation,
-    choices: [{ value: 'classic', label: t('Classic') }, { value: 'color', label: t('Color') }],
-    disabled: busy,
-    onChange: value => {
-      if (value === 'classic' || value === 'color') update({ ...options, variation: value })
-    },
-  }} options={[
+  return <QuickPlayCard primary={[
+    ...(colorEnabled ? [{ key: 'variation', label: t('Variation'), value: variation,
+      choices: [{ value: 'classic', label: t('Classic') },
+        { value: 'color', label: t('Color') + ' · ' + t('Beta') }],
+      disabled: busy,
+      onChange: (value: string) => {
+        if (value === 'classic' || (value === 'color' && colorEnabled)) update({ ...options, variation: value })
+      } }] : []),
     { key: 'difficulty', label: t('Difficulty'), value: options.difficulty,
       choices: randomDifficulties.map(value => ({ value, label: t(value) })),
       disabled: busy,
@@ -106,6 +110,7 @@ function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, p
       choices: randomSizes.map(size => ({ value: size, label: size + ' × ' + size })),
       disabled: busy,
       onChange: (value: string) => update({ ...options, size: gridSizeSchema.parse(Number(value)) }) },
+  ]} options={[
     { key: 'hints', label: t('Hints'), checked: hints,
       onChange: (checked: boolean) => updatePreferences({ nonogramHints: checked }) },
     { key: 'timer', label: t('Show timer'), checked: timer,
@@ -117,7 +122,7 @@ function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, p
       setBusy(true)
       perform(async () => {
         try {
-          const level = await quickNonogram({ ...options, seed: randomId(), version: 1 })
+          const level = await quickNonogram({ ...options, variation, seed: randomId(), version: 1 })
           if (!level) throw new Error('No random puzzle found. Try again.')
           await launch(level, { playOptions: { nonogramTimer: timer, nonogramHints: hints } })
         } finally { setBusy(false) }
@@ -156,6 +161,8 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
   Player: lazy(() => import('./Nonograms.js')),
   Studio: lazy(() => import('./NonogramsStudio.js')),
   packs: nonogramPresentation,
+  packIsBeta: (pack: PackRevision) => pack.data.chapters.some(chapter =>
+    chapter.puzzles.some(entry => isColorPuzzle((entry as NonogramEntry).content))),
   menu: context => <QuickPlay {...context}/>,
   playOptions: [
     { key: 'nonogramHints', label: 'Hints', default: true },
