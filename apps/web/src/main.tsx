@@ -195,6 +195,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const [completions, setCompletions] = useState<string[]>([])
   const [prefs, setPrefs] = useState<ProfilePreferences>({})
   const showBetaGames = betaGamesEnabled(prefs, testEnvironment)
+  const packVisible = (pack: PackRevision) => showBetaGames || !findGame(pack.data.game)?.packIsBeta?.(pack)
   const [reader, setReader] = useState(() => localStorage.getItem('aviarium:reader') === 'on')
   const [manageInstalls, setManageInstalls] = useState(() => localStorage.getItem('aviarium:manage-installs') === 'on')
   const [active, setActive] = useState<{ session: LocalSession; level: GameLevel; game: WebGame; head: LocalSession; pack?: PackRevision
@@ -328,10 +329,10 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       current.revision === Number(packRoute[2]) && current.data.game === openGame.id ? current : undefined)
     setPackProblem('')
     void findPack(openGame, packRoute[1], Number(packRoute[2]), true).then(pack => {
-      if (!cancelled) setViewedPack(pack)
+      if (!cancelled) setViewedPack(showBetaGames || !openGame.packIsBeta?.(pack) ? pack : undefined)
     }, error => { if (!cancelled) setPackProblem(errorMessage(error)) })
     return () => { cancelled = true }
-  }, [path, openGame, findPack])
+  }, [path, openGame, findPack, showBetaGames])
   useEffect(() => { void refreshLocal().catch(error => setNotice(errorMessage(error))) }, [refreshLocal, active])
   useEffect(() => {
     if (!accountId || !online) { setChallengeSummary(undefined); setChallengeDay(undefined); return }
@@ -946,7 +947,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       : openGame?.history && path === openGame.url + '/history' ? <GameHistory game={openGame} sessions={sessions} levels={savedLevels} packs={packs}
         leave={() => back(openGame.url)} replay={level => perform(() => open(openGame, level))} canPlay={canPlay(openGame)}/>
       : openGame?.packs && path === openGame.url + '/packs' ? <PackCatalog gameTitle={openGame.title}
-        presentation={openGame.packs} packs={packs.filter(pack => pack.data.game === openGame.id)}
+        presentation={openGame.packs} packs={packs.filter(pack => pack.data.game === openGame.id && packVisible(pack))}
         completed={completed} sessions={sessions} status={packStatuses[openGame.id] ?? 'loading'}
         retry={() => setPackRetry(attempt => attempt + 1)} leave={() => back(openGame.url)}
         open={pack => go(packPath(pack))}/>
@@ -997,12 +998,13 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
           tags={openGame.tags} favorite={gameFavorite(openGame)} leave={() => back('/')}>
           {continueRow(openGame.id)}
           {!canPlay(openGame) && <p className="notice">{t(openGame.connectMessage)}</p>}
-          {openGame.menu?.({ canPlay: canPlay(openGame), online, profile, preferences: prefs,
+          {openGame.menu?.({ canPlay: canPlay(openGame), online, profile,
+            preferences: { ...prefs, [showBetaGamesKey]: showBetaGames },
             updatePreferences: changePrefs, params: new URLSearchParams(location.search),
             launch: (level, launchOptions) => open(openGame, level, undefined, undefined,
               { playOptions: launchOptions?.playOptions }), perform })}
           {!openGame.menu && openGame.packs && <PacksPrimary gameTitle={openGame.title}
-            packs={packs.filter(pack => pack.data.game === openGame.id)}
+            packs={packs.filter(pack => pack.data.game === openGame.id && packVisible(pack))}
             status={packStatuses[openGame.id] ?? 'loading'} retry={() => setPackRetry(attempt => attempt + 1)}
             open={() => go(openGame.url + '/packs')}/>}
           <GameMenuLinks items={menuItems} label={t('{game} menu', { game: openGame.title })}/>

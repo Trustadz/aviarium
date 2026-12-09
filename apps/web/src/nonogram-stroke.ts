@@ -1,16 +1,24 @@
 import { useRef, useState, type PointerEvent } from 'react'
-import type { Cell } from '../../../packages/nonograms/src/puzzles.js'
 
-export function markValue(current: Cell, tool: Cell, value: Cell) {
-  const protectedMark = tool !== 0 && current !== 0 && current !== tool
+/**
+ * Apply a mark tool without overwriting a different kind of mark.
+ *
+ * Color boards use the same integer board as monochrome boards: 0 is unmarked,
+ * 1 is a blank mark, and 2+ is a palette slot. `recolor` lets one color replace
+ * another while still leaving blank marks and other tools alone.
+ */
+export function markValue(current: number, tool: number, value: number, recolor = false) {
+  const recolorable = recolor && tool >= 2 && current >= 2
+  const protectedMark = tool !== 0 && current !== 0 && current !== tool && !recolorable
   return protectedMark ? current : value
 }
 
-export function useNonogramStroke(committed: Cell[], mode: Cell, disabled: boolean, commit: (cells: Cell[]) => void) {
-  const [painted, setPainted] = useState<Cell[]>()
+export function useNonogramStroke(committed: number[], mode: number, disabled: boolean,
+  commit: (cells: number[]) => void, recolor = false) {
+  const [painted, setPainted] = useState<number[]>()
   const cells = painted ?? committed
   const stroke = useRef<{
-    id: number; tool: Cell; value: Cell; next: Cell[]; x: number; y: number; step: number
+    id: number; tool: number; value: number; next: number[]; x: number; y: number; step: number
   } | null>(null)
 
   function startStroke(event: PointerEvent<HTMLDivElement>) {
@@ -19,7 +27,7 @@ export function useNonogramStroke(committed: Cell[], mode: Cell, disabled: boole
     const index = Number(cell.dataset.cell)
     const value = cells[index] === mode ? 0 : mode
     const next = [...cells]
-    next[index] = markValue(cells[index], mode, value)
+    next[index] = markValue(cells[index], mode, value, recolor)
     const { width, height } = cell.getBoundingClientRect()
     stroke.current = { id: event.pointerId, tool: mode, value, next, x: event.clientX, y: event.clientY,
       step: Math.min(width, height) / 2 }
@@ -41,7 +49,7 @@ export function useNonogramStroke(committed: Cell[], mode: Cell, disabled: boole
         ?.closest<HTMLButtonElement>('[data-cell]')
       if (!cell || !event.currentTarget.contains(cell)) continue
       const index = Number(cell.dataset.cell)
-      const value = markValue(next[index], active.tool, active.value)
+      const value = markValue(next[index], active.tool, active.value, recolor)
       if (next[index] === value) continue
       if (next === active.next) next = [...next]
       next[index] = value

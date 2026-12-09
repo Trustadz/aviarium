@@ -99,6 +99,8 @@ export interface WebGame extends GameMetadata {
   seed?: GameSeed
   guide?: Parameters<typeof GameGuide>[0]['sections']
   packs?: PackPresentation
+  /** A pack that should only be listed while beta games are enabled. */
+  packIsBeta?(pack: PackRevision): boolean
   /** Omit for games with no authorable packs; such games are hidden from Studio. */
   Studio?: ComponentType<PackStudioProps>
   Player: ComponentType<GamePlayerProps>

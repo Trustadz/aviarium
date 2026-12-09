@@ -5,8 +5,10 @@ import {
   type NonogramLevel, type NonogramPack, type NonogramSave,
 } from '../../../packages/nonograms/src/contracts.js'
 import {
-  fillsFitClues, findHint, lineMatchesClues, matchesClues, solveByDeduction, type Cell,
+  fillsFitClues, findHint, isColorPuzzle, lineFitsColorClues, lineMatchesClues, lineMatchesColorClues, matchesPuzzle, solvePuzzle,
+  type Cell, type Mark, type Puzzle, type PuzzleContent,
 } from '../../../packages/nonograms/src/puzzles.js'
+import type { PixelColor } from '../../../packages/nonograms/src/colors.js'
 import type { GamePlayerProps } from './game-web.js'
 import { knownMessage, useT } from './i18n.js'
 import { errorMessage } from './api.js'
@@ -17,6 +19,7 @@ import { markValue, useNonogramStroke } from './nonogram-stroke.js'
 import {
   HintCooldownBar, NonogramHintDrawer, useHintCooldown, type NonogramHintView,
 } from './NonogramHintDrawer.js'
+import { colorName } from './nonogram-color.js'
 import './nonograms.css'
 
 export default function Nonograms({ level, pack, session, preferences: profilePreferences, leave, finish, persist, reset, openSettings, seedShare, reader, bestMs, trial = false, testMode = false, leaderboard, challenge, standingsPanel, replay }:
@@ -89,11 +92,14 @@ GamePlayerProps & { trial?: boolean }) {
     )
   }
 
-  function onMove(board: Cell[], undo: Cell[][]) {
+  function onMove(board: Mark[], undo: Mark[][]) {
     const wasCompleted = previous.current.completed
-    const completed = matchesClues(puzzle, board)
-    const next: NonogramSave = { ...previous.current, board, undo, completed, elapsedMs: takeElapsed(),
+    const completed = matchesPuzzle(puzzle, board)
+    const common = { ...previous.current, completed, elapsedMs: takeElapsed(),
       completedAt: completed ? Date.now() : undefined }
+    const next: NonogramSave = previous.current.format === 1
+      ? { ...common, format: 1, board: board as Cell[], undo: undo as Cell[][] }
+      : { ...common, format: 2, board, undo }
     if (completed && !wasCompleted) setCelebration(next.elapsedMs)
     void commit(next)
   }
@@ -184,6 +190,7 @@ GamePlayerProps & { trial?: boolean }) {
   const hintsUsed = saved.hintsUsed ?? 0
   const celebrationStats = celebration !== undefined ? [
     { label: t('Grid size'), value: puzzle.rows.length + ' × ' + puzzle.columns.length },
+    ...(isColorPuzzle(puzzle) ? [{ label: t('Colors'), value: String(puzzle.colors.length) }] : []),
     ...((level as NonogramLevel).difficulty ? [{ label: t('Difficulty'), value: t((level as NonogramLevel).difficulty!) }] : []),
     ...(pack && packLocation ? [{ label: t('Pack'), value: packName +
       ' · ' + t('Stop {stop} of {total}', { stop: packLocation.chapterStop, total: chapter?.puzzles.length ?? 0 }) }] : []),
@@ -213,8 +220,29 @@ GamePlayerProps & { trial?: boolean }) {
 }
 
 
+type DisplayRun = { length: number; color?: PixelColor }
+
+function displayRuns(puzzle: PuzzleContent): DisplayRun[][] {
+  return isColorPuzzle(puzzle)
+    ? puzzle.rows
+    : (puzzle as Puzzle).rows.map(runs => runs.map(length => ({ length })))
+}
+
+function clueText(t: ReturnType<typeof useT>, runs: readonly DisplayRun[]) {
+  return runs.length
+    ? runs.map(run => run.color ? colorName(t, run.color) + ' ' + run.length : String(run.length)).join(', ')
+    : '0'
+}
+
+function Clue({ runs }: { runs: readonly DisplayRun[] }) {
+  if (!runs.length) return <span className="nonogram-clue-box nonogram-clue-box-empty">0</span>
+  return <>{runs.map((run, index) => run.color
+    ? <span key={index} className="nonogram-clue-box" data-color={run.color}>{run.length}</span>
+    : <span key={index} className="nonogram-clue-run">{run.length}</span>)}</>
+}
+
 function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, resetInput, openSettings, seedShare, committed, undo, problem, trial, challengeMode = false, testMode, elapsedMs, showTimer, hideClueConflicts = false, onMove, leaderboard, replay, showHints, hint, hintOpen, hintsUsed, hintCooldownUntil, requestHint, dismissHint, advanceHint, applyHint, reader }: {
-  puzzle: NonogramLevel['content']
+  puzzle: PuzzleContent
   title: string
   pack?: NonogramPack
   chapter?: PackChapter
@@ -225,15 +253,15 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
   openSettings?: () => void
   seedShare?: ReactNode
   testMode: boolean
-  committed: Cell[]
-  undo: Cell[][]
+  committed: Mark[]
+  undo: Mark[][]
   problem: string
   trial: boolean
   challengeMode?: boolean
   elapsedMs: number
   showTimer: boolean
   hideClueConflicts?: boolean
-  onMove: (cells: Cell[], undo: Cell[][]) => void
+  onMove: (cells: Mark[], undo: Mark[][]) => void
   leaderboard?: { open: () => void }
   replay?: { label: string; backLabel?: string }
   showHints: boolean
@@ -248,28 +276,50 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
   reader: boolean
 }) {
   const t = useT()
+  const colorPuzzle = isColorPuzzle(puzzle) ? puzzle : undefined
   const width = puzzle.columns.length
   const height = puzzle.rows.length
-  const maxRowClues = Math.max(...puzzle.rows.map(runs => runs.length))
-  const maxColumnClues = Math.max(...puzzle.columns.map(runs => runs.length))
+  const rowRuns = displayRuns(puzzle)
+  const columnRuns: DisplayRun[][] = colorPuzzle
+    ? colorPuzzle.columns
+    : (puzzle as Puzzle).columns.map(runs => runs.map(length => ({ length })))
+  const maxRowClues = Math.max(...rowRuns.map(runs => runs.length))
+  const maxColumnClues = Math.max(...columnRuns.map(runs => runs.length))
   // The clue font is half the cell size (see nonograms.css). These factors turn
   // that into the board width and height for the available container.
-  const widthFactor = width + maxRowClues * 0.425 + 0.25
-  const heightFactor = height + maxColumnClues * 0.575 + 0.15
-  const solved = matchesClues(puzzle, committed)
-  const [mode, setMode] = useState<Cell>(1)
+  const widthFactor = width + maxRowClues * (colorPuzzle ? 0.48 : 0.36) + (colorPuzzle ? 0.2 : 0.25)
+  const heightFactor = height + maxColumnClues * (colorPuzzle ? 0.55 : 0.575) + 0.2
+  const solved = matchesPuzzle(puzzle, committed)
+  const blankMark = colorPuzzle ? 1 : 2
+  const [mode, setMode] = useState<number>(colorPuzzle ? 2 : 1)
   const { cells, isPainting, pointerHandlers } = useNonogramStroke(committed, mode, solved,
-    next => onMove(next, [...undo.slice(-99), committed]))
-  const rowConflicts = puzzle.rows.map((runs, row) =>
-    !hideClueConflicts && !fillsFitClues(cells.slice(row * width, (row + 1) * width), runs))
-  const columnConflicts = puzzle.columns.map((runs, column) =>
-    !hideClueConflicts && !fillsFitClues(puzzle.rows.map((_, row) => cells[row * width + column]), runs))
+    next => onMove(next, [...undo.slice(-99), committed]), Boolean(colorPuzzle))
+  const rowConflicts = colorPuzzle
+    ? colorPuzzle.rows.map((runs, row) =>
+      !hideClueConflicts && !lineFitsColorClues(cells.slice(row * width, (row + 1) * width), runs, colorPuzzle.colors))
+    : (puzzle as Puzzle).rows.map((runs, row) =>
+      !hideClueConflicts && !fillsFitClues(cells.slice(row * width, (row + 1) * width) as Cell[], runs))
+  const columnConflicts = colorPuzzle
+    ? colorPuzzle.columns.map((runs, column) =>
+      !hideClueConflicts && !lineFitsColorClues(columnCells(cells, width, height, column), runs, colorPuzzle.colors))
+    : (puzzle as Puzzle).columns.map((runs, column) =>
+      !hideClueConflicts && !fillsFitClues(columnCells(cells, width, height, column) as Cell[], runs))
   // A line is fulfilled when its filled runs match its clues, wherever those
   // squares sit. This is clue feedback, not a claim that the board is correct.
-  const rowFulfilled = puzzle.rows.map((runs, row) =>
-    lineMatchesClues(cells.slice(row * width, (row + 1) * width), runs))
-  const columnFulfilled = puzzle.columns.map((runs, column) =>
-    lineMatchesClues(puzzle.rows.map((_, row) => cells[row * width + column]), runs))
+  const rowFulfilled = colorPuzzle
+    ? colorPuzzle.rows.map((runs, row) => lineMatchesColorClues(cells.slice(row * width, (row + 1) * width), runs, colorPuzzle.colors))
+    : (puzzle as Puzzle).rows.map((runs, row) =>
+      lineMatchesClues(cells.slice(row * width, (row + 1) * width) as Cell[], runs))
+  const columnFulfilled = colorPuzzle
+    ? colorPuzzle.columns.map((runs, column) => lineMatchesColorClues(columnCells(cells, width, height, column), runs, colorPuzzle.colors))
+    : (puzzle as Puzzle).columns.map((runs, column) =>
+      lineMatchesClues(columnCells(cells, width, height, column) as Cell[], runs))
+  // Empty lines are trivially fulfilled. Do not turn that into a check mark:
+  // the rail is for lines the player has actually completed.
+  const rowHasClues = rowRuns.map(runs => runs.some(run => run.length > 0))
+  const columnHasClues = columnRuns.map(runs => runs.some(run => run.length > 0))
+  const rowDone = rowFulfilled.map((done, row) => done && rowHasClues[row])
+  const columnDone = columnFulfilled.map((done, column) => done && columnHasClues[column])
   const visibleHint = showHints && !solved ? hint : undefined
   const hintLine = visibleHint && visibleHint.kind === 'deduction' ? visibleHint.deduction
     : visibleHint?.kind === 'conflict' ? visibleHint.conflict : undefined
@@ -317,8 +367,8 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
     })
   })
 
-  function move(index: number, mark: Cell) {
-    const value = markValue(cells[index], mark, cells[index] === mark ? 0 : mark)
+  function move(index: number, mark: number) {
+    const value = markValue(cells[index], mark, cells[index] === mark ? 0 : mark, Boolean(colorPuzzle))
     if (solved || isPainting() || cells[index] === value) return
     const next = [...cells]
     next[index] = value
@@ -339,19 +389,25 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
       squares.current[directions[event.key]]?.focus()
     } else if (['x', 'X', 'Delete', 'Backspace'].includes(event.key)) {
       event.preventDefault()
-      move(index, event.key.toLowerCase() === 'x' ? 2 : 0)
+      move(index, event.key.toLowerCase() === 'x' ? blankMark : 0)
+    } else if (colorPuzzle && /^[1-8]$/.test(event.key)) {
+      const color = colorPuzzle.colors[Number(event.key) - 1]
+      if (!color) return
+      event.preventDefault()
+      move(index, colorPuzzle.colors.indexOf(color) + 2)
     }
   }
 
   function autoSolve() {
     if (solved) return
-    const target = solveByDeduction(puzzle)
+    const target = solvePuzzle(puzzle)
     if (!target) return
     onMove([...target.cells], [...undo.slice(-99), committed])
   }
   const art = chapter?.background ?? chapter?.cover
   return <section className={pack ? 'play-page nonogram-play pack-play pack-' + (chapter?.theme ?? packTheme(pack)) : 'play-page nonogram-play'}
-    data-hint-open={visibleHint ? true : undefined} aria-labelledby="nonogram-puzzle-title">
+    data-color-board={colorPuzzle ? true : undefined} data-hint-open={visibleHint ? true : undefined}
+    aria-labelledby="nonogram-puzzle-title">
     {art && <img className="pack-play-art" src={art} alt=""/>}
     <div className="game-navigation">
       <button className="text-button back" onClick={leave}><ArrowLeft size={17}/> {trial ? t('Back to editor') : replay?.backLabel ?? t(challengeMode ? 'Back to challenges' : 'Back')}</button>
@@ -365,10 +421,11 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
     </div>
     <div className="play-heading">
       <div>
-        {(challengeMode || !pack) && <div className="eyebrow">{challengeMode ? t('Daily challenge') : 'Nonograms'}</div>}
+        {challengeMode && <div className="eyebrow">{t('Daily challenge')}</div>}
         <h1 id="nonogram-puzzle-title">{title}</h1>
       </div>
       <div className="play-meta"><span className="badge">{height} × {width}</span>
+        {colorPuzzle && <span className="badge">{t('{count, plural, one {# color} other {# colors}}', { count: colorPuzzle.colors.length })}</span>}
         {showTimer && <span className="clock"><Timer size={17}/>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>}
       </div>
     </div>
@@ -376,29 +433,33 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
     {problem && <p className="error" role="alert">{knownMessage(t, problem)}</p>}
     <div className="play-layout">
       <div className="board-wrap">
-        <div ref={board} className="nonogram-board" data-solved={solved} data-size={width} style={{
+        <div ref={board} className="nonogram-board" data-solved={solved} data-size={width} data-color={colorPuzzle ? true : undefined} style={{
           '--columns': width,
           '--row-clues': maxRowClues,
           '--cell-width-factor': widthFactor,
           '--cell-height-factor': heightFactor,
-          '--cell-width-share': 1 / (widthFactor * 1.02),
+          '--cell-width-share': 1 / widthFactor,
           '--cell-height-share': 1 / (heightFactor * 1.02),
-          '--cell-cap': `${410 / widthFactor}px`,
+          '--cell-cap': `${1000 / widthFactor}px`,
         } as CSSProperties}>
           <div className="nonogram-column-clues" aria-hidden="true">
-            {puzzle.columns.map((runs, column) => <div key={column} data-conflict={columnConflicts[column]} data-complete={columnFulfilled[column]} data-hint={hintColumn === column || undefined}>{runs.map((run, index) => <span key={index}>{run}</span>)}</div>)}
+            <span className="nonogram-column-spacer"/>
+            {columnRuns.map((runs, column) => <div key={column} data-conflict={columnConflicts[column]} data-complete={columnDone[column]} data-hint={hintColumn === column || undefined}><Clue runs={runs}/></div>)}
           </div>
           <div className="nonogram-cells" role="group" aria-label={t('Puzzle grid')}
             {...pointerHandlers}>
-            {puzzle.rows.map((runs, row) => <div className="nonogram-row" key={row} role="group"
-              aria-label={t('Row {row}, clues {clues}', { row: row + 1, clues: runs.join(', ') })}>
-              <div className="nonogram-row-clue" data-conflict={rowConflicts[row]} data-complete={rowFulfilled[row]} data-hint={hintRow === row || undefined} aria-hidden="true">{runs.join(' ')}</div>
-              {puzzle.columns.map((columnRuns, column) => {
+            {rowRuns.map((runs, row) => <div className="nonogram-row" key={row} role="group"
+              aria-label={t('Row {row}, clues {clues}', { row: row + 1, clues: clueText(t, runs) })}>
+              <div className="nonogram-row-clue" data-conflict={rowConflicts[row]} data-complete={rowDone[row]} data-hint={hintRow === row || undefined} aria-hidden="true"><Clue runs={runs}/></div>
+              {columnRuns.map((columnRuns, column) => {
                 const index = row * width + column
                 const state = cells[index]
+                const color = colorPuzzle && state >= 2 ? colorPuzzle.colors[state - 2] : undefined
+                const filled = Boolean(color) || (!colorPuzzle && state === 1)
                 return <button key={column} className="nonogram-cell"
                   ref={element => { squares.current[index] = element }}
-                  type="button" tabIndex={focus === index ? 0 : -1} data-mark={state} data-cell={index}
+                  type="button" tabIndex={focus === index ? 0 : -1}
+                  data-mark={filled ? 1 : state === blankMark ? 2 : 0} data-color={color} data-cell={index}
                   data-hint-line={hintLine?.indexes.includes(index) || undefined}
                   data-hint-cell={hintCells?.has(index) || undefined}
                   data-hint-target={hintTarget === index || undefined}
@@ -406,18 +467,21 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
                   aria-description={[
                     rowConflicts[row] && t('Filled squares conflict with the row clues.'),
                     columnConflicts[column] && t('Filled squares conflict with the column clues.'),
-                    rowFulfilled[row] && t('Row clues fulfilled.'),
-                    columnFulfilled[column] && t('Column clues fulfilled.'),
+                    rowDone[row] && t('Row clues fulfilled.'),
+                    columnDone[column] && t('Column clues fulfilled.'),
                   ].filter(Boolean).join(' ') || undefined}
                   aria-label={t('Column {column}, clues {clues}, {mark}', {
-                    column: column + 1, clues: columnRuns.join(', '),
-                    mark: t(state === 1 ? 'filled' : state === 2 ? 'marked blank' : 'unmarked'),
+                    column: column + 1, clues: clueText(t, columnRuns),
+                    mark: color ? t('filled') + ' ' + colorName(t, color)
+                      : state === blankMark ? t('marked blank') : state === 1 && !colorPuzzle ? t('filled') : t('unmarked'),
                   })}
                   onFocus={() => setFocus(index)}
                   onClick={event => { if (event.detail === 0) move(index, mode) }}
-                  onContextMenu={event => { event.preventDefault(); move(index, 2) }}
+                  onContextMenu={event => { event.preventDefault(); move(index, blankMark) }}
                   onKeyDown={event => keyboard(event, index)}>
-                  {state === 2 && !solved && <span aria-hidden="true">×</span>}
+                  {state === blankMark && !solved && (colorPuzzle
+                    ? <span className="nonogram-color-blank" aria-hidden="true"/>
+                    : <span aria-hidden="true">×</span>)}
                 </button>
               })}
             </div>)}
@@ -436,11 +500,25 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
         </section>}
         {showHints && visibleHint && <NonogramHintDrawer hint={visibleHint} open={hintOpen} hintsUsed={hintsUsed}
           cooldownUntil={hintCooldownUntil} onClose={dismissHint} onAdvance={advanceHint} onApply={applyHint}/>}
+        {colorPuzzle && <div className="nonogram-palette" role="group" aria-label={t('Color palette')}>
+          {colorPuzzle.colors.map((color, index) => <button key={color} type="button" className="nonogram-color"
+            data-color={color} aria-pressed={mode === index + 2} disabled={solved}
+            aria-label={t('Fill with {color}', { color: colorName(t, color) })}
+            title={t('Fill with {color}', { color: colorName(t, color) })}
+            onClick={() => setMode(index + 2)}>
+            <span className="nonogram-color-swatch" aria-hidden="true"/>
+          </button>)}
+        </div>}
         <div className="tools nonogram-tools" role="group" aria-label={t('Mark squares')}>
-          {([['Fill', '■', 1], ['Mark blank', '×', 2], ['Erase', '□', 0]] as const).map(([label, symbol, mark]) =>
-            <button key={mark} aria-pressed={mode === mark} disabled={solved} onClick={() => setMode(mark)}>
-              <span aria-hidden="true">{symbol}</span> {t(label)}
-            </button>)}
+          {!colorPuzzle && <button aria-pressed={mode === 1} disabled={solved} onClick={() => setMode(1)}>
+            <span aria-hidden="true">■</span> {t('Fill')}
+          </button>}
+          <button aria-pressed={mode === blankMark} disabled={solved} onClick={() => setMode(blankMark)}>
+            {!colorPuzzle && <span aria-hidden="true">×</span>} {t('Mark blank')}
+          </button>
+          <button aria-pressed={mode === 0} disabled={solved} onClick={() => setMode(0)}>
+            <span aria-hidden="true">□</span> {t('Erase')}
+          </button>
           <button disabled={solved || !undo.length} onClick={() => onMove(undo[undo.length - 1], undo.slice(0, -1))}><Undo2 size={18}/> {t('Undo')}</button>
           {showHints && !solved && <NonogramHintButton hint={visibleHint} open={hintOpen}
             cooldownUntil={hintCooldownUntil} requestHint={requestHint} dismissHint={dismissHint}/>}
@@ -453,6 +531,11 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
       </div>
     </div>
   </section>
+}
+
+/** Read one column of the board without allocating a row-major copy. */
+function columnCells(cells: readonly Mark[], width: number, height: number, column: number) {
+  return Array.from({ length: height }, (_, row) => cells[row * width + column])
 }
 
 
