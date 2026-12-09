@@ -103,8 +103,9 @@ an origin.
   cooldown by default; a repeat inside that window is stored as `cooldown` and
   hidden, while a different puzzle posts immediately. A game can opt out when
   its result is a score that varies between runs of the same start; 2048 does,
-  so every completed run posts. Standings show the best active result per
-  player, equal times share a rank, and history remains for moderation. Quick
+  so every completed run posts, and migration 029 promotes the 2048 rows that
+  the old rule had hidden. Standings show the best active result per player,
+  equal times share a rank, and history remains for moderation. Quick
   Play results keep the exact level and seed code so another player can open
   the same board. Admins remove a result with a reason; the next
   active time appears, the completion and cooldown stay, and the owner

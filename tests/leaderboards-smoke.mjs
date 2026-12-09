@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import pg from 'pg'
 import { chromium } from 'playwright'
 import { validate } from '../dist/packages/sudoku/src/solver.js'
@@ -193,6 +194,16 @@ assert.ok(own2048.every(row => row.seedCode === '2048-V1-' + seed2048))
 const results2048 = await request('/api/admin/leaderboards/results?game=2048', { headers: adminHeaders })
 assert.equal(results2048.filter(result => result.board.key === 'quick:classic' && result.status === 'active').length, 2)
 console.log('2048 same-seed replay passed')
+// The migration promotes results hidden by the old cooldown, and only for 2048.
+const hidden2048 = results2048.find(result => result.status === 'active')
+assert.ok(hidden2048)
+await db.query("UPDATE leaderboard_results SET status='cooldown' WHERE id=$1", [hidden2048.id])
+await db.query(readFileSync('apps/server/migrations/029-activate-2048-cooldown-results.sql', 'utf8'))
+assert.equal((await db.query('SELECT status FROM leaderboard_results WHERE id=$1', [hidden2048.id])).rows[0].status,
+  'active')
+assert.equal((await db.query("SELECT status FROM leaderboard_results WHERE game_id='sudoku' AND status='cooldown' LIMIT 1"))
+  .rows[0]?.status, 'cooldown')
+console.log('2048 suppressed result migration passed')
 
 // Admin removal drops the best result, reveals the remaining time, and creates one notice for its owner.
 const victim = adminResults.find(result => result.playerName === 'Test Player' &&
