@@ -237,7 +237,7 @@ async function practiceGameGuides(browser, token) {
 
     const dragSeed = 'smoke-drag-check'
     const dragPuzzle = generateZipPuzzle(dragSeed)
-    const dragCode = formatGameSeedCode({ game: 'zip', version: 4, seed: dragSeed, board: {}, options: {} })
+    const dragCode = formatGameSeedCode({ game: 'zip', version: 5, seed: dragSeed, board: {}, options: {} })
     await page.goto(origin + '/games/zip/seed?code=' + encodeURIComponent(dragCode))
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
     await page.getByRole('group', { name: 'Zip board', exact: true }).waitFor()

@@ -28,6 +28,7 @@ const tierKey = (profile: string) => 'aviarium:zip-tier:' + profile
 
 const shapeMessages: Record<ZipShape, Message> = {
   square: 'Square', rectangle: 'Rectangle', diamond: 'Diamond', octagon: 'Octagon', ell: 'L-shape',
+  holes: 'Holes',
 }
 
 function savedTier(profile: string): ZipTier {

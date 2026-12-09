@@ -1476,6 +1476,7 @@ export const dutch = {
   "Could not prepare a {difficulty} board on this device. Try again.": "Kon geen {difficulty}-bord op dit apparaat voorbereiden. Probeer het opnieuw.",
   "Checking board…": "Bord controleren…",
   "We couldn't prepare a puzzle. Try again.": "We konden geen puzzel voorbereiden. Probeer het opnieuw.",
+  "Holes": "Gaten",
 } as const satisfies Record<typeof apiMessages[keyof typeof apiMessages], string> & Record<string, string>
 
 export type Message = keyof typeof dutch

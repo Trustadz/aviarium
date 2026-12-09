@@ -7,7 +7,7 @@ export { zipGeneratorVersion }
 /** The five difficulty ratings. A board's tier is measured, never chosen. */
 export const zipTiers = ['Easy', 'Medium', 'Hard', 'Extreme', 'Genius'] as const
 export type ZipTier = (typeof zipTiers)[number]
-export const zipShapes = ['square', 'rectangle', 'diamond', 'octagon', 'ell'] as const
+export const zipShapes = ['square', 'rectangle', 'diamond', 'octagon', 'ell', 'holes'] as const
 export type ZipShape = (typeof zipShapes)[number]
 export const zipRulesVersion = 2
 export const zipMaxWidth = 15
@@ -244,6 +244,7 @@ export function zipStep(content: ZipContent, path: readonly number[], cell: numb
 
 export const zipShapeTitles: Readonly<Record<ZipShape, string>> = {
   square: 'Square', rectangle: 'Rectangle', diamond: 'Diamond', octagon: 'Octagon', ell: 'L-shape',
+  holes: 'Holes',
 }
 
 interface ZipTemplate {
@@ -283,6 +284,10 @@ function octagonTemplate(width: number, height: number, cells: number[], path: n
   return { id: 'octagon' + width + 'x' + height, shape: 'octagon', width, height, cells, path }
 }
 
+function holesTemplate(width: number, height: number, cells: number[], path: number[]): ZipTemplate {
+  return { id: 'holes' + width + 'x' + height, shape: 'holes', width, height, cells, path }
+}
+
 /**
  * An L made from a full-width top bar and a narrower bottom leg. The route is
  * constructed, so no search is needed: the top bar snakes down and the leg
@@ -319,6 +324,9 @@ function ellTemplate(size: number, cut: number): ZipTemplate {
 const diamond8Cells = [3,4,10,11,12,13,17,18,19,20,21,22,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,41,42,43,44,45,46,50,51,52,53,59,60]
 const diamond8Path = [3,4,12,13,21,22,30,31,39,38,46,45,53,52,60,59,51,50,42,41,33,32,24,25,17,18,10,11,19,20,28,29,37,36,44,43,35,27,26,34]
 
+const holes8x10Cells = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,37,38,39,40,41,42,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79]
+const holes8x10Path = [0,8,16,24,32,40,48,56,64,72,73,65,57,49,41,33,25,17,9,1,2,10,18,26,34,42,50,58,66,74,75,67,59,51,52,60,68,76,77,69,61,53,45,37,29,28,27,19,11,3,4,12,20,21,13,5,6,7,15,14,22,23,31,30,38,39,47,46,54,55,63,62,70,78,79,71]
+
 const octagon8x10Cells = [1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,73,74,75,76,77,78]
 const octagon8x10Path = [1,2,3,4,5,6,14,15,23,31,39,47,55,63,71,70,78,77,69,61,62,54,46,38,30,22,21,13,12,20,28,29,37,45,53,52,44,36,35,27,19,11,10,18,26,34,42,43,51,50,58,59,60,68,76,75,67,66,74,73,65,64,56,57,49,48,40,41,33,32,24,25,17,9,8,16]
 
@@ -328,6 +336,7 @@ export const zipTemplates: readonly ZipTemplate[] = [
     .map(([width, height]) => rectangleTemplate('rectangle', width, height)),
   diamondTemplate(8, diamond8Cells, diamond8Path),
   octagonTemplate(8, 10, octagon8x10Cells, octagon8x10Path),
+  holesTemplate(8, 10, holes8x10Cells, holes8x10Path),
   ellTemplate(8, 3),
 ]
 
@@ -428,10 +437,10 @@ export interface ZipRating {
 }
 
 export function zipTierForScore(score: number): ZipTier {
-  if (score <= 4) return 'Easy'
-  if (score <= 8) return 'Medium'
-  if (score <= 13) return 'Hard'
-  if (score <= 20) return 'Extreme'
+  if (score < 40) return 'Easy'
+  if (score < 60) return 'Medium'
+  if (score < 85) return 'Hard'
+  if (score < 110) return 'Extreme'
   return 'Genius'
 }
 
@@ -571,15 +580,20 @@ function rateFoundPath(content: ZipContent, path: readonly number[]): { thinkSto
 
 function ratingFrom(content: ZipContent, path: readonly number[]): ZipRating {
   const found = rateFoundPath(content, path)
+  const cells = content.cells?.length ?? content.width * content.height
+  // A rough expected playtime for an average player: scanning/filling a square,
+  // stopping at a real decision, and a little extra for wide branching. The
+  // tier labels are based on this expected time, not on board size alone.
+  const score = Math.max(1, Math.round(cells * 0.55 + found.thinkStops * 2.5 +
+    Math.max(0, found.maxChoices - 2) * 1.5))
   const metrics: ZipRatingMetrics = {
     thinkStops: found.thinkStops, maxChoices: found.maxChoices,
-    forcedRatio: (content.cells?.length ?? content.width * content.height)
-      ? (content.cells?.length ?? content.width * content.height) - found.thinkStops : 0,
-    cells: content.cells?.length ?? content.width * content.height,
+    forcedRatio: cells - found.thinkStops,
+    cells,
     shape: zipShapeName(content), width: content.width, height: content.height,
     checkpoints: content.checkpoints.length, walls: content.walls.length,
   }
-  return { tier: zipTierForScore(found.thinkStops), score: found.thinkStops, metrics }
+  return { tier: zipTierForScore(score), score, metrics }
 }
 
 /**

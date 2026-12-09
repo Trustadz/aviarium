@@ -29,10 +29,11 @@ test('every shape template is a connected board with a full Hamiltonian route', 
 
 test('the templates include squares, rectangles, diamonds, octagons and L shapes', () => {
   const shapes = new Set(zipTemplates.map(template => template.shape))
-  assert.deepEqual([...shapes].sort(), ['diamond', 'ell', 'octagon', 'rectangle', 'square'])
+  assert.deepEqual([...shapes].sort(), ['diamond', 'ell', 'holes', 'octagon', 'rectangle', 'square'])
   assert.ok(zipTemplates.some(template => template.width === 8 && template.height === 4))
   assert.ok(zipTemplates.some(template => template.shape === 'octagon' && template.width === 8 && template.height === 10 && template.cells.length === 76))
   assert.ok(zipTemplates.some(template => template.shape === 'ell'))
+  assert.ok(zipTemplates.some(template => template.shape === 'holes' && template.width === 8 && template.height === 10))
 })
 
 test('generation is deterministic and different seeds vary the board', () => {
@@ -69,14 +70,14 @@ test('every generated board has a verified proof, a valid rating and a varied sh
 
 test('the rating bands cover the five reported tiers', () => {
   assert.equal(zipTierForScore(0), 'Easy')
-  assert.equal(zipTierForScore(4), 'Easy')
-  assert.equal(zipTierForScore(5), 'Medium')
-  assert.equal(zipTierForScore(8), 'Medium')
-  assert.equal(zipTierForScore(9), 'Hard')
-  assert.equal(zipTierForScore(13), 'Hard')
-  assert.equal(zipTierForScore(14), 'Extreme')
-  assert.equal(zipTierForScore(20), 'Extreme')
-  assert.equal(zipTierForScore(21), 'Genius')
+  assert.equal(zipTierForScore(39), 'Easy')
+  assert.equal(zipTierForScore(40), 'Medium')
+  assert.equal(zipTierForScore(59), 'Medium')
+  assert.equal(zipTierForScore(60), 'Hard')
+  assert.equal(zipTierForScore(84), 'Hard')
+  assert.equal(zipTierForScore(85), 'Extreme')
+  assert.equal(zipTierForScore(109), 'Extreme')
+  assert.equal(zipTierForScore(110), 'Genius')
 })
 
 test('the fast rating agrees with brute force on a small board', () => {

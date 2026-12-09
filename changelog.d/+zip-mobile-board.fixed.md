@@ -1,3 +1,5 @@
-**Zip.** Cap generated boards at 8 × 10 for the mobile-first experience,
-recalibrate the five measured tiers for the smaller boards. New seed codes use
-generator version 4; beta version 3 seeds and levels are not supported.
+**Zip.** Cap generated boards at 8 × 10 for the mobile-first experience, add a
+holed board design, and recalibrate the five tiers by estimated playtime so
+Hard is challenging and Extreme and Genius require longer solves. New seed
+codes use generator version 5; beta version 4 and older seeds and levels are
+not supported.

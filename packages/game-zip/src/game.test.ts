@@ -59,7 +59,7 @@ test('the generator returns a verified proof and a rating', async () => {
   assert.ok((zipTiers as readonly string[]).includes(rating.tier))
   const blocked: ZipContent = { width: 6, height: 6, cells: Array.from({ length: 36 }, (_, i) => i),
     checkpoints: [0, 35], walls: ['0-1', '0-6'] }
-  const noProof = { ruleset: 2, title: 'Blocked', content: blocked, generatorVersion: 4 }
+  const noProof = { ruleset: 2, title: 'Blocked', content: blocked, generatorVersion: 5 }
   await assert.rejects(() => Promise.resolve(zipGame.generation!.verify!(noProof, {})), /zip_level_unsolved/)
 })
 
@@ -76,7 +76,7 @@ test('a completed proof produces a lower-is-better time result on its measured b
   assert.equal(aids.cells, level.content.cells?.length)
   assert.equal(aids.undos, 0)
   assert.equal(zipBoardKey(level).key, 'quick:' + level.difficulty!.toLowerCase())
-  const parsed = parseSeedCode(result.seedCode!, 'zip', 4)
+  const parsed = parseSeedCode(result.seedCode!, 'zip', 5)
   assert.equal(parsed.ok, true)
   if (parsed.ok) {
     assert.equal(parsed.value.seed, level.seed)
@@ -96,7 +96,7 @@ test('shape and size no longer decide the board key', () => {
 test('the generated board and descriptor round-trip through the seed flow', () => {
   const level = quickZip('round-trip', 'Hard' as const)
   const descriptor = zipGame.generation!.describe!(level) as { quickPlay: Record<string, unknown> }
-  assert.deepEqual(descriptor.quickPlay, { seed: 'round-trip', version: 4 })
+  assert.deepEqual(descriptor.quickPlay, { seed: 'round-trip', version: 5 })
   const again = quickZip(descriptor.quickPlay.seed as string, 'Hard')
   assert.equal(again.id, level.id)
   assert.deepEqual(again.content, level.content)
