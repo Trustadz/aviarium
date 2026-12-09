@@ -6,17 +6,24 @@ import './game-guide.css'
 
 export type GuideSection = { title: Message; paragraphs: readonly Message[]; Example?: ComponentType }
 
-export function GameGuide({ game, menuUrl, sections, leave }: {
+export function GameGuide({ game, menuUrl, sections, cardArt, wideArt, leave }: {
   game: string; menuUrl: string; sections: readonly GuideSection[]
+  cardArt?: string; wideArt?: string
   leave: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
   const t = useT()
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus() }, [])
+  const artwork = wideArt ?? cardArt
 
   return <article className="catalog game-guide" aria-labelledby="game-guide-title">
     <a className="text-button back" href={menuUrl} onClick={leave}><ArrowLeft size={17}/> {t('Back')}</a>
-    <h1 id="game-guide-title" ref={heading} tabIndex={-1}>{t('How to play {game}', { game })}</h1>
+    <header className="game-guide-header" data-artwork={!!artwork}>
+      <h1 id="game-guide-title" ref={heading} tabIndex={-1}>{t('How to play {game}', { game })}</h1>
+      {artwork && <div className="game-guide-art" data-wide={!!wideArt}>
+        <img src={artwork} alt="" decoding="async"/>
+      </div>}
+    </header>
     {sections.map(({ title, paragraphs, Example }) => <section className="panel game-guide-section" key={title}
       data-example={Boolean(Example)}>
       <div className="game-guide-copy">

@@ -254,8 +254,9 @@ stored in `challenge_series.game_selections`.
 - The mascot is **Ember**, a coral-and-orange cockatoo with a violet wing and a
   cream face. The Library card art shows Ember peeking around a tilted board;
   the four-column icon shows Ember beside a flag. Ember also appears in the
-  paused and win/loss states. The Ember art is the current visual design and may
-  be refined manually without changing the game contract.
+  the win result card, but not the loss/game-over card. The Ember art is the
+  current visual design and may be refined manually without changing the game
+  contract.
 ### The mobile board
 
 The larger boards are 30 columns wide. A phone cannot show 30 columns at a

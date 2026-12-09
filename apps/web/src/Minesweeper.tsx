@@ -14,7 +14,6 @@ import type {
 } from '../../../packages/game-minesweeper/src/types.js'
 import { autoSolveMinesweeper } from '../../../packages/game-minesweeper/src/difficulty.js'
 import minesweeperCheer from './art/game-menu/mascots/minesweeper-cheer.png'
-import minesweeperRecoil from './art/game-menu/mascots/minesweeper-recoil.png'
 import { errorMessage } from './api.js'
 import { CelebrationOverlay, type CelebrationAction } from './CelebrationOverlay.js'
 import type { GamePlayerProps } from './game-web.js'
@@ -522,7 +521,7 @@ export default function Minesweeper({ session, level, persist, leave, finish, la
         saveNote,
       }}
       actions={actions} celebrate={won}
-      mascot={<img src={won ? minesweeperCheer : minesweeperRecoil} alt=""/>}
+      mascot={won ? <img src={minesweeperCheer} alt=""/> : undefined}
       onClose={() => setResult(undefined)}>
       {won ? standingsPanel : undefined}
     </CelebrationOverlay>}

@@ -67,6 +67,7 @@ export function serverGameFromDefinition(
       builtIn: definition.packs.builtIn,
     },
     leaderboards: definition.leaderboard && {
+      cooldown: definition.leaderboard.cooldown ?? true,
       quickBoards: (definition.leaderboard.quickBoards ?? [])
         .filter(board => board.kind === 'quick') as unknown as readonly { key: string; kind: 'quick'; meta: Record<string, string | number> }[],
       boardKey,

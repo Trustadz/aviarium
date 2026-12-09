@@ -185,7 +185,7 @@ test('a rated challenge reserves an unplayed approved pool seed', async () => {
   const result = await game.generate(recipe)
   assert.equal(result.difficulty, 'Hard')
   assert.deepEqual(result.content, generateZipPuzzle('pool-seed').content)
-  assert.deepEqual(calls, [['zip', 3, 'Hard', seed]])
+  assert.deepEqual(calls, [['zip', 5, 'Hard', seed]])
 })
 
 test('Minesweeper challenge generation uses the seeded board options', async () => {

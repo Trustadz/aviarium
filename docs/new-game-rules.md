@@ -35,9 +35,9 @@ it.
 - Mark a game that is still being tested with `beta: true` in its shared
   `meta`. The Library adds a Beta badge to the card art and four-column icon
   and a Beta tag to the card and game menu. Beta games stay hidden until an
-  account enables **Show beta games** in Account settings. The flag is per
-  game, so several games can be in beta at once without a shared list. Remove
-  the flag when the game is ready.
+  account enables **Show beta games** in Account settings; test environments
+  default that preference on. The flag is per game, so several games can be in
+  beta at once without a shared list. Remove the flag when the game is ready.
 - Declare a unique boolean favorite key in the game's preferences schema and
   expose that key as `WebGame.favorite`. The shared Library and game menu use
   that key to display and update the same favorite. Provide localized game tags
@@ -131,9 +131,12 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   per-puzzle cooldown. It must include everything that makes the start
   different (seed, generator version, size, rules). A repeat inside 30 days is
   saved but stored as `cooldown` and hidden; it does not remove the completion.
+  A game whose score varies between runs of the same start may set
+  `leaderboard.cooldown: false` to post every completion immediately; 2048 does.
 - Boards group results by the game's settings. Quick Play boards normally group
   by difficulty/size; level boards use the exact level revision. The exact
-  start is stored separately for the cooldown and for "play this board".
+  start is stored separately for the cooldown (when enabled) and for "play this
+  board".
 - A game gets **one** result row per completed attempt. If a game needs two
   independent standings from one attempt (for example a time board and a score
   board), that is a platform capability, not a reason to return two results

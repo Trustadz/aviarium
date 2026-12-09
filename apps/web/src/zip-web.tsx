@@ -15,18 +15,20 @@ import type { GameMenuContext, WebGame } from './game-web.js'
 import { QuickPlayCard } from './QuickPlay.js'
 import { displayTime } from './SudokuMenu.js'
 import { ZipPreview, zipPreviewSample } from './ZipPreview.js'
-import { ZipExample } from './ZipGuide.js'
+import { ZipCorrectionExample, ZipExample } from './ZipGuide.js'
 import { pickPoolSeed, poolSeeds, lookupSeedRating, reportSeedPlayed } from './seed-pool.js'
 import { clientZipForTier } from './zip-client.js'
-import zipCardArt from './art/game-menu/library-cards/zip-card-art.svg'
-import zipAppIcon from './art/game-menu/app-icons/zip.svg'
-import zipDarkAppIcon from './art/game-menu/app-icons/zip-dark.svg'
-import zipMascot from './art/game-menu/mascots/zip-mascot.svg'
+import zipCardArt from './art/game-menu/library-cards/zip-card-art.png'
+import zipAppIcon from './art/game-menu/app-icons/zip.png'
+import zipDarkAppIcon from './art/game-menu/app-icons/zip-dark.png'
+import zipMascot from './art/game-menu/mascots/zip-mascot.webp'
+import zipWideArt from './art/game-menu/feature/zip.webp'
 
 const tierKey = (profile: string) => 'aviarium:zip-tier:' + profile
 
 const shapeMessages: Record<ZipShape, Message> = {
   square: 'Square', rectangle: 'Rectangle', diamond: 'Diamond', octagon: 'Octagon', ell: 'L-shape',
+  holes: 'Holes',
 }
 
 function savedTier(profile: string): ZipTier {
@@ -124,29 +126,24 @@ export const zipWeb: Omit<WebGame, 'url'> = {
   ...zip,
   description: 'Draw one unbroken line through every square and every number in order.',
   theme: 'zip-theme', mascot: zipMascot, cardArt: zipCardArt, appIcon: zipAppIcon, darkAppIcon: zipDarkAppIcon,
+  wideArt: zipWideArt,
   connectMessage: 'Connect to install Zip on this device.',
   guide: [
     {
-      title: 'The goal',
+      title: 'Fill the board',
       paragraphs: [
-        'Draw one continuous line that fills every square on the board. The line starts on 1 and must pass through the numbered squares in order, finishing on the last number.',
-        'The line can never cross itself or revisit a square. Walls block moves between two squares, so plan the route around them.',
+        'Start at 1 and draw one line through every square. Go through the numbers in order and make the highest number your last square.',
+        'Move up, down, left, or right. Go around walls and leave any square you’ve already used alone.',
       ],
       Example: ZipExample,
     },
     {
       title: 'Draw and correct the line',
       paragraphs: [
-        'Tap or drag from the end of the line to extend it. Drag back along the route to remove squares. To jump back to an earlier square, release the drag and tap that square; the line truncates to there. Undo removes one square and Reset returns the line to 1.',
-        'On a keyboard, the arrow keys extend the line, Backspace or Delete steps back, and R resets it. Every move is saved as you play, so you can leave and continue later.',
+        'Drag from the tip of the line, or tap a square next to it, to keep drawing.',
+        'Changed your mind? Drag back along the line or tap an earlier square to erase everything after it. Use Undo to take back one move or Reset to start over.',
       ],
-    },
-    {
-      title: 'Time and results',
-      paragraphs: [
-        'The timer starts when the board opens and stops when the last number is the final square. Your time is posted to the leaderboard for the board\'s difficulty.',
-        'A board is complete only when the whole playable area is filled and the line ends on the highest number. Finish with no undos for a clean run.',
-      ],
+      Example: ZipCorrectionExample,
     },
   ],
   Player: lazy(() => import('./Zip.js')),

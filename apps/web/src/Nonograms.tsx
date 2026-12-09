@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowLeft, Lightbulb, RotateCcw, Settings2, Timer, Undo2, WandSparkles } from 'lucide-react'
 import {
-  hintCooldownMs, hintCooldownRemaining, resetNonogramInput, type NonogramLevel, type NonogramPack, type NonogramSave,
+  challengePreferences, hintCooldownMs, hintCooldownRemaining, resetNonogramInput,
+  type NonogramLevel, type NonogramPack, type NonogramSave,
 } from '../../../packages/nonograms/src/contracts.js'
 import {
   fillsFitClues, findHint, lineMatchesClues, matchesClues, solveByDeduction, type Cell,
@@ -22,9 +23,7 @@ export default function Nonograms({ level, pack, session, preferences: profilePr
 GamePlayerProps & { trial?: boolean }) {
   const t = useT()
   const challengeMode = Boolean(challenge)
-  const timerRule = challenge?.rules?.nonogramTimer
-  const preferences = typeof timerRule === 'boolean'
-    ? { ...profilePreferences, nonogramTimer: timerRule } : profilePreferences
+  const preferences = { ...profilePreferences, ...challengePreferences(challenge?.rules) }
   const [saved, setSaved] = useState(() => session.data as NonogramSave)
   const started = useRef(Date.now())
   const [problem, setProblem] = useState('')

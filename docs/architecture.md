@@ -82,15 +82,17 @@ an origin.
 - **Beta is per-game metadata.** A game declares `meta.beta` in its own shared
   definition, so parallel game work never edits a shared beta list and several
   games can be in beta at once. The Library marks beta games with a Beta badge
-  and tag, and the account preference `showBetaGames` (default off) keeps them
-  out of the Library, Continue, the featured carousel, and the leaderboard
-  catalog until the account enables it. A beta game the account has actually
-  played remains reachable in the leaderboard catalog so its results do not
-  disappear. Studio and direct game links remain
-  available so editors can keep working and saved games are not lost; daily
-  challenges still follow the server rotation regardless of the preference.
-  Beta games are also withheld from daily-challenge selection and scheduling in
-  production; test mode includes them so they can be exercised.
+  and tag. The account preference `showBetaGames` is opt-in outside test mode
+  (default off) and opt-out with `TEST_ENVIRONMENT=true` (default on), so
+  testers see beta games without changing settings; an explicit account choice
+  always wins. While it is off, beta games stay out of the Library, Continue,
+  the featured carousel, and the leaderboard catalog until the account enables
+  them. A beta game the account has actually played remains reachable in the
+  leaderboard catalog so its results do not disappear. Studio and direct game
+  links remain available so editors can keep working and saved games are not
+  lost; daily challenges still follow the server rotation regardless of the
+  preference. Beta games are also withheld from daily-challenge selection and
+  scheduling in production; test mode includes them so they can be exercised.
 - **Offline play with server-verified sync.** The service worker handles assets
   and app navigation. IndexedDB stores gameplay data and pending mutations.
   The API verifies account, puzzle version, and claimed completion when
@@ -112,11 +114,14 @@ an origin.
   by the game's settings: Sudoku Quick Play by difficulty, Nonograms random
   boards by size and difficulty, and pack levels by level revision.
   The exact starting grid or clue set is hashed for a 30-day per-puzzle
-  cooldown; a repeat inside that window is stored as `cooldown` and hidden,
-  while a different puzzle posts immediately. Standings show the best active
-  result per player, equal times share a rank, and history remains for
-  moderation. Quick Play results keep the exact level and seed code so another
-  player can open the same board. Admins remove a result with a reason; the next
+  cooldown by default; a repeat inside that window is stored as `cooldown` and
+  hidden, while a different puzzle posts immediately. A game can opt out when
+  its result is a score that varies between runs of the same start; 2048 does,
+  so every completed run posts, and migration 029 promotes the 2048 rows that
+  the old rule had hidden. Standings show the best active result per player,
+  equal times share a rank, and history remains for moderation. Quick
+  Play results keep the exact level and seed code so another player can open
+  the same board. Admins remove a result with a reason; the next
   active time appears, the completion and cooldown stay, and the owner
   acknowledges a once-only notice. There is no opt-in and no per-seed board.
   Each game declares its boards and result interpretation through the shared
@@ -226,13 +231,15 @@ a seed replay. A game supplies its normal generation, attempt validation and
 result interpretation; it does not implement scheduling, boards, attempts or
 challenge UI. Challenge-capable games are derived from the shared `GameRegistry`: a
 `GameDefinition` with `generation` and `leaderboard` is automatically eligible,
-and its `challenge.optionGroups` drive the admin and scheduler. The current
-release uses each game's default rules; Sudoku, Nonograms, and 2048 are
-production-eligible, while the beta games Zip and Minesweeper are included only
-in test mode, the daily game limit can be 1 or 2, and each enabled game
-contributes at most one slot. Zip and Minesweeper are not inserted into an
-existing rotation until an admin selects them.
-Pack-rule variants are a future option-group extension.
+and its `challenge.optionGroups` drive the admin and scheduler. Sudoku and
+Nonograms also expose gameplay rule groups: both expose hints and the timer, and
+Sudoku adds note and mistake aids. 2048 and Zip contribute their generation
+tiers. Sudoku, Nonograms, 2048, and Zip are challenge-capable, as is the beta
+Minesweeper in test mode; X can be 1 or 2, and each enabled game contributes at
+most one slot. In production, the beta games Zip and Minesweeper are withheld
+from daily-challenge selection and scheduling. A beta game is not inserted into
+an existing rotation until an admin selects it. Other pack-rule variants remain
+a future option-group extension.
 
 Occurrence boundaries use an instance-wide IANA timezone from
 `TZ` (Compose defaults it to UTC) and an admin reset minute. Spring-forward gap
@@ -299,15 +306,17 @@ server progress, completion history, leaderboards, and scheduled PostgreSQL
 backups. It also ships chaptered Sudoku and Nonograms packs and seeded Quick
 Play. Every completed game with a leaderboard declaration posts a result;
 Sudoku and Nonograms group their boards by difficulty, size, or level revision,
-2048 groups completed runs on one Classic score board and records the exact seed
-for its cooldown, Zip groups by measured tier, and Minesweeper groups winning
-runs by the Easy, Medium, Hard, Extreme, or Genius calculated difficulty state.
-Results can be times (lower is better) or scores (higher is better); the shared
-leaderboard and challenge UI label the unit. Daily challenges use the
-platform-owned scheduling and ranking model described above; Sudoku, Nonograms,
-and 2048 are production-eligible, Zip and Minesweeper are beta challenge-exempt
-outside test mode, and the daily game limit is configured by an admin (1–2).
-Zip and Minesweeper are Quick Play-first games: they have no packs or Studio,
+2048 groups completed runs on one Classic score board, records the exact seed
+for "play this board", and opts out of the 30-day cooldown so every run posts;
+Zip groups by measured tier, and Minesweeper groups winning runs by the Easy,
+Medium, Hard, Extreme, or Genius calculated difficulty state. Results can be
+times (lower is better) or scores (higher is better); the shared leaderboard and
+challenge UI label the unit. Daily challenges use the platform-owned scheduling
+and ranking model described above; Sudoku and Nonograms are in the default
+rotation, 2048 and Zip are challenge-capable and can be added through the normal
+game-selection settings, the beta Minesweeper is included in test mode, X is
+configured by an admin (1–2), and the feature is disabled until enabled.
+Zip and Minesweeper are Quick Play-only games: they have no packs or Studio,
 use five measured/calculated difficulty tiers, and draw from a pre-generated
 rated seed pool. Zip varies square, rectangle, diamond, octagon and L boards
 and verifies a generated solution proof. Minesweeper uses a first-click-safe

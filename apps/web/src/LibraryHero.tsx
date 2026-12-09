@@ -23,6 +23,10 @@ interface FeaturedSlide {
 // New announcements go first. IDs identify announcements, independently of the game.
 const featuredSlides: readonly FeaturedSlide[] = [
   {
+    id: 'zip-beta', game: 'zip', label: 'New in Aviarium',
+    description: 'Connect the numbers in order and fill every square.',
+  },
+  {
     id: 'minesweeper-launch', game: 'minesweeper', label: 'New in Aviarium',
     description: 'Read the clues. Flag the mines. Clear the board.',
   },
@@ -249,7 +253,7 @@ function FeaturedCarousel({ packs, reader, open, openChallenges, slides, initial
   function renderSlide(position: number, active: boolean, leaving = false) {
     const slide = slides[position]
     const game = slide.game === 'challenges' ? undefined : findGame(slide.game)!
-    const cover = slide.game === 'nonograms' && cockatooCover
+    const cover = game?.wideArt ?? (slide.game === 'nonograms' ? cockatooCover : undefined)
 
     return <div key={slide.id} className={'hero-slide hero-' + slide.game} inert={!active}
       aria-hidden={!active || undefined} data-active={active || undefined} data-leaving={leaving || undefined}

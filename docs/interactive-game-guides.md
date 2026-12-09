@@ -32,6 +32,9 @@ teaches and how its practice board works.
   game menu at `/games/<id>/how-to`. Reuse the
   [shared guide styles](../apps/web/src/game-guide.css) for example layout,
   buttons, and feedback. The game supplies its board-specific styling.
+- The shared guide header shows the game's Library card art by default. A game
+  can provide `wideArt` for a wider composition in the guide and any Featured
+  slide. Keep the subject readable in the compact mobile crop.
 - Add guide copy, control names, and status messages to the English and Dutch
   entries in [`messages.ts`](../apps/web/src/messages.ts). Translate through
   `useT()`.

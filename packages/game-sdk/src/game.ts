@@ -158,6 +158,12 @@ export interface GameResult {
 }
 
 export interface GameLeaderboard<Level extends GameLevel, Attempt extends GameAttempt, Rules extends GameRuleValues> {
+  /**
+   * Whether a repeat of the same exact puzzle is hidden for the platform
+   * cooldown window. Default: true. Set false when a score result varies
+   * between runs of the same start and every completion should post.
+   */
+  cooldown?: boolean
   /** Optional Quick Play boards. Omit for level-only games. */
   quickBoards?: readonly LeaderboardBoardKey[]
   /** Optional; default is one level board per exact revision. */

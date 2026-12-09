@@ -21,6 +21,13 @@ it specifies a narrower scope or a different workflow.
   lasting decisions in the relevant repository doc and change-specific decisions
   in the PR so another contributor can continue from the branch and PR.
 
+## Beta games
+
+- Beta games do not need backwards compatibility. While a game is marked
+  `beta: true`, breaking changes to seeds, saves, levels, generator versions,
+  or rules are allowed. Do not add compatibility shims for beta content unless
+  the user explicitly asks for them.
+
 ## User-facing copy
 
 - Do not add explanatory prose about difficulty, scoring, or other

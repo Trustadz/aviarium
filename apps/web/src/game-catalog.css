@@ -9,6 +9,12 @@
   user-select: none;
 }
 
+.game-card-image.zip-theme .game-card-art {
+  position: absolute;
+  inset: 0;
+  object-fit: contain;
+}
+
 .catalog-search-tools {
   display: flex;
   align-items: stretch;
