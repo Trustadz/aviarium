@@ -689,6 +689,19 @@ try {
     ['2048', 'Minesweeper', 'Nonograms', 'Sudoku', 'Zip'])
   assert.equal(await tiles.locator('.game-app-icon img').count(), 5)
   assert.equal(await tiles.locator('.game-app-beta').count(), 2)
+  const betaFeatured = page.getByRole('region', { name: 'Featured', exact: true })
+  await betaFeatured.getByRole('heading', { name: 'Minesweeper' }).waitFor()
+  assert.equal(await betaFeatured.getByRole('button', { name: 'Explore Minesweeper' }).count(), 1)
+  await page.setViewportSize({ width: 980, height: 900 })
+  const tabletHeroTitle = await betaFeatured.getByRole('heading', { name: 'Minesweeper' }).evaluate(title => ({
+    width: title.getBoundingClientRect().width,
+    height: title.getBoundingClientRect().height,
+    font: Number.parseFloat(getComputedStyle(title).fontSize),
+    column: title.parentElement?.getBoundingClientRect().width ?? 0,
+  }))
+  assert.ok(tabletHeroTitle.height < tabletHeroTitle.font * 1.5, 'the tablet hero title stays on one line')
+  assert.ok(tabletHeroTitle.width <= tabletHeroTitle.column + 1, 'the tablet hero title fits its column')
+  await page.setViewportSize({ width: 390, height: 844 })
   await openSettings(page, 'Account settings')
   await until(() => betaSwitch.isChecked(), 'beta preference restored after reload')
   const disabledPreference = page.waitForResponse(response =>
@@ -700,6 +713,7 @@ try {
     !(await tiles.locator('.game-app-tile-title').allTextContents()).includes('Zip'),
     'beta games hidden after disabling them')
   assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku'])
+  await betaFeatured.waitFor({ state: 'detached' })
   await tiles.getByRole('link', { name: 'Sudoku' }).tap()
   const menu = page.locator('.game-menu-page')
   assert.ok(await menu.locator('.game-menu-tags .badge').count())

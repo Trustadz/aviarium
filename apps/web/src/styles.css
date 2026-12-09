@@ -361,6 +361,43 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   font-size: clamp(2.65rem, 5.5vw, 3.9rem); line-height: 1; margin-block: 8px 12px;
 }
 .hero-slide.hero-challenges .hero-actions { margin-top: 15px; }
+.hero-minesweeper {
+  --hero-base: #f4edf7;
+  --hero-text: #38283f;
+  --hero-button: #694084;
+  --hero-button-hover: #503066;
+  --hero-button-text: #fffbfd;
+  background: linear-gradient(90deg, #f4edf7 0%, #f4edf7 40%, #f2e0f2 62%, #f2e0f2 100%);
+  border-color: #d8c7e3;
+}
+.app[data-theme=dark] .hero-minesweeper {
+  --hero-base: #20172a;
+  --hero-text: #faeff9;
+  --hero-button: #dbc0f2;
+  --hero-button-hover: #ead4fa;
+  --hero-button-text: #2c1a3a;
+  background: #20172a; border-color: #4b355c;
+}
+.hero-slide.hero-minesweeper .hero-content { width: min(48%, 540px); }
+.hero-slide.hero-minesweeper h1 {
+  font-size: clamp(2.4rem, 5.9vw, 5.4rem);
+  overflow-wrap: normal; word-break: normal;
+}
+.hero-slide.hero-minesweeper .hero-kicker span { background: #e88955; }
+.hero-minesweeper-art {
+  position: absolute; inset: 0 0 0 auto; z-index: 1; width: 54%; overflow: hidden; pointer-events: none;
+}
+.hero-minesweeper-art::before {
+  content: ''; position: absolute; inset: 0 auto 0 0; z-index: 1; width: 34%; pointer-events: none;
+  background: linear-gradient(90deg, var(--hero-base) 0%, var(--hero-base) 32%, transparent 100%);
+}
+.hero-minesweeper-art img {
+  display: none; width: 100%; height: 100%; object-fit: cover; object-position: right center;
+  pointer-events: none; user-select: none; -webkit-user-drag: none;
+}
+.hero-minesweeper-art .hero-minesweeper-light { display: block; }
+.app[data-theme=dark] .hero-minesweeper-art .hero-minesweeper-light { display: none; }
+.app[data-theme=dark] .hero-minesweeper-art .hero-minesweeper-dark { display: block; }
 .hero-challenge-art {
   position: absolute; inset: 0 clamp(16px, 5vw, 65px) 0 auto; margin-block: auto;
   width: min(44%, 410px); height: 90%; object-fit: contain; pointer-events: none;
@@ -659,6 +696,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .reader .hero { border: 2px solid var(--text); }
 .app[data-theme=dark].reader .hero-nonograms { --hero-base: var(--surface); }
 .reader .hero-cover { opacity: .3; }
+.reader .hero-minesweeper-art img { filter: grayscale(1); }
 .reader .hero-kicker span { background: var(--text); }
 .reader .hero p { color: var(--text); }
 .reader .hero-action { background: var(--accent); color: var(--button-text); }
@@ -674,6 +712,9 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   --zip-checkpoint-next: var(--text); --zip-cell-tint: var(--muted); --card-art: var(--tint);
 }
 .settings-panel > .section-heading { margin-bottom: 12px; }
+@media (max-width: 1120px) {
+  .hero { height: auto; min-height: 342px; }
+}
 @media (max-width: 800px) {
   .frame, .app-shell { --frame-gutter: 18px; }
   .main-frame.game-content { padding-inline: 18px; }
@@ -700,6 +741,16 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   .hero-slide.hero-nonograms .hero-art { right: 0; }
   .hero-slide.hero-challenges .hero-content { width: 65%; }
   .hero-slide.hero-challenges h1 { font-size: clamp(1.9rem, 8vw, 3.2rem); overflow-wrap: anywhere; }
+  .hero-slide.hero-minesweeper { min-height: 330px; }
+  .hero-slide.hero-minesweeper .hero-content { width: auto; }
+  .hero-slide.hero-minesweeper h1 { font-size: clamp(2.4rem, 10vw, 3rem); }
+  .hero-minesweeper-art { right: 0; width: 100%; height: 100%; }
+  .hero-minesweeper-art img { object-position: right bottom; }
+  .hero-minesweeper-art .hero-minesweeper-light, .hero-minesweeper-art .hero-minesweeper-dark { display: none; }
+  .app[data-theme=dark] .hero-minesweeper-art .hero-minesweeper-dark { display: none; }
+  .hero-minesweeper-art .hero-minesweeper-mobile-light { display: block; }
+  .app[data-theme=dark] .hero-minesweeper-art .hero-minesweeper-mobile-light { display: none; }
+  .app[data-theme=dark] .hero-minesweeper-art .hero-minesweeper-mobile-dark { display: block; }
   .hero-challenge-art { inset: auto 8px 78px auto; width: 43%; height: 112px; }
   .hero-cover { width: 100%; }
   .hero-cover img { object-position: 67% center; }
@@ -1525,7 +1576,6 @@ button.chapter-card:focus-visible { outline: 3px solid var(--accent); outline-of
       .pack-workspace select:open::picker(select) { opacity: 0; transform: translateY(-8px); }
     }
   }
-}
 @media (prefers-reduced-motion: no-preference) {
   .studio-tab-indicator { transition: transform 240ms ease, width 240ms ease, opacity 170ms ease; }
   .switch-control { transition: background-color 220ms ease, border-color 220ms ease; }

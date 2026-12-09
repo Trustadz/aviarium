@@ -14,11 +14,22 @@ decisions for the game. Platform-wide rules are in
 - Input: keyboard, pointer, touch. E-reader: supported.
 - The game is a full Library game with card art, a four-column app icon, game
   menu, Continue, History, leaderboards, an interactive guide, offline
-  install, and pre-generated rated seed pools. It has no authored packs, no
-  Studio, and no hero slide.
+  install, pre-generated rated seed pools, and a beta-only featured Library
+  slide. It has no authored packs and no Studio.
 - The game is in **beta**: the shared `beta` metadata flag is set. Beta games
   are opt-in, so accounts that have not enabled **Show beta games** do not see
   it on browse surfaces. Direct links still work.
+
+## Featured hero
+
+- The Library carousel has one Minesweeper slide, marked **New in Aviarium**,
+  with the copy “Read the clues. Flag the mines. Clear the board.”, the
+  **Explore Minesweeper** action, and the Penpot flying-Ember artwork.
+- The slide is beta-only: it is filtered out while **Show beta games** is off,
+  and it can be dismissed like the other featured slides.
+- The desktop art and its mobile crop live in
+  `apps/web/src/art/minesweeper-hero-*.png`; light and dark variants are
+  selected by the app theme.
 
 ## Player-facing rules
 
