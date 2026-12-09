@@ -220,11 +220,14 @@ a seed replay. A game supplies its normal generation, attempt validation and
 result interpretation; it does not implement scheduling, boards, attempts or
 challenge UI. Challenge-capable games are derived from the shared `GameRegistry`: a
 `GameDefinition` with `generation` and `leaderboard` is automatically eligible,
-and its `challenge.optionGroups` drive the admin and scheduler. The current release uses each game's default rules; Sudoku, Nonograms, 2048,
-and Zip are challenge-capable, X can be 1 or 2, and each enabled game
-contributes at most one slot. Zip is not inserted into an existing rotation
-until an admin selects it.
-Pack-rule variants are a future option-group extension.
+and its `challenge.optionGroups` drive the admin and scheduler. Sudoku and
+Nonograms also expose gameplay rule groups: both expose hints and the timer, and
+Sudoku adds note and mistake aids. 2048 and Zip contribute their generation
+tiers. Sudoku,
+Nonograms, 2048, and Zip are challenge-capable, X can be 1 or 2, and each
+enabled game contributes at most one slot. Zip is not inserted into an existing
+rotation until an admin selects it. Other pack-rule variants remain a future
+option-group extension.
 
 Occurrence boundaries use an instance-wide IANA timezone from
 `TZ` (Compose defaults it to UTC) and an admin reset minute. Spring-forward gap

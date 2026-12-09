@@ -22,6 +22,14 @@ test('the Nonograms definition passes registry validation', () => {
   assert.ok(nonogramsGame.challenge)
 })
 
+test('Nonogram daily challenges expose an on-by-default hints option', () => {
+  const group = nonogramsGame.challenge?.optionGroups?.find(item => item.key === 'nonogramHints')
+  assert.ok(group)
+  assert.deepEqual(group.defaultEnabled, ['on'])
+  assert.equal(group.choices.find(choice => choice.id === 'on')?.value, true)
+  assert.equal(group.choices.find(choice => choice.id === 'off')?.value, false)
+})
+
 test('Nonograms generation is deterministic and materializes a content level', async () => {
   const generation = nonogramsGame.generation!
   assert.ok(generation.materialize)
