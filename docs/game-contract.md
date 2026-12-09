@@ -51,6 +51,9 @@ platform supplies everything around it.
     old unrated generation path;
   - optional `describe(level)` for legacy Quick Play mutation extras.
 - `leaderboard` (optional) — result interpretation:
+  - optional `cooldown: false` when every completed run should post instead of
+    hiding a repeat of the same start inside the platform window. Omit it to
+    keep the 30-day per-puzzle cooldown;
   - optional Quick Play boards;
   - optional board key/parse overrides;
   - `result(level, attempt, rules)` returning `value`, `unit`, `aids`,

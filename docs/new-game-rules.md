@@ -131,9 +131,12 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   per-puzzle cooldown. It must include everything that makes the start
   different (seed, generator version, size, rules). A repeat inside 30 days is
   saved but stored as `cooldown` and hidden; it does not remove the completion.
+  A game whose score varies between runs of the same start may set
+  `leaderboard.cooldown: false` to post every completion immediately; 2048 does.
 - Boards group results by the game's settings. Quick Play boards normally group
   by difficulty/size; level boards use the exact level revision. The exact
-  start is stored separately for the cooldown and for "play this board".
+  start is stored separately for the cooldown (when enabled) and for "play this
+  board".
 - A game gets **one** result row per completed attempt. If a game needs two
   independent standings from one attempt (for example a time board and a score
   board), that is a platform capability, not a reason to return two results
