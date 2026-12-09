@@ -125,7 +125,7 @@ function Application() {
 
 function App({ session, languageError }: { session: ReturnType<typeof useSession>; languageError: string }) {
   const t = useT()
-  const { account, localPlay, checking, online, signIn, refresh, forget } = session
+  const { account, localPlay, checking, online, signIn, testEnvironment, refresh, forget } = session
   const [preference, setPreference] = useState(() => themePreference(localStorage.getItem(themeKey)))
   const system = useSyncExternalStore(subscribeToSystemTheme, readSystemTheme)
   const theme = preference === 'auto' ? system : preference
@@ -143,7 +143,7 @@ function App({ session, languageError }: { session: ReturnType<typeof useSession
   }, [account, activate, checking, localPlay, online])
 
   if (account || localPlay) return <Library key={account?.id ?? localProfile} account={account} online={online} activate={activate}
-    refreshSession={refresh} signOut={forget} languageError={languageError} theme={theme} preference={preference} onThemeChange={value => {
+    testEnvironment={testEnvironment} refreshSession={refresh} signOut={forget} languageError={languageError} theme={theme} preference={preference} onThemeChange={value => {
       localStorage.setItem(themeKey, value)
       setPreference(value)
     }}/>
@@ -167,6 +167,7 @@ interface LibraryProps {
   account?: SessionAccount
   online: boolean
   activate?: () => void
+  testEnvironment: boolean
   refreshSession: () => Promise<void>
   signOut: () => void
   languageError: string
@@ -175,7 +176,7 @@ interface LibraryProps {
   onThemeChange: (value: ThemePreference) => void
 }
 
-function Library({ account, online, activate, refreshSession, signOut, languageError, theme, preference, onThemeChange }: LibraryProps) {
+function Library({ account, online, activate, testEnvironment, refreshSession, signOut, languageError, theme, preference, onThemeChange }: LibraryProps) {
   const t = useT()
   const intl = useIntl()
   const accountId = account?.id
@@ -193,7 +194,7 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
   const [packProblem, setPackProblem] = useState('')
   const [completions, setCompletions] = useState<string[]>([])
   const [prefs, setPrefs] = useState<ProfilePreferences>({})
-  const showBetaGames = betaGamesEnabled(prefs)
+  const showBetaGames = betaGamesEnabled(prefs, testEnvironment)
   const packVisible = (pack: PackRevision) => showBetaGames || !findGame(pack.data.game)?.packIsBeta?.(pack)
   const [reader, setReader] = useState(() => localStorage.getItem('aviarium:reader') === 'on')
   const [manageInstalls, setManageInstalls] = useState(() => localStorage.getItem('aviarium:manage-installs') === 'on')
@@ -941,7 +942,8 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
         revision={leaderboardPack.revision} accountId={account?.id} online={online}
         back={() => back(openGame.url + '/leaderboards')} link={link}/>
       : openGame?.guide && path === openGame.url + '/how-to' ? <GameGuide game={openGame.title} menuUrl={openGame.url}
-        sections={openGame.guide} leave={event => backLink(event, openGame.url)}/>
+        sections={openGame.guide} cardArt={openGame.cardArt} wideArt={openGame.wideArt}
+        leave={event => backLink(event, openGame.url)}/>
       : openGame?.history && path === openGame.url + '/history' ? <GameHistory game={openGame} sessions={sessions} levels={savedLevels} packs={packs}
         leave={() => back(openGame.url)} replay={level => perform(() => open(openGame, level))} canPlay={canPlay(openGame)}/>
       : openGame?.packs && path === openGame.url + '/packs' ? <PackCatalog gameTitle={openGame.title}
@@ -996,7 +998,8 @@ function Library({ account, online, activate, refreshSession, signOut, languageE
           tags={openGame.tags} favorite={gameFavorite(openGame)} leave={() => back('/')}>
           {continueRow(openGame.id)}
           {!canPlay(openGame) && <p className="notice">{t(openGame.connectMessage)}</p>}
-          {openGame.menu?.({ canPlay: canPlay(openGame), online, profile, preferences: prefs,
+          {openGame.menu?.({ canPlay: canPlay(openGame), online, profile,
+            preferences: { ...prefs, [showBetaGamesKey]: showBetaGames },
             updatePreferences: changePrefs, params: new URLSearchParams(location.search),
             launch: (level, launchOptions) => open(openGame, level, undefined, undefined,
               { playOptions: launchOptions?.playOptions }), perform })}

@@ -45,8 +45,15 @@ platform supplies everything around it.
   - pure `generate(seed, options)`;
   - optional `materialize` for legacy generated-level ids;
   - optional `verify`;
+  - optional `rate` plus `ratingTiers` for a measured difficulty pool. The
+    platform rates generated levels, fills the rated seed pool, serves seed
+    lists, and lets a challenge request a tier. Games without `rate` keep the
+    old unrated generation path;
   - optional `describe(level)` for legacy Quick Play mutation extras.
 - `leaderboard` (optional) — result interpretation:
+  - optional `cooldown: false` when every completed run should post instead of
+    hiding a repeat of the same start inside the platform window. Omit it to
+    keep the 30-day per-puzzle cooldown;
   - optional Quick Play boards;
   - optional board key/parse overrides;
   - `result(level, attempt, rules)` returning `value`, `unit`, `aids`,
@@ -122,7 +129,9 @@ never override a rule that disables an aid.
 Seed sharing uses one platform-owned, versioned format: `AVS1.` followed by a
 URL-safe JSON payload carrying the game, generator version, raw seed, board
 settings and played options. A game validates its board settings against its
-generation schema. The review screen must show the parsed game and board,
+generation schema. A game with no board settings (Zip derives the board from
+the seed) may expose an empty field list and a seed summary. The review screen
+must show the parsed game and board,
 allow the player to change settings, keep the raw seed text unchanged, warn
 when a board setting changes the puzzle, and start only after review. A copied
 code reflects the settings and options actually played. Malformed,

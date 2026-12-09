@@ -68,6 +68,20 @@ export function hintCooldownRemaining(save: Pick<NonogramSave, 'hintCooldownUnti
 }
 
 /**
+ * Challenge rules override the player's own presentation preferences. Only
+ * booleans are valid challenge rule values; unknown keys and non-boolean values
+ * are ignored.
+ */
+export function challengePreferences(rules: Record<string, unknown> | undefined) {
+  const result: { nonogramHints?: boolean; nonogramTimer?: boolean } = {}
+  for (const key of ['nonogramHints', 'nonogramTimer'] as const) {
+    const value = rules?.[key]
+    if (typeof value === 'boolean') result[key] = value
+  }
+  return result
+}
+
+/**
  * Clear the player's marks while keeping the attempt intact. Outcome and
  * identity fields (elapsed time, completion, revisions, pack) are preserved. A
  * solved run is already not resettable.

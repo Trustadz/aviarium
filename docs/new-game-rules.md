@@ -35,9 +35,9 @@ it.
 - Mark a game that is still being tested with `beta: true` in its shared
   `meta`. The Library adds a Beta badge to the card art and four-column icon
   and a Beta tag to the card and game menu. Beta games stay hidden until an
-  account enables **Show beta games** in Account settings. The flag is per
-  game, so several games can be in beta at once without a shared list. Remove
-  the flag when the game is ready.
+  account enables **Show beta games** in Account settings; test environments
+  default that preference on. The flag is per game, so several games can be in
+  beta at once without a shared list. Remove the flag when the game is ready.
 - Declare a unique boolean favorite key in the game's preferences schema and
   expose that key as `WebGame.favorite`. The shared Library and game menu use
   that key to display and update the same favorite. Provide localized game tags
@@ -55,7 +55,7 @@ The game supplies:
 - `meta` (title, description, tags, e-reader/input metadata);
 - the save schema, `create`, and `validate`;
 - the rules schema and defaults;
-- optional generation (option schema, defaults, fields, pure `generate`);
+- optional generation (option schema, defaults, fields, pure `generate`, optional `rate`/`ratingTiers` for a measured difficulty pool);
 - optional leaderboard interpretation;
 - optional challenge defaults and option groups;
 - pack schemas, even when the game has no authored packs;
@@ -69,10 +69,11 @@ The platform supplies:
 - pack tables, revisions, publication, import/export, and progress;
 - leaderboard tables, board keys, cooldowns, moderation, and avatars;
 - daily-challenge series, occurrences, slots, attempts, boards, and history;
-- admin settings, localization plumbing, and API error envelopes.
+- admin settings, localization plumbing, API error envelopes, and the generic rated seed pool/worker for games that expose `generation.rate`;
 
-A game must not add a pack table, a leaderboard table, a resume route, or a
-challenge scheduler.
+A game must not add a pack table, a leaderboard table, a resume route, a
+challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
+`generation.rate`/`ratingTiers` and reuse the platform seed pool instead.
 
 ## 3. Save and run semantics
 
@@ -130,9 +131,12 @@ challenge scheduler.
   per-puzzle cooldown. It must include everything that makes the start
   different (seed, generator version, size, rules). A repeat inside 30 days is
   saved but stored as `cooldown` and hidden; it does not remove the completion.
+  A game whose score varies between runs of the same start may set
+  `leaderboard.cooldown: false` to post every completion immediately; 2048 does.
 - Boards group results by the game's settings. Quick Play boards normally group
   by difficulty/size; level boards use the exact level revision. The exact
-  start is stored separately for the cooldown and for "play this board".
+  start is stored separately for the cooldown (when enabled) and for "play this
+  board".
 - A game gets **one** result row per completed attempt. If a game needs two
   independent standings from one attempt (for example a time board and a score
   board), that is a platform capability, not a reason to return two results
@@ -258,7 +262,8 @@ Before requesting review, a new game must have:
 - a registry test proving the server and web registries see the game, and that
   it is challenge-capable exactly when it should be;
 - a contract smoke test through the real HTTP paths: generic Quick Play,
-  progress/save, leaderboard posting, cooldown, and (if capable) a challenge
+  progress/save, leaderboard posting, cooldown, seed pool list/draw/report (if
+  rated), and (if capable) a challenge
   slot;
 - a browser check for keyboard and touch play, viewport fit, reload/resume,
   game over, new best, leaderboard link, offline reopen, and reader mode;

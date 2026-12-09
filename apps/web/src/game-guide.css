@@ -8,6 +8,25 @@
 
 .game-guide h1:focus { outline: none; }
 
+.game-guide-header {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: clamp(10px, 2cqw, 18px);
+}
+.game-guide-header h1 { overflow-wrap: anywhere; }
+.game-guide-art {
+  height: clamp(88px, 29cqw, 118px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card-art, var(--tint));
+}
+.game-guide-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.game-guide-art[data-wide=true] img { object-fit: cover; object-position: center 24%; }
+.reader .game-guide-art { background: var(--surface); }
+
 .game-guide-section {
   display: grid;
   width: 100%;
@@ -20,6 +39,8 @@
 .game-guide-copy p { max-width: 65ch; }
 
 @container (min-width: 620px) {
+  .game-guide-header[data-artwork=true] { grid-template-columns: minmax(0, 1fr) clamp(220px, 37cqw, 320px); }
+  .game-guide-art { height: clamp(120px, 20cqw, 168px); }
   .game-guide-section[data-example=true] {
     grid-template-columns: minmax(0, 1fr) minmax(280px, 1fr);
     align-items: start;

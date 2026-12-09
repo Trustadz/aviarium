@@ -32,6 +32,9 @@ teaches and how its practice board works.
   game menu at `/games/<id>/how-to`. Reuse the
   [shared guide styles](../apps/web/src/game-guide.css) for example layout,
   buttons, and feedback. The game supplies its board-specific styling.
+- The shared guide header shows the game's Library card art by default. A game
+  can provide `wideArt` for a wider composition in the guide and any Featured
+  slide. Keep the subject readable in the compact mobile crop.
 - Add guide copy, control names, and status messages to the English and Dutch
   entries in [`messages.ts`](../apps/web/src/messages.ts). Translate through
   `useT()`.
@@ -68,3 +71,6 @@ feedback. See [guide smoke coverage](../tests/smoke.mjs) and
   Quick Play supports Classic and Color variations.
 - [2048](../apps/web/src/Twenty48Guide.tsx) starts with two mergeable tiles
   and uses the real board and move logic to teach movement and scoring.
+- [Zip](../apps/web/src/ZipGuide.tsx) starts on a 5 × 5 board with four
+  checkpoints and one wall, using the real path rules to teach tracing,
+  exact-route dragging, tap-to-jump, and the final-number rule.

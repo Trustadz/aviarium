@@ -11,8 +11,14 @@ import type { ChallengeGameRuntime } from './types.js'
  * challenge-capable by supplying `generation` and `leaderboard`, with no
  * challenge-specific adapter.
  */
+export interface ChallengeSeedPool {
+  draw(gameId: string, version: number, tier: string, selectionKey: string):
+    Promise<{ seed: string; tier: string } | undefined>
+}
+
 export function challengeGameFromDefinition(
   definition: GameDefinition<any, any, any, any>,
+  seedPool?: ChallengeSeedPool,
 ): ChallengeGameRuntime | undefined {
   if (!definition.generation || !definition.leaderboard) return undefined
   const generation = definition.generation
@@ -63,15 +69,42 @@ export function challengeGameFromDefinition(
     },
     async generate(recipe) {
       const options = generation.options.schema.parse(recipe.selection.options)
-      const generated = await generation.generate(recipe.seed, options)
-      if (!generated) throw new Error('challenge_generation_failed')
-      if (generation.verify) await generation.verify(generated, options as never)
-      const result: ChallengeGeneratedLevel = {
-        ruleset: generated.ruleset, title: 'Daily challenge', difficulty: generated.difficulty,
-        grid: generated.grid ?? undefined, content: generated.content, rules: recipe.selection.rules,
-        generatorVersion: generated.generatorVersion,
+      const requestedTier = generation.rate && recipe.selection.options.tier !== undefined
+        ? String(recipe.selection.options.tier) : undefined
+      if (requestedTier && seedPool) {
+        const picked = await seedPool.draw(definition.id, generation.version, requestedTier, recipe.seed)
+        if (!picked) throw new Error('challenge_generation_failed')
+        const generated = await generation.generate(picked.seed, options)
+        if (!generated) throw new Error('challenge_generation_failed')
+        generated.difficulty = picked.tier
+        if (generation.verify) await generation.verify(generated, options as never)
+        const result: ChallengeGeneratedLevel = {
+          ruleset: generated.ruleset, title: 'Daily challenge', difficulty: generated.difficulty,
+          grid: generated.grid ?? undefined, content: generated.content, rules: recipe.selection.rules,
+          generatorVersion: generated.generatorVersion,
+        }
+        return result
       }
-      return result
+      const attempts = requestedTier ? 80 : 1
+      for (let attempt = 0; attempt < attempts; attempt += 1) {
+        const seed = attempt === 0 ? recipe.seed : recipe.seed + ':' + attempt
+        const generated = await generation.generate(seed, options)
+        if (!generated) continue
+        if (generation.rate) {
+          const rating = await generation.rate(generated, options as never)
+          if (!rating) continue
+          generated.difficulty = rating.tier
+          if (requestedTier && rating.tier !== requestedTier) continue
+        }
+        if (generation.verify) await generation.verify(generated, options as never)
+        const result: ChallengeGeneratedLevel = {
+          ruleset: generated.ruleset, title: 'Daily challenge', difficulty: generated.difficulty,
+          grid: generated.grid ?? undefined, content: generated.content, rules: recipe.selection.rules,
+          generatorVersion: generated.generatorVersion,
+        }
+        return result
+      }
+      throw new Error('challenge_generation_failed')
     },
     record(level, attempt, rules): ChallengeResult {
       const result = definition.leaderboard!.result(level as never, attempt as never, rules as never)

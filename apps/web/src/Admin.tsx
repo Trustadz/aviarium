@@ -9,6 +9,7 @@ import { findGame, games } from './registry.js'
 import { formatLeaderboardValue, type LeaderboardBoardInfo, type LeaderboardValueUnit } from '../../../packages/game-sdk/src/leaderboards.js'
 import { leaderboardBoardTitle } from './Leaderboards.js'
 import { ChallengeSettings } from './ChallengeSettings.js'
+import { SeedPools } from './SeedPools.js'
 
 interface Backup {
   folder: string; schedule: string; retention: number
@@ -35,7 +36,7 @@ export default function Admin({ account, openPackStudio }: {account: Account; op
   const [leaderboardGame, setLeaderboardGame] = useState('')
   const [leaderboardVisible, setLeaderboardVisible] = useState(20)
   const [removing, setRemoving] = useState<{ id: string; reason: string }>()
-  const [tab, setTab] = useState<'backups' | 'users' | 'leaderboards' | 'packs' | 'challenge'>('backups')
+  const [tab, setTab] = useState<'backups' | 'users' | 'leaderboards' | 'packs' | 'pools' | 'challenge'>('backups')
   useEffect(() => {
     let active = true
     const fetchBackup = (initial = false) => void api<Backup>('/admin/backup', undefined, account.id).then(value => {
@@ -90,7 +91,7 @@ export default function Admin({ account, openPackStudio }: {account: Account; op
     {problem && <p className="error" role="alert">{knownMessage(t, problem)}</p>}
     <div className="admin-tabs" role="tablist" aria-label={t('Administration sections')}>
       {([['backups', t('Backups')], ['users', t('Users')], ['leaderboards', t('Leaderboards')],
-        ['packs', t('Packs')], ['challenge', t('Daily Challenge')]] as const).map(([value, label]) =>
+        ['packs', t('Packs')], ['pools', t('Seed pools')], ['challenge', t('Daily Challenge')]] as const).map(([value, label]) =>
         <button key={value} id={'admin-tab-' + value} role="tab" aria-controls={'admin-panel-' + value}
           aria-selected={tab === value} className={tab === value ? 'active' : ''}
           onClick={() => setTab(value)}>{label}</button>)}
@@ -202,6 +203,8 @@ export default function Admin({ account, openPackStudio }: {account: Account; op
           </ul>}
         </details>
       </section>}
+
+      {tab === 'pools' && <div role="tabpanel" id="admin-panel-pools" aria-labelledby="admin-tab-pools"><SeedPools accountId={account.id} formatDate={value => formatDate(value ?? undefined)}/></div>}
 
       {tab === 'challenge' && <div className="admin-challenge-stack" role="tabpanel" id="admin-panel-challenge" aria-labelledby="admin-tab-challenge"><ChallengeSettings accountId={account.id}/></div>}
     </div>

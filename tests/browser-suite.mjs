@@ -43,6 +43,10 @@ try {
   await run('tests/studio-migration.mjs', { AVIARIUM_STUDIO_TEST_DATABASE_URL: await isolatedDatabase() })
   await run('tests/oidc-smoke.mjs', { AVIARIUM_OIDC_TEST_DATABASE_URL: await isolatedDatabase(), TEST_ENVIRONMENT: 'false' })
   await run('tests/localization-smoke.mjs', { AVIARIUM_I18N_TEST_DATABASE_URL: await isolatedDatabase() })
+  await run('tests/beta-test-environment-smoke.mjs', {
+    AVIARIUM_BETA_TEST_DATABASE_URL: await isolatedDatabase(),
+    AVIARIUM_CHROMIUM: process.env.AVIARIUM_CHROMIUM,
+  })
 
   const database = await isolatedDatabase()
   const origin = 'http://127.0.0.1:4183'

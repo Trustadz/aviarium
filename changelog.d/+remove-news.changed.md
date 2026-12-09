@@ -1,1 +1,0 @@
-**News removed.** The News page, its navigation link, and the announcement API are gone. The next startup applies a migration that drops the news tables and every stored post, like, translation, and translation job.

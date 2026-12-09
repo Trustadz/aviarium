@@ -21,6 +21,20 @@ it specifies a narrower scope or a different workflow.
   lasting decisions in the relevant repository doc and change-specific decisions
   in the PR so another contributor can continue from the branch and PR.
 
+## Beta games
+
+- Beta games do not need backwards compatibility. While a game is marked
+  `beta: true`, breaking changes to seeds, saves, levels, generator versions,
+  or rules are allowed. Do not add compatibility shims for beta content unless
+  the user explicitly asks for them.
+
+## User-facing copy
+
+- Do not add explanatory prose about difficulty, scoring, or other
+  behind-the-scenes logic unless the user explicitly asks for that text. Keep
+  Quick Play cards to controls and actions; use How to play only for requested
+  instructions.
+
 ## Branch, test, and review
 
 - Use a dedicated branch under `agent/` for each distinct change. Keep
@@ -54,10 +68,10 @@ it specifies a narrower scope or a different workflow.
   or major increment and sets that version in the Docker build.
 - Use `enhancement` or `feature` for PRs that add features and `bug` or `fix`
   for PRs that fix bugs so the generated release notes group them correctly.
-- Release notes combine curated `## Unreleased` content, rendered `changelog.d/`
-  fragments, and GitHub's generated pull-request list. After publishing, open
-  the small post-release fold PR with `npm run changelog:release -- X.Y.Z` and
-  apply `changelog-not-required`; do not leave fragments for the next release
-  to publish again.
+- Release notes combine curated `## Unreleased` content, `changelog.d/`
+  fragments added since the previous tag, and GitHub's generated pull-request
+  list. After publishing, open the small post-release fold PR with
+  `npm run changelog:release -- X.Y.Z` and apply `changelog-not-required`; do
+  not leave fragments for the next release to publish again.
 - After publishing, verify that the version and `latest` image tags match and
   that a GitHub Release exists for the version. See [release instructions](README.md#publish-a-release).

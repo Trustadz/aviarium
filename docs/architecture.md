@@ -16,6 +16,7 @@ an origin.
 | Sudoku play | [Player.tsx](../apps/web/src/Player.tsx), [Grid.tsx](../apps/web/src/Grid.tsx), [rules.ts](../packages/sudoku/src/rules.ts), [contracts.ts](../packages/sudoku/src/contracts.ts) | Keep the client, server verification, and persisted saves aligned. Exercise touch and keyboard play for input changes. |
 | Nonograms play | [Nonograms.tsx](../apps/web/src/Nonograms.tsx), [puzzles.ts](../packages/nonograms/src/puzzles.ts), [contracts.ts](../packages/nonograms/src/contracts.ts), [colors.test.ts](../packages/nonograms/src/colors.test.ts) | Keep clue validation, saved marks, Classic and Color save formats, and seeded Quick Play aligned across the browser and server. |
 | 2048 play | [Twenty48.tsx](../apps/web/src/Twenty48.tsx), [rules.ts](../packages/game-2048/src/rules.ts), [contracts.ts](../packages/game-2048/src/contracts.ts) | Keep seed reproduction, move replay, score verification, and the 2048 milestone aligned across the browser and server. |
+| Zip play | [Zip.tsx](../apps/web/src/Zip.tsx), [ZipBoard.tsx](../apps/web/src/ZipBoard.tsx), [rules.ts](../packages/game-zip/src/rules.ts), [game.ts](../packages/game-zip/src/game.ts) | Keep the measured difficulty tier, varied masked boards, pre-generated seed pool, exact-route drag rule, proof path, checkpoint order, walls, save validation, and time result aligned across the browser and server. |
 | Local and synced progress | [storage.ts](../apps/web/src/storage.ts), [progress.ts](../apps/server/src/progress.ts) | Check account isolation, reconnect and retry, concurrent edits, and old saves. |
 | Leaderboards | [leaderboards.ts](../apps/server/src/leaderboards.ts), [Leaderboards.tsx](../apps/web/src/Leaderboards.tsx), [leaderboards.ts](../packages/game-sdk/src/leaderboards.ts) | Check board grouping, the per-exact-puzzle cooldown, tie ranks, moderation notices, and that a completion still syncs when its result is suppressed. |
 | Catalog and creation | [PackStudio.tsx](../apps/web/src/PackStudio.tsx), [SudokuStudio.tsx](../apps/web/src/SudokuStudio.tsx), [NonogramsStudio.tsx](../apps/web/src/NonogramsStudio.tsx), [packs.ts](../apps/server/src/packs.ts) | Preserve draft ownership, offline edits, publication revisions, visibility, and the ability to resume a prior revision. |
@@ -54,13 +55,14 @@ an origin.
   level, and the completion screen's roadmap or choose-another action is a
   separate forward action. Studio pack editing and test play keep their
   existing layers. Keep this rule when adding screens under a game or Studio.
-- **Game play fits the viewport.** The Sudoku, Nonograms, and 2048 play screens fill
+- **Game play fits the viewport.** The Sudoku, Nonograms, 2048, and Zip play screens fill
   the dynamic viewport and size their boards from the space left by the header
   and controls, so the board, inputs, tools, and result actions stay visible
   without page scrolling from phone portrait through ultrawide desktop. Short
   viewports compact the heading and controls, Nonograms derive their cell
-  size from both available dimensions, and 2048 sizes its square board from
-  the shorter viewport dimension. Menus, catalogs, and long lists may
+  size from both available dimensions, 2048 sizes its square board from the
+  shorter viewport dimension, and Zip fits its square-bounded masked board
+  without page scrolling. Menus, catalogs, and long lists may
   still scroll because their content is not a fixed play surface. A new game
   should follow the same rule or explain why its play surface needs to scroll.
 - **Sudoku completion feedback is local to play.** A move that finishes a
@@ -76,13 +78,16 @@ an origin.
 - **Beta is per-game metadata.** A game declares `meta.beta` in its own shared
   definition, so parallel game work never edits a shared beta list and several
   games can be in beta at once. The Library marks beta games with a Beta badge
-  and tag, and the account preference `showBetaGames` (default off) keeps them
-  out of the Library, Continue, the featured carousel, and the leaderboard
-  catalog until the account enables it. Studio and direct game links remain
-  available so editors can keep working and saved games are not lost; daily
-  challenges still follow the server rotation regardless of the preference.
-  Beta games are also withheld from daily-challenge selection and scheduling in
-  production; test mode includes them so they can be exercised.
+  and tag. The account preference `showBetaGames` is opt-in outside test mode
+  (default off) and opt-out with `TEST_ENVIRONMENT=true` (default on), so
+  testers see beta games without changing settings; an explicit account choice
+  always wins. While it is off, beta games stay out of the Library, Continue,
+  the featured carousel, and the leaderboard catalog until the account enables
+  them. Studio and direct game links remain available so editors can keep
+  working and saved games are not lost; daily challenges still follow the
+  server rotation regardless of the preference. Beta games are also withheld
+  from daily-challenge selection and scheduling in production; test mode
+  includes them so they can be exercised.
 - **Offline play with server-verified sync.** The service worker handles assets
   and app navigation. IndexedDB stores gameplay data and pending mutations.
   The API verifies account, puzzle version, and claimed completion when
@@ -99,11 +104,14 @@ an origin.
   boards by size, difficulty and Classic/Color variation, and pack levels by
   level revision.
   The exact starting grid or clue set is hashed for a 30-day per-puzzle
-  cooldown; a repeat inside that window is stored as `cooldown` and hidden,
-  while a different puzzle posts immediately. Standings show the best active
-  result per player, equal times share a rank, and history remains for
-  moderation. Quick Play results keep the exact level and seed code so another
-  player can open the same board. Admins remove a result with a reason; the next
+  cooldown by default; a repeat inside that window is stored as `cooldown` and
+  hidden, while a different puzzle posts immediately. A game can opt out when
+  its result is a score that varies between runs of the same start; 2048 does,
+  so every completed run posts, and migration 029 promotes the 2048 rows that
+  the old rule had hidden. Standings show the best active result per player,
+  equal times share a rank, and history remains for moderation. Quick
+  Play results keep the exact level and seed code so another player can open
+  the same board. Admins remove a result with a reason; the next
   active time appears, the completion and cooldown stay, and the owner
   acknowledges a once-only notice. There is no opt-in and no per-seed board.
   Each game declares its boards and result interpretation through the shared
@@ -213,9 +221,14 @@ a seed replay. A game supplies its normal generation, attempt validation and
 result interpretation; it does not implement scheduling, boards, attempts or
 challenge UI. Challenge-capable games are derived from the shared `GameRegistry`: a
 `GameDefinition` with `generation` and `leaderboard` is automatically eligible,
-and its `challenge.optionGroups` drive the admin and scheduler. The current release uses each game's default rules; Sudoku and Nonograms are
-eligible, X can be 1 or 2, and each enabled game contributes at most one slot.
-Pack-rule variants are a future option-group extension.
+and its `challenge.optionGroups` drive the admin and scheduler. Sudoku and
+Nonograms also expose gameplay rule groups: both expose hints and the timer, and
+Sudoku adds note and mistake aids. 2048 and Zip contribute their generation
+tiers. Sudoku,
+Nonograms, 2048, and Zip are challenge-capable, X can be 1 or 2, and each
+enabled game contributes at most one slot. Zip is not inserted into an existing
+rotation until an admin selects it. Other pack-rule variants remain a future
+option-group extension.
 
 Occurrence boundaries use an instance-wide IANA timezone from
 `TZ` (Compose defaults it to UTC) and an admin reset minute. Spring-forward gap
@@ -232,6 +245,22 @@ elapsed time, the same value the in-game timer shows; time away from the game
 does not count. The pure boundary helper is
 [`challenges/time.ts`](../apps/server/src/challenges/time.ts); the API and
 product rules are documented in [daily challenges](challenges.md).
+## Rated seed pools
+
+Games that expose `generation.rate` and `generation.ratingTiers` opt into the
+generic rated seed pool. The platform stores rated seeds in
+`game_seed_ratings` and per-game pool settings in `game_seed_pool_settings`;
+the background worker fills target counts per tier on the configured cron
+schedule. Admin can change the schedule and targets, and request a fill. Clients
+download compact seed lists per tier and pick a seed locally, so the board is
+still generated in the browser; when the pool is unavailable, the client rates
+and searches for the requested tier locally with a five-second budget. Seed plays are reported for usage counts and
+to rate pasted seeds on demand. Daily challenges reserve an approved seed that no
+player has played from the pool for the selected tier; the platform marks it
+challenge-used and the worker tops the never-played daily reserve back up. A game must not add its own
+seed table, scheduler or pool route; expose the rating hook and reuse this
+module. Zip is the first opted-in game; Sudoku and Nonograms are unchanged.
+
 ## Game contract
 
 The shared game contract is documented in [game contract](game-contract.md). A
@@ -251,7 +280,7 @@ player/studio/presentation, pack presentation labels and Quick Play extras.
 
 ## Current scope
 
-The platform ships Sudoku, Nonograms, and 2048, player accounts and roles, draft review and publishing, local and server progress, completion history, leaderboards, and scheduled PostgreSQL backups. It also ships chaptered Sudoku and Nonograms packs and seeded Quick Play. Nonograms includes a built-in Color pixel-art pack and Color Quick Play; Color and Classic results use separate leaderboard boards. Daily challenges remain Classic. Every completed game with a leaderboard declaration posts a result; Sudoku and Nonograms group their boards by difficulty, size, or level revision, while 2048 groups completed runs on one Classic score board and records the exact seed for its cooldown. Results can be times (lower is better) or scores (higher is better); the shared leaderboard and challenge UI label the unit. Daily challenges use the platform-owned scheduling and ranking model described above; Sudoku and Nonograms are in the default rotation, 2048 is challenge-capable and can be added through the normal game-selection settings, X is configured by an admin (1–2), and the feature is disabled until enabled.
+The platform ships Sudoku, Nonograms, 2048, and the beta game Zip, player accounts and roles, draft review and publishing, local and server progress, completion history, leaderboards, and scheduled PostgreSQL backups. It also ships chaptered Sudoku and Nonograms packs and seeded Quick Play. Nonograms includes a built-in Color pixel-art pack and Color Quick Play; Color and Classic results use separate leaderboard boards, and Color is beta so its Quick Play variation and pack follow the account beta preference. Daily challenges remain Classic. Every completed game with a leaderboard declaration posts a result; Sudoku and Nonograms group their boards by difficulty, size, or level revision, while 2048 groups completed runs on one Classic score board, records the exact seed for "play this board", and opts out of the 30-day cooldown so every run posts. Results can be times (lower is better) or scores (higher is better); the shared leaderboard and challenge UI label the unit. Daily challenges use the platform-owned scheduling and ranking model described above; Sudoku and Nonograms are in the default rotation, 2048 and Zip are challenge-capable and can be added through the normal game-selection settings, X is configured by an admin (1–2), and the feature is disabled until enabled. Zip is a Quick Play-only game: it has no packs or Studio, uses five measured difficulty tiers, varies square, rectangle, diamond, octagon and L boards, verifies a generated solution proof, draws from a pre-generated rated seed pool, and ranks completed runs by time on five tier boards.
 
 ## Localization
 

@@ -22,6 +22,10 @@ export async function createGeneratedLevel(
   const content = await generation.generate(seed, options as never)
   if (!content) return
   if (generation.verify) await generation.verify(content, options as never)
+  if (generation.rate) {
+    const rating = await generation.rate(content, options as never)
+    if (rating) content.difficulty = rating.tier
+  }
   const level: GameLevel = generation.materialize
     ? await generation.materialize(seed, options as never, content)
     : {

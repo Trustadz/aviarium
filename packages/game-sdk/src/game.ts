@@ -81,6 +81,22 @@ export interface GameGeneration<Options, Level extends GameLevel> {
   materialize?(seed: string, options: Options, content: GeneratedContent): Level | Promise<Level>
   /** Optional pre-persist check (unique solution, grade, solvability). */
   verify?(content: GeneratedContent, options: Options): Promise<void>
+  /**
+   * Optional difficulty rating. Games that rate a board by how hard it is to
+   * solve can opt into the platform seed pool, pre-generation and rated
+   * challenges. The tier is the stable public difficulty label.
+   */
+  rate?(content: GeneratedContent, options: Options): Promise<GenerationRating> | GenerationRating
+  /** The ordered tiers `rate` can return, easiest first. */
+  ratingTiers?: readonly string[]
+}
+
+/** A game-owned difficulty rating for one generated board. */
+export interface GenerationRating {
+  tier: string
+  /** Game-owned numeric score; lower is easier. */
+  score: number
+  metrics?: unknown
 }
 
 export interface SaveContext<Rules extends GameRuleValues> {
@@ -131,6 +147,12 @@ export interface GameResult {
 }
 
 export interface GameLeaderboard<Level extends GameLevel, Attempt extends GameAttempt, Rules extends GameRuleValues> {
+  /**
+   * Whether a repeat of the same exact puzzle is hidden for the platform
+   * cooldown window. Default: true. Set false when a score result varies
+   * between runs of the same start and every completion should post.
+   */
+  cooldown?: boolean
   /** Optional Quick Play boards. Omit for level-only games. */
   quickBoards?: readonly LeaderboardBoardKey[]
   /** Optional; default is one level board per exact revision. */

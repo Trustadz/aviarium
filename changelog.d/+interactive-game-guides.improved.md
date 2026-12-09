@@ -1,1 +1,0 @@
-**Interactive how-to guides.** Learn Sudoku, Nonograms, and 2048 with practice boards and beginner-friendly instructions, including how to hold a Sudoku digit and place it in multiple squares. Swipe to paint Nonogram practice squares, and see 2048 tiles slide, merge, and spawn.

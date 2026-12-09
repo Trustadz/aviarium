@@ -64,6 +64,10 @@ export interface GamePlayOption {
 export interface GameSeed {
   generate(seed: string, board: Record<string, unknown>): Promise<GameLevel>
   summary(t: Translate, board: Record<string, unknown>): string
+  /** Optional server rating for a shared seed. */
+  rating?(seed: string, board: Record<string, unknown>): Promise<{ tier: string } | undefined>
+  /** Optional play report so unrated shared seeds enter the rating queue. */
+  played?(seed: string, board: Record<string, unknown>): Promise<{ tier: string } | undefined>
 }
 
 /** A short, non-ranking annotation shown beside a leaderboard player name. */
@@ -79,10 +83,12 @@ export interface WebGame extends GameMetadata {
   studioDescription?: Message
   url: string
   theme: string
-  /** Optional title decoration (a transparent SVG of the game mascot). */
+  /** Optional transparent mascot illustration beside the game title. */
   mascot?: string
   /** Optional 184px Library card illustration. */
   cardArt?: string
+  /** Optional wide illustration for the guide header and Featured slide. */
+  wideArt?: string
   /** Square illustration for the four-column Library view. */
   appIcon?: string
   /** Dark-theme variant of the square Library illustration. */

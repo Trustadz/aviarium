@@ -5,6 +5,7 @@
  * This module has no runtime dependencies. It is both the library used by the
  * tests and the CLI exposed through `npm run changelog:*` in package.json.
  */
+import { execFileSync } from 'node:child_process'
 import {
   existsSync,
   readdirSync,
@@ -81,6 +82,29 @@ export function readFragments(dir) {
       body: readFileSync(join(dir, file), 'utf8'),
     }
   })
+}
+
+/**
+ * Return the fragment filenames added after a Git ref. This keeps a release
+ * from republishing fragments that were already included in an earlier tag,
+ * even when the post-release fold has not run yet.
+ *
+ * @param {string} ref
+ * @param {string} dir repository-relative fragment directory
+ * @returns {Set<string>}
+ */
+export function fragmentFilesAddedSince(ref, dir = 'changelog.d') {
+  const output = execFileSync(
+    'git',
+    ['diff', '--name-only', '--diff-filter=A', `${ref}..HEAD`, '--', dir],
+    { encoding: 'utf8' },
+  )
+  return new Set(
+    output
+      .split('\n')
+      .filter(Boolean)
+      .map(path => path.slice(path.lastIndexOf('/') + 1)),
+  )
 }
 
 function normalizeBody(body) {
@@ -345,13 +369,14 @@ function usage() {
   return `Usage:
   changelog.mjs check    [dir] [--dir DIR]
   changelog.mjs render   [dir] [--dir DIR]
-  changelog.mjs pending  [dir] [--dir DIR] [--changelog FILE]
+  changelog.mjs pending  [dir] [--dir DIR] [--changelog FILE] [--since REF]
   changelog.mjs release  <X.Y.Z|vX.Y.Z> [--date YYYY-MM-DD] [--dir DIR] [--changelog FILE]
 
 Commands:
   check    Validate every fragment and report all errors.
   render   Print the fragment sections for the pending release.
   pending  Print curated Unreleased content followed by fragment sections.
+           --since includes only fragments added after the Git ref.
   release  Fold Unreleased content and fragments into CHANGELOG.md and delete
            the consumed fragment files.`
 }
@@ -365,7 +390,7 @@ function parseArguments(argv) {
     const option = /^--([a-z-]+)$/.exec(argument)
     if (option) {
       const name = option[1]
-      if (!['date', 'dir', 'changelog', 'version'].includes(name))
+      if (!['date', 'dir', 'changelog', 'version', 'since'].includes(name))
         throw new Error(`unknown option --${name}`)
       const value = argv[index + 1]
       if (value === undefined || value === '--')
@@ -389,6 +414,9 @@ function runCli(argv) {
   }
 
   const { options, positionals } = parseArguments(rest)
+
+  if (options.since && command !== 'pending' && command !== 'render')
+    throw new Error('--since is only valid with pending or render')
 
   if (command === 'release') {
     if (positionals.length > 1)
@@ -420,7 +448,11 @@ function runCli(argv) {
     return
   }
 
-  const fragments = readFragments(dir)
+  let fragments = readFragments(dir)
+  if (options.since) {
+    const added = fragmentFilesAddedSince(options.since, dir)
+    fragments = fragments.filter(fragment => added.has(fragment.file))
+  }
   if (command === 'check') {
     console.log(
       `${dir}: ${fragments.length} fragment${fragments.length === 1 ? '' : 's'} valid.`,

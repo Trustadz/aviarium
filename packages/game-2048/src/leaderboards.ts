@@ -35,7 +35,7 @@ export function parseTwenty48Board(key: string): LeaderboardBoardKey | undefined
   return { key, kind: 'level', meta: {}, levelId, levelRevision }
 }
 
-/** Exact starting board + generator version, used for the 30-day cooldown. */
+/** Exact starting board + generator version, used as the puzzle identity. */
 export function twenty48PuzzleContent(level: Twenty48Level | BoardLevel) {
   const seed = (level as Twenty48Level).seed
   const version = (level as Twenty48Level).generatorVersion ?? quickPlayVersion

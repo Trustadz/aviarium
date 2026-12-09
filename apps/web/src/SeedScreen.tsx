@@ -1,11 +1,11 @@
 import { BrandSelect } from './BrandSelect.js'
 import { ArrowLeft, ChevronDown, Share2 } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { formatSeedCode, type SeedBoard, type SeedError, type SeedOptions,
   type SeedPayload } from '../../../packages/game-sdk/src/seed-code.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { PlayOptions } from '../../../packages/game-sdk/src/progress.js'
-import { useT } from './i18n.js'
+import { knownMessage, useT } from './i18n.js'
 import type { Message } from './messages.js'
 import { parseSeed, sameSeedBoard, seedBoardFields, seedBoardLabel } from './seed.js'
 import type { WebGame } from './game-web.js'
@@ -37,12 +37,25 @@ export function SeedScreen({ game, initialCode, launch, back }: {
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [seedRating, setSeedRating] = useState<{ tier: string }>()
+  const [ratingPending, setRatingPending] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const optionsId = useId()
   const fields = seedBoardFields(game)
   const boardChanged = Boolean(payload && !sameSeedBoard(board, payload.board))
   const optionsChanged = Boolean(payload && (game.playOptions ?? []).some(option => options[option.key] !== payload.options[option.key]))
   const currentCode = payload ? formatSeedCode({ ...payload, board, options }) : ''
+
+  useEffect(() => {
+    if (!payload || !game.seed?.rating) { setSeedRating(undefined); setRatingPending(false); return }
+    let active = true
+    setSeedRating(undefined)
+    setRatingPending(true)
+    void game.seed.rating(payload.seed, board).then(rating => {
+      if (active) setSeedRating(rating)
+    }, () => undefined).finally(() => { if (active) setRatingPending(false) })
+    return () => { active = false }
+  }, [payload, board, game])
 
   function load(code = raw) {
     setProblem(''); setCopied(false)
@@ -65,13 +78,21 @@ export function SeedScreen({ game, initialCode, launch, back }: {
     }
   }
 
-  function start() {
+  async function start() {
     if (!payload || !game.seed || busy) return
     setBusy(true); setProblem('')
-    void game.seed.generate(payload.seed, board)
-      .then(level => launch(level, { playOptions: options }))
-      .catch((reason: unknown) => setProblem(reason instanceof Error ? reason.message : t('Could not prepare this seed.')))
-      .finally(() => setBusy(false))
+    const seed = game.seed
+    try {
+      // Report first so a shared seed can be rated before it is played. The
+      // server returns the tier when it has one (or can rate it now).
+      const played = await seed.played?.(payload.seed, board)
+      const rating = played ?? seedRating
+      if (rating) setSeedRating(rating)
+      const level = await seed.generate(payload.seed, board)
+      await launch((rating ? { ...level, difficulty: rating.tier } : level) as GameLevel, { playOptions: options })
+    } catch (reason) {
+      setProblem(reason instanceof Error ? reason.message : t('Could not prepare this seed.'))
+    } finally { setBusy(false) }
   }
 
   return <section className="catalog seed-screen" aria-labelledby="seed-title">
@@ -93,6 +114,10 @@ export function SeedScreen({ game, initialCode, launch, back }: {
       <div className="seed-loaded-line"><strong>{seedBoardLabel(game, t, board)}</strong>
         {boardChanged && <span>{t('Board settings changed')}</span>}
       </div>
+      {game.seed?.rating && (ratingPending || seedRating) && <p className="muted seed-rating" role="status">
+        {ratingPending && !seedRating && <span className="loading-spinner" aria-hidden="true"/>}
+        {seedRating ? t('Difficulty') + ': ' + knownMessage(t, seedRating.tier) : t('Checking board…')}
+      </p>}
       {fields.length > 0 && <details className="seed-card seed-board-settings">
         <summary><span>{t('Board settings')}</span><ChevronDown size={18} aria-hidden="true"/></summary>
         <div className="seed-board-fields">
@@ -123,6 +148,7 @@ export function SeedScreen({ game, initialCode, launch, back }: {
         </label>)}
       </section>}
       <button className="primary seed-start" disabled={busy} onClick={start}>
+        {busy && <span className="loading-spinner" aria-hidden="true"/>}
         {busy ? t('Preparing puzzle…') : t('Start puzzle')}
       </button>
       <p className="muted seed-note">{t('Uses the same puzzle with your selected options.')}</p>

@@ -255,6 +255,7 @@ async function visiblePacks(db: Pool | PoolClient, game: ServerGame) {
  * Called inside the existing progress transaction when a completed attempt is
  * accepted. Every completion is stored; a second completion of the same exact
  * puzzle inside the cooldown is stored as `cooldown` and hidden from standings.
+ * A game that sets `cooldown: false` posts every completion as `active`.
  */
 export async function recordLeaderboardResult(db: PoolClient, user: User, game: ServerGame, level: LevelRecord,
   mutation: AttemptMutation, saved: SavedAttempt, pack?: PackRevision, rules?: ProgressionRules) {
@@ -262,10 +263,10 @@ export async function recordLeaderboardResult(db: PoolClient, user: User, game: 
   if (!leaderboards) return
   const record = leaderboards.record(level, mutation.data, pack?.data.title, rules)
   const puzzleKey = digest(game.id + '|' + record.puzzleContent)
-  const recent = await db.query(`SELECT 1 FROM leaderboard_results
+  const repeat = leaderboards.cooldown === false ? false : (await db.query(`SELECT 1 FROM leaderboard_results
     WHERE owner_id=$1 AND game_id=$2 AND puzzle_key=$3 AND board_kind <> 'challenge'
       AND recorded_at > now() - make_interval(days => $4) LIMIT 1`,
-  [user.id, game.id, puzzleKey, leaderboardCooldownDays])
+  [user.id, game.id, puzzleKey, leaderboardCooldownDays])).rowCount !== 0
   const now = Date.now()
   const reported = Number(mutation.data.completedAt ?? now)
   const completedAt = new Date(Number.isFinite(reported) && reported > 0 ? Math.min(reported, now) : now)
@@ -281,7 +282,7 @@ export async function recordLeaderboardResult(db: PoolClient, user: User, game: 
     level.title, record.packTitle ?? null, record.seedCode ?? null, puzzleKey,
     record.value, record.unit, record.lowerIsBetter,
     record.aids === undefined || record.aids === null ? null : JSON.stringify(record.aids),
-    record.rulesVersion, completedAt, recordedAt, recent.rowCount ? 'cooldown' : 'active'])
+    record.rulesVersion, completedAt, recordedAt, repeat ? 'cooldown' : 'active'])
 }
 
 export interface ChallengeResultContext {
@@ -432,10 +433,11 @@ export function registerLeaderboards(app: FastifyInstance, serverGames: Readonly
     const info = boardInfo(game, board, level, level ? await packTitleFor(pool, level) : undefined)
     const summary = (await boardSummaries(pool, game, [key], user.id, leaderboardTopLimit)).get(key)
       ?? { top: [], you: null, total: 0 }
-    const { rows: [cooldownRow] } = await pool.query<PlayerRow>(`SELECT game_id, board_key, board_kind, board_meta,
+    const cooldownRow = game.leaderboards!.cooldown === false ? undefined
+      : (await pool.query<PlayerRow>(`SELECT game_id, board_key, board_kind, board_meta,
         level_title, pack_title, seed_code, score_value, value_unit, completed_at, recorded_at
       FROM leaderboard_results WHERE owner_id=$1 AND game_id=$2 AND board_key=$3 AND status='cooldown'
-      ORDER BY recorded_at DESC, id DESC LIMIT 1`, [user.id, game.id, key])
+      ORDER BY recorded_at DESC, id DESC LIMIT 1`, [user.id, game.id, key])).rows[0]
     const cooldown: LeaderboardCooldown | null = cooldownRow ? {
       board: boardFromPlayer(cooldownRow), value: Number(cooldownRow.score_value),
       unit: cooldownRow.value_unit as LeaderboardValueUnit,

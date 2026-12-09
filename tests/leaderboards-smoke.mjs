@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import pg from 'pg'
 import { chromium } from 'playwright'
 import { validate } from '../dist/packages/sudoku/src/solver.js'
@@ -8,6 +9,8 @@ import { packLevels } from '../dist/packages/sudoku/src/packs.js'
 import { quickPlayVersion } from '../dist/packages/sudoku/src/contracts.js'
 import { quickNonogram } from '../dist/packages/nonograms/src/contracts.js'
 import { solveByDeduction } from '../dist/packages/nonograms/src/puzzles.js'
+import { applyMove, noMoves } from '../dist/packages/game-2048/src/rules.js'
+import { createRandom } from '../dist/packages/game-2048/src/random.js'
 
 process.on('unhandledRejection', error => { console.error(error); process.exit(1) })
 
@@ -43,6 +46,35 @@ async function sudokuCompletion(headers, level, elapsedMs, quickPlay, extra = {}
       board: { entries: solved.solution, notes: Array(81).fill(0) }, undo: [], redo: [],
       elapsedMs, completed: true, completedAt: Date.now(), ...extra },
     ...(quickPlay ? { quickPlay } : {}),
+  } })
+}
+
+async function twenty48Completion(headers, level, seed) {
+  const random = createRandom(seed, 1)
+  let board = [...level.content.start]
+  let score = 0
+  const moves = []
+  let direction = 0
+  while (!noMoves(board)) {
+    let result = applyMove(board, direction, random)
+    let tries = 0
+    while (!result.moved && tries < 3) {
+      direction = (direction + 1) % 4
+      result = applyMove(board, direction, random)
+      tries += 1
+    }
+    if (!result.moved) break
+    board = result.board
+    score += result.gain
+    moves.push(direction)
+    direction = (direction + 1) % 4
+    if (moves.length > 20_000) throw new Error('2048 smoke run did not finish')
+  }
+  assert.equal(noMoves(board), true, '2048 smoke run reaches game over')
+  await request('/api/progress', { method: 'POST', headers, body: {
+    sessionId: randomUUID(), mutationId: randomUUID(), baseRevision: 0, archived: false,
+    data: { game: '2048', level: level.id, levelRevision: level.revision, ruleset: level.ruleset, format: 1,
+      board, score, moves, elapsedMs: 60_000, completed: true, completedAt: Date.now() },
   } })
 }
 
@@ -144,6 +176,35 @@ assert.equal(board.board.size, 5)
 assert.equal(board.board.difficulty, 'Easy')
 console.log('Nonograms board passed')
 
+// 2048 opts out of the per-puzzle cooldown: replaying the same seed posts again.
+const seed2048 = 'leaderboard-2048-' + randomUUID()
+const level2048 = await request('/api/games/2048/quick-play', { method: 'POST', headers: playerHeaders,
+  body: { seed: seed2048, version: 1 } })
+await twenty48Completion(playerHeaders, level2048, seed2048)
+await twenty48Completion(playerHeaders, level2048, seed2048)
+board = await request(boardUrl('2048', 'quick:classic'), { headers: playerHeaders })
+assert.equal(board.board.key, 'quick:classic')
+assert.equal(board.cooldown, null, '2048 has no cooldown row')
+const records2048 = await request(boardUrl('2048', 'quick:classic') + '/records?offset=0&limit=50',
+  { headers: playerHeaders })
+const own2048 = records2048.rows.filter(row => row.you)
+assert.equal(records2048.total, 2)
+assert.equal(own2048.length, 2)
+assert.ok(own2048.every(row => row.seedCode === '2048-V1-' + seed2048))
+const results2048 = await request('/api/admin/leaderboards/results?game=2048', { headers: adminHeaders })
+assert.equal(results2048.filter(result => result.board.key === 'quick:classic' && result.status === 'active').length, 2)
+console.log('2048 same-seed replay passed')
+// The migration promotes results hidden by the old cooldown, and only for 2048.
+const hidden2048 = results2048.find(result => result.status === 'active')
+assert.ok(hidden2048)
+await db.query("UPDATE leaderboard_results SET status='cooldown' WHERE id=$1", [hidden2048.id])
+await db.query(readFileSync('apps/server/migrations/029-activate-2048-cooldown-results.sql', 'utf8'))
+assert.equal((await db.query('SELECT status FROM leaderboard_results WHERE id=$1', [hidden2048.id])).rows[0].status,
+  'active')
+assert.equal((await db.query("SELECT status FROM leaderboard_results WHERE game_id='sudoku' AND status='cooldown' LIMIT 1"))
+  .rows[0]?.status, 'cooldown')
+console.log('2048 suppressed result migration passed')
+
 // Admin removal drops the best result, reveals the remaining time, and creates one notice for its owner.
 const victim = adminResults.find(result => result.playerName === 'Test Player' &&
   result.board.key === fixedKey && result.status === 'active')
@@ -197,6 +258,14 @@ try {
   await page.waitForURL('**/leaderboards/board/**')
   await page.locator('.leaderboard-table').waitFor()
 
+  await page.goto(origin + '/games/2048/leaderboards/board/' + encodeURIComponent('quick:classic'))
+  await page.locator('.leaderboard-table').waitFor()
+  assert.equal(await page.getByText('Repeat saved', { exact: true }).count(), 0)
+  await page.getByRole('button', { name: 'All records' }).click()
+  await page.locator('.leaderboard-table tbody tr[data-you="true"]').nth(1).waitFor()
+  assert.equal(await page.locator('.leaderboard-table tbody tr[data-you="true"]').count(), 2)
+  console.log('2048 browser board passed')
+
   const adminContext = await browser.newContext({ viewport: { width: 1280, height: 900 } })
   await adminContext.addCookies([{ name: 'aviarium', value: adminToken, url: origin }])
   const adminPage = await adminContext.newPage()
@@ -236,4 +305,4 @@ try {
   if (browser) await browser.close()
   await db.end()
 }
-console.log('Leaderboard checks passed: boards, cooldown, moderation, notices and exact puzzle play')
+console.log('Leaderboard checks passed: boards, cooldown, 2048 seed replay, moderation, notices and exact puzzle play')

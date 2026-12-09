@@ -21,7 +21,10 @@ const settingGroup = (key: string, label: string, on: boolean) => ({
   choices: [{ id: 'on', label: 'On', value: true }, { id: 'off', label: 'Off', value: false }],
   defaultEnabled: [on ? 'on' : 'off'],
 })
-const challengeSettingGroups = [settingGroup('nonogramTimer', 'Show timer', true)]
+const challengeSettingGroups = [
+  settingGroup('nonogramHints', 'Enable hints', true),
+  settingGroup('nonogramTimer', 'Show timer', true),
+]
 const sizeGroup = {
   key: 'size',
   label: 'Grid size',

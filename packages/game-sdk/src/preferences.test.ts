@@ -2,13 +2,22 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { betaGamesEnabled, platformPreferences, showBetaGamesKey, visibleGames } from './preferences.js'
 
-test('beta games are hidden until an account opts in', () => {
+test('beta games are hidden until an account opts in outside test mode', () => {
   assert.equal(betaGamesEnabled(undefined), false)
   assert.equal(betaGamesEnabled({}), false)
   assert.equal(betaGamesEnabled({ [showBetaGamesKey]: false }), false)
   assert.equal(betaGamesEnabled({ [showBetaGamesKey]: true }), true)
-  // Only the boolean opt-in enables beta games; a malformed value stays hidden.
+  // Only a boolean value is an account choice; a malformed value follows the mode.
   assert.equal(betaGamesEnabled({ [showBetaGamesKey]: 'true' }), false)
+})
+
+test('beta games are shown until an account opts out in test mode', () => {
+  assert.equal(betaGamesEnabled(undefined, true), true)
+  assert.equal(betaGamesEnabled({}, true), true)
+  assert.equal(betaGamesEnabled({ [showBetaGamesKey]: true }, true), true)
+  assert.equal(betaGamesEnabled({ [showBetaGamesKey]: false }, true), false)
+  // A malformed value is not an opt-out, so the test-mode default still applies.
+  assert.equal(betaGamesEnabled({ [showBetaGamesKey]: 'false' }, true), true)
 })
 
 test('the platform preference schema accepts only a boolean beta switch', () => {

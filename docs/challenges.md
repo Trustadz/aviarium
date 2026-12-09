@@ -7,17 +7,18 @@ persistence, one-attempt claim, leaderboard closure, history and replay. A game
 supplies its normal level generation and result interpretation; no game needs a
 challenge endpoint, scheduler, leaderboard or UI.
 
-The first release uses each game's **default rules**. Admins configure a list of
-game selections in **Administration → Daily Challenge**; each selection picks a
-game and the option choices available to that candidate. A game may appear more
-than once with different option sets, but a day still uses each game at most
-once. For example, a Classic Sudoku selection can enable every difficulty while
-a separate Mini Sudoku selection enables only Easy and Medium. Sudoku uses a
-single-choice **Variation** dropdown so future variants can join the list. A
-choice may declare which choices in another group it needs; the admin form
-disables the incompatible values and the scheduler only combines valid values.
-Pack-rule variants (hints, lives, timer, diagonal) are deliberately deferred and
-remain a future option-group extension.
+Admins configure a list of game selections in **Administration → Daily
+Challenge**; each selection picks a game, its generation choices, and any
+gameplay rules that game exposes. Sudoku exposes hints, Auto notes, automatic
+note deletion, mistake highlighting and the timer. Nonograms exposes hints and
+the timer. A game may appear more than once with different option sets, but a
+day still uses each game at most once. For example, a Classic Sudoku selection
+can enable every difficulty while a separate Mini Sudoku selection enables only
+Easy and Medium. Sudoku uses a single-choice **Variation** dropdown so future
+variants can join the list. A choice may declare which choices in another group
+it needs; the admin form disables the incompatible values and the scheduler only
+combines valid values. Other pack-rule variants, such as lives and diagonal
+Sudoku, remain a future option-group extension.
 
 
 ## How a game becomes challenge-capable

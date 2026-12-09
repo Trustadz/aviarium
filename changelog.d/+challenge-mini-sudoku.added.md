@@ -1,1 +1,0 @@
-**Variation dropdown for daily Sudoku.** Administrators choose Classic Sudoku or Mini Sudoku from a single-choice **Variation** dropdown, ready for Killer Sudoku and other future variants. Mini Sudoku uses its Easy and Medium difficulties, while Classic keeps every difficulty; the admin form disables difficulty values the chosen variation does not support.

@@ -1,6 +1,6 @@
 import type { GameRegistry } from '../../../../packages/game-sdk/src/game.js'
 import { gameRegistry } from '../game-registry.js'
-import { challengeGameFromDefinition } from './definition.js'
+import { challengeGameFromDefinition, type ChallengeSeedPool } from './definition.js'
 import type { ChallengeGameRuntime } from './types.js'
 
 /**
@@ -12,10 +12,10 @@ import type { ChallengeGameRuntime } from './types.js'
  * includes them because that is where beta games are exercised.
  */
 export function challengeGamesFromRegistry(registry: GameRegistry,
-  includeBeta = false): readonly ChallengeGameRuntime[] {
+  includeBeta = false, seedPool?: ChallengeSeedPool): readonly ChallengeGameRuntime[] {
   return registry.challengeCapable().flatMap(({ definition }) => {
     if (definition.meta.beta && !includeBeta) return []
-    const game = challengeGameFromDefinition(definition)
+    const game = challengeGameFromDefinition(definition, seedPool)
     return game ? [game] : []
   })
 }
