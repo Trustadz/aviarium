@@ -13,7 +13,7 @@ Sudoku's pack catalog and Budgies trail, and an authored-only game concept.
 | Sudoku | [Sage budgie](design/game-menu/mascots/sudoku-mascot.svg) | [Grid and budgie](design/game-menu/library-cards/sudoku-card-art.svg) |
 | Nonograms | [Slate-blue cockatoo](design/game-menu/mascots/nonograms-mascot.svg) | [Picture grid and cockatoo](design/game-menu/library-cards/nonograms-card-art.svg) |
 | 2048 | [Amber macaw](design/game-menu/mascots/2048-mascot.svg) | [Merge tiles and macaw](design/game-menu/library-cards/2048-card-art.svg) |
-| Minesweeper | [Coastal puffin](design/game-menu/mascots/minesweeper-mascot.svg) | [Tilted board and puffin](design/game-menu/library-cards/minesweeper-card-art.svg) |
+| Minesweeper | [Ember cockatoo](design/game-menu/mascots/minesweeper-mascot.png) | [Ember and tilted board](design/game-menu/library-cards/minesweeper-card-art.png) |
 
 Use the transparent, editable SVGs in the 184 px artwork panel at the top of
 each Library game card (`GameCatalog` and `.game-card-image`). Center the art
@@ -60,12 +60,12 @@ board or tiles. Enlarge the bird and puzzle motif and overlap them diagonally,
 with the bird in front of the board or tiles. Favor broad shapes and restrained
 detail. Keep game titles outside the artwork and leave enough margin for the
 UI's rounded corners. Give each game a distinct palette drawn from its banner.
-Sudoku uses sage green, Nonograms slate blue, 2048 warm amber, and Minesweeper
-sea-mist teal and sand.
+Sudoku uses sage green, Nonograms slate blue, 2048 warm amber, Zip deep teal, and
+Minesweeper Ember lavender and plum.
 
-Save the square vector at `apps/web/src/art/game-menu/app-icons/<game-id>.svg`
-and register it as `WebGame.appIcon`. Save the matching dark variant as
-`<game-id>-dark.svg` and register it as `WebGame.darkAppIcon`. Keep the mascot and
+Save the square artwork at `apps/web/src/art/game-menu/app-icons/<game-id>.svg`
+or `.png` and register it as `WebGame.appIcon`. Save the matching dark variant as
+`<game-id>-dark.svg` or `-dark.png` and register it as `WebGame.darkAppIcon`. Keep the mascot and
 composition consistent. Use a deeper shade of the game's palette for the
 background and retain enough contrast to distinguish the board and tiles.
 The Library selects the variant using the active app theme.

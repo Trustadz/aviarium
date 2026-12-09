@@ -69,7 +69,7 @@
 .game-menu-mascot-nonograms { width: 82px; height: 77px; margin: 0 0 -2px 2px; }
 .game-menu-mascot-2048 { width: 113px; height: 53px; margin: 0 0 -2px 2px; }
 .game-menu-mascot-zip { width: 58px; height: 58px; margin: 0 0 -4px 6px; }
-.game-menu-mascot-minesweeper { width: 116px; height: 54px; margin: 0 0 -2px 2px; }
+.game-menu-mascot-minesweeper { width: 70px; height: 62px; margin: 0 0 -5px 2px; }
 
 .game-menu-large-text .game-menu-mascot { display: none; }
 
@@ -119,7 +119,7 @@
 
 @media (max-width: 359px) {
   .game-menu-mascot-nonograms { width: 70px; height: 66px; margin-left: 0; }
-  .game-menu-mascot-minesweeper { width: 92px; height: 43px; margin-left: 0; }
+  .game-menu-mascot-minesweeper { width: 62px; height: 56px; margin-left: 0; }
   .game-menu-destination { min-height: 46px; font-size: .9rem; }
 }
 

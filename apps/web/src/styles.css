@@ -180,35 +180,35 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   --card-art: linear-gradient(135deg, #244960, #3b5972);
 }
 .minesweeper-theme {
-  --game-page: #e6efe9;
-  --surface: #fffaf0; --text: #16332f; --muted: #4e655f;
-  --accent: #0f766e; --accent-strong: #0b5a54; --button-text: #fffaf0;
-  --tint: #d7e9e2; --border: #9db3aa;
-  --error-background: #f7e1d8; --error-text: #8c3a24; --feedback: #2f5d54;
-  --ms-frame: #0d5c55;
-  --ms-hidden: #dccba4; --ms-hidden-hover: #e9dcbd;
-  --ms-revealed: #fbf5e8; --ms-revealed-line: #c9b88f;
-  --ms-mine-bg: #f0cfc0; --ms-explode: #d95d3b; --ms-flag: #c94a2b; --ms-wrong: #7c1f10;
+  --game-page: #f4edf7;
+  --surface: #fffdf2; --text: #38283f; --muted: #685273;
+  --accent: #694084; --accent-strong: #503066; --button-text: #fffbfd;
+  --tint: #eddef1; --border: #c2b1ca;
+  --error-background: #f7e1e8; --error-text: #7b1f3a; --feedback: #503066;
+  --ms-frame: #543366;
+  --ms-hidden: #d7bbdf; --ms-hidden-hover: #e3cde9;
+  --ms-revealed: #fff6fb; --ms-revealed-line: #e6d5ec;
+  --ms-mine-bg: #f2d3d9; --ms-explode: #9c365b; --ms-flag: #9c365b; --ms-wrong: #7b1f3a;
   --ms-number-1: #0d6e9c; --ms-number-2: #2b7a4b; --ms-number-3: #b03a28;
   --ms-number-4: #5b3a8a; --ms-number-5: #8a4b1f; --ms-number-6: #0f766e;
   --ms-number-7: #3b3b3b; --ms-number-8: #6b5a45;
-  --card-art: linear-gradient(135deg, #bfe0d4, #e8d8b4);
+  --card-art: linear-gradient(135deg, #f4edf7, #f8d9d2);
   color: var(--text);
 }
 .app[data-theme=dark] .minesweeper-theme {
-  --game-page: #0b1c1c;
-  --surface: #142a29; --text: #ecf4ee; --muted: #a8c0b8;
-  --accent: #5eead4; --accent-strong: #99f6e4; --button-text: #062522;
-  --tint: #1d3b38; --border: #48645e;
-  --error-background: #4d2a22; --error-text: #ffd4c6; --feedback: #b8f3e8;
-  --ms-frame: #0a3532;
-  --ms-hidden: #2a4540; --ms-hidden-hover: #35544e;
-  --ms-revealed: #132421; --ms-revealed-line: #2d4a44;
-  --ms-mine-bg: #55291f; --ms-explode: #ff7a5c; --ms-flag: #ff9a76; --ms-wrong: #ffd0c4;
+  --game-page: #20172a;
+  --surface: #30213c; --text: #faeff9; --muted: #ccbad1;
+  --accent: #dbc0f2; --accent-strong: #ead4fa; --button-text: #2c1a3a;
+  --tint: #483254; --border: #765d83;
+  --error-background: #4a2035; --error-text: #ffd4e2; --feedback: #ead4fa;
+  --ms-frame: #543366;
+  --ms-hidden: #685279; --ms-hidden-hover: #785e8a;
+  --ms-revealed: #291e35; --ms-revealed-line: #39274a;
+  --ms-mine-bg: #5a2c3e; --ms-explode: #d96a8b; --ms-flag: #f4d58d; --ms-wrong: #ffd0c4;
   --ms-number-1: #7dd3fc; --ms-number-2: #86efac; --ms-number-3: #fca5a5;
   --ms-number-4: #c4b5fd; --ms-number-5: #fdba74; --ms-number-6: #5eead4;
   --ms-number-7: #e5e7eb; --ms-number-8: #d6d3d1;
-  --card-art: linear-gradient(135deg, #123b37, #1f5a50);
+  --card-art: linear-gradient(135deg, #2a1d36, #4a2c55);
   color: var(--text);
 }
 .app.reader .minesweeper-theme {

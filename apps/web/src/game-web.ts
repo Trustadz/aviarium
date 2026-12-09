@@ -87,6 +87,8 @@ export interface WebGame extends GameMetadata {
   mascot?: string
   /** Optional 184px Library card illustration. */
   cardArt?: string
+  /** Optional dark-theme variant of the 184px Library card illustration. */
+  darkCardArt?: string
   /** Square illustration for the four-column Library view. */
   appIcon?: string
   /** Dark-theme variant of the square Library illustration. */

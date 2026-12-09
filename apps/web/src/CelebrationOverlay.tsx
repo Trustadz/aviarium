@@ -40,7 +40,7 @@ const resultsLeadMs = 2500
 
 export type CelebrationVariant = 'budgies' | 'cockatiel'
 
-export function CelebrationOverlay({ result, actions, onClose, reader, preview = false, celebrate = true, variant, children, heading }: {
+export function CelebrationOverlay({ result, actions, onClose, reader, preview = false, celebrate = true, variant, children, heading, mascot }: {
   result: CelebrationResult
   actions: readonly CelebrationAction[]
   onClose: () => void
@@ -51,6 +51,7 @@ export function CelebrationOverlay({ result, actions, onClose, reader, preview =
   variant?: CelebrationVariant
   children?: ReactNode
   heading?: string
+  mascot?: ReactNode
 }) {
   const t = useT()
   const [reduced] = useState(() => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -139,6 +140,7 @@ export function CelebrationOverlay({ result, actions, onClose, reader, preview =
       <div className="celebration-card-frame">
         {celebrating && animation === 'cockatiel' && <Cockatiel/>}
         <div className="celebration-results-card">
+          {mascot && <div className="celebration-mascot" aria-hidden="true">{mascot}</div>}
           <div className="celebration-result-head">
             <h2 id="celebration-result-title">{title}</h2>
           </div>

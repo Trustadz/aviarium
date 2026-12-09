@@ -230,20 +230,21 @@ stored in `challenge_series.game_selections`.
 
 ## Theme and art
 
-- Coastal burrow palette: sea-mist page, cream surface, deep teal frame, sand
-  hidden cells, and coral flags. Number colors are blue, green, red, violet,
-  orange, teal, ink, and brown; the number itself, not the color, carries the
-  meaning.
-- Dark theme uses a deep-sea page, dark teal cells, warm cream text, and
-  brighter number colors.
+- Ember palette: pale lavender page, cream cards, deep plum frame, lavender-
+  purple hidden cells, near-white revealed cells, and coral flags. Numbers are
+  blue, green, red, violet, orange, teal, ink, and brown; the number itself, not
+  the color, carries the meaning.
+- Dark theme uses a deep aubergine page, plum cards, lighter purple hidden
+  cells, near-black revealed cells, warm off-white text, and brighter numbers.
 - Reader mode is grayscale and high contrast: hidden and revealed cells use
   borders and shapes, numbers and symbols remain visible, and flag and mine
   icons are solid ink. Decorative motion is removed and reduced motion is
   respected.
-- The mascot is a puffin: a burrowing coastal bird with a coral beak and a small
-  flag and mine. The Library card art shows the puffin beside a tilted board;
-  the four-column icon shows the puffin and a compact board. The art is
-  temporary and may be refined manually without changing the game contract.
+- The mascot is **Ember**, a coral-and-orange cockatoo with a violet wing and a
+  cream face. The Library card art shows Ember peeking around a tilted board;
+  the four-column icon shows Ember beside a flag. Ember also appears in the
+  paused and win/loss states. The Ember art is the current visual design and may
+  be refined manually without changing the game contract.
 ### The mobile board
 
 The larger boards are 30 columns wide. A phone cannot show 30 columns at a

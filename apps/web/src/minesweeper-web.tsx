@@ -19,10 +19,11 @@ import { MinesweeperPreview } from './MinesweeperPreview.js'
 import { MinesweeperExample } from './MinesweeperGuide.js'
 import { lookupSeedRating, pickPoolSeed, poolSeeds, reportSeedPlayed } from './seed-pool.js'
 import { displayTime } from './SudokuMenu.js'
-import minesweeperCardArt from './art/game-menu/library-cards/minesweeper-card-art.svg'
-import minesweeperAppIcon from './art/game-menu/app-icons/minesweeper.svg'
-import minesweeperDarkAppIcon from './art/game-menu/app-icons/minesweeper-dark.svg'
-import minesweeperMascot from './art/game-menu/mascots/minesweeper-mascot.svg'
+import minesweeperCardArt from './art/game-menu/library-cards/minesweeper-card-art.png'
+import minesweeperDarkCardArt from './art/game-menu/library-cards/minesweeper-card-art-dark.png'
+import minesweeperAppIcon from './art/game-menu/app-icons/minesweeper.png'
+import minesweeperDarkAppIcon from './art/game-menu/app-icons/minesweeper-dark.png'
+import minesweeperMascot from './art/game-menu/mascots/minesweeper-mascot.png'
 
 function label(t: Translate, difficulty: MinesweeperDifficulty) {
   return t(minesweeperPresets[difficulty].label)
@@ -94,7 +95,7 @@ function minesweeperTags(t: Translate, row: LeaderboardStanding) {
 export const minesweeperWeb: Omit<WebGame, 'url'> = {
   ...minesweeper,
   description: 'Clear the burrow without hitting a mine.',
-  theme: 'minesweeper-theme', mascot: minesweeperMascot, cardArt: minesweeperCardArt,
+  theme: 'minesweeper-theme', mascot: minesweeperMascot, cardArt: minesweeperCardArt, darkCardArt: minesweeperDarkCardArt,
   appIcon: minesweeperAppIcon, darkAppIcon: minesweeperDarkAppIcon,
   connectMessage: 'Connect to install Minesweeper on this device.',
   guide: [

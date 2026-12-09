@@ -502,3 +502,17 @@
   }
   .celebration-flock, .celebration-cockatiel, .celebration-burst, .celebration-sparkle, .celebration-flash, .celebration-glow { display: none; }
 }
+
+
+.celebration-results-card { position: relative; }
+.celebration-mascot {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  width: 78px;
+  pointer-events: none;
+}
+.celebration-mascot img { display: block; width: 100%; height: auto; }
+@media (max-width: 560px) {
+  .celebration-mascot { top: 10px; right: 12px; width: 56px; }
+}

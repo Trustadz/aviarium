@@ -106,14 +106,12 @@
   border-radius: 3px;
   background: var(--ms-hidden);
   color: var(--text);
-  font-weight: 820;
-  font-size: calc(var(--ms-cell) * .56);
+  font-weight: 800;
+  font-size: calc(var(--ms-cell) * .54);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   cursor: pointer;
   touch-action: manipulation;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 34%, transparent),
-    inset 0 -2px 0 color-mix(in srgb, #000 18%, transparent);
 }
 .ms-cell:hover:not(.is-revealed):not(.is-mine) { background: var(--ms-hidden-hover); }
 .ms-cell:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: -2px; z-index: 2; }
@@ -263,25 +261,14 @@
   border-radius: 50%;
   background: var(--text);
 }
-.minesweeper-puffin {
+.minesweeper-ember {
   width: min(28%, 82px);
   height: auto;
   flex: none;
+  object-fit: contain;
 }
-.minesweeper-preview.is-thumbnail .minesweeper-puffin { display: none; }
-.puffin-body { fill: #1d2b36; }
-.puffin-belly { fill: #f7f0df; }
-.puffin-head { fill: #1d2b36; }
-.puffin-cheek { fill: #f7f0df; }
-.puffin-beak { fill: #e8743b; }
-.puffin-beak-line { fill: none; stroke: #a33c18; stroke-width: 2; stroke-linecap: round; }
-.puffin-eye-ring { fill: #e8743b; }
-.puffin-eye { fill: #101820; }
-.puffin-wing { fill: #334552; }
-.puffin-foot { fill: #e8743b; stroke: #e8743b; stroke-width: 4; stroke-linecap: round; }
-.puffin-mine { fill: #1d2b36; }
-.puffin-fuse { fill: none; stroke: #e8743b; stroke-width: 2.4; stroke-linecap: round; }
-.app.reader .minesweeper-puffin { filter: grayscale(1); }
+.minesweeper-preview.is-thumbnail .minesweeper-ember { display: none; }
+.app.reader .minesweeper-ember { filter: grayscale(1); }
 .guide-example .minesweeper-board { margin-inline: auto; }
 
 @media (max-height: 680px) {

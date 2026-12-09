@@ -2,24 +2,9 @@ import type { CSSProperties } from 'react'
 import { adjacentMines, applyMinesweeperMove, initialMinesweeperState, neighbors } from '../../../packages/game-minesweeper/src/rules.js'
 import { quickMinesweeper, quickPlayVersion } from '../../../packages/game-minesweeper/src/contracts.js'
 import type { MinesweeperContent, MinesweeperLevel, MinesweeperSave } from '../../../packages/game-minesweeper/src/types.js'
+import minesweeperMascot from './art/game-menu/mascots/minesweeper-mascot.png'
 import './minesweeper.css'
 
-function Puffin() {
-  return <svg className="minesweeper-puffin" viewBox="0 0 120 120" role="img" aria-label="Puffin">
-    <path className="puffin-foot" d="M49 102l-8 10h18l-4-10M70 102l7 10H60l4-10"/>
-    <ellipse className="puffin-body" cx="59" cy="70" rx="31" ry="35"/>
-    <ellipse className="puffin-belly" cx="59" cy="76" rx="20" ry="25"/>
-    <circle className="puffin-head" cx="58" cy="39" r="24"/>
-    <path className="puffin-cheek" d="M76 35c8 1 12 6 11 12-5 1-9-1-12-5-2-3-2-6 1-7Z"/>
-    <path className="puffin-beak" d="M74 37c12-1 22 4 25 11-7 5-17 7-27 5-4-1-6-4-5-8 1-4 3-7 7-8Z"/>
-    <path className="puffin-beak-line" d="M77 48c6 1 12 0 17-2"/>
-    <circle className="puffin-eye-ring" cx="66" cy="32" r="6"/>
-    <circle className="puffin-eye" cx="66" cy="32" r="3"/>
-    <path className="puffin-wing" d="M33 62c-7 8-8 20-1 29 8-3 13-9 15-18 1-6-1-11-5-14-3-2-6-1-9 3Z"/>
-    <path className="puffin-mine" d="M27 89a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/>
-    <path className="puffin-fuse" d="M29 89c-2-5 1-8 5-9"/>
-  </svg>
-}
 function sampleView(level: MinesweeperLevel) {
   const content = level.content
   const difficulty = (['easy', 'medium', 'hard', 'extreme', 'genius'] as const)
@@ -75,6 +60,6 @@ export function MinesweeperPreview({ level, attempt, thumbnail = false }: {
         </span>
       })}
     </div>
-    {!thumbnail && <Puffin/>}
+    {!thumbnail && <img className="minesweeper-ember" src={minesweeperMascot} alt="" aria-hidden="true"/>}
   </div>
 }
