@@ -2,7 +2,11 @@ import { z } from 'zod'
 import type { GameLevel } from '../../game-sdk/src/index.js'
 import { definePackSchemas, packLevelFields, packLevelId, progressionRules, type PackRevision } from '../../game-sdk/src/packs.js'
 import { attemptIdentity, attemptOutcome, attemptPlayOptions, challengeMutationField, mutationHeader, packRevisionField, type PlayOptions } from '../../game-sdk/src/progress.js'
-import { fromPicture, randomDifficulties, randomPuzzle, randomSizes, type Cell, type Puzzle } from './puzzles.js'
+import { pixelColors, type PixelColor } from './colors.js'
+import {
+  fromColorPicture, fromPicture, isColorPuzzle, randomColorPuzzle, randomDifficulties, randomPuzzle, randomSizes,
+  type Cell, type ColorPuzzle, type ColorRun, type Puzzle, type PuzzleContent,
+} from './puzzles.js'
 import { sha256 } from '../../game-sdk/src/sha256.js'
 
 export const nonogramsId = 'nonograms'
@@ -17,11 +21,33 @@ export const puzzleSchema = z.object({ rows: lines, columns: lines }).refine(({ 
   [...rows, ...columns].every(runs => (runs.length === 1 && runs[0] === 0) ||
     (runs.every(run => run > 0) && runs.reduce((sum, run) => sum + run, runs.length - 1) <= rows.length)))
 
+const colorRunSchema = z.object({
+  length: z.number().int().min(1).max(largestGridSize),
+  color: z.enum(pixelColors),
+})
+const colorLineSchema = z.array(colorRunSchema).max(largestGridSize)
+const colorListSchema = z.array(z.enum(pixelColors)).min(1).max(pixelColors.length)
+  .refine(colors => new Set(colors).size === colors.length)
+export const colorPuzzleSchema = z.object({
+  colors: colorListSchema,
+  rows: z.array(colorLineSchema).max(largestGridSize),
+  columns: z.array(colorLineSchema).max(largestGridSize),
+}).refine(({ colors, rows, columns }) =>
+  gridSizeSchema.safeParse(rows.length).success && rows.length === columns.length &&
+  [...rows, ...columns].every(runs => {
+    const used = runs.every(run => colors.includes(run.color))
+    // Different colors may touch; only two runs of the same color need a gap.
+    const minimum = runs.reduce((sum, run) => sum + run.length, 0) +
+      runs.slice(0, -1).filter((run, index) => run.color === runs[index + 1].color).length
+    return used && minimum <= rows.length
+  }))
+export const puzzleContentSchema = z.union([puzzleSchema, colorPuzzleSchema])
+
 const marksSchema = z.array(z.literal([0, 1, 2])).max(largestGridSize ** 2)
-export const nonogramSaveSchema = z.object({
+const colorMarksSchema = z.array(z.number().int().min(0).max(pixelColors.length + 1)).max(largestGridSize ** 2)
+const saveFields = {
   ...attemptIdentity, ...attemptOutcome, ...attemptPlayOptions, packRevision: packRevisionField,
-  game: z.literal(nonogramsId), ruleset: z.literal(1), format: z.literal(1),
-  board: marksSchema, undo: z.array(marksSchema).max(100),
+  game: z.literal(nonogramsId), ruleset: z.literal(1),
   /**
    * How many distinct hints this attempt has requested. Informational only;
    * older saves and clients omit it, so it stays optional.
@@ -29,7 +55,11 @@ export const nonogramSaveSchema = z.object({
   hintsUsed: z.number().int().min(0).max(100_000).optional(),
   /** Wall-clock time when the next new hint becomes available. */
   hintCooldownUntil: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
-})
+}
+export const nonogramSaveSchema = z.discriminatedUnion('format', [
+  z.object({ ...saveFields, format: z.literal(1), board: marksSchema, undo: z.array(marksSchema).max(100) }),
+  z.object({ ...saveFields, format: z.literal(2), board: colorMarksSchema, undo: z.array(colorMarksSchema).max(100) }),
+])
 export type NonogramSave = z.infer<typeof nonogramSaveSchema>
 
 /** Remaining cooldown before another new hint can be requested. */
@@ -58,32 +88,54 @@ export function challengePreferences(rules: Record<string, unknown> | undefined)
  */
 export function resetNonogramInput(save: NonogramSave): NonogramSave {
   if (save.completed) return save
-  return { ...save, board: Array<Cell>(save.board.length).fill(0), undo: [] }
+  return { ...save, board: Array<0>(save.board.length).fill(0), undo: [] }
 }
 
-export const quickDescriptor = z.object({
-  seed: z.uuid(), size: gridSizeSchema, difficulty: z.enum(randomDifficulties), version: z.literal(1),
+export const quickVariations = ['classic', 'color'] as const
+export const quickSettingsSchema = z.object({
+  size: gridSizeSchema,
+  difficulty: z.enum(randomDifficulties),
+  variation: z.enum(quickVariations).default('classic'),
 })
+export const quickDescriptor = quickSettingsSchema.extend({ seed: z.uuid(), version: z.literal(1) })
 export const nonogramMutation = mutationHeader.extend({ data: nonogramSaveSchema, ...challengeMutationField, quickPlay: quickDescriptor.optional() })
 type QuickDescriptor = z.infer<typeof quickDescriptor>
 
 const pictureSchema = z.array(z.string().regex(/^[.#]+$/).max(largestGridSize)).max(largestGridSize)
+const colorPictureSchema = z.array(z.string().regex(/^[.bgnoprty]+$/).max(largestGridSize)).max(largestGridSize)
 export const nonogramRulesSchema = progressionRules.extend({
   hints: z.boolean().optional(),
   hideClueConflicts: z.boolean().optional(),
   timeTrial: z.boolean().optional(),
 })
 export type NonogramRules = z.infer<typeof nonogramRulesSchema>
-const entry = z.object({ ...packLevelFields, rules: nonogramRulesSchema.omit({ inOrder: true }).partial().optional(), ruleset: z.literal(1), content: puzzleSchema, picture: pictureSchema.optional() })
-  .refine(({ picture, content }) => !picture || (picture.length === content.rows.length &&
-    picture.every(row => row.length === picture.length) && JSON.stringify(fromPicture(picture)) === JSON.stringify(content)))
+const entry = z.object({
+  ...packLevelFields,
+  rules: nonogramRulesSchema.omit({ inOrder: true }).partial().optional(),
+  ruleset: z.literal(1),
+  content: puzzleContentSchema,
+  picture: pictureSchema.optional(),
+  colorPicture: colorPictureSchema.optional(),
+})
+  .refine(({ picture, colorPicture, content }) => {
+    if (isColorPuzzle(content)) {
+      if (!colorPicture) return true
+      try {
+        return JSON.stringify(fromColorPicture(colorPicture, content.colors)) === JSON.stringify(content)
+      } catch {
+        return false
+      }
+    }
+    return !picture || (picture.length === content.rows.length &&
+      picture.every(row => row.length === picture.length) && JSON.stringify(fromPicture(picture)) === JSON.stringify(content))
+  })
 export const nonogramPacks = definePackSchemas(nonogramsId, z.enum(['default', 'cockatoos']),
   nonogramRulesSchema, entry, entry)
 export type NonogramEntry = z.infer<typeof entry>
 export type NonogramPack = PackRevision<z.infer<typeof nonogramPacks.published>>
 
 export interface NonogramLevel extends GameLevel {
-  content: Puzzle
+  content: PuzzleContent
   difficulty?: QuickDescriptor['difficulty']
 }
 
@@ -110,26 +162,38 @@ export function sameNonogramLevel(entry: NonogramEntry, rules: NonogramRules, pr
 }
 
 export function createNonogramAttempt(level: NonogramLevel, pack?: PackRevision, playOptions?: PlayOptions): NonogramSave {
-  return {
-    game: nonogramsId, level: level.id, levelRevision: level.revision, ruleset: 1, format: 1,
+  const color = isColorPuzzle(level.content)
+  const length = level.content.rows.length * level.content.columns.length
+  const common = {
+    game: nonogramsId, level: level.id, levelRevision: level.revision, ruleset: 1,
     elapsedMs: 0, completed: false, packRevision: pack?.revision,
-    board: Array(level.content.rows.length * level.content.columns.length).fill(0), undo: [],
     ...(playOptions ? { playOptions } : {}),
-  }
+  } as const
+  return color
+    ? { ...common, format: 2, board: Array<number>(length).fill(0), undo: [] }
+    : { ...common, format: 1, board: Array<0>(length).fill(0), undo: [] }
 }
 
 export async function quickNonogram(descriptor: QuickDescriptor): Promise<NonogramLevel | undefined> {
-  const { seed, size, difficulty, version } = descriptor
-  const key = JSON.stringify([version, seed, size, difficulty])
+  const { seed, size, difficulty, variation, version } = descriptor
+  // Classic keeps its original seed digest so old seed codes still make
+  // the exact same board and level id. Color gets a separate digest.
+  const key = variation === 'color'
+    ? JSON.stringify([version, seed, size, difficulty, 'color'])
+    : JSON.stringify([version, seed, size, difficulty])
   const bytes = await sha256(new TextEncoder().encode(key))
   let state = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0)
   const random = () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
     return state / 2 ** 32
   }
-  const content = randomPuzzle({ size, difficulty }, random)
+  const content = variation === 'color'
+    ? randomColorPuzzle({ size, difficulty }, random)
+    : randomPuzzle({ size, difficulty }, random)
   if (!content) return undefined
   const id = 'nonograms-quick-' + [...bytes.slice(0, 16)].map(byte => byte.toString(16).padStart(2, '0')).join('')
-  return { game: nonogramsId, id, title: 'Random puzzle', ruleset: 1, revision: 1,
+  return { game: nonogramsId, id, title: variation === 'color' ? 'Color' : 'Random puzzle', ruleset: 1, revision: 1,
     source: 'Generated', seed, generatorVersion: version, content, difficulty }
 }
+
+export type { Cell, ColorPuzzle, ColorRun, PixelColor, Puzzle, PuzzleContent }
