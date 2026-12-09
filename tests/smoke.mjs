@@ -229,10 +229,15 @@ async function practiceGameGuides(browser, token) {
     const ratedBoard = page.getByRole('group', { name: 'Zip board', exact: true })
     await ratedBoard.waitFor()
     assert.match(await page.locator('.zip-level-tier').innerText(), /^Easy · /)
+    const ratedSize = await ratedBoard.evaluate(element => ({
+      width: Number(getComputedStyle(element).getPropertyValue('--zip-columns')),
+      height: Number(getComputedStyle(element).getPropertyValue('--zip-rows')),
+    }))
+    assert.ok(ratedSize.width <= 8 && ratedSize.height <= 10, 'Zip board exceeds the mobile cap')
 
     const dragSeed = 'smoke-drag-check'
     const dragPuzzle = generateZipPuzzle(dragSeed)
-    const dragCode = formatGameSeedCode({ game: 'zip', version: 3, seed: dragSeed, board: {}, options: {} })
+    const dragCode = formatGameSeedCode({ game: 'zip', version: 4, seed: dragSeed, board: {}, options: {} })
     await page.goto(origin + '/games/zip/seed?code=' + encodeURIComponent(dragCode))
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
     await page.getByRole('group', { name: 'Zip board', exact: true }).waitFor()

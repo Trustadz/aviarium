@@ -10,8 +10,10 @@ test('the client tier fallback generates a verified board of the requested tier'
     assert.equal(level.difficulty, tier)
     assert.equal(zipContentIssue(level.content), undefined)
     assert.ok(level.content.cells?.length)
+    assert.ok(level.content.width <= 8)
+    assert.ok(level.content.height <= 10)
     assert.ok(level.content.checkpoints.length >= 2)
     assert.ok(level.seed)
-    assert.equal(level.generatorVersion, 3)
+    assert.equal(level.generatorVersion, 4)
   }
 })

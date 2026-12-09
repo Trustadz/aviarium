@@ -3,7 +3,7 @@ import test from 'node:test'
 import {
   generateZipContent, generateZipPuzzle, parseZipContent, rateZipContent, zipBruteForceRating,
   zipCellCount, zipContentIssue, zipPathComplete, zipPathIssue, zipPlayableCells, zipSolve, zipStep,
-  zipTemplates, zipTierForScore, zipTiers, type ZipContent,
+  zipMobileMaxHeight, zipMobileMaxWidth, zipTemplates, zipTierForScore, zipTiers, type ZipContent,
 } from './rules.js'
 import { createZipAttempt, quickZip, validateZipAttempt, zipSaveSchema } from './contracts.js'
 
@@ -13,6 +13,8 @@ function generated(seed = 'seed') {
 
 test('every shape template is a connected board with a full Hamiltonian route', () => {
   for (const template of zipTemplates) {
+    assert.ok(template.width <= zipMobileMaxWidth, template.id + ' width')
+    assert.ok(template.height <= zipMobileMaxHeight, template.id + ' height')
     assert.equal(new Set(template.cells).size, template.cells.length, template.id)
     assert.equal(new Set(template.path).size, template.path.length, template.id)
     assert.equal(template.path.length, template.cells.length, template.id)
@@ -29,7 +31,7 @@ test('the templates include squares, rectangles, diamonds, octagons and L shapes
   const shapes = new Set(zipTemplates.map(template => template.shape))
   assert.deepEqual([...shapes].sort(), ['diamond', 'ell', 'octagon', 'rectangle', 'square'])
   assert.ok(zipTemplates.some(template => template.width === 8 && template.height === 4))
-  assert.ok(zipTemplates.some(template => template.shape === 'octagon' && template.cells.length === 120))
+  assert.ok(zipTemplates.some(template => template.shape === 'octagon' && template.width === 8 && template.height === 10 && template.cells.length === 76))
   assert.ok(zipTemplates.some(template => template.shape === 'ell'))
 })
 
@@ -46,6 +48,9 @@ test('every generated board has a verified proof, a valid rating and a varied sh
   for (let index = 0; index < 60; index += 1) {
     const puzzle = generated('generated-' + index)
     const expected = zipCellCount(puzzle.content)
+    assert.ok(puzzle.content.width <= zipMobileMaxWidth)
+    assert.ok(puzzle.content.height <= zipMobileMaxHeight)
+    assert.ok(expected <= zipMobileMaxWidth * zipMobileMaxHeight)
     assert.equal(zipPathIssue(puzzle.content, puzzle.solution, true), undefined)
     assert.equal(zipPathComplete(puzzle.content, puzzle.solution), true)
     assert.equal(new Set(puzzle.solution).size, expected)
@@ -64,14 +69,14 @@ test('every generated board has a verified proof, a valid rating and a varied sh
 
 test('the rating bands cover the five reported tiers', () => {
   assert.equal(zipTierForScore(0), 'Easy')
-  assert.equal(zipTierForScore(8), 'Easy')
-  assert.equal(zipTierForScore(9), 'Medium')
-  assert.equal(zipTierForScore(16), 'Medium')
-  assert.equal(zipTierForScore(17), 'Hard')
-  assert.equal(zipTierForScore(26), 'Hard')
-  assert.equal(zipTierForScore(27), 'Extreme')
-  assert.equal(zipTierForScore(38), 'Extreme')
-  assert.equal(zipTierForScore(39), 'Genius')
+  assert.equal(zipTierForScore(4), 'Easy')
+  assert.equal(zipTierForScore(5), 'Medium')
+  assert.equal(zipTierForScore(8), 'Medium')
+  assert.equal(zipTierForScore(9), 'Hard')
+  assert.equal(zipTierForScore(13), 'Hard')
+  assert.equal(zipTierForScore(14), 'Extreme')
+  assert.equal(zipTierForScore(20), 'Extreme')
+  assert.equal(zipTierForScore(21), 'Genius')
 })
 
 test('the fast rating agrees with brute force on a small board', () => {

@@ -12,6 +12,9 @@ export type ZipShape = (typeof zipShapes)[number]
 export const zipRulesVersion = 2
 export const zipMaxWidth = 15
 export const zipMaxCells = zipMaxWidth * zipMaxWidth
+/** Mobile is the leading experience: generated boards stay within 8 columns by 10 rows. */
+export const zipMobileMaxWidth = 8
+export const zipMobileMaxHeight = 10
 
 /** The puzzle the player can see: playable cells, checkpoints and blocked edges. */
 export interface ZipContent {
@@ -276,8 +279,8 @@ function diamondTemplate(size: number, cells: number[], path: number[]): ZipTemp
   return { id: 'diamond' + size, shape: 'diamond', width: size, height: size, cells, path }
 }
 
-function octagonTemplate(size: number, cells: number[], path: number[]): ZipTemplate {
-  return { id: 'octagon' + size, shape: 'octagon', width: size, height: size, cells, path }
+function octagonTemplate(width: number, height: number, cells: number[], path: number[]): ZipTemplate {
+  return { id: 'octagon' + width + 'x' + height, shape: 'octagon', width, height, cells, path }
 }
 
 /**
@@ -315,25 +318,17 @@ function ellTemplate(size: number, cut: number): ZipTemplate {
 
 const diamond8Cells = [3,4,10,11,12,13,17,18,19,20,21,22,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,41,42,43,44,45,46,50,51,52,53,59,60]
 const diamond8Path = [3,4,12,13,21,22,30,31,39,38,46,45,53,52,60,59,51,50,42,41,33,32,24,25,17,18,10,11,19,20,28,29,37,36,44,43,35,27,26,34]
-const diamond10Cells = [4,5,13,14,15,16,22,23,24,25,26,27,31,32,33,34,35,36,37,38,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,61,62,63,64,65,66,67,68,72,73,74,75,76,77,83,84,85,86,94,95]
-const diamond10Path = [4,5,15,16,26,27,37,38,48,49,59,58,68,67,77,76,86,85,95,94,84,83,73,72,62,61,51,50,40,41,31,32,22,23,13,14,24,25,35,36,46,47,57,56,66,65,75,74,64,63,53,52,42,43,33,34,44,54,55,45]
-const diamond12Cells = [5,6,16,17,18,19,27,28,29,30,31,32,38,39,40,41,42,43,44,45,49,50,51,52,53,54,55,56,57,58,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,85,86,87,88,89,90,91,92,93,94,98,99,100,101,102,103,104,105,111,112,113,114,115,116,124,125,126,127,137,138]
-const diamond12Path = [5,6,18,19,31,32,44,45,57,58,70,71,83,82,94,93,105,104,116,115,127,126,138,137,125,124,112,111,99,98,86,85,73,72,60,61,49,50,38,39,27,28,16,17,29,30,42,43,55,56,68,69,81,80,92,91,103,102,114,113,101,100,88,87,75,74,62,63,51,52,40,41,53,54,66,67,79,78,90,89,77,65,64,76]
-const octagon10Cells = [2,3,4,5,6,7,11,12,13,14,15,16,17,18,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,81,82,83,84,85,86,87,88,92,93,94,95,96,97]
-const octagon10Path = [2,3,4,5,6,7,17,18,28,29,39,49,59,69,79,78,88,87,97,96,86,76,77,67,68,58,48,38,37,27,26,16,15,25,35,36,46,47,57,56,66,65,55,45,44,34,24,14,13,23,33,43,53,54,64,63,73,74,75,85,95,94,84,83,93,92,82,81,71,70,60,50,40,30,20,21,11,12,22,32,31,41,42,52,51,61,62,72]
-const octagon12Cells = [3,4,5,6,7,8,14,15,16,17,18,19,20,21,25,26,27,28,29,30,31,32,33,34,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,109,110,111,112,113,114,115,116,117,118,122,123,124,125,126,127,128,129,135,136,137,138,139,140]
-const octagon12Path = [3,4,5,6,7,8,20,21,33,34,46,47,59,71,83,95,107,106,118,117,129,128,140,139,127,115,116,104,105,93,94,82,70,58,57,45,44,32,31,19,18,30,42,43,55,56,68,69,81,80,92,91,103,102,90,78,79,67,66,54,53,41,29,17,16,28,40,52,64,65,77,89,101,113,114,126,138,137,125,124,136,135,123,122,110,109,97,96,84,72,60,61,49,48,36,37,25,26,14,15,27,39,38,50,51,63,62,74,73,85,86,98,99,111,112,100,88,76,75,87]
+
+const octagon8x10Cells = [1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,73,74,75,76,77,78]
+const octagon8x10Path = [1,2,3,4,5,6,14,15,23,31,39,47,55,63,71,70,78,77,69,61,62,54,46,38,30,22,21,13,12,20,28,29,37,45,53,52,44,36,35,27,19,11,10,18,26,34,42,43,51,50,58,59,60,68,76,75,67,66,74,73,65,64,56,57,49,48,40,41,33,32,24,25,17,9,8,16]
 
 export const zipTemplates: readonly ZipTemplate[] = [
-  ...[6, 7, 8, 9, 10, 11, 12].map(size => rectangleTemplate('square', size, size)),
-  ...([[4, 8], [8, 4], [4, 10], [10, 4], [5, 10], [10, 5], [6, 8], [8, 6], [7, 9], [9, 7], [8, 10], [10, 8], [6, 10], [10, 6], [8, 12], [12, 8]] as const)
+  ...[6, 7, 8].map(size => rectangleTemplate('square', size, size)),
+  ...([[4, 8], [8, 4], [4, 10], [5, 10], [6, 8], [8, 6], [7, 9], [8, 10], [6, 10]] as const)
     .map(([width, height]) => rectangleTemplate('rectangle', width, height)),
   diamondTemplate(8, diamond8Cells, diamond8Path),
-  diamondTemplate(10, diamond10Cells, diamond10Path),
-  diamondTemplate(12, diamond12Cells, diamond12Path),
-  octagonTemplate(10, octagon10Cells, octagon10Path),
-  octagonTemplate(12, octagon12Cells, octagon12Path),
-  ellTemplate(8, 3), ellTemplate(10, 4), ellTemplate(12, 5),
+  octagonTemplate(8, 10, octagon8x10Cells, octagon8x10Path),
+  ellTemplate(8, 3),
 ]
 
 function neighborMap(width: number, height: number, cells: readonly number[]) {
@@ -433,10 +428,10 @@ export interface ZipRating {
 }
 
 export function zipTierForScore(score: number): ZipTier {
-  if (score <= 8) return 'Easy'
-  if (score <= 16) return 'Medium'
-  if (score <= 26) return 'Hard'
-  if (score <= 38) return 'Extreme'
+  if (score <= 4) return 'Easy'
+  if (score <= 8) return 'Medium'
+  if (score <= 13) return 'Hard'
+  if (score <= 20) return 'Extreme'
   return 'Genius'
 }
 
@@ -663,6 +658,8 @@ export interface ZipPuzzle {
 export function generateZipPuzzle(seed: string, version = zipGeneratorVersion): ZipPuzzle {
   const random = createRandom(seed, version)
   const template = zipTemplates[Math.floor(random() * zipTemplates.length)]!
+  if (template.width > zipMobileMaxWidth || template.height > zipMobileMaxHeight)
+    throw new GameRuleError('zip_generation_failed')
   const neighbors = neighborMap(template.width, template.height, template.cells)
   const path = backbite([...template.path], neighbors, random)
   const checkpoints = 2 + Math.floor(random() * Math.min(24, Math.max(1, Math.floor(path.length / 2))))
