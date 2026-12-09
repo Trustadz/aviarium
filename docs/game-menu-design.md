@@ -78,11 +78,12 @@ A game declared with `meta.beta: true` is not fully tested. Add a small Beta
 badge to the upper corner of its Library card art and four-column icon, and a
 Beta tag in the card tags and game menu tags. Keep the badge clear of the
 artwork's focal point and use readable text; reader mode uses an outlined badge.
-Account settings has **Show beta games**, off by default, with the explainer
-that beta games are not fully tested. Enabling it shows beta games with the
-badge and tag; disabling it removes them from the Library, Continue, the
-featured carousel, and the leaderboard catalog while direct links and Studio
-remain available.
+Account settings has **Show beta games**, off by default outside test mode and
+on by default with `TEST_ENVIRONMENT=true`, with the explainer that beta games
+are not fully tested. An explicit choice wins in either mode. Enabling it shows
+beta games with the badge and tag; disabling it removes them from the Library,
+Continue, the featured carousel, and the leaderboard catalog while direct links
+and Studio remain available.
 
 ## Featured slides
 
