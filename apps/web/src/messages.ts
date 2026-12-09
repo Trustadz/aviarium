@@ -1443,7 +1443,6 @@ export const dutch = {
   "{difficulty}: {size} × {size} {shape} board, {checkpoints} checkpoints, {walls} walls.": "{difficulty}: {size} × {size} {shape} bord, {checkpoints} controlepunten, {walls} muren.",
   "{difficulty} · {shape}": "{difficulty} · {shape}",
   "{difficulty} · {size} × {size} {shape}": "{difficulty} · {size} × {size} {shape}",
-  "Difficulty chooses the board. Easy is a compact 6 × 6 square with many numbered stops. Extreme is a larger 12 × 12 octagon with fewer stops and more walls. Hard and Extreme use non-rectangular boards.": "De moeilijkheid bepaalt het bord. Makkelijk is een compact 6 × 6 vierkant met veel genummerde stopplaatsen. Extreem is een grotere 12 × 12 achthoek met minder stopplaatsen en meer muren. Moeilijk en Extreem gebruiken niet-rechthoekige borden.",
   "The number of numbered stops is the number of areas to hit. Fewer stops leave more route choices, which is harder; more walls force longer detours. The game rates each generated board from how many decisions its verified solution requires.": "Het aantal genummerde stopplaatsen is het aantal gebieden dat je moet raken. Minder stopplaatsen laten meer routekeuzes over, wat moeilijker is; meer muren dwingen langere omwegen af. Het spel beoordeelt elk gegenereerd bord op het aantal beslissingen dat de geverifieerde oplossing vraagt.",
   "The timer starts when the board opens and stops when the last number is the final square. Your time is posted to the leaderboard for that difficulty.": "De timer start wanneer het bord opengaat en stopt wanneer het laatste nummer het laatste vakje is. Je tijd komt op het leaderboard voor die moeilijkheid.",
   "A board is complete only when the whole playable area is filled and the line ends on the highest number. Finish with no undos for a clean run.": "Een bord is pas compleet als het hele speelbare gebied gevuld is en de lijn op het hoogste nummer eindigt. Eindig zonder terugzettingen voor een schone run.",
@@ -1477,6 +1476,7 @@ export const dutch = {
   "Could not prepare a {difficulty} board on this device. Try again.": "Kon geen {difficulty}-bord op dit apparaat voorbereiden. Probeer het opnieuw.",
   "Checking board…": "Bord controleren…",
   "We couldn't prepare a puzzle. Try again.": "We konden geen puzzel voorbereiden. Probeer het opnieuw.",
+  "Holes": "Gaten",
 } as const satisfies Record<typeof apiMessages[keyof typeof apiMessages], string> & Record<string, string>
 
 export type Message = keyof typeof dutch

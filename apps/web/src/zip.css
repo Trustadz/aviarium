@@ -48,6 +48,7 @@
   --zip-wall-thickness: clamp(4px, 1.2vmin, 7px);
   position: relative;
   width: min(100%, 56dvh, 560px);
+  max-width: 100%;
   aspect-ratio: 1;
   touch-action: none;
   user-select: none;
@@ -242,4 +243,11 @@
   .zip-stats strong { font-size: .95rem; }
   .zip-controls { gap: 6px; }
   .zip-controls .secondary { min-height: 32px; padding-block: 2px; }
+}
+
+/* The Zip play surface fits itself to the visible game area. Lock the page in
+   portrait so a tall board can never pull the player into a page scroll. */
+@media (orientation: portrait) {
+  html:has(.zip-play),
+  body:has(.zip-play) { overflow: hidden; }
 }

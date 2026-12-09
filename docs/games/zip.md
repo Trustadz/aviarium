@@ -66,44 +66,57 @@ The rating uses the **easiest valid route**:
 4. Keep the route with the fewest think stops. The search also records the
    largest number of safe moves at one stop.
 
-The score is the think-stop count of the easiest route found. The current
-bands are:
+The score is an estimated **playtime in seconds** for an average player, not
+the raw think-stop count. It combines the board length, the number of real
+think stops on the easiest route, and a small penalty for wide branching:
 
-| Tier | Think stops |
+```text
+seconds ≈ cells × 0.55 + thinkStops × 2.5 + max(0, maxChoices - 2) × 1.5
+```
+
+The current bands are:
+
+| Tier | Estimated playtime |
 | --- | --- |
-| Easy | 0–8 |
-| Medium | 9–16 |
-| Hard | 17–26 |
-| Extreme | 27–38 |
-| Genius | 39+ |
+| Easy | under 40 s |
+| Medium | 40–59 s |
+| Hard | 60–84 s |
+| Extreme | 85–109 s |
+| Genius | 110 s or more |
 
-The exact bands are heuristic and are calibrated against generated boards
-before release. A sample of 200 generated boards produced all five tiers; the
-fast rating averaged about 4 ms per board. The beam search is not a proof that
-no easier route exists; a test-only brute-force enumerator checks it on small
-boards and confirms it matches or improves on the ground truth.
+This is why a board that takes a few minutes to solve is not labelled Hard:
+the prediction is based on the easiest route, and the tiers target a
+challenging Hard, a long Extreme and a very long Genius. The exact formula and
+bands are heuristic; they are calibrated against generated boards and should
+be checked against real player times after release. A sample of 300 capped
+boards produced all five tiers; the fast rating averaged about 18 ms per board
+on the current server. The beam search is not a proof that no easier route
+exists; a test-only brute-force enumerator checks it on small boards and
+confirms it matches or improves on the ground truth.
 
 Shape, size, checkpoint count, and wall count are **ingredients** the generator
 varies:
 
-- Board templates include squares and rectangles from 4 × 8 up to 12 × 12,
-  diamonds at 8, 10, and 12, octagons at 10 and 12, and L shapes at 8, 10, and
-  12.
+- Board templates include squares at 6, 7, and 8, rectangles from 4 × 8 up to
+  8 × 10, a diamond at 8, an 8 × 10 octagon, an 8 × 10 rectangle with a
+  central 2 × 2 hole, and an 8 × 8 L shape.
 - Checkpoints are spread along the hidden route; the count varies from 2 up to
   about half the route length depending on the seed.
 - Walls are placed on non-route edges, preferring edges near the route. The
   count also varies by seed.
 
 The same seed always produces the same ingredients. The rating then decides
-the tier. This is why a 10 × 10 diamond can be Easy and a compact square can be
+the tier. This is why an 8 × 10 octagon can be Easy and a compact square can be
 Genius.
 
-The 12 × 12 bounding box is the maximum used. A 15 × 15 board would leave about
-24 px per cell and a 15 px checkpoint badge on a 390 px phone, which is too
-small for reliable tapping and dragging. The 12 × 12 bound keeps cells around
-30 px on the same phone; the non-rectangular masks keep the play surface
-readable. The board scales from the shorter viewport dimension, so it remains
-visible in portrait and landscape without page scrolling.
+Mobile is the leading experience. Playtesting found that an 8 × 10 board is the
+largest comfortable bounding box, so the generator never exceeds 8 columns by
+10 rows. The 12 × 12 boards from the first beta were too large on phones. At
+8 × 10 the cells stay large enough for reliable tapping and dragging, and the
+board still fits in portrait without page scrolling. The board is fitted to the
+visible play area in both axes, so a tall 4 × 10 board scales to the available
+height instead of the full width. The non-rectangular masks keep the play
+surface readable.
 
 These public Zip guides describe the structural knobs and the
 forced-move/lookahead distinction:
@@ -161,8 +174,10 @@ use it:
 - The seed code carries the game, generator version, and seed only. The board
   settings are derived from the seed, so there is no shape/size dropdown to
   desync the shared board.
-- There is no backwards compatibility before release. The current generator is
-  version 3; version 2 and older seeds are ignored.
+- The current generator is version 5 and caps generated boards at 8 × 10.
+  Zip is beta, so it does not preserve backwards compatibility. Version 4 and
+  older seeds and stored levels are not supported; the generator version bump
+  intentionally invalidates them.
 
 ## Generation and verification
 
@@ -180,8 +195,10 @@ use it:
 - The generator keeps the hidden route as a **proof**. The server's
   `generation.verify` checks that proof with the same path validator used for
   saves. Authored content without a proof falls back to a bounded solver.
-- The generator version is 3, the ruleset is 2, and the save format is 2.
-  Version 2 and older levels/seeds are ignored.
+- The generator version is 5, the ruleset is 2, and the save format is 2. The
+  generator version bump is required because the template set and the tier
+  bands changed. Version 3 and older seeds and levels are intentionally not
+  supported while Zip is beta.
 - Seed codes use the platform-owned `AVS1` format with an empty board payload.
 
 ## Saves and server validation
@@ -260,8 +277,8 @@ use it:
   budget.
 - Rate generated boards across a large sample; confirm all five tiers appear
   and the fast rating matches brute force on small boards.
-- Confirm Easy can be a 12 × 12 octagon or an L, and Hard can be a small
-  square.
+- Confirm no generated board exceeds 8 × 10, and that Easy can be an 8 × 10
+  octagon or an L while Hard can be a small square.
 - Draw a prefix, reload, and resume the same line and elapsed time.
 - Drag back along the exact route; confirm it erases. Drag sideways onto an
   earlier point; confirm it does not truncate. Release, tap the earlier point;
