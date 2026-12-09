@@ -113,8 +113,10 @@ Mobile is the leading experience. Playtesting found that an 8 × 10 board is the
 largest comfortable bounding box, so the generator never exceeds 8 columns by
 10 rows. The 12 × 12 boards from the first beta were too large on phones. At
 8 × 10 the cells stay large enough for reliable tapping and dragging, and the
-board still fits in portrait without page scrolling. The non-rectangular masks
-keep the play surface readable.
+board still fits in portrait without page scrolling. The board is fitted to the
+visible play area in both axes, so a tall 4 × 10 board scales to the available
+height instead of the full width. The non-rectangular masks keep the play
+surface readable.
 
 These public Zip guides describe the structural knobs and the
 forced-move/lookahead distinction:

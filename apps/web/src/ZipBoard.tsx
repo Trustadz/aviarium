@@ -127,6 +127,51 @@ function ZipPath({ path, width, height }: { path: readonly number[]; width: numb
 
 export function ZipBoard({ content, path, onCell, onDragCell, onTapCell, onDirection, onUndo, onReset, label, className, boardRef,
   disabled = false }: ZipBoardProps) {
+  const localRef = useRef<HTMLDivElement>(null)
+  const [fitWidth, setFitWidth] = useState<number>()
+  const mergedRef = (node: HTMLDivElement | null) => {
+    localRef.current = node
+    if (typeof boardRef === 'function') boardRef(node)
+    else if (boardRef) (boardRef as { current: HTMLDivElement | null }).current = node
+  }
+  useLayoutEffect(() => {
+    const board = localRef.current
+    const wrap = board?.parentElement
+    if (!board || !wrap?.classList.contains('zip-board-wrap')) { setFitWidth(undefined); return }
+    const play = wrap.closest<HTMLElement>('.zip-play')
+    const update = () => {
+      const wrapTop = wrap.getBoundingClientRect().top
+      const controls = play?.querySelector<HTMLElement>('.zip-controls')
+      const gap = Number.parseFloat(getComputedStyle(play ?? wrap).rowGap) || 0
+      const nav = document.querySelector<HTMLElement>('.app-rail')
+      const navRect = nav?.getBoundingClientRect()
+      const navHeight = nav && getComputedStyle(nav).position === 'fixed' && navRect && navRect.top > innerHeight / 2
+        ? innerHeight - navRect.top : 0
+      const controlsHeight = controls ? controls.getBoundingClientRect().height + gap : 0
+      // The play page scrolls normally in the rest of the app. For Zip, pin the
+      // board area to the visible game area so a portrait board cannot force
+      // the page past the viewport.
+      const availableWrap = Math.max(0, innerHeight - wrapTop - controlsHeight - navHeight - 4)
+      if (Math.abs(wrap.getBoundingClientRect().height - availableWrap) > 1) {
+        wrap.style.height = availableWrap + 'px'
+        wrap.style.flex = '0 0 ' + availableWrap + 'px'
+      }
+      const wrapRect = wrap.getBoundingClientRect()
+      const siblings = Array.from(wrap.children).filter(element => element !== board)
+      const reserved = siblings.reduce((total, element) => total + element.getBoundingClientRect().height, 0) + gap * siblings.length
+      const availableHeight = Math.max(0, wrapRect.height - reserved - 1)
+      const availableWidth = Math.min(wrapRect.width, 560, availableHeight * content.width / content.height)
+      const next = Math.max(0, Math.floor(availableWidth))
+      setFitWidth(previous => previous === next ? previous : next)
+    }
+    update()
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
+    observer?.observe(wrap)
+    for (const element of wrap.children) if (element !== board) observer?.observe(element)
+    window.addEventListener('resize', update)
+    return () => { observer?.disconnect(); window.removeEventListener('resize', update) }
+  }, [content.width, content.height])
+
   const t = useT()
   const helpId = useId()
   const drag = useRef<{ id: number; last: number; start: number; pendingTap: boolean } | undefined>(undefined)
@@ -222,9 +267,10 @@ export function ZipBoard({ content, path, onCell, onDragCell, onTapCell, onDirec
     if (target !== undefined && playable.has(target)) onCell(target)
   }
 
-  return <div ref={boardRef} className={'zip-board' + (className ? ' ' + className : '')}
+  return <div ref={mergedRef} className={'zip-board' + (className ? ' ' + className : '')}
     role="group" aria-label={label} aria-describedby={helpId} tabIndex={disabled ? -1 : 0}
     style={{ '--zip-columns': content.width, '--zip-rows': content.height,
+      ...(fitWidth ? { width: fitWidth + 'px' } : {}),
       '--zip-line-width': `${1.7 / content.width}px`,
       '--zip-line-shadow-width': `${2.15 / content.width}px`,
       '--zip-reader-line-width': `${2 / content.width}px`,

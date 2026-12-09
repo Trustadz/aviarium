@@ -277,6 +277,30 @@ async function practiceGameGuides(browser, token) {
     await page.waitForTimeout(150)
     assert.match(await dragStats(), new RegExp(jumpIndex + '/' + dragPuzzle.content.cells.length),
       'dragging back over the exact route must erase one square')
+
+    const tallSeed = 'tall-4x10-3'
+    const tallPuzzle = generateZipPuzzle(tallSeed)
+    assert.equal(tallPuzzle.content.width, 4)
+    assert.equal(tallPuzzle.content.height, 10)
+    const tallCode = formatGameSeedCode({ game: 'zip', version: 5, seed: tallSeed, board: {}, options: {} })
+    await page.goto(origin + '/games/zip/seed?code=' + encodeURIComponent(tallCode))
+    await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
+    const tallBoard = page.getByRole('group', { name: 'Zip board', exact: true })
+    await tallBoard.waitFor()
+    await page.waitForTimeout(150)
+    const tallFit = await tallBoard.evaluate(element => {
+      const wrap = element.parentElement
+      const hint = wrap?.querySelector('.zip-hint')
+      const boardRect = element.getBoundingClientRect()
+      const wrapRect = wrap?.getBoundingClientRect()
+      const hintRect = hint?.getBoundingClientRect()
+      return { board: { width: boardRect.width, height: boardRect.height, bottom: boardRect.bottom },
+        wrap: wrapRect ? { width: wrapRect.width, height: wrapRect.height, bottom: wrapRect.bottom } : undefined,
+        hint: hintRect ? { height: hintRect.height } : undefined }
+    })
+    assert.ok(tallFit.wrap && tallFit.hint)
+    assert.ok(tallFit.board.width < tallFit.wrap.width - 20, 'a portrait board must not scale to the full width')
+    assert.ok(tallFit.board.bottom <= tallFit.wrap.bottom - tallFit.hint.height + 1, 'Zip board must fit above its hint')
   } finally {
     await context.close()
   }
