@@ -22,6 +22,8 @@ export interface GamePacks {
 }
 
 export interface GameLeaderboards {
+  /** Default: true. Set false to post every completion without a repeat cooldown. */
+  cooldown?: boolean
   quickBoards: readonly { key: string; kind: 'quick'; meta: Record<string, string | number> }[]
   boardKey(level: LevelRecord): LeaderboardBoardKey
   parseBoard(key: string): LeaderboardBoardKey | undefined

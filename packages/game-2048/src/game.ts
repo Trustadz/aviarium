@@ -103,6 +103,9 @@ export const twenty48Game: GameDefinition<Twenty48Level, Twenty48Save, Record<st
   },
   packs: emptyPacks(),
   leaderboard: {
+    // A score depends on the moves, so a replay of the same seed is a new run,
+    // not a repeat of a solved puzzle. Every completed run posts immediately.
+    cooldown: false,
     quickBoards: twenty48QuickBoards,
     board: twenty48BoardKey,
     parseBoard: parseTwenty48Board,

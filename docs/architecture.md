@@ -103,11 +103,14 @@ an origin.
   by the game's settings: Sudoku Quick Play by difficulty, Nonograms random
   boards by size and difficulty, and pack levels by level revision.
   The exact starting grid or clue set is hashed for a 30-day per-puzzle
-  cooldown; a repeat inside that window is stored as `cooldown` and hidden,
-  while a different puzzle posts immediately. Standings show the best active
-  result per player, equal times share a rank, and history remains for
-  moderation. Quick Play results keep the exact level and seed code so another
-  player can open the same board. Admins remove a result with a reason; the next
+  cooldown by default; a repeat inside that window is stored as `cooldown` and
+  hidden, while a different puzzle posts immediately. A game can opt out when
+  its result is a score that varies between runs of the same start; 2048 does,
+  so every completed run posts, and migration 029 promotes the 2048 rows that
+  the old rule had hidden. Standings show the best active result per player,
+  equal times share a rank, and history remains for moderation. Quick
+  Play results keep the exact level and seed code so another player can open
+  the same board. Admins remove a result with a reason; the next
   active time appears, the completion and cooldown stay, and the owner
   acknowledges a once-only notice. There is no opt-in and no per-seed board.
   Each game declares its boards and result interpretation through the shared
@@ -273,7 +276,7 @@ player/studio/presentation, pack presentation labels and Quick Play extras.
 
 ## Current scope
 
-The platform ships Sudoku, Nonograms, 2048, and the beta game Zip, player accounts and roles, draft review and publishing, local and server progress, completion history, leaderboards, and scheduled PostgreSQL backups. It also ships chaptered Sudoku and Nonograms packs and seeded Quick Play. Every completed game with a leaderboard declaration posts a result; Sudoku and Nonograms group their boards by difficulty, size, or level revision, while 2048 groups completed runs on one Classic score board and records the exact seed for its cooldown. Results can be times (lower is better) or scores (higher is better); the shared leaderboard and challenge UI label the unit. Daily challenges use the platform-owned scheduling and ranking model described above; Sudoku and Nonograms are in the default rotation, 2048 and Zip are challenge-capable and can be added through the normal game-selection settings, X is configured by an admin (1–2), and the feature is disabled until enabled. Zip is a Quick Play-only game: it has no packs or Studio, uses five measured difficulty tiers, varies square, rectangle, diamond, octagon and L boards, verifies a generated solution proof, draws from a pre-generated rated seed pool, and ranks completed runs by time on five tier boards.
+The platform ships Sudoku, Nonograms, 2048, and the beta game Zip, player accounts and roles, draft review and publishing, local and server progress, completion history, leaderboards, and scheduled PostgreSQL backups. It also ships chaptered Sudoku and Nonograms packs and seeded Quick Play. Every completed game with a leaderboard declaration posts a result; Sudoku and Nonograms group their boards by difficulty, size, or level revision, while 2048 groups completed runs on one Classic score board, records the exact seed for "play this board", and opts out of the 30-day cooldown so every run posts. Results can be times (lower is better) or scores (higher is better); the shared leaderboard and challenge UI label the unit. Daily challenges use the platform-owned scheduling and ranking model described above; Sudoku and Nonograms are in the default rotation, 2048 and Zip are challenge-capable and can be added through the normal game-selection settings, X is configured by an admin (1–2), and the feature is disabled until enabled. Zip is a Quick Play-only game: it has no packs or Studio, uses five measured difficulty tiers, varies square, rectangle, diamond, octagon and L boards, verifies a generated solution proof, draws from a pre-generated rated seed pool, and ranks completed runs by time on five tier boards.
 
 ## Localization
 
