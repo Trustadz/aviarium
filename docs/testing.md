@@ -23,6 +23,9 @@ The test starts a local app and checks localized guide content, switching the
 interface language offline, resuming a saved Sudoku puzzle after that change,
 and syncing the language preference. Set `AVIARIUM_CHROMIUM` to use a system Chromium.
 
+The browser suite also starts a `TEST_ENVIRONMENT=true` app and checks that
+beta games appear by default, that **Show beta games** starts on, and that an
+explicit opt-out persists across reloads.
 
 To run the browser suites together, build the app and point the runner at a disposable PostgreSQL server with a user who can create databases:
 

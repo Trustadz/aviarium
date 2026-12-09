@@ -56,7 +56,7 @@ The account menu opens **Device settings** and **Account settings**, where playe
 
 ## Test without Pocket ID
 
-To test Studio or administration, set `TEST_ENVIRONMENT=true` in your localhost deployment's `.env`, then run `docker compose up -d`. Keep `APP_BIND` on loopback and use a database dedicated to the test deployment. The server creates a test account for the browser and defaults to **User**. In the library, open **Account menu → Device settings → Test user role** to switch between **User**, **Editor**, and **Admin**. Drafts and progress stay with the same test account when you switch roles. Test mode takes precedence over Pocket ID and defaults to `false`.
+To test Studio or administration, set `TEST_ENVIRONMENT=true` in your localhost deployment's `.env`, then run `docker compose up -d`. Keep `APP_BIND` on loopback and use a database dedicated to the test deployment. The server creates a test account for the browser and defaults to **User**. In the library, open **Account menu → Device settings → Test user role** to switch between **User**, **Editor**, and **Admin**. Drafts and progress stay with the same test account when you switch roles. Test mode also defaults **Show beta games** on, so beta games appear in the library without opting in. Test mode takes precedence over Pocket ID and defaults to `false`.
 
 For browser-only play, set `LOGIN_ENABLED=false` with `TEST_ENVIRONMENT=false`. Saves, completions, and preferences stay in the browser's local profile. Account and editor features require a server session. Login defaults to `true`.
 

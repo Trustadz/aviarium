@@ -31,6 +31,7 @@ export function useSession() {
   const [checking, setChecking] = useState(true)
   const [online, setOnline] = useState(navigator.onLine)
   const [signIn, setSignIn] = useState<boolean>()
+  const [testEnvironment, setTestEnvironment] = useState(false)
   const request = useRef<AbortController | undefined>(undefined)
 
   const forget = useCallback(() => {
@@ -60,6 +61,7 @@ export function useSession() {
       }
       if (pending.signal.aborted) return
       setSignIn(result.signIn)
+      setTestEnvironment(Boolean(result.testEnvironment))
       const local = !result.testEnvironment && result.loginEnabled === false
       setLocalPlay(local)
       if (local) localStorage.setItem(localPlayKey, 'true')
@@ -108,5 +110,5 @@ export function useSession() {
     return () => clearTimeout(expiry)
   }, [account, forget])
 
-  return { account, localPlay, checking, online, signIn, refresh, forget }
+  return { account, localPlay, checking, online, signIn, testEnvironment, refresh, forget }
 }
