@@ -114,6 +114,20 @@ export function normalizeZipCheckpoints(content: ZipContent): ZipContent {
     ? content : { ...content, checkpoints: withoutEndTouches }
 }
 
+/** Keep a two-checkpoint board from becoming the default for a large route. */
+function ensureCheckpointHint(content: ZipContent, path: readonly number[]): ZipContent {
+  if (content.checkpoints.length >= 3) return content
+  for (let index = 1; index < path.length - 1; index += 1) {
+    const cell = path[index]!
+    if (content.checkpoints.includes(cell)) continue
+    if (content.checkpoints.some(checkpoint => zipCheckpointsTouch(content, checkpoint, cell))) continue
+    const checkpoints = [...content.checkpoints, cell]
+      .sort((left, right) => path.indexOf(left) - path.indexOf(right))
+    return { ...content, checkpoints }
+  }
+  return content
+}
+
 export function zipShapeName(content: Pick<ZipContent, 'shape'>): ZipShape {
   return content.shape ?? 'square'
 }
@@ -707,14 +721,18 @@ export function generateZipPuzzle(seed: string, version = zipGeneratorVersion): 
     throw new GameRuleError('zip_generation_failed')
   const neighbors = neighborMap(template.width, template.height, template.cells)
   const path = backbite([...template.path], neighbors, random)
-  const checkpoints = 2 + Math.floor(random() * Math.min(24, Math.max(1, Math.floor(path.length / 2))))
+  const maximumHints = Math.min(24, Math.max(1, Math.floor(path.length / 2)))
+  const allowSparse = random() < (path.length <= 20 ? 0.25 : 0.03)
+  const minimumHints = allowSparse ? 2 : 3
+  const checkpoints = minimumHints + Math.floor(random() *
+    Math.max(1, maximumHints - minimumHints + 1))
   const checkpointCount = Math.min(path.length, checkpoints)
   const indices = checkpointIndices(path.length, checkpointCount, random)
   const walls = Math.floor(random() * (Math.min(30, Math.max(2, Math.floor(path.length / 4))) + 1))
-  const content: ZipContent = normalizeZipCheckpoints({
+  const content: ZipContent = ensureCheckpointHint(normalizeZipCheckpoints({
     width: template.width, height: template.height, cells: [...template.cells], shape: template.shape,
     checkpoints: indices.map(index => path[index]!), walls: chooseWalls(template, path, walls, random),
-  })
+  }), path)
   if (zipPathIssue(content, path, true)) throw new GameRuleError('zip_generation_failed')
   return { content, solution: path, rating: rateZipContent(content, path) }
 }

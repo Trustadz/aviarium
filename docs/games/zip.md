@@ -185,10 +185,11 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
 - The seed code carries the game, generator version, and seed only. The board
   settings are derived from the seed, so there is no shape/size dropdown to
   desync the shared board.
-- The current generator is version 6 and caps generated boards at 8 × 10.
-  Version 5 stored levels remain playable and are normalized for checkpoint
-  spacing; version 5 seed codes are not offered for sharing. Older seeds and
-  levels are not supported while Zip is beta.
+- The current generator is version 7 and caps generated boards at 8 × 10.
+  Version 5 and 6 stored levels remain playable and are normalized for
+  checkpoint spacing; version 5 and 6 seed codes are not offered for sharing.
+  Two-checkpoint boards are rare. Older seeds and levels are not supported
+  while Zip is beta.
 
 ## Generation and verification
 
@@ -206,9 +207,10 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
 - The generator keeps the hidden route as a **proof**. The server's
   `generation.verify` checks that proof with the same path validator used for
   saves. Authored content without a proof falls back to a bounded solver.
-- The generator version is 6, the ruleset is 2, and the save format is 2. The
-  bump covers checkpoint spacing and hint-aware scoring. Version 5 stored
-  levels remain playable; version 5 seed codes are not re-shared.
+- The generator version is 7, the ruleset is 2, and the save format is 2. The
+  bump covers checkpoint spacing, rare two-checkpoint boards and hint-aware
+  scoring. Version 5 and 6 stored levels remain playable; their seed codes are
+  not re-shared.
 - Seed codes use the platform-owned `AVS1` format with an empty board payload.
 
 ## Saves and server validation

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, RotateCcw, Trophy, Undo2 } from 'lucide-react'
 import { quickZip, zipGeneratorVersion, type ZipLevel, type ZipSave } from '../../../packages/game-zip/src/contracts.js'
-import { formatSeedCode } from '../../../packages/game-sdk/src/seed-code.js'
 import {
   parseZipContent, zipCellCount, zipNextCheckpoint, zipPlayableSet, zipShapeName, zipShapeTitles,
   zipStep, zipTiers, type ZipStepIssue, type ZipTier,
@@ -34,22 +33,6 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
   })
   const [clockMs, setClockMs] = useState(save.elapsedMs)
   const [feedback, setFeedback] = useState('')
-  const [endCopied, setEndCopied] = useState(false)
-  const endSeedCode = (() => {
-    const zipLevel = level as ZipLevel
-    const version = zipLevel.generatorVersion ?? zipGeneratorVersion
-    if (!zipLevel.seed || version !== zipGeneratorVersion) return undefined
-    return formatSeedCode({ game: 'zip', version, seed: zipLevel.seed, board: {}, options: {} })
-  })()
-  async function copyEndSeed() {
-    if (!endSeedCode) return
-    try {
-      await navigator.clipboard.writeText(endSeedCode)
-      setEndCopied(true)
-    } catch {
-      window.prompt(t('Copy seed'), endSeedCode)
-    }
-  }
   const [problem, setProblem] = useState('')
   const [result, setResult] = useState<ZipResult>()
   const boardRef = useRef<HTMLDivElement>(null)
@@ -230,7 +213,6 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
       : []),
     ...(leaderboard ? [{ kind: 'secondary' as const, label: t('View leaderboard'), onClick: () => { void viewLeaderboard() } }] : []),
     { kind: 'secondary' as const, label: t('View board'), onClick: () => setResult(undefined) },
-    ...(endSeedCode ? [{ kind: 'secondary' as const, label: t(endCopied ? 'Copied' : 'Copy seed'), onClick: () => { void copyEndSeed() } }] : []),
   ]
 
   const finished = save.completed && !result
@@ -276,7 +258,6 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
           {canPlayAgain && <button className="primary" onClick={playAgain}>{t('Play again')}</button>}
           <button className="secondary" onClick={finish ?? leave}>{t(challenge ? 'Back to challenges' : 'Back to menu')}</button>
           {leaderboard && <button className="secondary" onClick={() => { void viewLeaderboard() }}>{t('View leaderboard')}</button>}
-          {endSeedCode && <button className="secondary" onClick={() => { void copyEndSeed() }}>{t(endCopied ? 'Copied' : 'Copy seed')}</button>}
         </div>
       </section>}
     </div>
@@ -304,10 +285,8 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
       result={{
         elapsedMs: result.elapsedMs,
         bestMs,
-        description: t('You filled every square with one line.'),
         stats: [
           { label: t('Squares'), value: String(cells) },
-          { label: t('Checkpoints'), value: String(content.checkpoints.length) },
           { label: t('Undos'), value: String(result.undos) },
         ],
         saveNote: problem ? t('Save failed. {detail}', { detail: knownMessage(t, problem) }) : t('Saved'),

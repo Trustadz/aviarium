@@ -76,7 +76,7 @@ test('a completed proof produces a lower-is-better time result on its measured b
   assert.equal(aids.cells, level.content.cells?.length)
   assert.equal(aids.undos, 0)
   assert.equal(zipBoardKey(level).key, 'quick:' + level.difficulty!.toLowerCase())
-  const parsed = parseSeedCode(result.seedCode!, 'zip', 6)
+  const parsed = parseSeedCode(result.seedCode!, 'zip', 7)
   assert.equal(parsed.ok, true)
   if (parsed.ok) {
     assert.equal(parsed.value.seed, level.seed)
@@ -96,7 +96,7 @@ test('shape and size no longer decide the board key', () => {
 test('the generated board and descriptor round-trip through the seed flow', () => {
   const level = quickZip('round-trip', 'Hard' as const)
   const descriptor = zipGame.generation!.describe!(level) as { quickPlay: Record<string, unknown> }
-  assert.deepEqual(descriptor.quickPlay, { seed: 'round-trip', version: 6 })
+  assert.deepEqual(descriptor.quickPlay, { seed: 'round-trip', version: 7 })
   const again = quickZip(descriptor.quickPlay.seed as string, 'Hard')
   assert.equal(again.id, level.id)
   assert.deepEqual(again.content, level.content)
@@ -123,7 +123,7 @@ test('a forged completion is rejected by the same path validator', () => {
 
 test('version 5 beta levels stay completable but are not re-shared', () => {
   assert.equal(quickDescriptor.safeParse({ seed: 'old-level', version: 5 }).success, true)
-  assert.equal(quickDescriptor.safeParse({ seed: 'old-level', version: 6 }).success, true)
+  assert.equal(quickDescriptor.safeParse({ seed: 'old-level', version: 7 }).success, true)
   const oldLevel = { ...quickZip('old-level'), generatorVersion: 5 }
   assert.equal(zipGame.generation!.describe!(oldLevel), undefined)
 })
