@@ -45,6 +45,71 @@ async function until(check, label) {
   }
   throw new Error('Timed out waiting for ' + label)
 }
+async function syncPastUnavailableLevel(browser, token) {
+  const headers = { Cookie: 'aviarium=' + token }
+  const { user } = await request('/api/me', { headers })
+  const descriptor = () => ({ seed: crypto.randomUUID(), difficulty: 'Medium', version: quickPlayVersion })
+  const missing = descriptor()
+  const available = descriptor()
+  const publishLevel = body => request('/api/games/sudoku/quick-play', { method: 'POST', headers, body })
+  await publishLevel(available)
+
+  const now = Date.now()
+  const queued = await Promise.all([missing, available].map(async (puzzle, index) => {
+    const id = crypto.randomUUID()
+    const level = await quickPlayId(puzzle)
+    const grid = generateQuickPuzzle(puzzle.seed, puzzle.difficulty)
+    const data = {
+      game: 'sudoku', format: 1, ruleset: 1, level, levelRevision: 1,
+      board: rules.create(Array.from(grid, Number)), undo: [], redo: [], elapsedMs: 50, completed: false,
+    }
+    const updated = now - 2 + index
+    const sent = { sessionId: id, mutationId: crypto.randomUUID(), baseRevision: 0, data, archived: true, updatedAt: updated }
+    return { id, profile: user.id, revision: 0, data, archived: true, updated, dirty: false, sent }
+  }))
+
+  const context = await browser.newContext({ serviceWorkers: 'block' })
+  try {
+    await context.addCookies([{ name: 'aviarium', value: token, url: origin }])
+    const page = await context.newPage()
+    const readProgress = response => response.url() === origin + '/api/progress' && response.request().method() === 'GET'
+    await Promise.all([page.waitForResponse(readProgress), page.goto(origin)])
+    await page.evaluate(rows => new Promise((resolve, reject) => {
+      const request = indexedDB.open('aviarium')
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const db = request.result
+        const tx = db.transaction('sessions', 'readwrite')
+        tx.oncomplete = () => { db.close(); resolve() }
+        tx.onabort = () => { db.close(); reject(tx.error) }
+        for (const row of rows) tx.objectStore('sessions').put(row)
+      }
+    }), queued)
+
+    const failed = page.waitForResponse(response => response.status() === 422 &&
+      response.url() === origin + '/api/progress' && response.request().method() === 'POST')
+    const pulled = page.waitForResponse(readProgress)
+    await page.reload()
+    assert.equal((await (await failed).json()).code, 'level_version_unavailable')
+    const progress = await (await pulled).json()
+    assert.ok(progress.sessions.some(save => save.id === queued[1].id), 'the later save synced')
+    assert.ok(progress.sessions.every(save => save.id !== queued[0].id), 'the unavailable save is still local')
+    const notice = page.getByText('Some progress is saved only on this device', { exact: false })
+    await notice.waitFor()
+
+    await publishLevel(missing)
+    const recovered = page.waitForResponse(response => response.url() === origin + '/api/progress' &&
+      response.request().method() === 'POST' && response.request().postDataJSON().sessionId === queued[0].id)
+    await page.reload()
+    const recoveredResponse = await recovered
+    assert.equal(recoveredResponse.status(), 200)
+    assert.deepEqual(recoveredResponse.request().postDataJSON(), queued[0].sent)
+    await notice.waitFor({ state: 'hidden' })
+    console.info('Progress sync checks passed: unavailable save retained, later save synced, original mutation recovered.')
+  } finally {
+    await context.close()
+  }
+}
 async function roadmapReturnFits(page, played, next) {
   await page.getByRole('button', { name: 'Replay ' + played, exact: true }).waitFor()
   const upcoming = page.getByRole('button', { name: 'Play ' + next, exact: true })
@@ -506,6 +571,7 @@ if (adminToken && playerToken) {
 
 const browser = await chromium.launch({ executablePath: process.env.AVIARIUM_CHROMIUM, args: ['--no-sandbox'] })
 try {
+  await syncPastUnavailableLevel(browser, playbackToken)
   await practiceGameGuides(browser, playbackToken)
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
