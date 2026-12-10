@@ -367,7 +367,11 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       }, error => {
         if (!current) return
         if (error instanceof ApiError && [401, 409].includes(error.status)) void refreshSession()
-        else setNetworkNotice(errorMessage(error))
+        else {
+          const unavailable = error instanceof ApiError && error.code === 'level_version_unavailable'
+          setNetworkNotice(unavailable ? 'Some progress is saved only on this device because a puzzle version is unavailable.' : errorMessage(error))
+          if (unavailable) void refreshLocal()
+        }
       })
     }
     run()

@@ -4,7 +4,7 @@ import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { PackCompletion, PackDraftRecord, PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import { isResumable, levelKey, savedGameLimit, type AttemptMutation, type GameAttempt, type SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
 export { isResumable, levelKey } from '../../../packages/game-sdk/src/progress.js'
-import { api, json } from './api.js'
+import { api, ApiError, json } from './api.js'
 import { randomId } from './random.js'
 
 export const localProfile = 'local-play'
@@ -181,6 +181,8 @@ async function sendPreferences(profile: string) {
 async function synchronize(profile: string, extras: MutationExtras) {
   // Earlier completions unlock later stops in an ordered pack.
   const dirty = (await listSessions(profile)).filter(session => session.dirty || session.sent).reverse()
+  const deferred = new Map<string, string>()
+  let unavailableError: ApiError | undefined
   for (const pending of dirty) {
     const mutation = await db.transaction('rw', db.sessions, db.levels, async () => {
       const current = await db.sessions.get(pending.id)
@@ -195,7 +197,17 @@ async function synchronize(profile: string, extras: MutationExtras) {
       return mutation
     })
     if (!mutation) continue
-    const saved = await api<SavedAttempt>('/progress', json('POST', mutation), profile)
+    let saved: SavedAttempt
+    try {
+      saved = await api<SavedAttempt>('/progress', json('POST', mutation), profile)
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 422) throw error
+      if (error.code === 'level_version_unavailable') unavailableError ??= error
+      // The unavailable save may be a completion required to unlock later pack stops.
+      else if (!unavailableError || (error.code !== 'pack_chapter_locked' && error.code !== 'pack_stop_locked')) throw error
+      deferred.set(mutation.sessionId, mutation.mutationId)
+      continue
+    }
     await db.transaction('rw', db.sessions, async () => {
       const current = await db.sessions.get(mutation.sessionId)
       if (current?.sent?.mutationId !== mutation.mutationId) return
@@ -220,6 +232,8 @@ async function synchronize(profile: string, extras: MutationExtras) {
   await db.transaction('rw', db.sessions, db.prefs, db.completions, async () => {
     for (const remote of progress.sessions) {
       const local = await db.sessions.get(remote.id)
+      // Keep a deferred mutation even if the server has an older copy or archived the save.
+      if (local?.sent && deferred.get(remote.id) === local.sent.mutationId) continue
       if (local && (local.revision >= remote.revision || (!remote.archived && (local.dirty || local.sent)))) continue
       await db.sessions.put({ ...remote, profile, updated: remote.updatedAt ?? local?.updated ?? 0, dirty: false })
     }
@@ -232,6 +246,7 @@ async function synchronize(profile: string, extras: MutationExtras) {
     await db.completions.bulkPut(progress.completions.map(completion =>
       ({ ...completion, profile, key: profile + ':' + levelKey(completion.level, completion.revision) })))
   })
+  if (unavailableError) throw unavailableError
 }
 
 export function downloadFile(name: string, text: string) {
