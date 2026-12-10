@@ -1611,8 +1611,20 @@ try {
   await colorPage.locator('.nonogram-palette .nonogram-color').first().waitFor()
   assert.equal(await colorPage.locator('.nonogram-palette .nonogram-color').count(), 3,
     'the color level offers its three palette colors')
+  assert.equal(await colorPage.locator('.nonogram-palette .nonogram-blank-choice').count(), 1,
+    'the color palette offers a blank choice')
+  assert.equal(await colorPage.locator('.nonogram-blank-choice').evaluate(element =>
+    element === element.parentElement?.firstElementChild), true, 'the blank choice comes before the colors')
+  assert.equal(await colorPage.locator('.nonogram-clue-box-empty').count(), 0,
+    'empty Color lines do not show a zero clue')
   assert.equal(await colorPage.locator('.nonogram-row-status').count(), 0,
     'Color levels do not show a completion rail')
+  await colorPage.getByRole('button', { name: 'Mark blank', exact: true }).tap()
+  await colorPage.locator('.nonogram-cell').first().click()
+  assert.equal(await colorPage.locator('.nonogram-cell').first().getAttribute('data-mark'), '2')
+  assert.equal(await colorPage.locator('.nonogram-cell').first().innerText(), '×',
+    'a Color blank mark uses the same x as Classic')
+  await colorPage.getByRole('button', { name: 'Undo', exact: true }).tap()
   const firstColorBox = colorPage.locator('.nonogram-row-clue').first().locator('.nonogram-clue-box').first()
   const boxColor = () => firstColorBox.evaluate(element => getComputedStyle(element).backgroundColor)
   const unfilledBox = await boxColor()
