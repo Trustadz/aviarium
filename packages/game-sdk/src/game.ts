@@ -121,6 +121,8 @@ export interface SaveContext<Rules extends GameRuleValues> {
 export interface GamePlay<Level extends GameLevel, Attempt extends GameAttempt, Rules extends GameRuleValues> {
   save: {
     schema: z.ZodType<Attempt>
+    /** Identify a permanently retired puzzle after the server cannot find its revision. */
+    isRetiredLevel?(attempt: Pick<GameAttempt, 'level' | 'levelRevision' | 'ruleset'>): boolean
     create(level: Level, context: SaveContext<Rules>): Attempt
     /** Throws GameRuleError; the platform maps it to the API envelope. */
     validate(attempt: Attempt, level: Level, context: SaveContext<Rules>): void

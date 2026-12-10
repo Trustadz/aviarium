@@ -67,6 +67,13 @@ async function syncPastUnavailableLevel(browser, token) {
     const sent = { sessionId: id, mutationId: crypto.randomUUID(), baseRevision: 0, data, archived: true, updatedAt: updated }
     return { id, profile: user.id, revision: 0, data, archived: true, updated, dirty: false, sent }
   }))
+  const retiredId = crypto.randomUUID()
+  const retired = {
+    ...queued[0], id: retiredId, updated: now - 3,
+    data: { ...queued[0].data, level: 'first-light', board: rules.create(Array.from(
+      '298541700703980005000030089429100800006290350300008002540316908031879004087405603', Number)) },
+  }
+  retired.sent = { ...retired.sent, sessionId: retired.id, mutationId: crypto.randomUUID(), data: retired.data, updatedAt: retired.updated }
 
   const context = await browser.newContext({ serviceWorkers: 'block' })
   try {
@@ -84,28 +91,55 @@ async function syncPastUnavailableLevel(browser, token) {
         tx.onabort = () => { db.close(); reject(tx.error) }
         for (const row of rows) tx.objectStore('sessions').put(row)
       }
-    }), queued)
+    }), [retired, ...queued])
 
+    const retiredResponse = page.waitForResponse(response => response.status() === 410 &&
+      response.url() === origin + '/api/progress' && response.request().method() === 'POST')
     const failed = page.waitForResponse(response => response.status() === 422 &&
       response.url() === origin + '/api/progress' && response.request().method() === 'POST')
     const pulled = page.waitForResponse(readProgress)
     await page.reload()
+    assert.equal((await (await retiredResponse).json()).code, 'level_version_retired')
     assert.equal((await (await failed).json()).code, 'level_version_unavailable')
     const progress = await (await pulled).json()
     assert.ok(progress.sessions.some(save => save.id === queued[1].id), 'the later save synced')
     assert.ok(progress.sessions.every(save => save.id !== queued[0].id), 'the unavailable save is still local')
+    assert.ok(progress.sessions.every(save => save.id !== retired.id), 'the retired save is still local')
     const notice = page.getByText('Some progress is saved only on this device', { exact: false })
     await notice.waitFor()
 
+    const retiredLocal = await page.evaluate(id => new Promise((resolve, reject) => {
+      const request = indexedDB.open('aviarium')
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const db = request.result
+        const pending = db.transaction('sessions').objectStore('sessions').get(id)
+        pending.onsuccess = () => { db.close(); resolve(pending.result) }
+        pending.onerror = () => { db.close(); reject(pending.error) }
+      }
+    }), retired.id)
+    assert.deepEqual(retiredLocal.data, retired.data)
+    assert.equal(retiredLocal.retired, true)
+    assert.equal(retiredLocal.sent, undefined)
+    assert.equal(retiredLocal.dirty, false)
+
     await publishLevel(missing)
+    const reposted = []
+    page.on('request', request => {
+      if (request.url() === origin + '/api/progress' && request.method() === 'POST')
+        reposted.push(request.postDataJSON().sessionId)
+    })
     const recovered = page.waitForResponse(response => response.url() === origin + '/api/progress' &&
       response.request().method() === 'POST' && response.request().postDataJSON().sessionId === queued[0].id)
+    const refreshed = page.waitForResponse(readProgress)
     await page.reload()
     const recoveredResponse = await recovered
     assert.equal(recoveredResponse.status(), 200)
     assert.deepEqual(recoveredResponse.request().postDataJSON(), queued[0].sent)
+    await refreshed
+    assert.deepEqual(reposted, [queued[0].id], 'the retired save does not retry after reload')
     await notice.waitFor({ state: 'hidden' })
-    console.info('Progress sync checks passed: unavailable save retained, later save synced, original mutation recovered.')
+    console.info('Progress sync checks passed: retired save remains local without retries, unavailable save recovers, and other saves sync.')
   } finally {
     await context.close()
   }
