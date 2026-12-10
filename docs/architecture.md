@@ -101,9 +101,14 @@ an origin.
   accepting a save. Retried mutations return the stored result for the same
   ID and payload. Concurrent edits can create a separate attempt. Keep those
   guarantees when changing either side of synchronization.
-  When a puzzle revision is unavailable, the browser keeps the rejected
-  mutation for retry and syncs independent saves and preferences. The server
-  logs the puzzle identifiers and rejection reason without the save contents.
+  The server validates progress against the exact published puzzle revision
+  when it exists. A Quick Play descriptor is used only to reconstruct a
+  missing revision with a supported generator version. When the server rejects
+  an individual save, the browser keeps the mutation for retry and continues
+  syncing other saves and preferences. Ordered pack requirements are still
+  checked for each save on the server.
+  If a beta Quick Play board is missing and its older generator version is
+  unsupported, the browser keeps the save on the device and stops retrying it.
   The three permanently retired Sudoku starter revisions from migration 020
   keep their existing saves on the device and leave the sync queue.
 - **App updates while online.** The visible app checks its service worker for
