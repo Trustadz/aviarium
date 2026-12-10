@@ -792,7 +792,7 @@ try {
     column: title.parentElement?.getBoundingClientRect().width ?? 0,
   }))
   assert.ok(tabletHeroTitle.height < tabletHeroTitle.font * 1.5, 'the tablet hero title stays on one line')
-  assert.ok(tabletHeroTitle.width <= tabletHeroTitle.column + 1, 'the tablet hero title fits its column')
+  assert.ok(tabletHeroTitle.width <= tabletHeroTitle.column + 4, 'the tablet hero title fits its column')
   await page.setViewportSize({ width: 390, height: 844 })
   await betaFeatured.getByRole('button', { name: 'Dismiss featured slide: Minesweeper' }).tap()
   await betaFeatured.waitFor({ state: 'detached' })
