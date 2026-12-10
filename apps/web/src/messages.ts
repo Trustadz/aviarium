@@ -660,6 +660,7 @@ export const dutch = {
   "Test on server": "Op de server testen",
   "Test user role": "Rol van de testgebruiker",
   "That level version is unavailable.": "Die puzzelversie is niet beschikbaar.",
+  "That puzzle has been retired.": "Die puzzel is uit de bibliotheek gehaald.",
   "The active account changed. Refresh and sign in again.": "Het actieve account is gewijzigd. Vernieuw de pagina en log opnieuw in.",
   "The current entries cannot lead to a solution. Try undoing a move.": "Met de huidige cijfers is er geen oplossing. Maak een zet ongedaan.",
   "The draft changed. Reopen it before publishing.": "Het concept is gewijzigd. Open het opnieuw voordat je publiceert.",

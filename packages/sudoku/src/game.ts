@@ -117,6 +117,9 @@ export const sudokuGame: GameDefinition<PublishedLevel, SudokuSave, PackRules, Q
   play: {
     save: {
       schema: saveSchema,
+      // Migration 020 permanently removed the three original starter puzzles.
+      isRetiredLevel: ({ level, levelRevision, ruleset }) =>
+        levelRevision === 1 && ruleset === 1 && ['first-light', 'quiet-current', 'afterglow'].includes(level),
       create: (level, context) => createSave(level, context.pack as PublishedPack | undefined, context.playOptions),
       validate: (attempt, level, context) => validateSudokuAttempt(attempt, level, context.rules),
     },

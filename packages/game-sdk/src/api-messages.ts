@@ -29,6 +29,7 @@ export const apiMessages = {
   draft_generated_grid_changed: "The grid differs from the generation result.",
   mutation_conflict: "This mutation ID was already used.",
   level_version_unavailable: "That level version is unavailable.",
+  level_version_retired: "That puzzle has been retired.",
   pack_stop_locked: "Solve the previous stop in this chapter first.",
   pack_chapter_locked: "Complete the previous chapter to unlock this chapter.",
   lives_rule_mismatch: "The number of lives does not match this puzzle’s rules.",

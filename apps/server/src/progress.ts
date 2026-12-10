@@ -183,7 +183,11 @@ export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<
         `SELECT id,revision,ruleset,title,grid,content,difficulty,source,pack,seed,generator_version AS "generatorVersion"
           FROM published_levels WHERE id=$1 AND revision=$2 AND game_id=$3`, [mutation.data.level, mutation.data.levelRevision, game.id])
       const level = published ?? await game.resolveGeneratedLevel?.(db, mutation)
-      if (!level) return rejectUnavailable('level_revision_unavailable')
+      if (!level) {
+        if (game.isRetiredLevel?.(mutation.data))
+          throw new HttpError(410, 'level_version_retired')
+        return rejectUnavailable('level_revision_unavailable')
+      }
       if (level.ruleset !== mutation.data.ruleset) return rejectUnavailable('ruleset_mismatch', level.pack?.id)
       let packRules: ProgressionRules | undefined
       let activePack: PackRevision | undefined

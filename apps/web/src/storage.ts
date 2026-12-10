@@ -26,6 +26,8 @@ export interface LocalChallenge {
 
 export type LocalSession<Attempt extends GameAttempt = GameAttempt> = SavedAttempt<Attempt> & {
   profile: string; updated: number; dirty: boolean; sent?: QueuedMutation; expired?: true
+  /** The server retired this puzzle. Keep its saved progress on this device. */
+  retired?: true
   /** Present when this attempt belongs to a daily-challenge claim. */
   challenge?: LocalChallenge
 }
@@ -79,7 +81,7 @@ async function trimSavedGames(profile: string) {
   const expired = sessions.filter(session => isResumable(session) && !session.challenge).slice(savedGameLimit)
   for (const session of expired) {
     session.archived = true
-    session.dirty = profile !== localProfile
+    session.dirty = profile !== localProfile && !session.retired
     session.expired = true
   }
   if (expired.length) await db.sessions.bulkPut(expired)
@@ -94,7 +96,7 @@ export function deleteSavedGame(profile: string, id: string) {
   return db.transaction('rw', db.sessions, async () => {
     const session = await db.sessions.get(id)
     if (session?.profile === profile && !session.archived)
-      await db.sessions.put({ ...session, archived: true, dirty: profile !== localProfile, expired: undefined })
+      await db.sessions.put({ ...session, archived: true, dirty: profile !== localProfile && !session.retired, expired: undefined })
   })
 }
 export async function saveLocal(session: LocalSession) {
@@ -103,7 +105,8 @@ export async function saveLocal(session: LocalSession) {
     if (stored && stored.profile !== session.profile) throw new Error('This save belongs to another profile.')
     if (stored && (stored.revision !== session.revision || stored.updated > session.updated))
       throw new Error('This attempt changed in another tab. Reopen it before continuing.')
-    await db.sessions.put({ ...session, sent: stored?.sent, dirty: session.profile !== localProfile })
+    const retired = stored?.retired ?? session.retired
+    await db.sessions.put({ ...session, retired, sent: stored?.sent, dirty: session.profile !== localProfile && !retired })
     await trimSavedGames(session.profile)
   })
 }
@@ -115,11 +118,12 @@ export function writeAttempt(expected: LocalSession, data: LocalSession['data'])
     if (!current || current.profile !== expected.profile || current.archived)
       throw new Error('This saved game was deleted.')
     const concurrent = !expected.challenge && (current.revision !== expected.revision || current.updated !== expected.updated)
-    const dirty = expected.profile !== localProfile
+    const retired = current.retired
+    const dirty = expected.profile !== localProfile && !retired
     const next: LocalSession = concurrent
       ? { ...expected, id: randomId(), parentId: expected.id, revision: 0, sent: undefined,
-          updated: Date.now(), data, dirty, archived: false }
-      : { ...expected, sent: current?.sent, updated: Math.max(Date.now(), expected.updated + 1), data, dirty }
+          updated: Date.now(), data, dirty, retired, archived: false }
+      : { ...expected, sent: current.sent, updated: Math.max(Date.now(), expected.updated + 1), data, dirty, retired }
     await db.sessions.put(next)
     if (concurrent) await trimSavedGames(next.profile)
     return next
@@ -186,7 +190,7 @@ async function synchronize(profile: string, extras: MutationExtras) {
   for (const pending of dirty) {
     const mutation = await db.transaction('rw', db.sessions, db.levels, async () => {
       const current = await db.sessions.get(pending.id)
-      if (!current?.dirty && !current?.sent) return undefined
+      if (!current || current.retired || (!current.dirty && !current.sent)) return undefined
       if (current.sent) return current.sent
       const stored = await db.levels.get(levelKey(current.data.level, current.data.levelRevision))
       const mutation: QueuedMutation = { sessionId: current.id, mutationId: randomId(),
@@ -201,7 +205,16 @@ async function synchronize(profile: string, extras: MutationExtras) {
     try {
       saved = await api<SavedAttempt>('/progress', json('POST', mutation), profile)
     } catch (error) {
-      if (!(error instanceof ApiError) || error.status !== 422) throw error
+      if (!(error instanceof ApiError)) throw error
+      if (error.status === 410 && error.code === 'level_version_retired') {
+        await db.transaction('rw', db.sessions, async () => {
+          const current = await db.sessions.get(mutation.sessionId)
+          if (current?.sent?.mutationId === mutation.mutationId)
+            await db.sessions.put({ ...current, retired: true, dirty: false, sent: undefined })
+        })
+        continue
+      }
+      if (error.status !== 422) throw error
       if (error.code === 'level_version_unavailable') unavailableError ??= error
       // The unavailable save may be a completion required to unlock later pack stops.
       else if (!unavailableError || (error.code !== 'pack_chapter_locked' && error.code !== 'pack_stop_locked')) throw error
@@ -232,6 +245,7 @@ async function synchronize(profile: string, extras: MutationExtras) {
   await db.transaction('rw', db.sessions, db.prefs, db.completions, async () => {
     for (const remote of progress.sessions) {
       const local = await db.sessions.get(remote.id)
+      if (local?.retired) continue
       // Keep a deferred mutation even if the server has an older copy or archived the save.
       if (local?.sent && deferred.get(remote.id) === local.sent.mutationId) continue
       if (local && (local.revision >= remote.revision || (!remote.archived && (local.dirty || local.sent)))) continue

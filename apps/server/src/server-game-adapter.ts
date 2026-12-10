@@ -87,6 +87,7 @@ export function serverGameFromDefinition(
       },
     },
     readMutation: input => mutationSchema.parse(input) as AttemptMutation,
+    isRetiredLevel: definition.play.save.isRetiredLevel,
     async resolveGeneratedLevel(db: PoolClient, mutation: AttemptMutation) {
       const generation = definition.generation
       if (!generation?.quickPlay || mutation.data.levelRevision !== 1) return

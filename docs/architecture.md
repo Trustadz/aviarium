@@ -102,6 +102,8 @@ an origin.
   When a puzzle revision is unavailable, the browser keeps the rejected
   mutation for retry and syncs independent saves and preferences. The server
   logs the puzzle identifiers and rejection reason without the save contents.
+  The three permanently retired Sudoku starter revisions from migration 020
+  keep their existing saves on the device and leave the sync queue.
 - **App updates while online.** The visible app checks its service worker for
   updates at startup, every two minutes, and when it returns to the foreground
   or reconnects. Unreachable servers are handled silently. The Library offers
