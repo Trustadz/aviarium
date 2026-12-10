@@ -139,8 +139,8 @@ test('hints report a line that conflicts with its marks', () => {
 
 test('applying one forced square at a time solves a deducible puzzle', () => {
   const puzzle = starterPack.puzzles[0].puzzle
-  const board = Array<Cell>(puzzle.rows.length * puzzle.columns.length).fill(0)
-  for (let step = 0; step < board.length + 1 && !matchesClues(puzzle, board); step++) {
+  const board: number[] = Array(puzzle.rows.length * puzzle.columns.length).fill(0)
+  for (let step = 0; step < board.length + 1 && !matchesClues(puzzle, board as Cell[]); step++) {
     const hint = findHint(puzzle, board)
     assert.equal(hint.kind, 'deduction', 'a deducible puzzle always offers a forced square until it is solved')
     if (hint.kind !== 'deduction') return
@@ -148,7 +148,7 @@ test('applying one forced square at a time solves a deducible puzzle', () => {
     assert.equal(board[force.index], 0)
     board[force.index] = force.value
   }
-  assert.ok(matchesClues(puzzle, board))
+  assert.ok(matchesClues(puzzle, board as Cell[]))
 })
 
 test('random puzzles match every requested size and difficulty', () => {

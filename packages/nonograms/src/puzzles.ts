@@ -1,9 +1,35 @@
+import { characterColors, colorCharacters, markColor, pixelColors, type PixelColor } from './colors.js'
+
 export type Cell = 0 | 1 | 2
+/** A saved board mark: 0 unmarked, then either the monochrome marks or a color slot. */
+export type Mark = number
 type Line = readonly number[]
 
 export type Puzzle = {
   rows: number[][]
   columns: number[][]
+}
+
+/** One run of adjacent squares that share a color. */
+export type ColorRun = {
+  length: number
+  color: PixelColor
+}
+
+/**
+ * A Color Nonogram stores its palette and the runs per line. Different colors
+ * may touch, so a color change separates runs without needing a blank cell.
+ */
+export type ColorPuzzle = {
+  colors: PixelColor[]
+  rows: ColorRun[][]
+  columns: ColorRun[][]
+}
+
+export type PuzzleContent = Puzzle | ColorPuzzle
+
+export function isColorPuzzle(puzzle: PuzzleContent): puzzle is ColorPuzzle {
+  return Array.isArray((puzzle as { colors?: unknown }).colors)
 }
 
 export function clues(line: readonly number[]): number[] {
@@ -25,6 +51,67 @@ export function fromPicture(picture: readonly string[]): Puzzle {
     rows: pixels.map(clues),
     columns: pixels[0].map((_, column) => clues(pixels.map(row => row[column]))),
   }
+}
+
+export function colorClues(line: readonly (PixelColor | null)[]): ColorRun[] {
+  const runs: ColorRun[] = []
+  let length = 0
+  let color: PixelColor | undefined
+  for (const cell of [...line, null]) {
+    if (cell && cell === color) length++
+    else {
+      if (length && color) runs.push({ length, color })
+      color = cell ?? undefined
+      length = cell ? 1 : 0
+    }
+  }
+  return runs
+}
+
+/**
+ * Build a color puzzle from its picture. Throws on an unknown letter or a color
+ * missing from the declared palette, so authoring errors fail loudly.
+ */
+export function fromColorPicture(picture: readonly string[], colors: readonly PixelColor[]): ColorPuzzle {
+  const palette = picture.map(row => Array.from(row, character => {
+    if (character === '.') return null
+    const color = characterColors[character]
+    if (!color) throw new Error('Unknown color character: ' + character)
+    if (!colors.includes(color)) throw new Error('Color missing from palette: ' + color)
+    return color
+  }))
+  const width = palette[0]?.length ?? 0
+  return {
+    colors: [...colors],
+    rows: palette.map(colorClues),
+    columns: Array.from({ length: width }, (_, column) =>
+      colorClues(palette.map(row => row[column]))),
+  }
+}
+
+/** The colors a color picture uses, in the fixed palette order. */
+export function pictureColors(picture: readonly string[]): PixelColor[] {
+  const used = new Set<PixelColor>()
+  for (const row of picture)
+    for (const character of row) {
+      const color = characterColors[character]
+      if (color) used.add(color)
+    }
+  return pixelColors.filter(color => used.has(color))
+}
+
+/** Rebuild the editor/built-in picture notation from a saved board. */
+export function pictureFromMarks(puzzle: PuzzleContent, marks: readonly number[]): string[] {
+  const width = puzzle.columns.length
+  return Array.from({ length: puzzle.rows.length }, (_, row) =>
+    Array.from({ length: width }, (_, column) => {
+      const mark = marks[row * width + column]
+      if (isColorPuzzle(puzzle)) {
+        const color = markColor(puzzle.colors, mark)
+        return color ? colorCharacters[color] : '.'
+      }
+      return mark === 1 ? '#' : '.'
+    }).join(''))
 }
 
 export const starterPack = {
@@ -147,6 +234,126 @@ export function solveByDeduction(puzzle: Puzzle) {
   }
 }
 
+const unknownColor = -1
+const blankColor = 0
+
+type ColorPattern = Uint8Array
+
+/**
+ * Every legal placement of a colored clue line. Runs of the same color need a
+ * blank between them; runs of different colors may touch.
+ */
+export function colorLinePatterns(size: number, runs: readonly ColorRun[], colors: readonly PixelColor[]): ColorPattern[] {
+  if (!runs.length) return [new Uint8Array(size)]
+  const values = runs.map(run => {
+    const index = colors.indexOf(run.color)
+    if (index < 0) throw new Error('Color missing from palette: ' + run.color)
+    return index + 1
+  })
+  const lengths = runs.map(run => run.length)
+  const gaps = values.slice(0, -1).map((value, index) => value === values[index + 1] ? 1 : 0)
+  const minimum = lengths.map((_, index) =>
+    lengths.slice(index).reduce((sum, length) => sum + length, 0) +
+    gaps.slice(index).reduce<number>((sum, gap) => sum + gap, 0))
+  const result: ColorPattern[] = []
+  const line = new Uint8Array(size)
+  function place(index: number, start: number) {
+    if (index === runs.length) {
+      result.push(new Uint8Array(line))
+      return
+    }
+    const length = lengths[index]
+    const gap = index < gaps.length ? gaps[index] : 0
+    for (let offset = start; offset <= size - minimum[index]; offset++) {
+      line.fill(values[index], offset, offset + length)
+      place(index + 1, offset + length + gap)
+      line.fill(0, offset, offset + length)
+    }
+  }
+  place(0, 0)
+  return result
+}
+
+function colorValue(mark: number) {
+  return mark === 0 ? unknownColor : mark === 1 ? blankColor : mark - 1
+}
+
+/**
+ * Clue feedback for a color line: a filled square conflicts when no legal
+ * placement of the colored runs can include it. Blank marks are respected too,
+ * because a color that cannot fit is more useful to flag early.
+ */
+export function lineFitsColorClues(line: readonly number[], runs: readonly ColorRun[], colors: readonly PixelColor[]) {
+  const known = line.map(colorValue)
+  return colorLinePatterns(line.length, runs, colors).some(pattern =>
+    known.every((value, index) => value === unknownColor || value === pattern[index]))
+}
+
+export function lineMatchesColorClues(line: readonly Mark[], runs: readonly ColorRun[], colors: readonly PixelColor[]) {
+  const actual = colorClues(line.map(mark => markColor(colors, mark) ?? null))
+  return actual.length === runs.length && actual.every((run, index) =>
+    run.length === runs[index].length && run.color === runs[index].color)
+}
+
+export function matchesColorClues(puzzle: ColorPuzzle, cells: readonly Mark[]) {
+  const width = puzzle.columns.length
+  return cells.length === width * puzzle.rows.length &&
+    puzzle.rows.every((runs, row) =>
+      lineMatchesColorClues(cells.slice(row * width, (row + 1) * width), runs, puzzle.colors)) &&
+    puzzle.columns.every((runs, column) =>
+      lineMatchesColorClues(puzzle.rows.map((_, row) => cells[row * width + column]), runs, puzzle.colors))
+}
+
+/**
+ * Solve a color puzzle by line deduction. A different-color boundary is not a
+ * separator, so the only required gaps are between adjacent runs of one color.
+ */
+export function solveColorPuzzle(puzzle: ColorPuzzle) {
+  const width = puzzle.columns.length
+  const height = puzzle.rows.length
+  const cells = new Int8Array(width * height).fill(unknownColor)
+  const lines = [
+    ...puzzle.rows.map((runs, row) => ({ runs, indexes: puzzle.columns.map((_, col) => row * width + col) })),
+    ...puzzle.columns.map((runs, col) => ({ runs, indexes: puzzle.rows.map((_, row) => row * width + col) })),
+  ].map(({ runs, indexes }) => ({ indexes, possible: colorLinePatterns(indexes.length, runs, puzzle.colors) }))
+
+  let passes = 0
+  while (true) {
+    let changed = false
+    for (const line of lines) {
+      line.possible = line.possible.filter(pattern => line.indexes.every((index, offset) =>
+        cells[index] === unknownColor || cells[index] === pattern[offset]))
+      if (!line.possible.length) return
+      const first = line.possible[0]
+      line.indexes.forEach((index, offset) => {
+        if (cells[index] !== unknownColor) return
+        const value = first[offset]
+        if (line.possible.every(pattern => pattern[offset] === value)) {
+          cells[index] = value
+          changed = true
+        }
+      })
+    }
+    if (!changed) return
+    passes++
+    if (cells.every(value => value !== unknownColor)) {
+      const marks = Array.from(cells, value => value === blankColor ? 1 : value + 1)
+      return matchesColorClues(puzzle, marks) ? { cells: marks, passes } : undefined
+    }
+  }
+}
+
+/** Solve either variation. Both return save marks and a count of deduction passes. */
+export function solvePuzzle(puzzle: PuzzleContent) {
+  if (isColorPuzzle(puzzle)) return solveColorPuzzle(puzzle)
+  const solved = solveByDeduction(puzzle)
+  return solved ? { cells: solved.cells as Mark[], passes: solved.passes } : undefined
+}
+
+export function matchesPuzzle(puzzle: PuzzleContent, cells: readonly Mark[]) {
+  return isColorPuzzle(puzzle) ? matchesColorClues(puzzle, cells) : matchesClues(puzzle, cells as readonly Cell[])
+}
+
 export type HintTechnique = 'single' | 'full' | 'empty' | 'overlap' | 'marks' | 'unreachable'
 
 export interface HintLine {
@@ -162,7 +369,9 @@ export interface HintDeduction extends HintLine {
   /** Board width, so a cell index can be described as a row and column. */
   width: number
   /** Unmarked cells every compatible placement agrees on. */
-  forced: readonly { index: number; value: 1 | 2 }[]
+  forced: readonly { index: number; value: Mark }[]
+  /** Present for Color Nonograms: the palette a mark value refers to. */
+  colors?: readonly PixelColor[]
 }
 
 export type HintResult =
@@ -170,16 +379,26 @@ export type HintResult =
   | { kind: 'conflict'; conflict: HintLine }
   | { kind: 'none' }
 
+function hintScore(hasMarks: boolean, placements: number, forced: number) {
+  return (hasMarks ? 10_000 : 0) + (100 - Math.min(100, placements)) * 10 + Math.min(9, forced)
+}
+
 /**
  * Find one line-based deduction from the marks already on the board. Like a
  * careful solver, this compares every legal placement of each line's runs and
  * only reports a square that all remaining placements agree on; it never
  * guesses. A line with no compatible placement is reported as a conflict.
  */
-export function findHint(puzzle: Puzzle, board: readonly Cell[]): HintResult {
+export function findHint(puzzle: PuzzleContent, board: readonly Mark[]): HintResult {
   const width = puzzle.columns.length
   const height = puzzle.rows.length
   if (board.length !== width * height) return { kind: 'none' }
+  return isColorPuzzle(puzzle) ? findColorHint(puzzle, board) : findMonoHint(puzzle, board)
+}
+
+function findMonoHint(puzzle: Puzzle, board: readonly Mark[]): HintResult {
+  const width = puzzle.columns.length
+  const height = puzzle.rows.length
   const lines = [
     ...puzzle.rows.map((runs, row) => ({
       orientation: 'row' as const, line: row,
@@ -201,7 +420,7 @@ export function findHint(puzzle: Puzzle, board: readonly Cell[]): HintResult {
       return { kind: 'conflict', conflict: { orientation: line.orientation, line: line.line, indexes: line.indexes } }
     const filled = compatible.reduce((all, placement) => all & placement, -1)
     const possible = compatible.reduce((any, placement) => any | placement, 0)
-    const forced: { index: number; value: 1 | 2 }[] = []
+    const forced: { index: number; value: Mark }[] = []
     line.indexes.forEach((index, offset) => {
       if (board[index]) return
       const bit = 1 << offset
@@ -212,13 +431,60 @@ export function findHint(puzzle: Puzzle, board: readonly Cell[]): HintResult {
     const hasMarks = line.indexes.some(index => board[index] !== 0)
     // Prefer a line the player has already touched, then the most constrained
     // line. A later line only wins when it is genuinely easier to explain.
-    const score = (hasMarks ? 10_000 : 0) + (100 - Math.min(100, compatible.length)) * 10 + Math.min(9, forced.length)
+    const score = hintScore(hasMarks, compatible.length, forced.length)
     if (score <= bestScore) continue
     const technique: HintTechnique = compatible.length === 1
       ? compatible[0] === 0 ? 'empty'
         : line.indexes.every((_, offset) => compatible[0] & (1 << offset)) ? 'full' : 'single'
       : forced[0].value === 2 ? 'unreachable' : hasMarks ? 'marks' : 'overlap'
     best = { orientation: line.orientation, line: line.line, indexes: line.indexes, technique, width, forced }
+    bestScore = score
+  }
+  return best ? { kind: 'deduction', deduction: best } : { kind: 'none' }
+}
+
+function findColorHint(puzzle: ColorPuzzle, board: readonly Mark[]): HintResult {
+  const width = puzzle.columns.length
+  const height = puzzle.rows.length
+  const lines = [
+    ...puzzle.rows.map((runs, row) => ({
+      orientation: 'row' as const, line: row,
+      indexes: puzzle.columns.map((_, column) => row * width + column),
+      placements: colorLinePatterns(width, runs, puzzle.colors),
+    })),
+    ...puzzle.columns.map((runs, column) => ({
+      orientation: 'column' as const, line: column,
+      indexes: puzzle.rows.map((_, row) => row * width + column),
+      placements: colorLinePatterns(height, runs, puzzle.colors),
+    })),
+  ]
+  let best: HintDeduction | undefined
+  let bestScore = -1
+  for (const line of lines) {
+    const compatible = line.placements.filter(placement => line.indexes.every((index, offset) =>
+      !board[index] || colorValue(board[index]) === placement[offset]))
+    if (!compatible.length)
+      return { kind: 'conflict', conflict: { orientation: line.orientation, line: line.line, indexes: line.indexes } }
+    const first = compatible[0]
+    const mixed = new Uint8Array(first.length)
+    for (const placement of compatible)
+      for (let offset = 0; offset < mixed.length; offset++)
+        if (placement[offset] !== first[offset]) mixed[offset] = 1
+    const forced: { index: number; value: Mark }[] = []
+    line.indexes.forEach((index, offset) => {
+      if (board[index] || mixed[offset]) return
+      forced.push({ index, value: first[offset] === blankColor ? 1 : first[offset] + 1 })
+    })
+    if (!forced.length) continue
+    const hasMarks = line.indexes.some(index => board[index] !== 0)
+    const score = hintScore(hasMarks, compatible.length, forced.length)
+    if (score <= bestScore) continue
+    const technique: HintTechnique = compatible.length === 1
+      ? first.every(value => value === blankColor) ? 'empty'
+        : first.every(value => value !== blankColor) ? 'full' : 'single'
+      : forced[0].value === 1 ? 'unreachable' : hasMarks ? 'marks' : 'overlap'
+    best = { orientation: line.orientation, line: line.line, indexes: line.indexes, technique, width, forced,
+      colors: puzzle.colors }
     bestScore = score
   }
   return best ? { kind: 'deduction', deduction: best } : { kind: 'none' }
@@ -242,6 +508,44 @@ export const randomDifficulties = ['Easy', 'Medium', 'Hard'] as const
 export type RandomOptions = {
   size: typeof randomSizes[number]
   difficulty: typeof randomDifficulties[number]
+  variation?: 'classic' | 'color'
+}
+
+/**
+ * Build a random Color puzzle from overlapping pixel shapes. Difficulty selects
+ * the palette width: Easy uses two colors, Medium three, Hard four. The result
+ * must be solvable by line deduction, so unsolvable attempts are discarded.
+ */
+export function randomColorPuzzle({ size, difficulty }: RandomOptions, random = Math.random): ColorPuzzle | undefined {
+  const colorCount = difficulty === 'Easy' ? 2 : difficulty === 'Medium' ? 3 : 4
+  const shapeCount = size === 5 ? 4 : size === 10 ? 8 : 12
+  for (let attempt = 0; attempt < 160; attempt++) {
+    const pixels: (PixelColor | null)[][] = Array.from({ length: size }, () =>
+      Array.from({ length: size }, () => null))
+    for (let shape = 0; shape < shapeCount; shape++) {
+      const color = pixelColors[Math.floor(random() * colorCount)]
+      const width = 1 + Math.floor(random() * Math.max(1, Math.floor(size / 2)))
+      const height = 1 + Math.floor(random() * Math.max(1, Math.floor(size / 2)))
+      const left = Math.floor(random() * Math.max(1, size - width + 1))
+      const top = Math.floor(random() * Math.max(1, size - height + 1))
+      const ellipse = random() < 0.45
+      for (let row = top; row < Math.min(size, top + height); row++) {
+        for (let column = left; column < Math.min(size, left + width); column++) {
+          if (ellipse) {
+            const x = (column - left + 0.5) / width * 2 - 1
+            const y = (row - top + 0.5) / height * 2 - 1
+            if (x * x + y * y > 1) continue
+          }
+          if (random() < 0.86) pixels[row][column] = color
+        }
+      }
+    }
+    const colors = pixelColors.filter(color => pixels.some(row => row.includes(color)))
+    if (colors.length < Math.min(3, colorCount)) continue
+    const picture = pixels.map(row => row.map(color => color ? colorCharacters[color] : '.').join(''))
+    const puzzle = fromColorPicture(picture, colors)
+    if (solveColorPuzzle(puzzle)) return puzzle
+  }
 }
 
 export function randomPuzzle({ size, difficulty }: RandomOptions, random = Math.random): Puzzle | undefined {

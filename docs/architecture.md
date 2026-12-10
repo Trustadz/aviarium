@@ -14,10 +14,11 @@ an origin.
 | --- | --- | --- |
 | Navigation and library | [main.tsx](../apps/web/src/main.tsx), [GameCatalog.tsx](../apps/web/src/GameCatalog.tsx), [registry.ts](../apps/web/src/registry.ts) | Check direct navigation, refresh, signed-out and offline states. Check route handling in React, Fastify's HTML fallback, and the service worker. |
 | Sudoku play | [Player.tsx](../apps/web/src/Player.tsx), [Grid.tsx](../apps/web/src/Grid.tsx), [rules.ts](../packages/sudoku/src/rules.ts), [contracts.ts](../packages/sudoku/src/contracts.ts) | Keep the client, server verification, and persisted saves aligned. Exercise touch and keyboard play for input changes. |
-| Nonograms play | [Nonograms.tsx](../apps/web/src/Nonograms.tsx), [puzzles.ts](../packages/nonograms/src/puzzles.ts), [contracts.ts](../packages/nonograms/src/contracts.ts) | Keep clue validation, saved marks, and seeded Quick Play aligned across the browser and server. |
+| Nonograms play | [Nonograms.tsx](../apps/web/src/Nonograms.tsx), [puzzles.ts](../packages/nonograms/src/puzzles.ts), [contracts.ts](../packages/nonograms/src/contracts.ts), [colors.test.ts](../packages/nonograms/src/colors.test.ts) | Keep clue validation, saved marks, Classic and Color save formats, and seeded Quick Play aligned across the browser and server. |
 | 2048 play | [Twenty48.tsx](../apps/web/src/Twenty48.tsx), [rules.ts](../packages/game-2048/src/rules.ts), [contracts.ts](../packages/game-2048/src/contracts.ts) | Keep seed reproduction, move replay, score verification, and the 2048 milestone aligned across the browser and server. |
 | Zip play | [Zip.tsx](../apps/web/src/Zip.tsx), [ZipBoard.tsx](../apps/web/src/ZipBoard.tsx), [rules.ts](../packages/game-zip/src/rules.ts), [game.ts](../packages/game-zip/src/game.ts) | Keep the measured difficulty tier, varied masked boards, pre-generated seed pool, exact-route drag rule, proof path, checkpoint order, walls, save validation, and time result aligned across the browser and server. |
-| Sokoban play | [Sokoban.tsx](../apps/web/src/Sokoban.tsx), [SokobanBoard.tsx](../apps/web/src/SokobanBoard.tsx), [board.ts](../packages/game-sokoban/src/board.ts), [generator.ts](../packages/game-sokoban/src/generator.ts) | Keep the classic push-only rules, deterministic five-tier generator, legal-forward-solution proof, save replay, deadlock proof/timeout distinction, delayed stale-alert cancellation, and active-time result aligned across the browser and server. |
+| Minesweeper play | [Minesweeper.tsx](../apps/web/src/Minesweeper.tsx), [rules.ts](../packages/game-minesweeper/src/rules.ts), [contracts.ts](../packages/game-minesweeper/src/contracts.ts), [difficulty.ts](../packages/game-minesweeper/src/difficulty.ts) | Keep seed reproduction, first-click relocation, calculated difficulty and rating, pre-generated seed pool, save replay validation, and time results aligned across the browser and server. |
+| Sokoban play | [Sokoban.tsx](../apps/web/src/Sokoban.tsx), [SokobanBoard.tsx](../apps/web/src/SokobanBoard.tsx), [board.ts](../packages/game-sokoban/src/board.ts), [generator.ts](../packages/game-sokoban/src/generator.ts) | Keep the classic push-only rules, deterministic five-tier generator, legal-forward-solution proof, save replay, deadlock proof/timeout distinction, delayed compact deadlock dialog, and active-time result aligned across the browser and server. |
 | Local and synced progress | [storage.ts](../apps/web/src/storage.ts), [progress.ts](../apps/server/src/progress.ts) | Check account isolation, reconnect and retry, concurrent edits, and old saves. |
 | Leaderboards | [leaderboards.ts](../apps/server/src/leaderboards.ts), [Leaderboards.tsx](../apps/web/src/Leaderboards.tsx), [leaderboards.ts](../packages/game-sdk/src/leaderboards.ts) | Check board grouping, the per-exact-puzzle cooldown, tie ranks, moderation notices, and that a completion still syncs when its result is suppressed. |
 | Catalog and creation | [PackStudio.tsx](../apps/web/src/PackStudio.tsx), [SudokuStudio.tsx](../apps/web/src/SudokuStudio.tsx), [NonogramsStudio.tsx](../apps/web/src/NonogramsStudio.tsx), [packs.ts](../apps/server/src/packs.ts) | Preserve draft ownership, offline edits, publication revisions, visibility, and the ability to resume a prior revision. |
@@ -56,7 +57,7 @@ an origin.
   level, and the completion screen's roadmap or choose-another action is a
   separate forward action. Studio pack editing and test play keep their
   existing layers. Keep this rule when adding screens under a game or Studio.
-- **Game play fits the viewport.** The Sudoku, Nonograms, 2048, Zip, and Sokoban play screens fill
+- **Game play fits the viewport.** The Sudoku, Nonograms, 2048, Zip, Minesweeper, and Sokoban play screens fill
   the dynamic viewport and size their boards from the space left by the header
   and controls, so the board, inputs, tools, and result actions stay visible
   without page scrolling from phone portrait through ultrawide desktop. Short
@@ -64,9 +65,12 @@ an origin.
   size from both available dimensions, 2048 sizes its square board from the
   shorter viewport dimension, Zip fits its square-bounded masked board, and
   Sokoban sizes its rectangular board from both available dimensions without
-  page scrolling. Menus, catalogs, and long lists may
-  still scroll because their content is not a fixed play surface. A new game
-  should follow the same rule or explain why its play surface needs to scroll.
+  page scrolling. Minesweeper scales its board to the available space. On
+  narrow screens, Minesweeper keeps fingertip-sized cells, lets the player drag
+  the board, and adds a Fit-board toggle and a tappable overview/minimap so the
+  page never scrolls. Menus, catalogs, and long lists may still scroll because
+  their content is not a fixed play surface. A new game should follow the same
+  rule or explain why its play surface needs to scroll.
 - **Sudoku completion feedback is local to play.** A move that finishes a
   conflict-free row, column, or box ripples through that region on either board
   size. Solving the puzzle ripples through the whole board before the result
@@ -85,25 +89,38 @@ an origin.
   testers see beta games without changing settings; an explicit account choice
   always wins. While it is off, beta games stay out of the Library, Continue,
   the featured carousel, and the leaderboard catalog until the account enables
-  them. Studio and direct game links remain available so editors can keep
-  working and saved games are not lost; daily challenges still follow the
-  server rotation regardless of the preference. Beta games are also withheld
-  from daily-challenge selection and scheduling in production; test mode
-  includes them so they can be exercised.
+  them. A beta game the account has actually played remains reachable in the
+  leaderboard catalog so its results do not disappear. Studio and direct game
+  links remain available so editors can keep working and saved games are not
+  lost; daily challenges still follow the server rotation regardless of the
+  preference. Beta games are also withheld from daily-challenge selection and
+  scheduling in production; test mode includes them so they can be exercised.
 - **Offline play with server-verified sync.** The service worker handles assets
   and app navigation. IndexedDB stores gameplay data and pending mutations.
   The API verifies account, puzzle version, and claimed completion when
   accepting a save. Retried mutations return the stored result for the same
   ID and payload. Concurrent edits can create a separate attempt. Keep those
   guarantees when changing either side of synchronization.
+  When a puzzle revision is unavailable, the browser keeps the rejected
+  mutation for retry and syncs independent saves and preferences. The server
+  logs the puzzle identifiers and rejection reason without the save contents.
+  The three permanently retired Sudoku starter revisions from migration 020
+  keep their existing saves on the device and leave the sync queue.
 - **App updates while online.** The visible app checks its service worker for
   updates at startup, every two minutes, and when it returns to the foreground
   or reconnects. Unreachable servers are handled silently. The Library offers
   Reload once an update is ready, so a check does not interrupt play.
+- **Finished-but-unranked runs.** A lost run can be finished without becoming a
+  completed attempt. Sudoku uses `lives: 0` when a lives rule runs out, and
+  Minesweeper uses the same signal when a mine is hit: the save is not
+  resumable, it is absent from Continue and History, and it never posts a
+  leaderboard result. A daily challenge closes the attempt without ranking it.
+  A win is the completed attempt and carries the result.
 - **Leaderboards record every completed sync.** A verified completion writes its
   result in the same transaction as its completion record. Boards group results
   by the game's settings: Sudoku Quick Play by difficulty, Nonograms random
-  boards by size and difficulty, and pack levels by level revision.
+  boards by size, difficulty and Classic/Color variation, and pack levels by
+  level revision.
   The exact starting grid or clue set is hashed for a 30-day per-puzzle
   cooldown by default; a repeat inside that window is stored as `cooldown` and
   hidden, while a different puzzle posts immediately. A game can opt out when
@@ -116,7 +133,7 @@ an origin.
   active time appears, the completion and cooldown stay, and the owner
   acknowledges a once-only notice. There is no opt-in and no per-seed board.
   Each game declares its boards and result interpretation through the shared
-  leaderboard registration point; Sudoku and Nonograms implement it. New tables
+  leaderboard registration point; Sudoku, Nonograms, 2048, and Minesweeper implement it. New tables
   only: no historical completions are backfilled, and suppressed results never
   remove the completion.
   The web leaderboard keeps the player in view: the leaderboard catalog and game hub lead
@@ -171,8 +188,8 @@ an origin.
 
 The library, Studio, account permissions, and game workflows are modules inside
 the application. Adding a game contributes a browser definition and a server
-definition, and declares its offline assets. Sudoku and Nonograms both use
-these registration points.
+definition, and declares its offline assets. All game packages use these
+registration points.
 
 - Register the [browser definition](../apps/web/src/game-web.ts) in [registry.ts](../apps/web/src/registry.ts). Aviarium assigns the game its `/games/<id>` route. A game contributes its title, previews, player, attempt creation, and an [interactive How to play guide](interactive-game-guides.md). Studio, settings, menu actions, pack presentation, history, and the leaderboard link depend on the capabilities the game supports. Library and Studio use the same catalog component. Studio starts at the catalog and uses the Studio palette. The game supplies the palette for its own screens and implements the [Studio contract](../apps/web/src/game-studio.ts).
 - Register the [server definition](../apps/server/src/game-runtime.ts) in [games.ts](../apps/server/src/games.ts). It supplies content and save parsers, pack verification, level comparison, optional generated-level resolution, optional leaderboard board grouping and result interpretation, and any game-specific routes. Shared pack routes are under `/api/games/:game/packs` and `/api/games/:game/pack-drafts`. The existing Sudoku pack routes remain available to installed clients.
@@ -204,13 +221,13 @@ A pack may contain one level in one chapter. Nonograms also uses the shared Stud
 
 ## Saves and offline storage
 
-Nonograms stores row and column clues as level content with a versioned mark grid and undo history in each attempt. Its monochrome player and Studio accept 5 × 5, 10 × 10 and 15 × 15 boards. Packs can override clue conflict highlighting, timer visibility and hint availability per level. Nonogram hints follow the Sudoku pattern: a named line deduction, the squares it forces, then the exact square to fill or cross out. The hint names the actual line situation (a single placement, a full or empty line, an overlap, marks narrowing the line, or an unreachable square), so a line with only one answer never claims an overlap. The Hint control joins the mark tools, and its card sits in the controls flow between the grid and the tools, so it covers neither the board nor the buttons; on a phone the title and timer step aside while it is open. The card stays open while the player marks squares so the explanation can be re-read; it closes on request, reset, or completion. The card fades and rises into place with an ease-out while the board eases between the compact hint layout and the normal layout, except in e-reader and reduced-motion modes. Requesting a hint increments a per-attempt `hintsUsed` count, and each hint stage starts its own eight-second cooldown whose progress bar is drawn across the hint trigger and panel; the cooldown survives reloads. Quick Play boards use a seed, size, difficulty, and generator version. The browser generates them offline and the server regenerates them when progress first syncs.
+Nonograms stores row and column clues as level content with a versioned mark grid and undo history in each attempt. Its player and Studio accept 5 × 5, 10 × 10 and 15 × 15 boards. A level is either Classic (numeric runs) or Color (runs with a color plus a named palette). Color clues allow different colors to touch and require a gap only between runs of the same color. Save format 1 keeps the original Classic marks; format 2 stores blank and palette-slot marks for a Color level, so old saves and levels keep their meaning. Both variations are verified by line deduction. Packs can override clue conflict highlighting, timer visibility and hint availability per level. Nonogram hints follow the Sudoku pattern: a named line deduction, the squares it forces, then the exact square to fill or cross out. The hint names the actual line situation (a single placement, a full or empty line, an overlap, marks narrowing the line, or an unreachable square), so a line with only one answer never claims an overlap. The Hint control joins the mark tools, and its card sits in the controls flow between the grid and the tools, so it covers neither the board nor the buttons; on a phone the title and timer step aside while it is open. The card stays open while the player marks squares so the explanation can be re-read; it closes on request, reset, or completion. The card fades and rises into place with an ease-out while the board eases between the compact hint layout and the normal layout, except in e-reader and reduced-motion modes. Requesting a hint increments a per-attempt `hintsUsed` count, and each hint stage starts its own eight-second cooldown whose progress bar is drawn across the hint trigger and panel; the cooldown survives reloads. Quick Play boards use a seed, size, difficulty, Classic/Color variation, and generator version. Color difficulty selects a two-, three- or four-color palette; the generator verifies line solvability. The browser generates them offline and the server regenerates them when progress first syncs. Color Quick Play and the built-in Painted Aviary pack are gated by the account's beta preference; Classic is always visible. Both boards use the same full-width grid and omit a separate status rail. Classic dims a completed clue line and shakes a conflicting one in red; Color darkens completed clue boxes and shakes a conflicting line without changing its clue colors.
 
 The shared attempt identifies game, level ID and revision, ruleset, and save format. It tracks elapsed time and completion. Sudoku supplies the entries, note masks, and bounded undo/redo. Dexie saves the latest local state and pending upload. Server mutations are idempotent by UUID. A stale base revision creates a separate attempt rather than overwriting the server snapshot. Verified completion is stored independently of individual attempts.
 
 Foreground sync runs when an authenticated player visits the library, returns to the foreground, or reconnects. Active play checkpoints locally until returning to the library or puzzle list. Account identity is checked on authorization-sensitive sync requests. Synced preferences merge field updates. Theme and e-reader mode are device-local. Games use the device's light or dark mode with their own palettes. Quick Play keeps the game's board settings visible and the presentation options (Sudoku's timer, hints, conflict highlighting and note aids; Nonograms' timer and hints) in an options disclosure. The selected options are stored with the generated attempt; pack and challenge rules still override aids they disable. The library and pack endpoints require an account. Saves and the synchronization queue are keyed by account ID.
 
-The production service worker caches the library shell and installs game assets when a game opens. Enable **Manage installs** in **Device settings** to reveal download removal on library cards. Removing a download preserves saves and their versioned puzzle references. Downloads are specific to the browser and are removed after 30 days of inactivity once the server is reachable. While offline, the browser can reopen downloaded games until its last verified session expires. Signing out clears the cached session. API and authentication traffic stay network-only.
+The production service worker caches the library shell and bundled artwork, and installs game assets when a game opens. Standalone mode suppresses browser pull-to-refresh where supported while the device reports that it is offline. An online reload checks for a service worker update on startup. Enable **Manage installs** in **Device settings** to reveal download removal on library cards. Removing a download preserves saves and their versioned puzzle references. Downloads are specific to the browser and are removed after 30 days of inactivity once the server is reachable. While offline, the browser can reopen downloaded games until its last verified session expires. Signing out clears the cached session. API and authentication traffic stay network-only.
 
 ## Daily challenges
 
@@ -225,11 +242,12 @@ challenge UI. Challenge-capable games are derived from the shared `GameRegistry`
 and its `challenge.optionGroups` drive the admin and scheduler. Sudoku and
 Nonograms also expose gameplay rule groups: both expose hints and the timer, and
 Sudoku adds note and mistake aids. 2048 and Zip contribute their generation
-tiers. Sudoku,
-Nonograms, 2048, and Zip are challenge-capable, X can be 1 or 2, and each
-enabled game contributes at most one slot. Zip is not inserted into an existing
-rotation until an admin selects it. Other pack-rule variants remain a future
-option-group extension.
+tiers. Sudoku, Nonograms, 2048, and Zip are challenge-capable, as is the beta
+Minesweeper in test mode; X can be 1 or 2, and each enabled game contributes at
+most one slot. In production, the beta games Zip and Minesweeper are withheld
+from daily-challenge selection and scheduling. A beta game is not inserted into
+an existing rotation until an admin selects it. Other pack-rule variants remain
+a future option-group extension.
 
 Occurrence boundaries use an instance-wide IANA timezone from
 `TZ` (Compose defaults it to UTC) and an admin reset minute. Spring-forward gap
@@ -255,27 +273,32 @@ the background worker fills target counts per tier on the configured cron
 schedule. Admin can change the schedule and targets, and request a fill. Clients
 download compact seed lists per tier and pick a seed locally, so the board is
 still generated in the browser; when the pool is unavailable, the client rates
-and searches for the requested tier locally with a five-second budget. Seed plays are reported for usage counts and
-to rate pasted seeds on demand. Daily challenges reserve an approved seed that no
-player has played from the pool for the selected tier; the platform marks it
-challenge-used and the worker tops the never-played daily reserve back up. A game must not add its own
-seed table, scheduler or pool route; expose the rating hook and reuse this
-module. Zip is the first opted-in game; Sudoku and Nonograms are unchanged.
-The pool is keyed by game, generator version and tier, and its worker generates
-with `generation.options.defaults`; it has no dimension for content-changing
-generation options. Sokoban's difficulty option changes generated content and
-its local generation stays under the two-second budget, so it does not opt in.
-This remains a shared gap for a future option-keyed pool: a pool key must
-include generation options and exclude play-only options such as timers and
-hints.
+and searches for the requested tier locally with a time budget (five seconds
+for Zip, 900 ms for Minesweeper). Seed plays are reported for usage counts and
+to rate pasted seeds on demand. Daily challenges reserve an approved seed that
+no player has played from the pool for the selected tier; the platform marks it
+challenge-used and the worker tops the never-played daily reserve back up. If
+the reserve cannot supply a tier, challenge generation falls back to the
+normal generate-and-rate loop. A game must not add its own seed table,
+scheduler or pool route; expose the rating hooks and reuse this module.
+
+Games whose board also depends on a generation option can declare two optional
+hooks. `generation.seedForTier(tier, nonce)` returns a seed that carries the
+tier, so the one seed column can rate every tier. `generation.ratingTierKey`
+names the challenge option group that selects the tier (default `tier`). Zip
+pioneered the pool; Minesweeper reuses it with tier-prefixed seeds and its
+`difficulty` option group. Sudoku and Nonograms are unchanged. Sokoban's
+difficulty also changes generated content, but its compact deterministic
+generator stays under the two-second budget, so it generates locally and does
+not opt into the pool.
 
 ## Game contract
 
 The shared game contract is documented in [game contract](game-contract.md). A
 game supplies its level/attempt codecs, generation, pack materialization and
 result interpretation; the platform owns routing, packs, leaderboards, saves and
-daily challenges. The Sudoku and Nonograms `GameDefinition` adapters, the runtime
-registry and a fake-game fixture are in place. The server compatibility map is
+daily challenges. The Sudoku, Nonograms, 2048, and Minesweeper `GameDefinition` adapters, the
+runtime registry and a fake-game fixture are in place. The server compatibility map is
 built from the definitions and injected into the platform registrations. Daily
 challenges now derive their registry from the same definitions, so a new game
 with `generation` and `leaderboard` is eligible without a challenge adapter. Game
@@ -288,7 +311,36 @@ player/studio/presentation, pack presentation labels and Quick Play extras.
 
 ## Current scope
 
-The platform ships Sudoku, Nonograms, 2048, and the beta games Zip and Sokoban, player accounts and roles, draft review and publishing, local and server progress, completion history, leaderboards, and scheduled PostgreSQL backups. It also ships chaptered Sudoku and Nonograms packs and seeded Quick Play. Every completed game with a leaderboard declaration posts a result; Sudoku and Nonograms group their boards by difficulty, size, or level revision, while 2048 groups completed runs on one Classic score board, records the exact seed for "play this board", and opts out of the 30-day cooldown so every run posts. Results can be times (lower is better) or scores (higher is better); the shared leaderboard and challenge UI label the unit. Daily challenges use the platform-owned scheduling and ranking model described above; Sudoku and Nonograms are in the default rotation, 2048 and Zip are challenge-capable and can be added through the normal game-selection settings, X is configured by an admin (1–2), and the feature is disabled until enabled. Zip is a Quick Play-only game: it has no packs or Studio, uses five measured difficulty tiers, varies square, rectangle, diamond, octagon and L boards, verifies a generated solution proof, draws from a pre-generated rated seed pool, and ranks completed runs by time on five tier boards. Sokoban is a Quick Play-only beta game with classic push-only rules, five generated difficulty tiers, a deterministic reverse-chain generator with a legal forward-solution proof, delayed deadlock alerts that distinguish proof from timeout, undo/reset, and active-time tier boards.
+The platform ships Sudoku, Nonograms, 2048, and the beta games Zip,
+Minesweeper, and Sokoban, player accounts and roles, draft review and
+publishing, local and server progress, completion history, leaderboards, and
+scheduled PostgreSQL backups. It also ships chaptered Sudoku and Nonograms
+packs and seeded Quick Play. Nonograms includes a built-in Color pixel-art pack
+and Color Quick Play; Color and Classic results use separate leaderboard
+boards, and Color is beta so its Quick Play variation and pack follow the
+account beta preference. Daily challenges remain Classic. Every completed game
+with a leaderboard declaration posts a result; Sudoku and Nonograms group their
+boards by difficulty, size, or level revision, 2048 groups completed runs on one
+Classic score board, records the exact seed for "play this board", and opts out
+of the 30-day cooldown so every run posts; Zip groups by measured tier,
+Minesweeper groups winning runs by the Easy, Medium, Hard, Extreme, or Genius
+calculated difficulty state, and Sokoban groups completed runs by its generated
+tier. Results can be times (lower is better) or scores (higher is better); the
+shared leaderboard and challenge UI label the unit. Daily challenges use the
+platform-owned scheduling and ranking model described above; Sudoku and
+Nonograms are in the default rotation, 2048 and Zip are challenge-capable and
+can be added through the normal game-selection settings, the beta Minesweeper
+and Sokoban are included in test mode, X is configured by an admin (1–2), and
+the feature is disabled until enabled.
+Zip, Minesweeper, and Sokoban are Quick Play-only games: they have no packs or
+Studio. Zip uses five measured difficulty tiers, varies square, rectangle,
+diamond, octagon and L boards, verifies a generated solution proof, and draws
+from a pre-generated rated seed pool. Minesweeper uses a first-click-safe seeded
+generator, verifies moves and snapshots, and ranks completed runs by time on
+five tier boards. Sokoban uses classic push-only rules, five generated
+difficulty tiers, a deterministic reverse-chain generator with a legal
+forward-solution proof, a compact deadlock dialog that distinguishes proof from
+timeout, undo/reset, and active-time tier boards.
 
 ## Localization
 

@@ -66,9 +66,14 @@ feedback. See [guide smoke coverage](../tests/smoke.mjs) and
 - [Sudoku](../apps/web/src/SudokuGuide.tsx) shows rows, columns, and boxes,
   lets players fill a missing digit, and demonstrates holding a digit.
 - [Nonograms](../apps/web/src/NonogramGuide.tsx) uses a partially solved 5×5
-  board to teach marking and clue feedback with the real stroke helper.
+  board to teach marking and clue feedback with the real stroke helper. A
+  text-only section explains how Color clues add a color to each run and how
+  Quick Play supports Classic and Color variations.
 - [2048](../apps/web/src/Twenty48Guide.tsx) starts with two mergeable tiles
   and uses the real board and move logic to teach movement and scoring.
 - [Zip](../apps/web/src/ZipGuide.tsx) starts on a 5 × 5 board with four
   checkpoints and one wall, using the real path rules to teach tracing,
   exact-route dragging, tap-to-jump, and the final-number rule.
+- [Minesweeper](../apps/web/src/MinesweeperGuide.tsx) starts with a fixed 6 × 6
+  board and uses the real reveal, flag, and chord rules to teach the first safe
+  square, numbers, and flag mode.

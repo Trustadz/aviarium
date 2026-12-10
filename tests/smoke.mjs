@@ -45,6 +45,105 @@ async function until(check, label) {
   }
   throw new Error('Timed out waiting for ' + label)
 }
+async function syncPastUnavailableLevel(browser, token) {
+  const headers = { Cookie: 'aviarium=' + token }
+  const { user } = await request('/api/me', { headers })
+  const descriptor = () => ({ seed: crypto.randomUUID(), difficulty: 'Medium', version: quickPlayVersion })
+  const missing = descriptor()
+  const available = descriptor()
+  const publishLevel = body => request('/api/games/sudoku/quick-play', { method: 'POST', headers, body })
+  await publishLevel(available)
+
+  const now = Date.now()
+  const queued = await Promise.all([missing, available].map(async (puzzle, index) => {
+    const id = crypto.randomUUID()
+    const level = await quickPlayId(puzzle)
+    const grid = generateQuickPuzzle(puzzle.seed, puzzle.difficulty)
+    const data = {
+      game: 'sudoku', format: 1, ruleset: 1, level, levelRevision: 1,
+      board: rules.create(Array.from(grid, Number)), undo: [], redo: [], elapsedMs: 50, completed: false,
+    }
+    const updated = now - 2 + index
+    const sent = { sessionId: id, mutationId: crypto.randomUUID(), baseRevision: 0, data, archived: true, updatedAt: updated }
+    return { id, profile: user.id, revision: 0, data, archived: true, updated, dirty: false, sent }
+  }))
+  const retiredId = crypto.randomUUID()
+  const retired = {
+    ...queued[0], id: retiredId, updated: now - 3,
+    data: { ...queued[0].data, level: 'first-light', board: rules.create(Array.from(
+      '298541700703980005000030089429100800006290350300008002540316908031879004087405603', Number)) },
+  }
+  retired.sent = { ...retired.sent, sessionId: retired.id, mutationId: crypto.randomUUID(), data: retired.data, updatedAt: retired.updated }
+
+  const context = await browser.newContext({ serviceWorkers: 'block' })
+  try {
+    await context.addCookies([{ name: 'aviarium', value: token, url: origin }])
+    const page = await context.newPage()
+    const readProgress = response => response.url() === origin + '/api/progress' && response.request().method() === 'GET'
+    await Promise.all([page.waitForResponse(readProgress), page.goto(origin)])
+    await page.evaluate(rows => new Promise((resolve, reject) => {
+      const request = indexedDB.open('aviarium')
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const db = request.result
+        const tx = db.transaction('sessions', 'readwrite')
+        tx.oncomplete = () => { db.close(); resolve() }
+        tx.onabort = () => { db.close(); reject(tx.error) }
+        for (const row of rows) tx.objectStore('sessions').put(row)
+      }
+    }), [retired, ...queued])
+
+    const retiredResponse = page.waitForResponse(response => response.status() === 410 &&
+      response.url() === origin + '/api/progress' && response.request().method() === 'POST')
+    const failed = page.waitForResponse(response => response.status() === 422 &&
+      response.url() === origin + '/api/progress' && response.request().method() === 'POST')
+    const pulled = page.waitForResponse(readProgress)
+    await page.reload()
+    assert.equal((await (await retiredResponse).json()).code, 'level_version_retired')
+    assert.equal((await (await failed).json()).code, 'level_version_unavailable')
+    const progress = await (await pulled).json()
+    assert.ok(progress.sessions.some(save => save.id === queued[1].id), 'the later save synced')
+    assert.ok(progress.sessions.every(save => save.id !== queued[0].id), 'the unavailable save is still local')
+    assert.ok(progress.sessions.every(save => save.id !== retired.id), 'the retired save is still local')
+    const notice = page.getByText('Some progress is saved only on this device', { exact: false })
+    await notice.waitFor()
+
+    const retiredLocal = await page.evaluate(id => new Promise((resolve, reject) => {
+      const request = indexedDB.open('aviarium')
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const db = request.result
+        const pending = db.transaction('sessions').objectStore('sessions').get(id)
+        pending.onsuccess = () => { db.close(); resolve(pending.result) }
+        pending.onerror = () => { db.close(); reject(pending.error) }
+      }
+    }), retired.id)
+    assert.deepEqual(retiredLocal.data, retired.data)
+    assert.equal(retiredLocal.retired, true)
+    assert.equal(retiredLocal.sent, undefined)
+    assert.equal(retiredLocal.dirty, false)
+
+    await publishLevel(missing)
+    const reposted = []
+    page.on('request', request => {
+      if (request.url() === origin + '/api/progress' && request.method() === 'POST')
+        reposted.push(request.postDataJSON().sessionId)
+    })
+    const recovered = page.waitForResponse(response => response.url() === origin + '/api/progress' &&
+      response.request().method() === 'POST' && response.request().postDataJSON().sessionId === queued[0].id)
+    const refreshed = page.waitForResponse(readProgress)
+    await page.reload()
+    const recoveredResponse = await recovered
+    assert.equal(recoveredResponse.status(), 200)
+    assert.deepEqual(recoveredResponse.request().postDataJSON(), queued[0].sent)
+    await refreshed
+    assert.deepEqual(reposted, [queued[0].id], 'the retired save does not retry after reload')
+    await notice.waitFor({ state: 'hidden' })
+    console.info('Progress sync checks passed: retired save remains local without retries, unavailable save recovers, and other saves sync.')
+  } finally {
+    await context.close()
+  }
+}
 async function roadmapReturnFits(page, played, next) {
   await page.getByRole('button', { name: 'Replay ' + played, exact: true }).waitFor()
   const upcoming = page.getByRole('button', { name: 'Play ' + next, exact: true })
@@ -81,6 +180,21 @@ async function practiceGameGuides(browser, token) {
   try {
     await context.addCookies([{ name: 'aviarium', value: token, url: origin }])
     const page = await context.newPage()
+    async function latestSave() {
+      return page.evaluate(async () => {
+        const request = indexedDB.open('aviarium')
+        const db = await new Promise((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+        const records = await new Promise((resolve, reject) => {
+          const read = db.transaction('sessions', 'readonly').objectStore('sessions').getAll()
+          read.onsuccess = () => resolve(read.result)
+          read.onerror = () => reject(read.error)
+        })
+        return records.sort((left, right) => (right.updated || 0) - (left.updated || 0))[0]?.data
+      })
+    }
     async function open(game) {
       await page.goto(origin + '/games/' + game)
       await page.getByRole('link', { name: 'How to play', exact: true }).click()
@@ -278,6 +392,76 @@ async function practiceGameGuides(browser, token) {
     assert.match(await dragStats(), new RegExp(jumpIndex + '/' + dragPuzzle.content.cells.length),
       'dragging back over the exact route must erase one square')
 
+    await open('minesweeper')
+    const practice = page.getByRole('grid', { name: 'Minesweeper practice board' })
+    await practice.locator('.ms-cell').nth(14).tap()
+    await page.getByText('The number counts the mines in the eight neighbouring squares.', { exact: false }).waitFor()
+    await page.getByRole('button', { name: 'Flag mode', exact: true }).tap()
+    await practice.locator('.ms-cell:not(.is-revealed)').first().tap()
+    await page.getByText('Flag toggled.', { exact: false }).waitFor()
+    await page.getByRole('button', { name: 'Reset example' }).tap()
+    assert.equal(await practice.locator('.ms-cell.is-revealed').count(), 0)
+
+    // A real Quick Play board: reveal, flag, then lose. Resume and seed
+    // replay are covered by the game's unit tests and the manual checklist.
+    await page.goto(origin + '/games/minesweeper')
+    await page.getByRole('button', { name: 'Start sweep', exact: true }).tap()
+    const board = page.getByRole('grid', { name: 'Minesweeper board' })
+    await board.waitFor()
+    // A long press places exactly one flag and must not toggle it again when
+    // the browser follows the gesture with contextmenu and click events.
+    const firstCell = board.locator('.ms-cell').first()
+    const firstBounds = await firstCell.boundingBox()
+    const minesweeperTouch = await context.newCDPSession(page)
+    await minesweeperTouch.send('Input.dispatchTouchEvent', { type: 'touchStart',
+      touchPoints: [{ x: firstBounds.x + firstBounds.width / 2, y: firstBounds.y + firstBounds.height / 2 }] })
+    await page.waitForTimeout(650)
+    await minesweeperTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForTimeout(200)
+    assert.equal(await board.locator('.ms-cell.is-flagged').count(), 1, 'long press places one flag')
+    assert.equal(await board.locator('.ms-cell.is-revealed').count(), 0, 'long press does not reveal')
+    await minesweeperTouch.detach()
+    await board.locator('.ms-cell').nth(40).tap()
+    assert.equal(await board.locator('.ms-cell.is-flagged').count(), 1, 'the flag survives the reveal')
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+      document.documentElement.scrollHeight <= innerHeight), 'Minesweeper fits a phone')
+    const minesweeperSeconds = async () => {
+      const value = await page.locator('.minesweeper-scores > div').nth(1).locator('strong').innerText()
+      const [minutes, seconds] = value.split(':').map(Number)
+      return minutes * 60 + seconds
+    }
+    await page.waitForTimeout(1200)
+    await page.getByRole('button', { name: 'Pause', exact: true }).tap()
+    await page.locator('.minesweeper-pause').waitFor()
+    const pausedAt = await minesweeperSeconds()
+    await page.waitForTimeout(1400)
+    assert.equal(await minesweeperSeconds(), pausedAt, 'the timer is frozen while paused')
+    await page.getByRole('button', { name: 'Resume game' }).tap()
+    await page.waitForTimeout(1400)
+    assert.ok(await minesweeperSeconds() > pausedAt, 'the timer resumes from the paused value')
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await page.locator('.minesweeper-pause').waitFor()
+    const blurredAt = await minesweeperSeconds()
+    await page.waitForTimeout(1400)
+    assert.equal(await minesweeperSeconds(), blurredAt, 'the timer is frozen while the window is unfocused')
+    await page.getByRole('button', { name: 'Resume game' }).tap()
+    // Reset lives in the top bar, not beside the board/minimap.
+    await page.getByRole('button', { name: 'Reset', exact: true }).tap()
+    await page.waitForTimeout(400)
+    assert.equal(await board.locator('.ms-cell.is-revealed').count(), 0, 'top-bar reset clears the board')
+    await board.locator('.ms-cell').nth(40).tap()
+    await until(async () => {
+      const data = await latestSave()
+      return data?.game === 'minesweeper' && data.completed === false
+    }, 'Minesweeper save persisted')
+    const saved = await latestSave()
+    assert.ok(saved?.mines?.length, 'the Mine layout is saved')
+    const loseAt = saved.mines.find(cell => !saved.flags.includes(cell))
+    assert.ok(loseAt !== undefined, 'a hidden mine is available')
+    await page.getByRole('grid', { name: 'Minesweeper board' }).locator('.ms-cell').nth(loseAt).tap()
+    await page.getByRole('heading', { name: 'Mine hit!' }).waitFor()
+    await page.getByRole('button', { name: 'Back to menu', exact: true }).tap()
+
     const tallSeed = 'tall-4x10-3'
     const tallPuzzle = generateZipPuzzle(tallSeed)
     assert.equal(tallPuzzle.content.width, 4)
@@ -331,7 +515,7 @@ if (adminToken && playerToken) {
   await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: { role: 'unknown' }, expected: 400 })
   const editor = await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: editorPatch(true) })
   assert.equal(editor.role, 'editor')
-  assert.deepEqual(editor.editorGames, ['sudoku', 'nonograms', '2048', 'zip', 'sokoban'])
+  assert.deepEqual(editor.editorGames, ['sudoku', 'nonograms', '2048', 'zip', 'minesweeper', 'sokoban'])
   await request('/api/drafts', { headers: playerHeaders })
   await request('/api/games/nonograms/pack-drafts', { headers: playerHeaders })
   await request('/api/admin/users', { headers: playerHeaders, expected: 403 })
@@ -506,7 +690,10 @@ if (adminToken && playerToken) {
 
 const browser = await chromium.launch({ executablePath: process.env.AVIARIUM_CHROMIUM, args: ['--no-sandbox'] })
 try {
-  await practiceGameGuides(browser, playbackToken)
+  await syncPastUnavailableLevel(browser, playbackToken)
+  // Keep the guide and game checks on an account without the API fixtures'
+  // resumable saves; the save cap would otherwise be part of what is tested.
+  await practiceGameGuides(browser, adminToken ?? playbackToken)
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
   for (const route of ['/', '/games/sudoku', '/studio', '/admin']) {
@@ -633,6 +820,7 @@ try {
   assert.ok(await tileIcons.evaluateAll(images => images.every(image =>
     image.clientWidth >= 64 && image.clientWidth <= 90 && image.clientWidth === image.clientHeight)))
   assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku'])
+  assert.equal(await tiles.locator('.game-app-beta').count(), 0)
   const lightIconSources = await tileIcons.evaluateAll(images => images.map(image => image.currentSrc))
   await openSettings(page, 'Device settings')
   await chooseBrand(page, 'Theme', 'dark')
@@ -659,10 +847,14 @@ try {
   await page.reload()
   await page.getByRole('heading', { name: 'Game library' }).waitFor()
   assert.equal(await catalog.getAttribute('data-library-layout'), 'icons')
-  await until(async () => (await tiles.locator('.game-app-tile-title').allTextContents()).includes('Zip'),
-    'beta game shown after enabling it')
-  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sokoban', 'Sudoku', 'Zip'])
-  assert.equal(await tiles.locator('.game-app-beta').count(), 2)
+  await until(async () => {
+    const titles = await tiles.locator('.game-app-tile-title').allTextContents()
+    return titles.includes('Zip') && titles.includes('Minesweeper') && titles.includes('Sokoban')
+  }, 'beta games shown after enabling them')
+  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(),
+    ['2048', 'Minesweeper', 'Nonograms', 'Sokoban', 'Sudoku', 'Zip'])
+  assert.equal(await tiles.locator('.game-app-icon img').count(), 6)
+  assert.equal(await tiles.locator('.game-app-beta').count(), 3)
   const zipCardArt = tiles.locator('.game-card-image.zip-theme img')
   for (const layout of ['rows', 'columns']) {
     await layoutToggle.tap()
@@ -681,8 +873,6 @@ try {
   await featured.getByRole('button', { name: 'Explore Zip', exact: true }).tap()
   await page.getByRole('button', { name: 'Start puzzle', exact: true }).waitFor()
   await page.getByRole('button', { name: 'Library', exact: true }).tap()
-  await featured.getByRole('button', { name: 'Dismiss featured slide: Zip' }).tap()
-  await featured.waitFor({ state: 'detached' })
   await tiles.getByRole('link', { name: /\bZip\b/ }).tap()
   await page.getByRole('link', { name: 'How to play', exact: true }).tap()
   assert.equal(await page.locator('.game-guide-art img').evaluate(async image => {
@@ -691,6 +881,19 @@ try {
   }), wideArt)
   await page.getByRole('link', { name: 'Back to menu', exact: true }).tap()
   await page.getByRole('button', { name: 'Library', exact: true }).tap()
+  await featured.getByRole('button', { name: 'Dismiss featured slide: Zip' }).tap()
+  const betaFeatured = featured
+  await betaFeatured.getByRole('heading', { name: 'Minesweeper' }).waitFor()
+  assert.equal(await betaFeatured.getByRole('button', { name: 'Explore Minesweeper' }).count(), 1)
+  await page.setViewportSize({ width: 980, height: 900 })
+  const tabletHeroTitle = await betaFeatured.getByRole('heading', { name: 'Minesweeper' }).evaluate(title => ({
+    height: title.getBoundingClientRect().height,
+    font: Number.parseFloat(getComputedStyle(title).fontSize),
+  }))
+  assert.ok(tabletHeroTitle.height < tabletHeroTitle.font * 1.5, 'the tablet hero title stays on one line')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await betaFeatured.getByRole('button', { name: 'Dismiss featured slide: Minesweeper' }).tap()
+  await betaFeatured.waitFor({ state: 'detached' })
   await openSettings(page, 'Account settings')
   await until(() => betaSwitch.isChecked(), 'beta preference restored after reload')
   const disabledPreference = page.waitForResponse(response =>
@@ -698,6 +901,11 @@ try {
   await betaSwitch.uncheck()
   await disabledPreference
   await page.getByRole('button', { name: 'Close' }).click()
+  await until(async () => !(await tiles.locator('.game-app-tile-title').allTextContents()).includes('Minesweeper') &&
+    !(await tiles.locator('.game-app-tile-title').allTextContents()).includes('Zip'),
+    'beta games hidden after disabling them')
+  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku'])
+  await betaFeatured.waitFor({ state: 'detached' })
   await tiles.getByRole('link', { name: 'Sudoku' }).tap()
   const menu = page.locator('.game-menu-page')
   assert.ok(await menu.locator('.game-menu-tags .badge').count())
@@ -825,7 +1033,18 @@ try {
   await page.getByRole('link', { name: 'Sudoku', exact: true }).tap()
   assert.equal(await page.locator('.reader').count(), 1)
   await context.setOffline(true)
-  await page.reload()
+  await page.waitForFunction(() => document.documentElement.hasAttribute('data-offline'))
+  const offlineReload = await page.reload()
+  assert.ok(offlineReload?.fromServiceWorker(), 'offline reload uses the cached app shell')
+  const artworkResponse = page.waitForResponse(response => response.url().endsWith('/chapter-art/budgies-the-windbreak.webp?offline'))
+  const artworkWidth = await page.evaluate(async () => {
+    const artwork = new Image()
+    artwork.src = '/chapter-art/budgies-the-windbreak.webp?offline'
+    await artwork.decode()
+    return artwork.naturalWidth
+  })
+  assert.ok((await artworkResponse).fromServiceWorker(), 'bundled chapter art is served from the offline cache')
+  assert.ok(artworkWidth > 0, 'bundled chapter art still decodes offline')
   await page.locator('.app.reader[data-theme=dark]').waitFor()
   const track = page.locator('.continue-track').first()
   assert.equal(await track.evaluate(element => getComputedStyle(element).paddingBottom), '0px')
@@ -1366,6 +1585,7 @@ try {
   await quickPlayPage.getByRole('button', { name: 'Resume', exact: true }).first().click()
   await quickPlayPage.getByRole('button', { name: quickCell + solutionValues[blank], exact: true }).waitFor()
   await quickPlayContext.setOffline(false)
+  await quickPlayPage.waitForFunction(() => !document.documentElement.hasAttribute('data-offline'))
   await quickPlayPage.getByRole('button', { name: 'Back', exact: true }).click()
   const playbackHeaders = playerToken ? playerHeaders : adminHeaders
   await until(async () => {
@@ -1412,8 +1632,13 @@ try {
   console.info('Sudoku Quick Play checks passed, including Mini Sudoku played offline and synced.')
 
   const nonogramApi = '/api/games/nonograms'
-  const [cockatoos] = await request(nonogramApi + '/packs', { headers: playbackHeaders })
+  const packs = await request(nonogramApi + '/packs', { headers: playbackHeaders })
+  const cockatoos = packs.find(pack => pack.id === 'nonograms-sulphur-crested-cockatoos')
+  assert.ok(cockatoos, 'the built-in cockatoo pack is available')
   assert.deepEqual(cockatoos.data.chapters.map(chapter => chapter.puzzles.length), [14, 18, 16, 22, 20, 18])
+  const colorPack = packs.find(pack => pack.id === 'nonograms-color-aviary')
+  assert.ok(colorPack, 'the built-in color pack is available')
+  assert.equal(colorPack.data.chapters[0].puzzles.length, 6)
   assert.ok(cockatoos.data.cover.startsWith('data:image/webp;base64,'))
   const [egg, nest] = nonogramLevels(cockatoos)
   const submitNonogram = (data, expected) => request('/api/progress', { method: 'POST', headers: playbackHeaders, expected,
@@ -1479,7 +1704,8 @@ try {
   assert.deepEqual(await squares.evaluateAll(items => items.slice(0, 3).map(item => item.dataset.mark)), ['1', '2', '1'])
   const rowClue = nonogramPage.locator('.nonogram-row-clue').first()
   assert.equal(await rowClue.getAttribute('data-conflict'), 'true')
-  assert.equal(await rowClue.evaluate(element => getComputedStyle(element).textDecorationLine), 'underline')
+  assert.equal(await nonogramPage.locator('.nonogram-row-status').count(), 0)
+  assert.match(await rowClue.evaluate(element => getComputedStyle(element).animationName), /nonogram-shake/)
   assert.match(await middle.getAttribute('aria-description'), /row clues/)
   await nonogramPage.getByRole('button', { name: 'Undo', exact: true }).click()
   assert.deepEqual(await squares.evaluateAll(items => items.slice(0, 3).map(item => item.dataset.mark)), ['0', '2', '0'])
@@ -1497,7 +1723,8 @@ try {
   await squares.nth(0).tap()
   const middleColumnClue = nonogramPage.locator('.nonogram-column-clues > div').nth(1)
   assert.equal(await rowClue.getAttribute('data-complete'), 'true')
-  assert.equal(await rowClue.evaluate(element => getComputedStyle(element).fontWeight), '800')
+  assert.equal(await nonogramPage.locator('.nonogram-row-status').count(), 0)
+  assert.ok(Number(await rowClue.evaluate(element => getComputedStyle(element).opacity)) < 1)
   assert.equal(await middleColumnClue.getAttribute('data-complete'), 'false')
   assert.match(await middle.getAttribute('aria-description'), /Row clues fulfilled/)
   assert.doesNotMatch(await middle.getAttribute('aria-description'), /Column clues fulfilled/)
@@ -1552,7 +1779,6 @@ try {
     Boolean(await caches.match('/__aviarium/last-played', { cacheName: 'aviarium-game-nonograms' }))), 'Nonograms offline download')
   await nonogramContext.setOffline(true)
   await nonogramPage.reload()
-  await nonogramPage.getByRole('button', { name: /Options/ }).tap()
   await chooseBrand(nonogramPage, 'Grid size', '15')
   await nonogramPage.getByRole('button', { name: 'Start puzzle', exact: true }).tap()
   await squares.first().tap()
@@ -1581,6 +1807,59 @@ try {
   await otherPage.getByRole('button', { name: 'Resume', exact: true }).first().click()
   assert.equal(await otherPage.locator('.nonogram-cell').first().getAttribute('data-mark'), '1')
   await otherDevice.close()
+
+  const colorContext = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  await colorContext.addCookies([{ name: 'aviarium', value: playbackToken, url: origin }])
+  const colorPage = await colorContext.newPage()
+  await colorPage.goto(origin + '/games/nonograms')
+  await colorPage.getByRole('combobox', { name: 'Difficulty' }).waitFor()
+  await colorPage.getByRole('combobox', { name: 'Grid size' }).waitFor()
+  assert.equal(await colorPage.getByRole('combobox', { name: /Variation/ }).count(), 0,
+    'the single Classic variation is not shown while beta games are disabled')
+  await colorPage.goto(origin + '/games/nonograms/packs')
+  assert.equal(await colorPage.getByRole('link', { name: 'Open Painted Aviary pack' }).count(), 0,
+    'the Color pack stays hidden while beta games are disabled')
+  await request('/api/preferences', { method: 'PATCH', headers: playbackHeaders, body: { showBetaGames: true } })
+  await colorPage.goto(origin + '/games/nonograms')
+  await colorPage.getByRole('combobox', { name: /Variation/ }).waitFor()
+  await colorPage.getByRole('combobox', { name: 'Difficulty' }).waitFor()
+  await colorPage.getByRole('combobox', { name: 'Grid size' }).waitFor()
+  await colorPage.goto(origin + '/games/nonograms/packs')
+  await colorPage.getByRole('link', { name: 'Open Painted Aviary pack' }).tap()
+  await colorPage.getByRole('button', { name: 'Follow the trail' }).tap()
+  await colorPage.getByRole('button', { name: 'Play Blue Egg' }).tap()
+  await colorPage.locator('.nonogram-palette .nonogram-color').first().waitFor()
+  assert.equal(await colorPage.locator('.nonogram-palette .nonogram-color').count(), 3,
+    'the color level offers its three palette colors')
+  assert.equal(await colorPage.locator('.nonogram-row-status').count(), 0,
+    'Color levels do not show a completion rail')
+  const firstColorBox = colorPage.locator('.nonogram-row-clue').first().locator('.nonogram-clue-box').first()
+  const boxColor = () => firstColorBox.evaluate(element => getComputedStyle(element).backgroundColor)
+  const unfilledBox = await boxColor()
+  await colorPage.getByRole('button', { name: 'Fill with Orange', exact: true }).tap()
+  await colorPage.locator('.nonogram-cell').nth(2).click()
+  assert.equal(await colorPage.locator('.nonogram-cell').nth(2).getAttribute('data-color'), 'orange',
+    'a palette color fills the selected square')
+  await colorPage.locator('.nonogram-cell').nth(3).click()
+  assert.equal(await colorPage.locator('.nonogram-row-clue').first().getAttribute('data-complete'), 'true')
+  assert.notEqual(await boxColor(), unfilledBox, 'a completed Color line darkens its number boxes')
+  await colorPage.locator('.nonogram-cell').nth(0).click()
+  assert.equal(await colorPage.locator('.nonogram-row-clue').first().getAttribute('data-conflict'), 'true')
+  assert.match(await colorPage.locator('.nonogram-row-clue').first().evaluate(element => getComputedStyle(element).animationName),
+    /nonogram-shake/, 'a conflicting Color line shakes briefly')
+  await gameFits(colorPage, 'Color Nonogram phone portrait 390x844', '.nonogram-board')
+  await colorPage.goto(origin + '/games/nonograms')
+  const variation = colorPage.getByRole('combobox', { name: /Variation/ })
+  await variation.tap()
+  await colorPage.getByRole('option', { name: /^Color/ }).tap()
+  await colorPage.getByRole('button', { name: 'Start puzzle', exact: true }).tap()
+  await colorPage.locator('.nonogram-palette .nonogram-color').first().waitFor()
+  assert.ok(await colorPage.locator('.nonogram-palette .nonogram-color').count() >= 2,
+    'random Color Quick Play offers a generated palette')
+  assert.equal(await colorPage.locator('#nonogram-puzzle-title').innerText(), 'Color')
+  await gameFits(colorPage, 'Random Color Nonogram phone portrait 390x844', '.nonogram-board')
+  await colorContext.close()
+  await request('/api/preferences', { method: 'PATCH', headers: playbackHeaders, body: { showBetaGames: false } })
 
   if (adminToken) {
     const studio = await browser.newContext()

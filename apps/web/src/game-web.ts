@@ -89,6 +89,8 @@ export interface WebGame extends GameMetadata {
   cardArt?: string
   /** Optional wide illustration for the guide header and Featured slide. */
   wideArt?: string
+  /** Optional dark-theme variant of the 184px Library card illustration. */
+  darkCardArt?: string
   /** Square illustration for the four-column Library view. */
   appIcon?: string
   /** Dark-theme variant of the square Library illustration. */
@@ -99,6 +101,8 @@ export interface WebGame extends GameMetadata {
   seed?: GameSeed
   guide?: Parameters<typeof GameGuide>[0]['sections']
   packs?: PackPresentation
+  /** A pack that should only be listed while beta games are enabled. */
+  packIsBeta?(pack: PackRevision): boolean
   /** Omit for games with no authorable packs; such games are hidden from Studio. */
   Studio?: ComponentType<PackStudioProps>
   Player: ComponentType<GamePlayerProps>

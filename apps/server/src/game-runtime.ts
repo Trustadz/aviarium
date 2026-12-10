@@ -37,6 +37,7 @@ export interface ServerGame {
   preferences?: z.ZodObject
   routes?(app: FastifyInstance): void
   readMutation(input: unknown): AttemptMutation
+  isRetiredLevel?(attempt: GameAttempt): boolean
   resolveGeneratedLevel?(db: PoolClient, mutation: AttemptMutation): Promise<LevelRecord | undefined>
   validateAttempt(attempt: GameAttempt, level: LevelRecord, rules?: ProgressionRules): void
 }

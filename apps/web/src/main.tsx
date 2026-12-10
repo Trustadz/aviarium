@@ -131,6 +131,9 @@ function App({ session, languageError }: { session: ReturnType<typeof useSession
   const theme = preference === 'auto' ? system : preference
   const signInPage = useRef<HTMLElement>(null)
   useLayoutEffect(() => setBrowserTheme(signInPage.current, '--surface'), [account, localPlay, theme])
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute('data-offline', !online)
+  }, [online])
   useGameDownloads(undefined, online, !checking && !account && !localPlay)
   const [activate, setActivate] = useState<() => void>()
   useEffect(() => {
@@ -195,6 +198,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const [completions, setCompletions] = useState<string[]>([])
   const [prefs, setPrefs] = useState<ProfilePreferences>({})
   const showBetaGames = betaGamesEnabled(prefs, testEnvironment)
+  const packVisible = (pack: PackRevision) => showBetaGames || !findGame(pack.data.game)?.packIsBeta?.(pack)
   const [reader, setReader] = useState(() => localStorage.getItem('aviarium:reader') === 'on')
   const [manageInstalls, setManageInstalls] = useState(() => localStorage.getItem('aviarium:manage-installs') === 'on')
   const [active, setActive] = useState<{ session: LocalSession; level: GameLevel; game: WebGame; head: LocalSession; pack?: PackRevision
@@ -328,10 +332,10 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       current.revision === Number(packRoute[2]) && current.data.game === openGame.id ? current : undefined)
     setPackProblem('')
     void findPack(openGame, packRoute[1], Number(packRoute[2]), true).then(pack => {
-      if (!cancelled) setViewedPack(pack)
+      if (!cancelled) setViewedPack(showBetaGames || !openGame.packIsBeta?.(pack) ? pack : undefined)
     }, error => { if (!cancelled) setPackProblem(errorMessage(error)) })
     return () => { cancelled = true }
-  }, [path, openGame, findPack])
+  }, [path, openGame, findPack, showBetaGames])
   useEffect(() => { void refreshLocal().catch(error => setNotice(errorMessage(error))) }, [refreshLocal, active])
   useEffect(() => {
     if (!accountId || !online) { setChallengeSummary(undefined); setChallengeDay(undefined); return }
@@ -366,7 +370,11 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       }, error => {
         if (!current) return
         if (error instanceof ApiError && [401, 409].includes(error.status)) void refreshSession()
-        else setNetworkNotice(errorMessage(error))
+        else {
+          const unavailable = error instanceof ApiError && error.code === 'level_version_unavailable'
+          setNetworkNotice(unavailable ? 'Some progress is saved only on this device because a puzzle version is unavailable.' : errorMessage(error))
+          if (unavailable) void refreshLocal()
+        }
       })
     }
     run()
@@ -877,14 +885,16 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
               ...game, description: t(inStudioCatalog ? game.studioDescription ?? game.description : game.description), href: catalogPage(game),
               artClass: game.theme, art: game.preview(game.sample?.(packs)),
               appIcon: theme === 'dark' ? game.darkAppIcon ?? game.appIcon : game.appIcon,
+              cardArt: theme === 'dark' ? game.darkCardArt ?? game.cardArt : game.cardArt,
               favorite: favorite?.active ?? false, toggleFavorite: favorite?.toggle,
               removeDownload: manageInstalls && installed.includes(game.id) ? () => perform(() => remove(game.id)) : undefined,
             }
           })} categories={catalogCategories} category={category} setCategory={setCategory} query={query} setQuery={setQuery} link={link}/>
       </>
-      : inLeaderboards ? <LeaderboardCatalog games={visibleGames(games, showBetaGames)} sessions={sessions} accountId={account?.id} online={online} link={link}/>
+      : inLeaderboards ? <LeaderboardCatalog games={games.filter(game => showBetaGames || !game.beta ||
+        sessions.some(session => session.data.game === game.id))} sessions={sessions} accountId={account?.id} online={online} link={link}/>
       : playing ? <playing.game.Player key={playing.session.id} session={playing.session} level={playing.level} pack={playing.pack}
-        preferences={{ ...prefs, ...playing.session.data.playOptions }} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode}/> : undefined}
+        preferences={{ ...prefs, ...playing.session.data.playOptions }} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode} compact={playing.game.id === 'minesweeper'}/> : undefined}
         bestMs={playing.challenge ? undefined : Number.isFinite(bestMs) ? bestMs : undefined}
         bestScore={playing.challenge ? undefined : bestScore || undefined}
         testMode={Boolean(account?.testRole)} persist={playing.review ? () => Promise.resolve() : data => record(playing, data)}
@@ -946,7 +956,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       : openGame?.history && path === openGame.url + '/history' ? <GameHistory game={openGame} sessions={sessions} levels={savedLevels} packs={packs}
         leave={() => back(openGame.url)} replay={level => perform(() => open(openGame, level))} canPlay={canPlay(openGame)}/>
       : openGame?.packs && path === openGame.url + '/packs' ? <PackCatalog gameTitle={openGame.title}
-        presentation={openGame.packs} packs={packs.filter(pack => pack.data.game === openGame.id)}
+        presentation={openGame.packs} packs={packs.filter(pack => pack.data.game === openGame.id && packVisible(pack))}
         completed={completed} sessions={sessions} status={packStatuses[openGame.id] ?? 'loading'}
         retry={() => setPackRetry(attempt => attempt + 1)} leave={() => back(openGame.url)}
         open={pack => go(packPath(pack))}/>
@@ -997,12 +1007,13 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
           tags={openGame.tags} favorite={gameFavorite(openGame)} leave={() => back('/')}>
           {continueRow(openGame.id)}
           {!canPlay(openGame) && <p className="notice">{t(openGame.connectMessage)}</p>}
-          {openGame.menu?.({ canPlay: canPlay(openGame), online, profile, preferences: prefs,
+          {openGame.menu?.({ canPlay: canPlay(openGame), online, profile,
+            preferences: { ...prefs, [showBetaGamesKey]: showBetaGames },
             updatePreferences: changePrefs, params: new URLSearchParams(location.search),
             launch: (level, launchOptions) => open(openGame, level, undefined, undefined,
               { playOptions: launchOptions?.playOptions }), perform })}
           {!openGame.menu && openGame.packs && <PacksPrimary gameTitle={openGame.title}
-            packs={packs.filter(pack => pack.data.game === openGame.id)}
+            packs={packs.filter(pack => pack.data.game === openGame.id && packVisible(pack))}
             status={packStatuses[openGame.id] ?? 'loading'} retry={() => setPackRetry(attempt => attempt + 1)}
             open={() => go(openGame.url + '/packs')}/>}
           <GameMenuLinks items={menuItems} label={t('{game} menu', { game: openGame.title })}/>

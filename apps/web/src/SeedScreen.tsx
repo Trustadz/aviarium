@@ -159,7 +159,7 @@ export function SeedScreen({ game, initialCode, launch, back }: {
 }
 
 /** Copy the versioned seed code representing the level and played options. */
-export function SeedShare({ code }: { code: string }) {
+export function SeedShare({ code, compact = false }: { code: string; compact?: boolean }) {
   const t = useT()
   const [copied, setCopied] = useState(false)
   async function share() {
@@ -179,7 +179,9 @@ export function SeedShare({ code }: { code: string }) {
       window.prompt(t('Copy code'), code)
     }
   }
-  return <button className="text-button" onClick={() => { void share() }}>
-    <Share2 size={16} aria-hidden="true"/> {copied ? t('Copied') : t('Share seed')}
+  return <button className={'text-button seed-share' + (compact ? ' is-compact' : '')}
+    onClick={() => { void share() }} aria-label={copied ? t('Copied') : t('Share seed')}>
+    <Share2 size={16} aria-hidden="true"/>
+    <span className="seed-share-label">{copied ? t('Copied') : t(compact ? 'Share' : 'Share seed')}</span>
   </button>
 }

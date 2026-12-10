@@ -1,16 +1,20 @@
 import { BrandSelect } from './BrandSelect.js'
-import { useLayoutEffect, type CSSProperties } from 'react'
+import { useLayoutEffect, useState, type CSSProperties } from 'react'
 import {
   createNonogramAttempt, gridSizeSchema, nonogramPacks, nonogramsId, sameNonogramLevel,
   type NonogramEntry, type NonogramLevel, type NonogramRules,
 } from '../../../packages/nonograms/src/contracts.js'
-import { fromPicture, randomSizes, solveByDeduction } from '../../../packages/nonograms/src/puzzles.js'
+import { characterColors, colorCharacters, pixelColors, type PixelColor } from '../../../packages/nonograms/src/colors.js'
+import {
+  fromColorPicture, fromPicture, isColorPuzzle, pictureColors, pictureFromMarks, randomSizes, solvePuzzle,
+} from '../../../packages/nonograms/src/puzzles.js'
 import type { LevelReview, StudioEditorProps, StudioGame, StudioTrialProps } from './game-studio.js'
 import { StudioRuleFields, type RuleGroup } from './StudioRuleFields.js'
 import { StudioDisclosure } from './StudioDisclosure.js'
 import { useT } from './i18n.js'
 import Nonograms from './Nonograms.js'
 import { nonogramPresentation } from './nonograms-web.js'
+import { colorName } from './nonogram-color.js'
 import PackStudio, { type PackStudioProps } from './PackStudio.js'
 
 function blank(size: number) {
@@ -18,7 +22,11 @@ function blank(size: number) {
 }
 
 function review(entry: NonogramEntry): LevelReview {
-  return entry.content.rows.some(runs => runs[0] > 0) && solveByDeduction(entry.content)
+  const content = entry.content
+  const hasFill = isColorPuzzle(content)
+    ? content.rows.some(runs => runs.length > 0)
+    : content.rows.some(runs => runs[0] > 0)
+  return hasFill && solvePuzzle(content)
     ? { ready: true, status: 'Valid · unique solution' }
     : { ready: false, status: 'A nonogram must be solvable by deduction.' }
 }
@@ -35,6 +43,17 @@ const ruleGroups: readonly RuleGroup[] = [
   ] },
 ]
 
+function pictureFor(entry: NonogramEntry, size: number) {
+  if (isColorPuzzle(entry.content)) {
+    if (entry.colorPicture) return entry.colorPicture
+    const solution = solvePuzzle(entry.content)?.cells
+    return solution ? pictureFromMarks(entry.content, solution) : blank(size)
+  }
+  if (entry.picture) return entry.picture
+  const solution = solvePuzzle(entry.content)?.cells
+  return solution ? pictureFromMarks(entry.content, solution) : blank(size)
+}
+
 function Editor({ level, rules, update, trial, onCheck }: StudioEditorProps) {
   const t = useT()
   const entry = level as NonogramEntry
@@ -42,13 +61,58 @@ function Editor({ level, rules, update, trial, onCheck }: StudioEditorProps) {
   const { ready, status } = review(entry)
   useLayoutEffect(() => onCheck(key, { ready, status }), [key, onCheck, ready, status])
   const size = entry.content.rows.length
-  const solution = entry.picture ? undefined : solveByDeduction(entry.content)?.cells
-  const picture = entry.picture ?? (solution ? Array.from({ length: size }, (_, row) =>
-    solution.slice(row * size, (row + 1) * size).map(cell => cell === 1 ? '#' : '.').join('')) : blank(size))
+  const colorPuzzle = isColorPuzzle(entry.content) ? entry.content : undefined
+  const color = Boolean(colorPuzzle)
+  const [drawColor, setDrawColor] = useState<PixelColor>(colorPuzzle?.colors[0] ?? 'blue')
+  const picture = pictureFor(entry, size)
+  const hasDrawing = picture.some(row => /[^.]/.test(row))
 
   function draw(pixels: string[]) {
-    const patch = { ruleset: 1 as const, content: fromPicture(pixels), picture: pixels }
-    update(patch)
+    if (color) {
+      const used = pictureColors(pixels)
+      const colors = used.length ? used : [drawColor]
+      const patch: Partial<NonogramEntry> = {
+        ruleset: 1, content: fromColorPicture(pixels, colors), colorPicture: pixels, picture: undefined,
+      }
+      update(patch)
+    } else {
+      const patch: Partial<NonogramEntry> = {
+        ruleset: 1, content: fromPicture(pixels), picture: pixels, colorPicture: undefined,
+      }
+      update(patch)
+    }
+  }
+
+  function setColors(enabled: boolean) {
+    if (enabled === color) return
+    if (hasDrawing && !window.confirm(t(enabled
+      ? 'Turning on colors keeps your drawing and starts every filled square as the selected color. Continue?'
+      : 'Turning off colors keeps the filled squares but removes every color. Continue?'))) return
+    if (enabled) {
+      const character = colorCharacters[drawColor]
+      const pixels = picture.map(row => Array.from(row, pixel => pixel === '#' ? character : pixel).join(''))
+      const used = pictureColors(pixels)
+      const colors = used.length ? used : [drawColor]
+      const patch: Partial<NonogramEntry> = {
+        ruleset: 1, content: fromColorPicture(pixels, colors), colorPicture: pixels, picture: undefined,
+      }
+      update(patch)
+    } else {
+      const pixels = picture.map(row => Array.from(row, pixel => pixel === '.' ? '.' : '#').join(''))
+      const patch: Partial<NonogramEntry> = {
+        ruleset: 1, content: fromPicture(pixels), picture: pixels, colorPicture: undefined,
+      }
+      update(patch)
+    }
+  }
+
+  function toggle(row: number, column: number) {
+    const current = picture[row][column]
+    const next = color
+      ? current === colorCharacters[drawColor] ? '.' : colorCharacters[drawColor]
+      : current === '#' ? '.' : '#'
+    draw(picture.map((text, index) =>
+      index === row ? text.slice(0, column) + next + text.slice(column + 1) : text))
   }
 
   return <div className="panel padded pack-form">
@@ -56,21 +120,34 @@ function Editor({ level, rules, update, trial, onCheck }: StudioEditorProps) {
       onChange={event => update({ title: event.target.value })}/></label>
     <label>{t('Grid size')}<BrandSelect value={size} onChange={event => {
       const next = gridSizeSchema.parse(Number(event.target.value))
-      if (picture.some(row => row.includes('#')) && !window.confirm(t('Changing the grid size clears the drawing. Continue?'))) return
+      if (hasDrawing && !window.confirm(t('Changing the grid size clears the drawing. Continue?'))) return
       draw(blank(next))
     }}>
       {randomSizes.map(value => <option key={value} value={value}>{value} × {value}</option>)}
     </BrandSelect></label>
+    <label className="nonogram-color-toggle">
+      <input type="checkbox" checked={color} onChange={event => setColors(event.target.checked)}/>
+      <span>{t('Use colors')}</span>
+    </label>
     <h2>{t('Draw the puzzle')}</h2>
+    {color && <div className="nonogram-editor-palette" role="group" aria-label={t('Color palette')}>
+      {pixelColors.map(value => <button key={value} type="button" className="nonogram-color"
+        data-color={value} aria-pressed={drawColor === value}
+        aria-label={t('Fill with {color}', { color: colorName(t, value) })}
+        title={t('Fill with {color}', { color: colorName(t, value) })}
+        onClick={() => setDrawColor(value)}>
+        <span className="nonogram-color-swatch" aria-hidden="true"/>
+      </button>)}
+    </div>}
     <div className="nonogram-editor" role="group" aria-label={t('Draw the puzzle')}
       style={{ '--columns': size } as CSSProperties}>
       {picture.flatMap((line, row) => Array.from(line, (pixel, column) => {
-        const filled = pixel === '#'
+        const value = color ? characterColors[pixel] : undefined
         return <button key={row * size + column} type="button" className="nonogram-cell"
-          data-mark={filled ? 1 : 0} aria-pressed={filled}
+          data-mark={pixel === '.' ? 0 : 1} data-color={value} aria-pressed={pixel !== '.'}
           aria-label={t('Row {row}, column {column}', { row: row + 1, column: column + 1 })}
-          onClick={() => draw(picture.map((text, index) =>
-            index === row ? text.slice(0, column) + (filled ? '.' : '#') + text.slice(column + 1) : text))}/>
+          aria-description={value ? colorName(t, value) : undefined}
+          onClick={() => toggle(row, column)}/>
       }))}
     </div>
     <label>{t('Level introduction')}<textarea rows={3} maxLength={300} value={entry.introduction ?? ''}

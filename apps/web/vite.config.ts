@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -52,11 +52,17 @@ export default defineConfig({
         return [id, [...files].filter(name => !shell.has(name)).map(name => '/' + name)]
       }))
       const source = readFileSync(new URL('./sw.txt', import.meta.url), 'utf8')
-      const version = createHash('sha256').update(JSON.stringify(names) + source).digest('hex').slice(0, 12)
+      const publicDir = new URL('./public/', import.meta.url)
+      const artwork = readdirSync(publicDir, { encoding: 'utf8', recursive: true })
+        .filter(name => /\.(avif|gif|jpe?g|png|svg|webp)$/i.test(name))
+        .map(name => name.replaceAll('\\', '/')).sort()
+      const hash = createHash('sha256').update(JSON.stringify({ names, artwork }) + source)
+      for (const name of artwork) hash.update(readFileSync(new URL(name, publicDir)))
+      const version = hash.digest('hex').slice(0, 12)
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: source
         .replace('__VERSION__', version)
         .replace('__GAME_ASSETS__', JSON.stringify(gameAssets))
-        .replace('__SHELL_ASSETS__', JSON.stringify([...shell].map(name => '/' + name))) })
+        .replace('__SHELL_ASSETS__', JSON.stringify([...shell, ...artwork].map(name => '/' + name))) })
     },
   }],
   build: { outDir: '../../dist/web', emptyOutDir: true },

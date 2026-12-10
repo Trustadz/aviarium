@@ -17,6 +17,10 @@ export const offlineGames = [{
   entries: ['/src/Zip.tsx'],
   workers: [],
 }, {
+  id: 'minesweeper',
+  entries: ['/src/Minesweeper.tsx'],
+  workers: [],
+}, {
   id: 'sokoban',
   entries: ['/src/Sokoban.tsx'],
   workers: ['sokoban-worker'],
