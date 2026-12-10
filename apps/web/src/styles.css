@@ -9,6 +9,9 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--window-background); }
+@media (display-mode: standalone) {
+  html, body { overscroll-behavior-y: contain; }
+}
 button, input, select { font: inherit; }
 button, a, input, select { -webkit-tap-highlight-color: transparent; }
 button, a { touch-action: manipulation; }

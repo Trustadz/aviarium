@@ -129,7 +129,7 @@ function FeaturedCarousel({ packs, reader, open, openChallenges, slides, initial
   const rotating = canRotate && !hovering && !focused && !dragging
   const transitioning = canRotate && outgoing !== null
   const cockatooPack = packs.find(pack => pack.id === 'nonograms-' + starterPack.id)
-  const cockatooCover = cockatooPack && packCover(cockatooPack)
+  const cockatooCover = (cockatooPack && packCover(cockatooPack)) ?? '/cockatoos-portrait.webp'
 
   function slideTitle(slide: FeaturedSlide) {
     return slide.title ? t(slide.title) : findGame(slide.game)!.title
