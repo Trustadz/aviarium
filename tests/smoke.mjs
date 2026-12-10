@@ -891,7 +891,17 @@ try {
   await page.getByRole('link', { name: 'Sudoku', exact: true }).tap()
   assert.equal(await page.locator('.reader').count(), 1)
   await context.setOffline(true)
-  await page.reload()
+  const offlineReload = await page.reload()
+  assert.ok(offlineReload?.fromServiceWorker(), 'offline reload uses the cached app shell')
+  const artworkResponse = page.waitForResponse(response => response.url().endsWith('/chapter-art/budgies-the-windbreak.webp?offline'))
+  const artworkWidth = await page.evaluate(async () => {
+    const artwork = new Image()
+    artwork.src = '/chapter-art/budgies-the-windbreak.webp?offline'
+    await artwork.decode()
+    return artwork.naturalWidth
+  })
+  assert.ok((await artworkResponse).fromServiceWorker(), 'bundled chapter art is served from the offline cache')
+  assert.ok(artworkWidth > 0, 'bundled chapter art still decodes offline')
   await page.locator('.app.reader[data-theme=dark]').waitFor()
   const track = page.locator('.continue-track').first()
   assert.equal(await track.evaluate(element => getComputedStyle(element).paddingBottom), '0px')
