@@ -234,8 +234,10 @@ function clueText(t: ReturnType<typeof useT>, runs: readonly DisplayRun[]) {
     : '0'
 }
 
-function Clue({ runs }: { runs: readonly DisplayRun[] }) {
-  if (!runs.length) return <span className="nonogram-clue-box nonogram-clue-box-empty">0</span>
+function Clue({ runs, colorPuzzle }: { runs: readonly DisplayRun[]; colorPuzzle: boolean }) {
+  if (!runs.length) return colorPuzzle
+    ? null
+    : <span className="nonogram-clue-box nonogram-clue-box-empty">0</span>
   return <>{runs.map((run, index) => run.color
     ? <span key={index} className="nonogram-clue-box" data-color={run.color}>{run.length}</span>
     : <span key={index} className="nonogram-clue-run">{run.length}</span>)}</>
@@ -444,13 +446,13 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
         } as CSSProperties}>
           <div className="nonogram-column-clues" aria-hidden="true">
             <span className="nonogram-column-spacer"/>
-            {columnRuns.map((runs, column) => <div key={column} data-conflict={columnConflicts[column]} data-complete={columnDone[column]} data-hint={hintColumn === column || undefined}><Clue runs={runs}/></div>)}
+            {columnRuns.map((runs, column) => <div key={column} data-conflict={columnConflicts[column]} data-complete={columnDone[column]} data-hint={hintColumn === column || undefined}><Clue runs={runs} colorPuzzle={Boolean(colorPuzzle)}/></div>)}
           </div>
           <div className="nonogram-cells" role="group" aria-label={t('Puzzle grid')}
             {...pointerHandlers}>
             {rowRuns.map((runs, row) => <div className="nonogram-row" key={row} role="group"
               aria-label={t('Row {row}, clues {clues}', { row: row + 1, clues: clueText(t, runs) })}>
-              <div className="nonogram-row-clue" data-conflict={rowConflicts[row]} data-complete={rowDone[row]} data-hint={hintRow === row || undefined} aria-hidden="true"><Clue runs={runs}/></div>
+              <div className="nonogram-row-clue" data-conflict={rowConflicts[row]} data-complete={rowDone[row]} data-hint={hintRow === row || undefined} aria-hidden="true"><Clue runs={runs} colorPuzzle={Boolean(colorPuzzle)}/></div>
               {columnRuns.map((columnRuns, column) => {
                 const index = row * width + column
                 const state = cells[index]
@@ -479,9 +481,7 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
                   onClick={event => { if (event.detail === 0) move(index, mode) }}
                   onContextMenu={event => { event.preventDefault(); move(index, blankMark) }}
                   onKeyDown={event => keyboard(event, index)}>
-                  {state === blankMark && !solved && (colorPuzzle
-                    ? <span className="nonogram-color-blank" aria-hidden="true"/>
-                    : <span aria-hidden="true">×</span>)}
+                  {state === blankMark && !solved && <span aria-hidden="true">×</span>}
                 </button>
               })}
             </div>)}
@@ -501,6 +501,12 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
         {showHints && visibleHint && <NonogramHintDrawer hint={visibleHint} open={hintOpen} hintsUsed={hintsUsed}
           cooldownUntil={hintCooldownUntil} onClose={dismissHint} onAdvance={advanceHint} onApply={applyHint}/>}
         {colorPuzzle && <div className="nonogram-palette" role="group" aria-label={t('Color palette')}>
+          <button type="button" className="nonogram-blank-choice"
+            aria-pressed={mode === blankMark} disabled={solved}
+            aria-label={t('Mark blank')} title={t('Mark blank')}
+            onClick={() => setMode(blankMark)}>
+            <span className="nonogram-blank-swatch" aria-hidden="true">×</span>
+          </button>
           {colorPuzzle.colors.map((color, index) => <button key={color} type="button" className="nonogram-color"
             data-color={color} aria-pressed={mode === index + 2} disabled={solved}
             aria-label={t('Fill with {color}', { color: colorName(t, color) })}
@@ -513,9 +519,9 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
           {!colorPuzzle && <button aria-pressed={mode === 1} disabled={solved} onClick={() => setMode(1)}>
             <span aria-hidden="true">■</span> {t('Fill')}
           </button>}
-          <button aria-pressed={mode === blankMark} disabled={solved} onClick={() => setMode(blankMark)}>
-            {!colorPuzzle && <span aria-hidden="true">×</span>} {t('Mark blank')}
-          </button>
+          {!colorPuzzle && <button aria-pressed={mode === blankMark} disabled={solved} onClick={() => setMode(blankMark)}>
+            <span aria-hidden="true">×</span> {t('Mark blank')}
+          </button>}
           <button aria-pressed={mode === 0} disabled={solved} onClick={() => setMode(0)}>
             <span aria-hidden="true">□</span> {t('Erase')}
           </button>

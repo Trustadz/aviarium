@@ -35,8 +35,8 @@ and [the game contract](../game-contract.md).
   teal, brown). A level stores the colors it uses in a stable order.
 - The player chooses a palette color and fills with it. A different palette
   color replaces an existing fill; blank marks and other colors are preserved.
-  Erase works as in Classic; Color shows a small dot for a blank mark instead
-  of the Classic `×`.
+  The Color palette starts with a blank choice; blank cells use the same `×`
+  as Classic. Erase works as in Classic.
 - The board is solved when every line's colored runs match its clues exactly.
 - Color names are included in the accessible cell and line labels. Color is the
   only visual color cue; a color-blind pattern mode is out of scope for this
@@ -82,13 +82,15 @@ and [the game contract](../game-contract.md).
   no check or exclamation symbols. The board has the usual blank `×` mark.
 - Color clues are number boxes tinted with the run color. The text switches
   between white and near-black per theme so every token keeps a readable
-  contrast. Empty lines show a muted `0` box.
-- Color deliberately drops the `×` glyph; a blank mark is a small dot. A
+  contrast. Empty lines show no clue box.
+- Color puts the blank mark first in the palette, before the color choices.
+  Blank cells use the same `×` as Classic. Empty lines show no clue at all. A
   completed line darkens its number boxes. A conflicting line shakes its clues
   for about 0.2s, without changing the clue colors.
 - The Classic tools are Fill, Mark blank, Erase, Undo, and Hint. A Color level
-  replaces Fill with a centered palette row, followed by Mark blank, Erase,
-  Undo, and Hint. Each color is a rounded-square swatch with a 44px tap target.
+  replaces Fill with a centered palette row: blank first, then the colors,
+  followed by Erase, Undo, and Hint. Each color is a rounded-square swatch with
+  a 44px tap target.
 - Drag paints multiple squares. Starting on a matching mark clears it. Undo
   reverses one stroke. A keyboard uses arrows to move, Space for the selected
   tool, X for a blank mark, and number keys 1–8 to fill with a palette color.
