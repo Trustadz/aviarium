@@ -331,7 +331,7 @@ if (adminToken && playerToken) {
   await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: { role: 'unknown' }, expected: 400 })
   const editor = await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: editorPatch(true) })
   assert.equal(editor.role, 'editor')
-  assert.deepEqual(editor.editorGames, ['sudoku', 'nonograms', '2048', 'zip'])
+  assert.deepEqual(editor.editorGames, ['sudoku', 'nonograms', '2048', 'zip', 'sokoban'])
   await request('/api/drafts', { headers: playerHeaders })
   await request('/api/games/nonograms/pack-drafts', { headers: playerHeaders })
   await request('/api/admin/users', { headers: playerHeaders, expected: 403 })
@@ -661,8 +661,8 @@ try {
   assert.equal(await catalog.getAttribute('data-library-layout'), 'icons')
   await until(async () => (await tiles.locator('.game-app-tile-title').allTextContents()).includes('Zip'),
     'beta game shown after enabling it')
-  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku', 'Zip'])
-  assert.equal(await tiles.locator('.game-app-beta').count(), 1)
+  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sokoban', 'Sudoku', 'Zip'])
+  assert.equal(await tiles.locator('.game-app-beta').count(), 2)
   const zipCardArt = tiles.locator('.game-card-image.zip-theme img')
   for (const layout of ['rows', 'columns']) {
     await layoutToggle.tap()

@@ -1,6 +1,6 @@
 # Aviarium
 
-A self-hosted, installable puzzle library with Sudoku and Nonograms. Everyone plays the same published catalog with the same difficulty grades. Editors can create and test puzzles in Studio before publishing.
+A self-hosted, installable puzzle library with Sudoku, Nonograms, 2048, Zip, and Sokoban. Everyone plays the same published catalog with the same difficulty grades. Editors can create and test puzzles in Studio before publishing.
 
 ## Deploy
 
@@ -59,5 +59,8 @@ From a terminal with the GitHub CLI, use `gh workflow run container.yml --ref ma
 - `packages/game-sdk` provides renderer-neutral game and result types.
 - `packages/sudoku` holds the deterministic rules, versioned save contract, generator, grader, and solver.
 - `packages/nonograms` holds the Nonograms rules, content and save contracts, solver, and generator.
+- `packages/game-2048` holds the 2048 move rules, seed replay, score contract, and generator.
+- `packages/game-zip` holds Zip's measured-tier rules, solver, generator, and seed-pool hooks.
+- `packages/game-sokoban` holds Sokoban's push rules, deterministic tier generator, save replay, and deadlock proofs.
 
 See [game registration and data contracts](docs/architecture.md).

@@ -17,6 +17,7 @@ an origin.
 | Nonograms play | [Nonograms.tsx](../apps/web/src/Nonograms.tsx), [puzzles.ts](../packages/nonograms/src/puzzles.ts), [contracts.ts](../packages/nonograms/src/contracts.ts) | Keep clue validation, saved marks, and seeded Quick Play aligned across the browser and server. |
 | 2048 play | [Twenty48.tsx](../apps/web/src/Twenty48.tsx), [rules.ts](../packages/game-2048/src/rules.ts), [contracts.ts](../packages/game-2048/src/contracts.ts) | Keep seed reproduction, move replay, score verification, and the 2048 milestone aligned across the browser and server. |
 | Zip play | [Zip.tsx](../apps/web/src/Zip.tsx), [ZipBoard.tsx](../apps/web/src/ZipBoard.tsx), [rules.ts](../packages/game-zip/src/rules.ts), [game.ts](../packages/game-zip/src/game.ts) | Keep the measured difficulty tier, varied masked boards, pre-generated seed pool, exact-route drag rule, proof path, checkpoint order, walls, save validation, and time result aligned across the browser and server. |
+| Sokoban play | [Sokoban.tsx](../apps/web/src/Sokoban.tsx), [SokobanBoard.tsx](../apps/web/src/SokobanBoard.tsx), [board.ts](../packages/game-sokoban/src/board.ts), [generator.ts](../packages/game-sokoban/src/generator.ts) | Keep the classic push-only rules, deterministic five-tier generator, legal-forward-solution proof, save replay, deadlock proof/timeout distinction, delayed stale-alert cancellation, and active-time result aligned across the browser and server. |
 | Local and synced progress | [storage.ts](../apps/web/src/storage.ts), [progress.ts](../apps/server/src/progress.ts) | Check account isolation, reconnect and retry, concurrent edits, and old saves. |
 | Leaderboards | [leaderboards.ts](../apps/server/src/leaderboards.ts), [Leaderboards.tsx](../apps/web/src/Leaderboards.tsx), [leaderboards.ts](../packages/game-sdk/src/leaderboards.ts) | Check board grouping, the per-exact-puzzle cooldown, tie ranks, moderation notices, and that a completion still syncs when its result is suppressed. |
 | Catalog and creation | [PackStudio.tsx](../apps/web/src/PackStudio.tsx), [SudokuStudio.tsx](../apps/web/src/SudokuStudio.tsx), [NonogramsStudio.tsx](../apps/web/src/NonogramsStudio.tsx), [packs.ts](../apps/server/src/packs.ts) | Preserve draft ownership, offline edits, publication revisions, visibility, and the ability to resume a prior revision. |
@@ -55,14 +56,15 @@ an origin.
   level, and the completion screen's roadmap or choose-another action is a
   separate forward action. Studio pack editing and test play keep their
   existing layers. Keep this rule when adding screens under a game or Studio.
-- **Game play fits the viewport.** The Sudoku, Nonograms, 2048, and Zip play screens fill
+- **Game play fits the viewport.** The Sudoku, Nonograms, 2048, Zip, and Sokoban play screens fill
   the dynamic viewport and size their boards from the space left by the header
   and controls, so the board, inputs, tools, and result actions stay visible
   without page scrolling from phone portrait through ultrawide desktop. Short
   viewports compact the heading and controls, Nonograms derive their cell
   size from both available dimensions, 2048 sizes its square board from the
-  shorter viewport dimension, and Zip fits its square-bounded masked board
-  without page scrolling. Menus, catalogs, and long lists may
+  shorter viewport dimension, Zip fits its square-bounded masked board, and
+  Sokoban sizes its rectangular board from both available dimensions without
+  page scrolling. Menus, catalogs, and long lists may
   still scroll because their content is not a fixed play surface. A new game
   should follow the same rule or explain why its play surface needs to scroll.
 - **Sudoku completion feedback is local to play.** A move that finishes a
@@ -259,6 +261,13 @@ player has played from the pool for the selected tier; the platform marks it
 challenge-used and the worker tops the never-played daily reserve back up. A game must not add its own
 seed table, scheduler or pool route; expose the rating hook and reuse this
 module. Zip is the first opted-in game; Sudoku and Nonograms are unchanged.
+The pool is keyed by game, generator version and tier, and its worker generates
+with `generation.options.defaults`; it has no dimension for content-changing
+generation options. Sokoban's difficulty option changes generated content and
+its local generation stays under the two-second budget, so it does not opt in.
+This remains a shared gap for a future option-keyed pool: a pool key must
+include generation options and exclude play-only options such as timers and
+hints.
 
 ## Game contract
 
@@ -279,7 +288,7 @@ player/studio/presentation, pack presentation labels and Quick Play extras.
 
 ## Current scope
 
-The platform ships Sudoku, Nonograms, 2048, and the beta game Zip, player accounts and roles, draft review and publishing, local and server progress, completion history, leaderboards, and scheduled PostgreSQL backups. It also ships chaptered Sudoku and Nonograms packs and seeded Quick Play. Every completed game with a leaderboard declaration posts a result; Sudoku and Nonograms group their boards by difficulty, size, or level revision, while 2048 groups completed runs on one Classic score board, records the exact seed for "play this board", and opts out of the 30-day cooldown so every run posts. Results can be times (lower is better) or scores (higher is better); the shared leaderboard and challenge UI label the unit. Daily challenges use the platform-owned scheduling and ranking model described above; Sudoku and Nonograms are in the default rotation, 2048 and Zip are challenge-capable and can be added through the normal game-selection settings, X is configured by an admin (1–2), and the feature is disabled until enabled. Zip is a Quick Play-only game: it has no packs or Studio, uses five measured difficulty tiers, varies square, rectangle, diamond, octagon and L boards, verifies a generated solution proof, draws from a pre-generated rated seed pool, and ranks completed runs by time on five tier boards.
+The platform ships Sudoku, Nonograms, 2048, and the beta games Zip and Sokoban, player accounts and roles, draft review and publishing, local and server progress, completion history, leaderboards, and scheduled PostgreSQL backups. It also ships chaptered Sudoku and Nonograms packs and seeded Quick Play. Every completed game with a leaderboard declaration posts a result; Sudoku and Nonograms group their boards by difficulty, size, or level revision, while 2048 groups completed runs on one Classic score board, records the exact seed for "play this board", and opts out of the 30-day cooldown so every run posts. Results can be times (lower is better) or scores (higher is better); the shared leaderboard and challenge UI label the unit. Daily challenges use the platform-owned scheduling and ranking model described above; Sudoku and Nonograms are in the default rotation, 2048 and Zip are challenge-capable and can be added through the normal game-selection settings, X is configured by an admin (1–2), and the feature is disabled until enabled. Zip is a Quick Play-only game: it has no packs or Studio, uses five measured difficulty tiers, varies square, rectangle, diamond, octagon and L boards, verifies a generated solution proof, draws from a pre-generated rated seed pool, and ranks completed runs by time on five tier boards. Sokoban is a Quick Play-only beta game with classic push-only rules, five generated difficulty tiers, a deterministic reverse-chain generator with a legal forward-solution proof, delayed deadlock alerts that distinguish proof from timeout, undo/reset, and active-time tier boards.
 
 ## Localization
 

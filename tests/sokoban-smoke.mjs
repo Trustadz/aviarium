@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { createHash, randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { setTimeout as delay } from 'node:timers/promises'
+import pg from 'pg'
+import { chromium } from 'playwright'
+
+const database = process.env.AVIARIUM_SOKOBAN_TEST_DATABASE_URL
+if (!database) throw new Error('Set AVIARIUM_SOKOBAN_TEST_DATABASE_URL.')
+const port = process.env.AVIARIUM_SOKOBAN_TEST_PORT || '4399'
+const origin = 'http://127.0.0.1:' + port
+const app = spawn(process.execPath, ['dist/apps/server/src/app.js'], {
+  env: { ...process.env, DATABASE_URL: database, HOST: '127.0.0.1', PORT: port, PUBLIC_ORIGIN: origin,
+    TEST_ENVIRONMENT: 'true', LOGIN_ENABLED: 'false', TZ: 'UTC' },
+  stdio: 'inherit',
+})
+const digest = value => createHash('sha256').update(value).digest('hex')
+
+// Deterministic Easy boards from the current generator (beta; update with the
+// generator version).
+const solveCode = 'AVS1.eyJnYW1lIjoic29rb2JhbiIsInZlcnNpb24iOjEsInNlZWQiOiJzbW9rZS1zb2x2ZS0yIiwiYm9hcmQiOnsiZGlmZmljdWx0eSI6IkVhc3kifSwib3B0aW9ucyI6e319'
+const solveMoves = ['left', 'right', 'right', 'right', 'down', 'left', 'up', 'up', 'right', 'up', 'left', 'down',
+  'down', 'left', 'left', 'down', 'left', 'up']
+const deadlockCode = 'AVS1.eyJnYW1lIjoic29rb2JhbiIsInZlcnNpb24iOjEsInNlZWQiOiJkZWFkbG9jay1zZWFyY2gtMCIsImJvYXJkIjp7ImRpZmZpY3VsdHkiOiJFYXN5In0sIm9wdGlvbnMiOnt9fQ'
+
+let browser
+let db
+try {
+  for (let attempt = 0; ; attempt++) {
+    if ((await fetch(origin + '/health/ready').catch(() => undefined))?.ok) break
+    if (app.exitCode !== null || app.signalCode !== null || attempt >= 60)
+      throw new Error('The Sokoban test server did not start.')
+    await delay(200)
+  }
+
+  db = new pg.Client({ connectionString: database })
+  await db.connect()
+  const token = randomUUID()
+  let user
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      ({ rows: [user] } = await db.query(
+        "INSERT INTO users(issuer,subject,name,role) VALUES ('aviarium:test',$1,'Sokoban Tester','user') RETURNING id",
+        [token]))
+      break
+    } catch (error) {
+      if (error?.code !== '42P01' || attempt >= 40) throw error
+      await delay(200)
+    }
+  }
+  await db.query("INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES ($1,$2,now()+interval '1 hour')",
+    [digest(token), user.id])
+
+  browser = await chromium.launch({ executablePath: process.env.AVIARIUM_CHROMIUM })
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } })
+  await context.addCookies([{ name: 'aviarium-test', value: token, url: origin }])
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+
+  async function openMenu() {
+    await page.goto(origin + '/games/sokoban', { waitUntil: 'networkidle' })
+    await page.getByRole('heading', { name: 'Sokoban', level: 1 }).waitFor()
+  }
+
+  async function startSeed(code) {
+    await page.goto(origin + '/games/sokoban/seed', { waitUntil: 'networkidle' })
+    await page.getByLabel('Seed code').fill(code)
+    await page.getByRole('button', { name: 'Load seed' }).click()
+    await page.getByRole('button', { name: 'Start puzzle' }).click()
+    await page.locator('.sokoban-board').waitFor()
+  }
+
+  async function press(moves) {
+    await page.locator('.sokoban-board').focus()
+    for (const direction of moves) {
+      await page.keyboard.press(direction === 'up' ? 'ArrowUp' : direction === 'down' ? 'ArrowDown'
+        : direction === 'left' ? 'ArrowLeft' : 'ArrowRight')
+    }
+  }
+
+  await openMenu()
+  await page.getByRole('combobox', { name: 'Difficulty' }).click()
+  await page.getByRole('option', { name: 'Genius' }).click()
+  await page.getByRole('button', { name: 'Start puzzle' }).click()
+  await page.locator('.sokoban-board').waitFor()
+  assert.match(await page.locator('.sokoban-heading').innerText(), /Genius/)
+  assert.equal(await page.locator('.sk-entity-pod').count(), 6)
+  assert.equal(await page.locator('.sk-entity-pip').count(), 1)
+  const fit = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, innerWidth }))
+  assert.equal(fit.width, fit.innerWidth, 'Sokoban play does not scroll horizontally on a phone')
+
+  await press(['left', 'down'])
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await page.getByRole('button', { name: 'Reset', exact: true }).click()
+
+  // Seed replay and a complete result card.
+  await startSeed(solveCode)
+  await press(solveMoves)
+  await page.getByRole('heading', { name: 'Nest complete!' }).waitFor({ timeout: 5000 })
+  const resultText = await page.locator('body').innerText()
+  assert.match(resultText, /MOVES/)
+  assert.match(resultText, /PUSHES/)
+  assert.match(resultText, /Saved/)
+  await page.getByRole('button', { name: 'Back to menu' }).click()
+
+  // Inline deadlock alert, Undo, and stale-alert cancellation.
+  await startSeed(deadlockCode)
+  await press(['left', 'down', 'right'])
+  await page.locator('.sokoban-deadlock').waitFor({ timeout: 4000 })
+  assert.match(await page.locator('.sokoban-deadlock').innerText(), /Deadlocked/)
+  await page.getByRole('button', { name: 'Undo a move' }).click()
+  await page.locator('.sokoban-deadlock').waitFor({ state: 'detached' })
+
+  await startSeed(deadlockCode)
+  await press(['left', 'down', 'right'])
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await page.waitForTimeout(2200)
+  assert.equal(await page.locator('.sokoban-deadlock').count(), 0, 'stale alert was cancelled')
+
+  // The interactive guide teaches a legal push, blocked push and undo.
+  await page.goto(origin + '/games/sokoban/how-to', { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'Move right' }).nth(0).click()
+  assert.match(await page.locator('.guide-feedback').nth(0).innerText(), /rolled into the nest/)
+  await page.getByRole('button', { name: 'Move right' }).nth(1).click()
+  assert.match(await page.locator('.guide-feedback').nth(1).innerText(), /hedge stops the pod/)
+  await page.getByRole('button', { name: 'Move right' }).nth(2).click()
+  await page.getByRole('button', { name: 'Undo' }).nth(2).click()
+  assert.match(await page.locator('.guide-feedback').nth(2).innerText(), /Undo puts the pod back/)
+
+  assert.deepEqual(errors, [])
+  console.log('Passed Sokoban phone controls, seed replay, result, deadlock alert, stale cancellation and guide.')
+} finally {
+  await browser?.close()
+  if (app.exitCode === null && app.signalCode === null) {
+    const exited = once(app, 'exit')
+    app.kill('SIGTERM')
+    await exited
+  }
+  await db?.end()
+}

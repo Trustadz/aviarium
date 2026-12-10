@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 320" role="img" aria-labelledby="title">
+  <title id="title">Pip, a ground bird, nudging a clay seed pod into a nest ring</title>
+  <defs>
+    <linearGradient id="moss" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A7BE8C"/>
+      <stop offset="1" stop-color="#6F8E63"/>
+    </linearGradient>
+    <linearGradient id="pod" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#D98B63"/>
+      <stop offset="1" stop-color="#B5583F"/>
+    </linearGradient>
+    <linearGradient id="nest" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E6C28C"/>
+      <stop offset="1" stop-color="#B98A54"/>
+    </linearGradient>
+    <radialGradient id="blush" cx=".35" cy=".35" r=".7">
+      <stop offset="0" stop-color="#F7D9BC"/>
+      <stop offset="1" stop-color="#E8B89A"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="194" cy="272" rx="128" ry="22" fill="#48604A" opacity=".16"/>
+  <g transform="translate(34 40)">
+    <!-- nest ring -->
+    <ellipse cx="198" cy="220" rx="94" ry="30" fill="url(#nest)"/>
+    <ellipse cx="198" cy="214" rx="72" ry="20" fill="#7B5A3E"/>
+    <ellipse cx="198" cy="214" rx="54" ry="14" fill="#4C3A2B"/>
+    <path d="M112 218c24 12 52 17 86 17s63-6 86-17" fill="none" stroke="#8D6844" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+    <!-- pod -->
+    <g transform="translate(212 154) rotate(8)">
+      <path d="M0 44c0-26 17-44 37-44s37 18 37 44v18c0 20-16 32-37 32S0 82 0 62z" fill="url(#pod)"/>
+      <path d="M7 42c18 9 44 9 60 0M8 64c16 7 40 7 56 0" fill="none" stroke="#8F3F2E" stroke-width="4" opacity=".55"/>
+      <path d="M37 2c0-12 5-19 14-22-1 11-6 18-14 22zM37 2c0-9-5-16-13-19 1 9 5 16 13 19z" fill="#7D9A63"/>
+      <circle cx="23" cy="50" r="3" fill="#F0B08C" opacity=".65"/>
+      <circle cx="49" cy="58" r="2.4" fill="#F0B08C" opacity=".55"/>
+      <circle cx="44" cy="34" r="2" fill="#F0B08C" opacity=".5"/>
+    </g>
+    <!-- pip body -->
+    <g transform="translate(58 70)">
+      <path d="M27 142c-26 12-40 35-33 57 18-4 39-17 53-37z" fill="#5E7B55"/>
+      <path d="M30 30C30 10 55-4 86-4s56 14 56 34c0 8-2 15-6 22 12 12 19 29 19 48 0 38-26 60-69 60S17 138 17 100c0-20 7-37 20-49-5-7-7-14-7-21z" fill="url(#moss)"/>
+      <path d="M46 94c0-23 17-38 41-38s41 15 41 38c0 24-17 38-41 38S46 118 46 94z" fill="#F3E7CD"/>
+      <path d="M60 18c-6-14-1-26 9-31 3 12 5 22 3 30M83 13C83 1 91-9 103-13c-1 13-4 23-11 30" fill="#D9774B"/>
+      <path d="M125 62c15 6 25 20 23 35-13-3-23-13-29-26z" fill="#7E9C6C"/>
+      <circle cx="123" cy="63" r="6.4" fill="#22332A"/>
+      <circle cx="125" cy="60.5" r="2.1" fill="#FFF8E9"/>
+      <path d="M143 76l29 8-29 10z" fill="#E2A24C"/>
+      <path d="M143 76l29 8-27 2z" fill="#C98336"/>
+      <path d="M60 85c15 8 38 8 53 0l3 10c-18 9-41 9-59 0z" fill="#B8563E"/>
+      <path d="M63 95c-3 15 0 28 8 36l10-7c-6-8-8-18-6-27z" fill="#A64B37"/>
+      <path d="M58 148c-2 11-1 20 2 27M102 150c2 10 2 19-1 26M50 175h20M94 176h19" fill="none" stroke="#4D3A2C" stroke-width="7" stroke-linecap="round"/>
+      <ellipse cx="56" cy="72" rx="7" ry="4.5" fill="url(#blush)" opacity=".75"/>
+    </g>
+    <!-- small foreground sprigs -->
+    <path d="M30 252c8-20 18-32 32-40M34 251c-3-12-1-22 4-30M64 244c8-14 16-22 27-26" fill="none" stroke="#5C7A55" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

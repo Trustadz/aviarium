@@ -16,4 +16,8 @@ export const offlineGames = [{
   id: 'zip',
   entries: ['/src/Zip.tsx'],
   workers: [],
+}, {
+  id: 'sokoban',
+  entries: ['/src/Sokoban.tsx'],
+  workers: ['sokoban-worker'],
 }] as const
