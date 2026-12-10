@@ -371,9 +371,14 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         if (!current) return
         if (error instanceof ApiError && [401, 409].includes(error.status)) void refreshSession()
         else {
-          const unavailable = error instanceof ApiError && error.code === 'level_version_unavailable'
-          setNetworkNotice(unavailable ? 'Some progress is saved only on this device because a puzzle version is unavailable.' : errorMessage(error))
-          if (unavailable) void refreshLocal()
+          const rejected = error instanceof ApiError &&
+            (error.status === 422 || (error.status === 400 && error.code === 'invalid_request'))
+          if (rejected) {
+            setNetworkNotice(error.code === 'level_version_unavailable'
+              ? 'Some progress is saved only on this device because a puzzle version is unavailable.'
+              : 'Some progress could not sync and is still saved on this device.')
+            void refreshLocal()
+          } else setNetworkNotice(errorMessage(error))
         }
       })
     }
