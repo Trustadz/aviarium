@@ -124,7 +124,7 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
     if (disabled) return
     const dx = event.clientX - start.x
     const dy = event.clientY - start.y
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) return
     // One gesture is one movement, no matter how far the finger travelled.
     onMove(swipeDirection(dx, dy))
   }

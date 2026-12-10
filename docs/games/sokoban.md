@@ -16,8 +16,11 @@ walks into it and the square beyond is free. Boxes are never pulled.
   `apps/web/src/art/game-menu/`.
 - Inputs: keyboard arrows/WASD, on-screen direction buttons, and one-swipe
   movement anywhere in the play surface, including over the controls and
-  buttons. Undo and Reset are always visible. A swipe submits one movement
-  regardless of gesture length. The play surface has no idle or in-play
+  buttons. Undo and Reset are always visible. On phones the D-pad is centered
+  with the Undo/Reset row centered below it; the play surface disables browser
+  panning and zoom so a swipe over a control is delivered instead of being
+  cancelled by the browser. A swipe submits one movement regardless of gesture
+  length. The play surface has no idle or in-play
   feedback line; the board, animation and result screens carry the feedback.
 - The play surface fits from phone portrait through ultrawide desktop without
   page scrolling. The visible board is at most 10 squares wide including its

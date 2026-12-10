@@ -111,8 +111,9 @@ tier and score.
 For the browser, start from `/games/sokoban` in a test-mode preview. Check the
 library card and menu, all five difficulties, keyboard/WASD, the D-pad, one
 swipe = one move anywhere in the play surface including over buttons,
-undo/reset, sliding boxes, left/right facing, continue/resume (the resume title
-shows only the difficulty), seed replay with
+undo/reset, a centered D-pad and Undo/Reset row at 393 px, sliding boxes,
+left/right facing, continue/resume (the resume title shows only the
+difficulty), seed replay with
 a changed difficulty, the result overlay and leaderboard row, and the Daily
 Challenge start/completion flow in test mode. Confirm there is no visible
 default or in-play feedback line. Confirm there is no extra alert or

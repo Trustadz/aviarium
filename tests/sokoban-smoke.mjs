@@ -89,6 +89,16 @@ try {
   assert.equal(await page.locator('.sk-entity-pip').count(), 1)
   const fit = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, innerWidth }))
   assert.equal(fit.width, fit.innerWidth, 'Sokoban play does not scroll horizontally on a phone')
+  const centered = await page.evaluate(() => {
+    const center = selector => {
+      const element = document.querySelector(selector)
+      const rect = element?.getBoundingClientRect()
+      return rect ? rect.left + rect.width / 2 : NaN
+    }
+    return { play: center('.sokoban-play'), dpad: center('.sokoban-dpad'), actions: center('.sokoban-actions') }
+  })
+  assert.ok(Math.abs(centered.dpad - centered.play) < 2, 'the D-pad is centered on a phone')
+  assert.ok(Math.abs(centered.actions - centered.play) < 2, 'the undo/reset row is centered on a phone')
 
   await press(['left', 'down'])
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
@@ -99,6 +109,18 @@ try {
   await startSeed(solveCode)
   const resetButton = page.getByRole('button', { name: 'Reset', exact: true })
   const resetBox = await resetButton.boundingBox()
+  // A real touch swipe that starts over a button must move, not reset.
+  const touch = await context.newCDPSession(page)
+  const startX = resetBox.x + resetBox.width / 2
+  const startY = resetBox.y + resetBox.height / 2
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y: startY }] })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: startX - 90, y: startY }] })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await page.waitForTimeout(500)
+  assert.match(await page.locator('.sokoban-play .visually-hidden[aria-live="polite"]').innerText(), /1 move/)
+  await touch.detach()
+  await resetButton.click()
+  await page.waitForTimeout(400)
   await page.mouse.move(resetBox.x + resetBox.width / 2, resetBox.y + resetBox.height / 2)
   await page.mouse.down()
   await page.mouse.move(resetBox.x + resetBox.width / 2 - 90, resetBox.y + resetBox.height / 2, { steps: 6 })

@@ -96,7 +96,12 @@
   gap: 8px;
   height: 100%;
   min-height: 0;
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
+.sokoban-play * { touch-action: none; }
 
 .sokoban-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; }
 .sokoban-heading h1 { font-size: clamp(2rem, 5vw, 3.4rem); line-height: .9; }
@@ -291,20 +296,19 @@
     gap: 8px;
   }
   .sokoban-controls {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto;
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    column-gap: 12px;
+    justify-content: center;
+    gap: 9px;
     width: 100%;
   }
   .sokoban-dpad {
-    grid-column: 1; grid-row: 1;
     grid-template-columns: repeat(3, 48px);
     grid-template-rows: repeat(3, 48px);
     gap: 4px;
   }
-  .sokoban-actions { grid-column: 2; grid-row: 1; justify-content: flex-start; }
+  .sokoban-actions { justify-content: center; }
   .sokoban-stats > div { min-width: 64px; padding: 5px 8px; }
 }
 
@@ -323,6 +327,11 @@
   .sokoban-controls { gap: 4px; }
   .sokoban-stats > div { min-width: 56px; padding: 2px 6px; }
   .sokoban-stats strong { font-size: .95rem; }
+}
+
+@media (max-width: 760px) and (orientation: landscape) {
+  .sokoban-controls { flex-direction: row; gap: 14px; }
+  .sokoban-actions { flex-direction: column; gap: 6px; }
 }
 
 @media (orientation: portrait) {

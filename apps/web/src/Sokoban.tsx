@@ -102,24 +102,27 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
       if (start.onBoard || saveRef.current.completed) return
       const dx = event.clientX - start.x
       const dy = event.clientY - start.y
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) return
       suppressClickUntil.current = performance.now() + 350
       moveRef.current(swipeDirection(dx, dy))
     }
     const cancel = (event: PointerEvent) => {
       if (gesture.current?.id === event.pointerId) gesture.current = undefined
     }
+    const clear = () => { gesture.current = undefined }
     const click = (event: MouseEvent) => {
       if (performance.now() >= suppressClickUntil.current) return
       event.preventDefault()
       event.stopPropagation()
     }
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', cancel)
+    document.addEventListener('pointerup', up, true)
+    document.addEventListener('pointercancel', cancel, true)
+    window.addEventListener('blur', clear)
     document.addEventListener('click', click, true)
     return () => {
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', cancel)
+      document.removeEventListener('pointerup', up, true)
+      document.removeEventListener('pointercancel', cancel, true)
+      window.removeEventListener('blur', clear)
       document.removeEventListener('click', click, true)
     }
   }, [])
