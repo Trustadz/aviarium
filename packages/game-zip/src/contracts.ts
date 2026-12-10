@@ -24,7 +24,9 @@ export type { ZipContent, ZipTier }
 
 export const quickDescriptor = z.object({
   seed: zipSeedCodeSchema,
-  version: z.literal(zipGeneratorVersion),
+  // Version 5 levels from the published beta stay completable; version 5 seed
+  // codes are not offered for sharing because the generator has moved on.
+  version: z.union([z.literal(5), z.literal(zipGeneratorVersion)]),
 })
 export type QuickDescriptor = z.infer<typeof quickDescriptor>
 

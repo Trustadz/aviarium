@@ -72,7 +72,12 @@ think stops on the easiest route, and a small penalty for wide branching:
 
 ```text
 seconds ≈ cells × 0.55 + thinkStops × 2.5 + max(0, maxChoices - 2) × 1.5
+          + max(0, 8 - checkpoints) × 4 - max(0, checkpoints - 8) × 2
 ```
+
+Each numbered checkpoint is a hint. A board with only the start and end
+checkpoints is harder than the same road with regular stops; extra checkpoints
+beyond eight make the route easier to follow.
 
 The current bands are:
 
@@ -101,7 +106,10 @@ varies:
   8 × 10, a diamond at 8, an 8 × 10 octagon, an 8 × 10 rectangle with a
   central 2 × 2 hole, and an 8 × 8 L shape.
 - Checkpoints are spread along the hidden route; the count varies from 2 up to
-  about half the route length depending on the seed.
+  about half the route length depending on the seed. Interior checkpoints do
+  not share an edge unless a wall separates them. Existing content is
+  normalized by dropping redundant touching checkpoints without changing the
+  road.
 - Walls are placed on non-route edges, preferring edges near the route. The
   count also varies by seed.
 
@@ -177,10 +185,10 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
 - The seed code carries the game, generator version, and seed only. The board
   settings are derived from the seed, so there is no shape/size dropdown to
   desync the shared board.
-- The current generator is version 5 and caps generated boards at 8 × 10.
-  Zip is beta, so it does not preserve backwards compatibility. Version 4 and
-  older seeds and stored levels are not supported; the generator version bump
-  intentionally invalidates them.
+- The current generator is version 6 and caps generated boards at 8 × 10.
+  Version 5 stored levels remain playable and are normalized for checkpoint
+  spacing; version 5 seed codes are not offered for sharing. Older seeds and
+  levels are not supported while Zip is beta.
 
 ## Generation and verification
 
@@ -198,10 +206,9 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
 - The generator keeps the hidden route as a **proof**. The server's
   `generation.verify` checks that proof with the same path validator used for
   saves. Authored content without a proof falls back to a bounded solver.
-- The generator version is 5, the ruleset is 2, and the save format is 2. The
-  generator version bump is required because the template set and the tier
-  bands changed. Version 3 and older seeds and levels are intentionally not
-  supported while Zip is beta.
+- The generator version is 6, the ruleset is 2, and the save format is 2. The
+  bump covers checkpoint spacing and hint-aware scoring. Version 5 stored
+  levels remain playable; version 5 seed codes are not re-shared.
 - Seed codes use the platform-owned `AVS1` format with an empty board payload.
 
 ## Saves and server validation
