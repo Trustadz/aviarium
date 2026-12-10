@@ -389,9 +389,9 @@ async function practiceGameGuides(browser, token) {
     }))
     assert.ok(ratedSize.width <= 8 && ratedSize.height <= 10, 'Zip board exceeds the mobile cap')
 
-    const dragSeed = 'smoke-drag-check'
+    const dragSeed = 'smoke-v7-0'
     const dragPuzzle = generateZipPuzzle(dragSeed)
-    const dragCode = formatGameSeedCode({ game: 'zip', version: 5, seed: dragSeed, board: {}, options: {} })
+    const dragCode = formatGameSeedCode({ game: 'zip', version: 7, seed: dragSeed, board: {}, options: {} })
     await page.goto(origin + '/games/zip/seed?code=' + encodeURIComponent(dragCode))
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
     await page.getByRole('group', { name: 'Zip board', exact: true }).waitFor()
@@ -431,6 +431,17 @@ async function practiceGameGuides(browser, token) {
     await page.waitForTimeout(150)
     assert.match(await dragStats(), new RegExp(jumpIndex + '/' + dragPuzzle.content.cells.length),
       'dragging back over the exact route must erase one square')
+
+    await page.getByRole('button', { name: 'Reset', exact: true }).click()
+    await page.waitForTimeout(100)
+    await zipTouch('touchStart', cellPoint(dragPuzzle.solution[0]))
+    for (const cell of dragPuzzle.solution.slice(1)) await zipTouch('touchMove', cellPoint(cell))
+    await zipTouch('touchEnd')
+    await page.getByRole('button', { name: 'View board', exact: true }).waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Copy seed', exact: true }).count(), 0)
+    await page.getByRole('button', { name: 'View board', exact: true }).click()
+    await page.getByRole('group', { name: 'Zip board', exact: true }).waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Copy seed', exact: true }).count(), 0)
 
     await open('minesweeper')
     const practice = page.getByRole('grid', { name: 'Minesweeper practice board' })
@@ -502,11 +513,11 @@ async function practiceGameGuides(browser, token) {
     await page.getByRole('heading', { name: 'Mine hit!' }).waitFor()
     await page.getByRole('button', { name: 'Back to menu', exact: true }).tap()
 
-    const tallSeed = 'tall-4x10-3'
+    const tallSeed = 'smoke-v7-1'
     const tallPuzzle = generateZipPuzzle(tallSeed)
     assert.equal(tallPuzzle.content.width, 4)
     assert.equal(tallPuzzle.content.height, 10)
-    const tallCode = formatGameSeedCode({ game: 'zip', version: 5, seed: tallSeed, board: {}, options: {} })
+    const tallCode = formatGameSeedCode({ game: 'zip', version: 7, seed: tallSeed, board: {}, options: {} })
     await page.goto(origin + '/games/zip/seed?code=' + encodeURIComponent(tallCode))
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
     const tallBoard = page.getByRole('group', { name: 'Zip board', exact: true })

@@ -88,6 +88,46 @@ export function zipCheckpointAt(content: Pick<ZipContent, 'checkpoints'>) {
   return new Map(content.checkpoints.map((cell, index) => [cell, index + 1]))
 }
 
+/** Two checkpoints touch when they share an edge and no wall separates them. */
+export function zipCheckpointsTouch(content: ZipContent, first: number, second: number) {
+  if (!zipNeighbors(first, content.width, content.height, zipPlayableSet(content)).includes(second)) return false
+  return !new Set(content.walls).has(zipEdgeKey(first, second))
+}
+
+/**
+ * Remove checkpoint hints that sit next to each other without a wall between
+ * them. The hidden road is unchanged; only redundant numbered stops disappear.
+ */
+export function normalizeZipCheckpoints(content: ZipContent): ZipContent {
+  if (content.checkpoints.length <= 2) return content
+  const start = content.checkpoints[0]!
+  const end = content.checkpoints[content.checkpoints.length - 1]!
+  const kept = [start]
+  for (const checkpoint of content.checkpoints.slice(1, -1)) {
+    if (kept.some(previous => zipCheckpointsTouch(content, previous, checkpoint))) continue
+    kept.push(checkpoint)
+  }
+  const withoutEndTouches = kept.filter(cell => cell === start ||
+    !zipCheckpointsTouch(content, cell, end))
+  withoutEndTouches.push(end)
+  return withoutEndTouches.length === content.checkpoints.length
+    ? content : { ...content, checkpoints: withoutEndTouches }
+}
+
+/** Keep a two-checkpoint board from becoming the default for a large route. */
+function ensureCheckpointHint(content: ZipContent, path: readonly number[]): ZipContent {
+  if (content.checkpoints.length >= 3) return content
+  for (let index = 1; index < path.length - 1; index += 1) {
+    const cell = path[index]!
+    if (content.checkpoints.includes(cell)) continue
+    if (content.checkpoints.some(checkpoint => zipCheckpointsTouch(content, checkpoint, cell))) continue
+    const checkpoints = [...content.checkpoints, cell]
+      .sort((left, right) => path.indexOf(left) - path.indexOf(right))
+    return { ...content, checkpoints }
+  }
+  return content
+}
+
 export function zipShapeName(content: Pick<ZipContent, 'shape'>): ZipShape {
   return content.shape ?? 'square'
 }
@@ -140,7 +180,7 @@ export function parseZipContent(input: unknown): ZipContent {
   if (!parsed.success) throw new GameRuleError('zip_level_invalid')
   const issue = zipContentIssue(parsed.data)
   if (issue) throw new GameRuleError(issue)
-  return parsed.data
+  return normalizeZipCheckpoints(parsed.data)
 }
 
 /**
@@ -584,8 +624,13 @@ function ratingFrom(content: ZipContent, path: readonly number[]): ZipRating {
   // A rough expected playtime for an average player: scanning/filling a square,
   // stopping at a real decision, and a little extra for wide branching. The
   // tier labels are based on this expected time, not on board size alone.
+  const checkpoints = content.checkpoints.length
+  // A numbered stop is a hint. Sparse boards are harder than the same road with
+  // regular stops; clustered stops are redundant and are removed before this.
+  const hintAdjustment = (8 - Math.min(8, checkpoints)) * 4 -
+    Math.max(0, checkpoints - 8) * 2
   const score = Math.max(1, Math.round(cells * 0.55 + found.thinkStops * 2.5 +
-    Math.max(0, found.maxChoices - 2) * 1.5))
+    Math.max(0, found.maxChoices - 2) * 1.5 + hintAdjustment))
   const metrics: ZipRatingMetrics = {
     thinkStops: found.thinkStops, maxChoices: found.maxChoices,
     forcedRatio: cells - found.thinkStops,
@@ -676,14 +721,18 @@ export function generateZipPuzzle(seed: string, version = zipGeneratorVersion): 
     throw new GameRuleError('zip_generation_failed')
   const neighbors = neighborMap(template.width, template.height, template.cells)
   const path = backbite([...template.path], neighbors, random)
-  const checkpoints = 2 + Math.floor(random() * Math.min(24, Math.max(1, Math.floor(path.length / 2))))
+  const maximumHints = Math.min(24, Math.max(1, Math.floor(path.length / 2)))
+  const allowSparse = random() < (path.length <= 20 ? 0.25 : 0.03)
+  const minimumHints = allowSparse ? 2 : 3
+  const checkpoints = minimumHints + Math.floor(random() *
+    Math.max(1, maximumHints - minimumHints + 1))
   const checkpointCount = Math.min(path.length, checkpoints)
   const indices = checkpointIndices(path.length, checkpointCount, random)
   const walls = Math.floor(random() * (Math.min(30, Math.max(2, Math.floor(path.length / 4))) + 1))
-  const content: ZipContent = {
+  const content: ZipContent = ensureCheckpointHint(normalizeZipCheckpoints({
     width: template.width, height: template.height, cells: [...template.cells], shape: template.shape,
     checkpoints: indices.map(index => path[index]!), walls: chooseWalls(template, path, walls, random),
-  }
+  }), path)
   if (zipPathIssue(content, path, true)) throw new GameRuleError('zip_generation_failed')
   return { content, solution: path, rating: rateZipContent(content, path) }
 }

@@ -3,7 +3,7 @@
  * difficulty must produce the same puzzle in the browser, on the server and
  * offline. Never change the algorithm without bumping the generator version.
  */
-export const zipGeneratorVersion = 5
+export const zipGeneratorVersion = 7
 
 function hash(value: string) {
   let state = 0x811c9dc5
