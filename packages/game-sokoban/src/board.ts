@@ -272,6 +272,7 @@ export function sokobanTrackBoxes(board: SokobanBoard, history: readonly Sokoban
     state = moved.state
   }
   return [...boxes.entries()].map(([cell, id]) => ({ id, cell }))
+    .sort((left, right) => left.id - right.id)
 }
 
 /** The full history needed to open the level; all boxes start on targets. */
@@ -284,10 +285,10 @@ export function sokobanSolvedHistory(board: SokobanBoard): SokobanDirection[] | 
 /**
  * Cells from which a box can still be pushed to a target, computed by pulling
  * imaginary boxes backwards out of the targets. It ignores other boxes, so it
- * is optimistic: a box on a cell outside this set can never reach a target and
- * is a proved deadlock.
+ * is optimistic; the generator and solver use the complement only to prune
+ * boxes that can never reach a target.
  */
-export function sokobanDeadCells(board: SokobanBoard): Set<number> {
+export function sokobanUnreachableCells(board: SokobanBoard): Set<number> {
   const live = new Set<number>(board.targets)
   const queue = [...board.targets]
   const floor = new Set(board.floor)
@@ -305,58 +306,7 @@ export function sokobanDeadCells(board: SokobanBoard): Set<number> {
       queue.push(previous)
     }
   }
-  const dead = new Set<number>()
-  for (const cell of board.floor) if (!live.has(cell)) dead.add(cell)
-  return dead
-}
-
-export type SokobanQuickDeadlock = 'corner' | 'dead-square' | 'frozen-box' | 'box-cluster'
-
-/**
- * Fast, conservative deadlock proofs. Returning a reason is definitive;
- * returning undefined only means "not proved quickly". The full solver covers
- * interdependent groups and corridors that this check deliberately leaves out.
- */
-export function sokobanQuickDeadlock(
-  board: SokobanBoard,
-  state: SokobanState,
-  deadCells: ReadonlySet<number> = sokobanDeadCells(board),
-): SokobanQuickDeadlock | undefined {
-  if (sokobanIsSolved(board, state)) return undefined
-  const boxes = new Set(state.boxes)
-  for (const box of state.boxes) {
-    if (board.targets.has(box)) continue
-    if (deadCells.has(box)) {
-      const up = sokobanStep(box, 'up', board.width, board.height)
-      const down = sokobanStep(box, 'down', board.width, board.height)
-      const left = sokobanStep(box, 'left', board.width, board.height)
-      const right = sokobanStep(box, 'right', board.width, board.height)
-      const upWall = up === undefined || board.walls.has(up)
-      const downWall = down === undefined || board.walls.has(down)
-      const leftWall = left === undefined || board.walls.has(left)
-      const rightWall = right === undefined || board.walls.has(right)
-      const corner = (upWall && leftWall) || (upWall && rightWall) || (downWall && leftWall) || (downWall && rightWall)
-      return corner ? 'corner' : 'dead-square'
-    }
-    let blocked = 0
-    for (const direction of sokobanDirections) {
-      const next = sokobanStep(box, direction, board.width, board.height)
-      if (next === undefined || board.walls.has(next) || boxes.has(next)) blocked += 1
-    }
-    if (blocked === 4) return 'frozen-box'
-  }
-  // A 2 x 2 block of boxes is immovable: every outward push needs the player
-  // to stand on another box. If any of those boxes is not home, it is over.
-  for (const box of state.boxes) {
-    const right = sokobanStep(box, 'right', board.width, board.height)
-    const down = sokobanStep(box, 'down', board.width, board.height)
-    if (right === undefined || down === undefined) continue
-    const diagonal = sokobanStep(right, 'down', board.width, board.height)
-    if (diagonal === undefined) continue
-    const cluster = [box, right, down, diagonal]
-    if (!cluster.every(cell => boxes.has(cell))) continue
-    if (cluster.every(cell => board.targets.has(cell))) continue
-    return 'box-cluster'
-  }
-  return undefined
+  const unreachable = new Set<number>()
+  for (const cell of board.floor) if (!live.has(cell)) unreachable.add(cell)
+  return unreachable
 }

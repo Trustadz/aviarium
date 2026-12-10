@@ -16,7 +16,6 @@ import type { Message } from './messages.js'
 import { displayTime } from './SudokuMenu.js'
 import { randomId } from './random.js'
 import { SokobanBoard, swipeDirection } from './SokobanBoard.js'
-import { proveSokobanDeadlockAsync } from './sokoban-client.js'
 
 interface SokobanResult {
   elapsedMs: number
@@ -32,9 +31,6 @@ interface GestureStart {
   onBoard: boolean
 }
 
-/** A deliberate pause before the compact deadlock dialog appears. */
-const deadlockDelayMs = 4000
-
 function replayState(board: ReturnType<typeof sokobanBoard>, history: readonly SokobanDirection[]) {
   try { return sokobanReplay(board, history) } catch {
     return { state: { player: board.player, boxes: board.boxes }, moves: 0, pushes: 0, solved: false }
@@ -49,7 +45,6 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
   const [save, setSave] = useState<SokobanSave>(() => session.data as SokobanSave)
   const [clockMs, setClockMs] = useState(save.elapsedMs)
   const [problem, setProblem] = useState('')
-  const [deadlock, setDeadlock] = useState('')
   const [facing, setFacing] = useState<'left' | 'right'>('right')
   const [result, setResult] = useState<SokobanResult>()
   const boardRef = useRef<HTMLDivElement>(null)
@@ -58,8 +53,6 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
   persistRef.current = persist
   const started = useRef(Date.now())
   const writeVersion = useRef(0)
-  const deadlockSeq = useRef(0)
-  const deadlockTimer = useRef<number | undefined>(undefined)
   const gesture = useRef<GestureStart | undefined>(undefined)
   const suppressClickUntil = useRef(0)
   const moveRef = useRef<(direction: SokobanDirection) => void>(() => undefined)
@@ -101,27 +94,6 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     return commit({ ...saveRef.current, elapsedMs: takeElapsed() })
   }
 
-  function cancelDeadlock() {
-    deadlockSeq.current += 1
-    if (deadlockTimer.current !== undefined) window.clearTimeout(deadlockTimer.current)
-    deadlockTimer.current = undefined
-    setDeadlock('')
-  }
-
-  function scheduleDeadlock() {
-    cancelDeadlock()
-    const sequence = deadlockSeq.current
-    deadlockTimer.current = window.setTimeout(() => {
-      if (sequence !== deadlockSeq.current || saveRef.current.completed) return
-      const snapshot = replayState(board, saveRef.current.history)
-      if (snapshot.solved) return
-      void proveSokobanDeadlockAsync(content, snapshot.state).then(status => {
-        if (sequence !== deadlockSeq.current || saveRef.current.completed) return
-        if (status === 'deadlock') setDeadlock(t('No solution from here. Undo a move or reset.'))
-      })
-    }, deadlockDelayMs)
-  }
-
   useEffect(() => {
     const up = (event: PointerEvent) => {
       const start = gesture.current
@@ -154,11 +126,6 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
 
   useEffect(() => {
     boardRef.current?.focus()
-    // A resumed attempt may already be deadlocked. Use the same playtest delay
-    // as a fresh move before proving it.
-    if (!saveRef.current.completed && saveRef.current.history.length) scheduleDeadlock()
-    // The mount-only check deliberately reads the initial save.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
@@ -186,10 +153,6 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     return () => window.clearInterval(timer)
   }, [save.completed, save.elapsedMs])
 
-  useEffect(() => () => {
-    if (deadlockTimer.current !== undefined) window.clearTimeout(deadlockTimer.current)
-  }, [])
-
   function move(direction: SokobanDirection) {
     const current = saveRef.current
     if (current.completed) return
@@ -198,7 +161,6 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     if (!moved) return
     if (direction === 'left') setFacing('left')
     else if (direction === 'right') setFacing('right')
-    cancelDeadlock()
     const history = [...current.history, direction]
     const solved = sokobanIsSolved(board, moved.state)
     const elapsedMs = takeElapsed()
@@ -214,8 +176,6 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     if (solved) {
       const pushes = sokobanReplay(board, history).pushes
       setResult({ elapsedMs, moves: history.length, pushes, undos: next.undos })
-    } else {
-      scheduleDeadlock()
     }
   }
   moveRef.current = move
@@ -226,7 +186,6 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     const undone = current.history[current.history.length - 1]
     const history = current.history.slice(0, -1)
     const elapsedMs = takeElapsed()
-    cancelDeadlock()
     if (undone === 'left') setFacing('right')
     else if (undone === 'right') setFacing('left')
     const next: SokobanSave = { ...current, history, elapsedMs, undos: current.undos + 1,
@@ -239,7 +198,6 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     const current = saveRef.current
     if (current.completed) return
     const elapsedMs = takeElapsed()
-    cancelDeadlock()
     const next: SokobanSave = { ...current, history: [], elapsedMs, undos: current.undos + 1,
       completed: false, completedAt: undefined }
     setResult(undefined)
@@ -352,15 +310,6 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
       {t('{home} of {count} boxes on targets.', { home: homes, count: targets })}
       {' '}{t('{moves} moves, {pushes} pushes.', { moves: info.moves, pushes: info.pushes })}
     </p>
-    {deadlock && <section className="celebration-results-card sokoban-deadlock-modal" role="dialog"
-      aria-modal="false" aria-labelledby="sokoban-deadlock-title">
-      <h2 id="sokoban-deadlock-title">{t('Deadlocked')}</h2>
-      <p>{deadlock}</p>
-      <div className="button-bar">
-        <button type="button" className="primary" onClick={undo}>{t('Undo a move')}</button>
-        <button type="button" className="secondary" onClick={reset}>{t('Reset')}</button>
-      </div>
-    </section>}
     {result && <CelebrationOverlay reader={reader} theme="sokoban-theme"
       heading={t('Puzzle solved!')}
       result={{

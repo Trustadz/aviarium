@@ -176,7 +176,8 @@ async function gameFits(page, label, boardSelector) {
   assert.ok(bounds.boardWidth > 60 && bounds.boardHeight > 60, label + ': the board should remain usable.')
 }
 async function practiceGameGuides(browser, token) {
-  const context = await browser.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true })
+  const context = await browser.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true,
+    serviceWorkers: 'block' })
   try {
     await context.addCookies([{ name: 'aviarium', value: token, url: origin }])
     const page = await context.newPage()
@@ -461,13 +462,22 @@ async function practiceGameGuides(browser, token) {
     await page.getByRole('grid', { name: 'Minesweeper board' }).locator('.ms-cell').nth(loseAt).tap()
     await page.getByRole('heading', { name: 'Mine hit!' }).waitFor()
     await page.getByRole('button', { name: 'Back to menu', exact: true }).tap()
+    await page.getByRole('heading', { name: 'Minesweeper', exact: true }).waitFor()
+    // The menu is a same-document route change; give it a beat before a full
+    // document navigation so a late route update cannot win the race.
+    await page.waitForTimeout(500)
 
     const tallSeed = 'tall-4x10-3'
     const tallPuzzle = generateZipPuzzle(tallSeed)
     assert.equal(tallPuzzle.content.width, 4)
     assert.equal(tallPuzzle.content.height, 10)
     const tallCode = formatGameSeedCode({ game: 'zip', version: 5, seed: tallSeed, board: {}, options: {} })
-    await page.goto(origin + '/games/zip/seed?code=' + encodeURIComponent(tallCode))
+    const tallUrl = origin + '/games/zip/seed?code=' + encodeURIComponent(tallCode)
+    await page.goto(tallUrl)
+    if (!page.url().includes('/games/zip/seed')) {
+      await page.waitForTimeout(250)
+      await page.goto(tallUrl)
+    }
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
     const tallBoard = page.getByRole('group', { name: 'Zip board', exact: true })
     await tallBoard.waitFor()

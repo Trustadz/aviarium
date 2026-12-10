@@ -1,5 +1,5 @@
 import {
-  sokobanContentIssue, sokobanDeadCells, sokobanDirections, sokobanIsSolved, sokobanOpposite, sokobanReachable, sokobanReplay, sokobanStep,
+  sokobanContentIssue, sokobanUnreachableCells, sokobanDirections, sokobanIsSolved, sokobanOpposite, sokobanReachable, sokobanReplay, sokobanStep,
   sokobanTiers, type SokobanBoard as Board, type SokobanContent, type SokobanDirection, type SokobanState,
   type SokobanTier,
 } from './board.js'
@@ -359,7 +359,7 @@ function chainScramble(board: Board, targets: readonly number[], profile: TierPr
   const boxes = [...targets]
   const boxSet = new Set(boxes)
   const floor = new Set(board.floor)
-  const dead = sokobanDeadCells(board)
+  const unreachable = sokobanUnreachableCells(board)
   const reversePushes: { before: number; direction: SokobanDirection }[] = []
   const targetPulls = profile.pulls[0] + Math.floor(random() * (profile.pulls[1] - profile.pulls[0] + 1))
   let pulls = 0
@@ -377,7 +377,7 @@ function chainScramble(board: Board, targets: readonly number[], profile: TierPr
         for (;;) {
           const before = sokobanStep(cell, sokobanOpposite(direction), board.width, board.height)
           if (before === undefined || !floor.has(before) || boxSet.has(before)) break
-          if (dead.has(before) && !board.targets.has(before)) break
+          if (unreachable.has(before) && !board.targets.has(before)) break
           const playerBefore = sokobanStep(before, sokobanOpposite(direction), board.width, board.height)
           if (playerBefore === undefined || !floor.has(playerBefore) || boxSet.has(playerBefore)) break
           length += 1

@@ -22,7 +22,6 @@ const digest = value => createHash('sha256').update(value).digest('hex')
 const solveCode = 'AVS1.eyJnYW1lIjoic29rb2JhbiIsInZlcnNpb24iOjEsInNlZWQiOiJzbW9rZS1zb2x2ZS0yIiwiYm9hcmQiOnsiZGlmZmljdWx0eSI6IkVhc3kifSwib3B0aW9ucyI6e319'
 const solveMoves = ['left', 'right', 'right', 'right', 'down', 'left', 'up', 'up', 'right', 'up', 'left', 'down',
   'down', 'left', 'left', 'down', 'left', 'up']
-const deadlockCode = 'AVS1.eyJnYW1lIjoic29rb2JhbiIsInZlcnNpb24iOjEsInNlZWQiOiJkZWFkbG9jay1zZWFyY2gtMCIsImJvYXJkIjp7ImRpZmZpY3VsdHkiOiJFYXN5In0sIm9wdGlvbnMiOnt9fQ'
 
 let browser
 let db
@@ -116,20 +115,6 @@ try {
   assert.match(resultText, /Saved/)
   await page.getByRole('button', { name: 'Back to menu' }).click()
 
-  // Inline deadlock alert, Undo, and stale-alert cancellation.
-  await startSeed(deadlockCode)
-  await press(['left', 'down', 'right'])
-  await page.locator('.sokoban-deadlock-modal').waitFor({ timeout: 6000 })
-  assert.match(await page.locator('.sokoban-deadlock-modal').innerText(), /Deadlocked/)
-  await page.getByRole('button', { name: 'Undo a move' }).click()
-  await page.locator('.sokoban-deadlock-modal').waitFor({ state: 'detached' })
-
-  await startSeed(deadlockCode)
-  await press(['left', 'down', 'right'])
-  await page.getByRole('button', { name: 'Undo', exact: true }).click()
-  await page.waitForTimeout(5200)
-  assert.equal(await page.locator('.sokoban-deadlock-modal').count(), 0, 'stale alert was cancelled')
-
   // The interactive guide teaches a legal push, blocked push and undo.
   await page.goto(origin + '/games/sokoban/how-to', { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: 'Move right' }).nth(0).click()
@@ -141,7 +126,7 @@ try {
   assert.match(await page.locator('.guide-feedback').nth(2).innerText(), /Undo puts the box back/)
 
   assert.deepEqual(errors, [])
-  console.log('Passed Sokoban phone controls, seed replay, result, deadlock alert, stale cancellation and guide.')
+  console.log('Passed Sokoban phone controls, seed replay, result and guide.')
 } finally {
   await browser?.close()
   if (app.exitCode === null && app.signalCode === null) {

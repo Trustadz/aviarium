@@ -62,6 +62,6 @@ From a terminal with the GitHub CLI, use `gh workflow run container.yml --ref ma
 - `packages/game-2048` holds the seeded 2048 rules and save/replay contract.
 - `packages/game-zip` holds Zip's measured-tier rules, solver, generator, and seed-pool hooks.
 - `packages/game-minesweeper` holds the seeded Minesweeper board generator, first-click opening, save/replay contract, and leaderboard result.
-- `packages/game-sokoban` holds Sokoban's push rules, deterministic tier generator, save replay, and deadlock proofs.
+- `packages/game-sokoban` holds Sokoban's push rules, deterministic tier generator, and save replay.
 
 See [game registration and data contracts](docs/architecture.md).

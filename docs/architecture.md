@@ -18,7 +18,7 @@ an origin.
 | 2048 play | [Twenty48.tsx](../apps/web/src/Twenty48.tsx), [rules.ts](../packages/game-2048/src/rules.ts), [contracts.ts](../packages/game-2048/src/contracts.ts) | Keep seed reproduction, move replay, score verification, and the 2048 milestone aligned across the browser and server. |
 | Zip play | [Zip.tsx](../apps/web/src/Zip.tsx), [ZipBoard.tsx](../apps/web/src/ZipBoard.tsx), [rules.ts](../packages/game-zip/src/rules.ts), [game.ts](../packages/game-zip/src/game.ts) | Keep the measured difficulty tier, varied masked boards, pre-generated seed pool, exact-route drag rule, proof path, checkpoint order, walls, save validation, and time result aligned across the browser and server. |
 | Minesweeper play | [Minesweeper.tsx](../apps/web/src/Minesweeper.tsx), [rules.ts](../packages/game-minesweeper/src/rules.ts), [contracts.ts](../packages/game-minesweeper/src/contracts.ts), [difficulty.ts](../packages/game-minesweeper/src/difficulty.ts) | Keep seed reproduction, first-click relocation, calculated difficulty and rating, pre-generated seed pool, save replay validation, and time results aligned across the browser and server. |
-| Sokoban play | [Sokoban.tsx](../apps/web/src/Sokoban.tsx), [SokobanBoard.tsx](../apps/web/src/SokobanBoard.tsx), [board.ts](../packages/game-sokoban/src/board.ts), [generator.ts](../packages/game-sokoban/src/generator.ts) | Keep the classic push-only rules, deterministic five-tier generator, legal-forward-solution proof, save replay, deadlock proof/timeout distinction, delayed compact deadlock dialog, and active-time result aligned across the browser and server. |
+| Sokoban play | [Sokoban.tsx](../apps/web/src/Sokoban.tsx), [SokobanBoard.tsx](../apps/web/src/SokobanBoard.tsx), [board.ts](../packages/game-sokoban/src/board.ts), [generator.ts](../packages/game-sokoban/src/generator.ts) | Keep the classic push-only rules, deterministic five-tier generator, legal-forward-solution proof, save replay, and active-time result aligned across the browser and server. |
 | Local and synced progress | [storage.ts](../apps/web/src/storage.ts), [progress.ts](../apps/server/src/progress.ts) | Check account isolation, reconnect and retry, concurrent edits, and old saves. |
 | Leaderboards | [leaderboards.ts](../apps/server/src/leaderboards.ts), [Leaderboards.tsx](../apps/web/src/Leaderboards.tsx), [leaderboards.ts](../packages/game-sdk/src/leaderboards.ts) | Check board grouping, the per-exact-puzzle cooldown, tie ranks, moderation notices, and that a completion still syncs when its result is suppressed. |
 | Catalog and creation | [PackStudio.tsx](../apps/web/src/PackStudio.tsx), [SudokuStudio.tsx](../apps/web/src/SudokuStudio.tsx), [NonogramsStudio.tsx](../apps/web/src/NonogramsStudio.tsx), [packs.ts](../apps/server/src/packs.ts) | Preserve draft ownership, offline edits, publication revisions, visibility, and the ability to resume a prior revision. |
@@ -339,8 +339,7 @@ from a pre-generated rated seed pool. Minesweeper uses a first-click-safe seeded
 generator, verifies moves and snapshots, and ranks completed runs by time on
 five tier boards. Sokoban uses classic push-only rules, five generated
 difficulty tiers, a deterministic reverse-chain generator with a legal
-forward-solution proof, a compact deadlock dialog that distinguishes proof from
-timeout, undo/reset, and active-time tier boards.
+forward-solution proof, undo/reset, and active-time tier boards.
 
 ## Localization
 

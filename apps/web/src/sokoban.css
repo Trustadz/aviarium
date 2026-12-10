@@ -191,7 +191,7 @@
 }
 .sk-entity svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .sk-entity-pip { z-index: 4; transition: transform .12s ease-out; }
-.sk-entity-box { z-index: 3; transition: transform .14s ease-out; }
+.sk-entity-box { z-index: 3; transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
 .sk-entity-box.is-home { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--sokoban-target) 75%, transparent)); }
 
 .sk-pip-body { fill: var(--sokoban-pip); }
@@ -237,24 +237,6 @@
 .sk-dpad-right { grid-column: 3; grid-row: 2; }
 .sokoban-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .sokoban-actions .secondary { min-height: 42px; }
-.sokoban-play .sokoban-deadlock-modal {
-  position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 40;
-  width: min(calc(100vw - 32px), 330px); margin: 0; padding: 12px 14px; transform: translateX(-50%);
-  gap: 6px; max-height: none; overflow: visible;
-  border: 2px solid var(--sokoban-accent); border-radius: 14px;
-  background: var(--sokoban-surface); color: var(--sokoban-ink);
-  box-shadow: 0 14px 36px color-mix(in srgb, var(--sokoban-wall-edge) 35%, transparent);
-}
-.sokoban-play .sokoban-deadlock-modal::before { display: none; }
-.sokoban-play .sokoban-deadlock-modal h2 { margin: 0; color: var(--sokoban-accent); font-size: 1.05rem; }
-.sokoban-play .sokoban-deadlock-modal p { margin: 0; font-size: .82rem; }
-.sokoban-play .sokoban-deadlock-modal .button-bar { gap: 8px; padding-top: 2px; }
-.sokoban-play .sokoban-deadlock-modal button { min-height: 40px; }
-
-@media (min-width: 761px) and (orientation: landscape) {
-  .sokoban-play .sokoban-deadlock-modal { left: auto; right: 24px; bottom: 24px; transform: none; }
-}
-
 .sokoban-finished { width: min(100%, 430px); text-align: center; }
 .sokoban-finished h2 { font-size: 1.3rem; }
 .sokoban-finished .button-bar { justify-content: center; }
@@ -297,7 +279,6 @@
 .app.reader .sk-cell.is-floor::before { background: #fff; }
 .app.reader .sk-cell.is-wall::before { background: #111; }
 .app.reader .sk-target { border-width: 3px; }
-.app.reader .sokoban-play .sokoban-deadlock-modal { border-style: double; }
 
 @media (prefers-reduced-motion: reduce) {
   .sk-entity { transition: none; }

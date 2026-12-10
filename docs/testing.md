@@ -103,7 +103,7 @@ boundary/late scenarios do not wait for real time. Production ignores it.
 five tiers, equal boxes/targets, no start-solved boards, legal forward-solution
 replay, save and forged-move validation, completion consistency, result
 statistics, challenge capability and beta rotation exclusion, server
-generated-level resolution, and the delayed corner-deadlock proof. The tier
+generated-level resolution. The tier
 rubric is computed from the starting board; a test rates the same board from
 the generator proof and from an exhaustive A* solution and expects the same
 tier and score.
@@ -111,14 +111,13 @@ tier and score.
 For the browser, start from `/games/sokoban` in a test-mode preview. Check the
 library card and menu, all five difficulties, keyboard/WASD, the D-pad, one
 swipe = one move anywhere in the play surface including over buttons,
-undo/reset, sliding boxes, left/right facing, continue/resume, seed replay with
+undo/reset, sliding boxes, left/right facing, continue/resume (the resume title
+shows only the difficulty), seed replay with
 a changed difficulty, the result overlay and leaderboard row, and the Daily
 Challenge start/completion flow in test mode. Confirm there is no visible
-default or in-play feedback line. Use the deadlock board in
-[the game design document](games/sokoban.md#verification) to check the compact
-four-second dialog, the board staying visible and usable, Undo, Reset, and
-stale-dialog cancellation. Confirm no board row has more than eight playable
-squares. Check reader mode, Dutch copy, 200% text for horizontal overflow,
+default or in-play feedback line. Confirm there is no extra alert or
+status message anywhere in play. Confirm no board row has more than eight
+playable squares. Check reader mode, Dutch copy, 200% text for horizontal overflow,
 and viewport fit at 390×844, 360×800, 320×568, 844×390, 768×1024 and 1280×800.
 `node --import tsx scripts/sokoban-evidence.ts` prints the difficulty
 calibration and startup evidence.

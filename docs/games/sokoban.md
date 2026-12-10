@@ -78,8 +78,7 @@ the generator's scramble:
 The assignment lower bound is the minimum-cost Manhattan assignment of boxes
 to targets: a lower bound on the pushes any solution needs. If a board falls
 below its box-count guardrail it drops a tier (for example, a five-box board
-with a lower bound below 14 is Hard). Corridor pressure and immediate
-deadlock exposure refine the reported `complexity` and `score`, but the
+with a lower bound below 14 is Hard). Corridor pressure and the
 verified solution's length, interaction and counterintuitive-push counts are
 reported only as evidence. Walking distance is reported separately and is
 never part of the score or tier.
@@ -98,11 +97,11 @@ for the representative seed `sokoban-evidence-0`.
 
 | Tier | Size | Boxes | Lower | Verified pushes | Optimal pushes | Complexity |
 | --- | --- | --- | --- | --- | --- | --- |
-| Easy | 6×7 | 2 | 3 | 3 | 3 | 4 |
-| Medium | 8×7 | 3 | 8 | 10 | 8 | 13 |
-| Hard | 9×8 | 4 | 9 | 17 | 9 | 18 |
-| Extreme | 9×10 | 5 | 16 | 26 | 16 | 29 |
-| Genius | 10×12 | 6 | 27 | 35 | 29 | 44 |
+| Easy | 6×7 | 2 | 3 | 3 | 3 | 3 |
+| Medium | 8×7 | 3 | 8 | 10 | 8 | 12 |
+| Hard | 9×8 | 4 | 9 | 17 | 9 | 17 |
+| Extreme | 9×10 | 5 | 16 | 26 | 16 | 28 |
+| Genius | 10×12 | 6 | 27 | 35 | 29 | 43 |
 
 Representative boards:
 
@@ -198,13 +197,13 @@ Automated:
 - `packages/game-sokoban/src/game.test.ts`: determinism, all five tiers,
   equal boxes/targets, no start solved, legal forward proof, save replay,
   forged-move rejection, completion consistency, result statistics, challenge
-  generation, corner deadlock, and path-independent tier rating.
+  generation and path-independent tier rating.
 - `apps/server/src/sokoban-game.test.ts`: server registry/challenge
   capability, beta production exclusion, challenge generation/record, server
   save validation, leaderboard recording and generated-level resolution.
 - Browser checks used the LAN preview: library card, menu, all five tiers,
-  keyboard/D-pad/swipe, undo/reset, resume, seed replay, delayed deadlock alert
-  and stale-alert cancellation, result overlay, leaderboard, Daily Challenge
+  keyboard/D-pad/swipe, undo/reset, resume, seed replay, result overlay,
+  leaderboard, Daily Challenge
   start/completion, reader mode, Dutch localization, and viewport fit at
   390×844, 360×800, 320×568, 844×390, 768×1024 and 1280×800.
 
@@ -215,20 +214,15 @@ Manual:
    starts on a D-pad, Undo or Reset button, and that the box slides rather than
    fading in and out. Move left and right and confirm Pip faces the direction
    of travel.
-2. Deadlock check: open **Play a seed** and paste
-   `AVS1.eyJnYW1lIjoic29rb2JhbiIsInZlcnNpb24iOjEsInNlZWQiOiJkZWFkbG9jay1zZWFyY2gtMCIsImJvYXJkIjp7ImRpZmZpY3VsdHkiOiJFYXN5In0sIm9wdGlvbnMiOnt9fQ`,
-   then start and press **Left, Down, Right**. Wait four seconds. Confirm the
-   compact deadlock dialog appears without covering the board, then Undo and
-   confirm it disappears. Repeat the moves and Undo before the dialog appears
-   to confirm no stale dialog appears.
-3. Leave and resume from Continue; confirm the move count and board state.
-4. Open **How to play** and perform the legal push, blocked push and undo
+2. Leave and resume from Continue; confirm the move count, board state, and
+   that the resume title shows only the difficulty.
+3. Open **How to play** and perform the legal push, blocked push and undo
    examples.
-5. Open **Play a seed**, paste a copied code, and confirm the same board and
+4. Open **Play a seed**, paste a copied code, and confirm the same board and
    difficulty. Edit the difficulty and confirm the board changes. Confirm
    generated and authored boards are at most 10 content columns wide and no
    row has more than 8 playable squares.
-6. Complete a puzzle, view the result stats and leaderboard, then open the same
+5. Complete a puzzle, view the result stats and leaderboard, then open the same
    board from the leaderboard row.
-7. In test mode, enable Sokoban in Daily Challenges and start the slot; confirm
+6. In test mode, enable Sokoban in Daily Challenges and start the slot; confirm
    the board, timer, completion and standings.

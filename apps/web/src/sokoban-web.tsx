@@ -76,10 +76,7 @@ function title(t: Translate, level: GameLevel) {
   const sokobanLevel = level as SokobanLevel
   const difficulty = sokobanTiers.includes(sokobanLevel.difficulty as SokobanTier)
     ? sokobanLevel.difficulty as SokobanTier : 'Easy'
-  if (level.source === 'Generated' && sokobanLevel.content)
-    return t('{difficulty} · {width} × {height}', {
-      difficulty: t(difficulty as Message), width: sokobanLevel.content.width, height: sokobanLevel.content.height,
-    })
+  if (level.source === 'Generated') return t(difficulty as Message)
   return knownMessage(t, level.title)
 }
 

@@ -1,13 +1,13 @@
 import {
-  sokobanDeadCells, sokobanDirections, sokobanInitialState, sokobanIsSolved, sokobanMove, sokobanOpposite,
-  sokobanQuickDeadlock, sokobanReachable, sokobanStep, type SokobanBoard, type SokobanDirection,
+  sokobanUnreachableCells, sokobanDirections, sokobanInitialState, sokobanIsSolved, sokobanMove, sokobanOpposite,
+  sokobanReachable, sokobanStep, type SokobanBoard, type SokobanDirection,
   type SokobanState,
 } from './board.js'
 
 export interface SokobanSolveOptions {
   /** Deterministic search cap. Never time-based for generated content. */
   maxNodes?: number
-  /** Wall-clock cap for interactive deadlock proofs; makes the result inconclusive. */
+  /** Wall-clock cap for a bounded evidence search; makes the result inconclusive. */
   maxMs?: number
   /** Start from a later state instead of the level start. */
   initial?: SokobanState
@@ -248,7 +248,7 @@ export function solveSokoban(board: SokobanBoard, options: SokobanSolveOptions =
   const heuristicWeight = Math.max(1, options.heuristicWeight ?? 1)
   const started = Date.now()
   const initial = options.initial ?? sokobanInitialState(board)
-  const dead = sokobanDeadCells(board)
+  const unreachable = sokobanUnreachableCells(board)
   const targets = [...board.targets].sort((left, right) => left - right)
   const nodesByKey = new Map<string, Trace>()
   const bestG = new Map<string, number>()
@@ -264,9 +264,6 @@ export function solveSokoban(board: SokobanBoard, options: SokobanSolveOptions =
 
   if (sokobanIsSolved(board, initial)) {
     return { status: 'solved', pushes: 0, moves: 0, walking: 0, pushPath: [], directions: [], nodes: 0 }
-  }
-  if (sokobanQuickDeadlock(board, initial, dead)) {
-    return { status: 'unsolvable', pushes: 0, moves: 0, walking: 0, pushPath: [], directions: [], nodes: 0 }
   }
 
   let goalKey: string | undefined
@@ -285,7 +282,7 @@ export function solveSokoban(board: SokobanBoard, options: SokobanSolveOptions =
         if (destination === undefined || board.walls.has(destination) || boxes.has(destination)) continue
         const behind = sokobanStep(box, sokobanOpposite(direction), board.width, board.height)
         if (behind === undefined || board.walls.has(behind) || boxes.has(behind) || !reachable.has(behind)) continue
-        if (dead.has(destination) && !board.targets.has(destination)) continue
+        if (unreachable.has(destination) && !board.targets.has(destination)) continue
         const nextBoxes = entry.boxes.filter(cell => cell !== box)
         nextBoxes.push(destination)
         nextBoxes.sort((left, right) => left - right)
@@ -319,21 +316,4 @@ export function solveSokoban(board: SokobanBoard, options: SokobanSolveOptions =
   }
   return { status: 'solved', pushes: expanded.pushes, moves: expanded.directions.length,
     walking: expanded.walking, pushPath, directions: expanded.directions, nodes }
-}
-
-export type SokobanDeadlockProof = 'deadlock' | 'open' | 'inconclusive'
-
-/**
- * Prove whether a position can still be finished. A timeout or node cap is
- * inconclusive and must never be shown as a deadlock.
- */
-export function proveSokobanDeadlock(board: SokobanBoard, state: SokobanState,
-  options: { maxNodes?: number; maxMs?: number } = {}): SokobanDeadlockProof {
-  if (sokobanIsSolved(board, state)) return 'open'
-  if (sokobanQuickDeadlock(board, state)) return 'deadlock'
-  const solution = solveSokoban(board, { initial: state, maxNodes: options.maxNodes ?? 120_000,
-    maxMs: options.maxMs ?? 700 })
-  if (solution.status === 'solved') return 'open'
-  if (solution.status === 'unsolvable') return 'deadlock'
-  return 'inconclusive'
 }

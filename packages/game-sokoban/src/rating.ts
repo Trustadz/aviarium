@@ -1,5 +1,5 @@
 import {
-  sokobanDeadCells, sokobanDirections, sokobanMove, sokobanOpposite, sokobanStep, type SokobanBoard, type SokobanDirection, type SokobanState,
+  sokobanDirections, sokobanMove, sokobanOpposite, sokobanStep, type SokobanBoard, type SokobanDirection, type SokobanState,
   type SokobanTier,
 } from './board.js'
 import {
@@ -25,7 +25,6 @@ export interface SokobanRatingMetrics {
   /** Straight corridor and dead-end cells. */
   tightCells: number
   /** One wrong push that would trap a box in a dead square. */
-  deadlockExposure: number
   /** Pushes needed if every box were solved alone. */
   soloPushes: number
   /** Minimum possible pushes from the start, ignoring walls: an assignment lower bound. */
@@ -102,12 +101,11 @@ function corridorMetrics(board: SokobanBoard) {
 /**
  * Rate the visible board, not the generator's scramble. The headline score
  * combines pushes, box-to-box interactions, counterintuitive pushes, corridor
- * pressure and immediate deadlock risk. Walking is reported separately and
+ * pressure. Walking is reported separately and
  * never raises the tier.
  */
 export function rateSokobanSolution(board: SokobanBoard, initial: SokobanState, solution: SokobanSolution): SokobanRating {
   if (solution.status !== 'solved') throw new Error('sokoban_unsolved')
-  const dead = sokobanDeadCells(board)
   const targets = [...board.targets]
   const assignments = new Map<number, number>()
   // Match the starting boxes to their eventual targets through the actual
@@ -165,22 +163,11 @@ export function rateSokobanSolution(board: SokobanBoard, initial: SokobanState, 
   const assignmentLowerBound = assignmentDistance([...initial.boxes].sort((left, right) => left - right),
     [...board.targets].sort((left, right) => left - right), board.width)
   const { tightCells, corridorRatio } = corridorMetrics(board)
-  let deadlockExposure = 0
-  for (const box of initial.boxes) {
-    if (board.targets.has(box)) continue
-    for (const direction of sokobanDirections) {
-      const destination = sokobanStep(box, direction, board.width, board.height)
-      if (destination === undefined || board.walls.has(destination)) continue
-      if (!dead.has(destination) || board.targets.has(destination)) continue
-      if (initial.boxes.includes(destination)) continue
-      deadlockExposure += 1
-    }
-  }
   const metrics: SokobanRatingMetrics = {
     width: board.width, height: board.height, floor: board.floor.length,
     boxes: initial.boxes.length, pushes: solution.pushes, moves: solution.moves, walking: solution.walking,
     counterintuitivePushes, interactionPushes, orderConflicts,
-    corridorRatio: Math.round(corridorRatio * 1000) / 1000, tightCells, deadlockExposure, soloPushes,
+    corridorRatio: Math.round(corridorRatio * 1000) / 1000, tightCells, soloPushes,
     assignmentLowerBound,
   }
   // Walking distance is intentionally absent: a long walk around an open room
@@ -192,14 +179,12 @@ export function rateSokobanSolution(board: SokobanBoard, initial: SokobanState, 
   const score = Math.max(1, Math.round(
     assignmentLowerBound * 3 +
     Math.max(0, initial.boxes.length - 2) * 5 +
-    corridorRatio * 30 +
-    deadlockExposure * 2,
+    corridorRatio * 30
   ))
   const complexity = Math.max(1, Math.round(
     assignmentLowerBound +
     Math.max(0, initial.boxes.length - 2) * 4 +
-    corridorRatio * 10 +
-    Math.min(4, deadlockExposure) * 0.5,
+    corridorRatio * 10
   ))
   return { tier: sokobanTierForBoard(initial.boxes.length, assignmentLowerBound), score, complexity, metrics }
 }

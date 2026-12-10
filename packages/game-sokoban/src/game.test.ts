@@ -6,7 +6,7 @@ import {
 } from './index.js'
 import {
   parseSokobanContent, sokobanBoard, sokobanContentIssue, sokobanDirections, sokobanInitialState,
-  sokobanIsSolved, sokobanMove, sokobanQuickDeadlock, sokobanReplay, sokobanTiers, sokobanTrackBoxes,
+  sokobanIsSolved, sokobanMove, sokobanReplay, sokobanTiers, sokobanTrackBoxes,
   type SokobanDirection,
 } from './index.js'
 import { generateSokobanPuzzle } from './generator.js'
@@ -162,28 +162,11 @@ test('box identities survive pushes for sliding animation', () => {
   const sprites = sokobanTrackBoxes(board, puzzle.solution)
   assert.equal(sprites.length, board.boxes.length)
   assert.equal(new Set(sprites.map(sprite => sprite.id)).size, board.boxes.length)
+  assert.deepEqual(sprites.map(sprite => sprite.id), sprites.map((_, index) => index))
   assert.deepEqual(sprites.map(sprite => sprite.cell).sort((left, right) => left - right),
     [...board.targets].sort((left, right) => left - right))
 })
 
-test('a corner trap is proved a deadlock and a normal board is not', () => {
-  const content = {
-    width: 6, height: 5,
-    rows: [
-      '######',
-      '#$   #',
-      '#@ . #',
-      '# $ .#',
-      '######',
-    ],
-  }
-  const board = sokobanBoard(parseSokobanContent(content))
-  const cornerState = { player: 13, boxes: [7, 20] }
-  assert.equal(sokobanQuickDeadlock(board, cornerState), 'corner')
-  const level = quickSokoban('deadlock-normal', 'Easy')
-  const normal = sokobanBoard(parseSokobanContent(level.content))
-  assert.equal(sokobanQuickDeadlock(normal, { player: normal.player, boxes: normal.boxes }), undefined)
-})
 
 function findLegalMove(board: ReturnType<typeof sokobanBoard>, attempt: SokobanSave) {
   const state = sokobanInitialState(board)
