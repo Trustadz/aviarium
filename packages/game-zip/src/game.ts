@@ -123,6 +123,7 @@ export const zipGame: GameDefinition<ZipLevel, ZipSave, Record<string, never>, R
     },
     describe(level) {
       if (level.source !== 'Generated' && level.source !== 'Challenge') return undefined
+      if (level.generatorVersion && level.generatorVersion !== zipGeneratorVersion) return undefined
       const value = level as ZipLevel
       const parsed = quickDescriptor.safeParse({
         seed: level.seed,
