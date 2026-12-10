@@ -131,6 +131,9 @@ function App({ session, languageError }: { session: ReturnType<typeof useSession
   const theme = preference === 'auto' ? system : preference
   const signInPage = useRef<HTMLElement>(null)
   useLayoutEffect(() => setBrowserTheme(signInPage.current, '--surface'), [account, localPlay, theme])
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute('data-offline', !online)
+  }, [online])
   useGameDownloads(undefined, online, !checking && !account && !localPlay)
   const [activate, setActivate] = useState<() => void>()
   useEffect(() => {

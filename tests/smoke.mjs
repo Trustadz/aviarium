@@ -998,6 +998,7 @@ try {
   await page.getByRole('link', { name: 'Sudoku', exact: true }).tap()
   assert.equal(await page.locator('.reader').count(), 1)
   await context.setOffline(true)
+  await page.waitForFunction(() => document.documentElement.hasAttribute('data-offline'))
   const offlineReload = await page.reload()
   assert.ok(offlineReload?.fromServiceWorker(), 'offline reload uses the cached app shell')
   const artworkResponse = page.waitForResponse(response => response.url().endsWith('/chapter-art/budgies-the-windbreak.webp?offline'))
@@ -1549,6 +1550,7 @@ try {
   await quickPlayPage.getByRole('button', { name: 'Resume', exact: true }).first().click()
   await quickPlayPage.getByRole('button', { name: quickCell + solutionValues[blank], exact: true }).waitFor()
   await quickPlayContext.setOffline(false)
+  await quickPlayPage.waitForFunction(() => !document.documentElement.hasAttribute('data-offline'))
   await quickPlayPage.getByRole('button', { name: 'Back', exact: true }).click()
   const playbackHeaders = playerToken ? playerHeaders : adminHeaders
   await until(async () => {
