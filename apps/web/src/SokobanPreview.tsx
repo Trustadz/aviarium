@@ -25,7 +25,7 @@ export function SokobanPreview({ level, attempt, thumbnail = false }: {
     } catch { /* Fall back to the starting position. */ }
   }
   // A 30 px saved-game thumbnail cannot show a whole 10 x 12 board. Crop a
-  // four-square window around the player so pods, nests and walls stay bold
+  // four-square window around the player so boxes, targets and walls stay bold
   // and recognisable; the full preview still uses the whole board.
   const window = 4
   const playerColumn = sokobanColumn(player, content.width)
@@ -45,13 +45,24 @@ export function SokobanPreview({ level, attempt, thumbnail = false }: {
         return <g key={cell}>
           <rect className="sk-preview-floor" x={sokobanColumn(cell, content.width) + .03}
             y={sokobanRow(cell, content.width) + .03} width={.94} height={.94} rx={.12}/>
-          {board.targets.has(cell) && <circle className="sk-preview-target"
-            cx={sokobanColumn(cell, content.width) + .5} cy={sokobanRow(cell, content.width) + .5} r={.28}/>}
+          {board.targets.has(cell) && <g>
+            <circle className="sk-preview-target"
+              cx={sokobanColumn(cell, content.width) + .5} cy={sokobanRow(cell, content.width) + .5} r={.28}/>
+            <circle className="sk-preview-target-core"
+              cx={sokobanColumn(cell, content.width) + .5} cy={sokobanRow(cell, content.width) + .5} r={.09}/>
+          </g>}
         </g>
       })}
-      {boxes.map(box => <rect key={'box-' + box} className="sk-preview-pod"
-        x={sokobanColumn(box, content.width) + .2} y={sokobanRow(box, content.width) + .2}
-        width={.6} height={.6} rx={.14}/>)}
+      {boxes.map(box => <g key={'box-' + box}>
+        <rect className="sk-preview-box"
+          x={sokobanColumn(box, content.width) + .18} y={sokobanRow(box, content.width) + .18}
+          width={.64} height={.64} rx={.08}/>
+        <path className="sk-preview-box-brace"
+          d={'M' + (sokobanColumn(box, content.width) + .22) + ' ' + (sokobanRow(box, content.width) + .22) +
+            'L' + (sokobanColumn(box, content.width) + .78) + ' ' + (sokobanRow(box, content.width) + .78) +
+            'M' + (sokobanColumn(box, content.width) + .78) + ' ' + (sokobanRow(box, content.width) + .22) +
+            'L' + (sokobanColumn(box, content.width) + .22) + ' ' + (sokobanRow(box, content.width) + .78)}/>
+      </g>)}
       <circle className="sk-preview-player" cx={sokobanColumn(player, content.width) + .5}
         cy={sokobanRow(player, content.width) + .5} r={.23}/>
     </svg>

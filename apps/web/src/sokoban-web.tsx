@@ -104,23 +104,23 @@ function tags(t: Translate, row: LeaderboardStanding) {
 
 export const sokobanWeb: Omit<WebGame, 'url'> = {
   ...sokoban,
-  description: 'Nudge every clay seed pod into a nest ring. Push, never pull.',
+  description: 'Push every crate onto a target. Boxes never pull.',
   theme: 'sokoban-theme', mascot: sokobanMascot, cardArt: sokobanCardArt,
   appIcon: sokobanAppIcon, darkAppIcon: sokobanDarkAppIcon, wideArt: sokobanWideArt,
   connectMessage: 'Connect to install Sokoban on this device.',
   guide: [
     {
-      title: 'Nudge the pods home',
+      title: 'Nudge the boxes home',
       paragraphs: [
-        'Move one square at a time. Walking into a pod pushes it one square, but only when the square beyond the pod is free. Pods can never be pulled.',
-        'Finish by putting every pod on a nest ring.',
+        'Move one square at a time. Walking into a box pushes it one square, but only when the square beyond the box is free. Boxes can never be pulled.',
+        'Finish by putting every box on a target.',
       ],
       Example: SokobanPushExample,
     },
     {
       title: 'When a push is blocked',
       paragraphs: [
-        'If a hedge or another pod is behind the pod, the push does not happen. The player does not move either.',
+        'If a hedge or another box is behind the box, the push does not happen. The player does not move either.',
         'Walk around to the other side and try again.',
       ],
       Example: SokobanBlockedExample,
@@ -128,7 +128,7 @@ export const sokobanWeb: Omit<WebGame, 'url'> = {
     {
       title: 'Take a move back',
       paragraphs: [
-        'Changed your mind? Undo returns the pod and the player to the previous position. Reset starts the board over.',
+        'Changed your mind? Undo returns the box and the player to the previous position. Reset starts the board over.',
       ],
       Example: SokobanUndoExample,
     },

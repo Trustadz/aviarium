@@ -110,12 +110,15 @@ tier and score.
 
 For the browser, start from `/games/sokoban` in a test-mode preview. Check the
 library card and menu, all five difficulties, keyboard/WASD, the D-pad, one
-swipe = one move, undo/reset, continue/resume, seed replay with a changed
-difficulty, the result overlay and leaderboard row, and the Daily Challenge
-start/completion flow in test mode. Use the deadlock board in
-[the game design document](games/sokoban.md#verification) to check the
-one-second alert, the board staying usable, Undo, and stale-alert
-cancellation. Check reader mode, Dutch copy, 200% text for horizontal overflow,
+swipe = one move anywhere in the play surface including over buttons,
+undo/reset, sliding boxes, left/right facing, continue/resume, seed replay with
+a changed difficulty, the result overlay and leaderboard row, and the Daily
+Challenge start/completion flow in test mode. Confirm there is no visible
+default or in-play feedback line. Use the deadlock board in
+[the game design document](games/sokoban.md#verification) to check the compact
+four-second dialog, the board staying visible and usable, Undo, Reset, and
+stale-dialog cancellation. Confirm no board row has more than eight playable
+squares. Check reader mode, Dutch copy, 200% text for horizontal overflow,
 and viewport fit at 390×844, 360×800, 320×568, 844×390, 768×1024 and 1280×800.
 `node --import tsx scripts/sokoban-evidence.ts` prints the difficulty
 calibration and startup evidence.

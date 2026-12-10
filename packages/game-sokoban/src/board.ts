@@ -6,6 +6,8 @@ export type SokobanTier = (typeof sokobanTiers)[number]
 
 export const sokobanRulesVersion = 1
 export const sokobanMaxWidth = 10
+/** Content width includes the two wall columns; playable width is capped at 8. */
+export const sokobanMaxPlayableWidth = 8
 export const sokobanMaxHeight = 12
 export const sokobanMaxCells = sokobanMaxWidth * sokobanMaxHeight
 export const sokobanMinBoxes = 2
@@ -100,6 +102,8 @@ export function sokobanContentIssue(content: SokobanContent): string | undefined
   if (!Array.isArray(rows) || rows.length !== height) return 'sokoban_level_invalid'
   if (rows.some(row => typeof row !== 'string' || row.length !== width)) return 'sokoban_level_invalid'
   if (rows.some(row => /[^# .$*@+]/.test(row))) return 'sokoban_level_invalid'
+  if (rows.some(row => [...row].filter(character => character !== '#').length > sokobanMaxPlayableWidth))
+    return 'sokoban_level_width'
 
   let players = 0
   let boxes = 0
@@ -237,6 +241,37 @@ export function sokobanReplay(board: SokobanBoard, history: readonly SokobanDire
     state = result.state
   }
   return { state, moves: history.length, pushes, solved: sokobanIsSolved(board, state) }
+}
+
+export interface SokobanBoxSprite {
+  id: number
+  cell: number
+}
+
+/**
+ * Carry stable box identities through a move history so the browser can
+ * animate a box from square to square instead of fading one out and another in.
+ * The game rules never depend on which box is which.
+ */
+export function sokobanTrackBoxes(board: SokobanBoard, history: readonly SokobanDirection[]): SokobanBoxSprite[] {
+  let state = sokobanInitialState(board)
+  const boxes = new Map<number, number>()
+  board.boxes.forEach((cell, id) => boxes.set(cell, id))
+  for (const direction of history) {
+    const moved = sokobanMove(board, state, direction)
+    if (!moved) throw new GameRuleError('sokoban_move_invalid')
+    if (moved.pushed) {
+      const from = sokobanStep(state.player, direction, board.width, board.height)
+      const to = from === undefined ? undefined : sokobanStep(from, direction, board.width, board.height)
+      if (from === undefined || to === undefined) throw new GameRuleError('sokoban_move_invalid')
+      const id = boxes.get(from)
+      if (id === undefined) throw new GameRuleError('sokoban_move_invalid')
+      boxes.delete(from)
+      boxes.set(to, id)
+    }
+    state = moved.state
+  }
+  return [...boxes.entries()].map(([cell, id]) => ({ id, cell }))
 }
 
 /** The full history needed to open the level; all boxes start on targets. */

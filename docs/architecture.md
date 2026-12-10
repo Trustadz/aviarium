@@ -297,7 +297,7 @@ not opt into the pool.
 The shared game contract is documented in [game contract](game-contract.md). A
 game supplies its level/attempt codecs, generation, pack materialization and
 result interpretation; the platform owns routing, packs, leaderboards, saves and
-daily challenges. The Sudoku, Nonograms, 2048, and Minesweeper `GameDefinition` adapters, the
+daily challenges. The Sudoku, Nonograms, 2048, Zip, Minesweeper, and Sokoban `GameDefinition` adapters, the
 runtime registry and a fake-game fixture are in place. The server compatibility map is
 built from the definitions and injected into the platform registrations. Daily
 challenges now derive their registry from the same definitions, so a new game

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw, Trophy, Undo2 } from 'lucide-react'
 import {
   parseSokobanContent, sokobanBoard, sokobanBoxesOnTargets, sokobanDirections, sokobanIsSolved,
-  sokobanMove, sokobanReplay, sokobanStep, sokobanTiers, type SokobanDirection, type SokobanTier,
+  sokobanMove, sokobanReplay, sokobanTiers, sokobanTrackBoxes, type SokobanBoxSprite,
+  type SokobanDirection, type SokobanTier,
 } from '../../../packages/game-sokoban/src/board.js'
 import {
   quickSokoban, type SokobanLevel, type SokobanSave,
@@ -14,7 +15,7 @@ import { knownMessage, useT } from './i18n.js'
 import type { Message } from './messages.js'
 import { displayTime } from './SudokuMenu.js'
 import { randomId } from './random.js'
-import { SokobanBoard } from './SokobanBoard.js'
+import { SokobanBoard, swipeDirection } from './SokobanBoard.js'
 import { proveSokobanDeadlockAsync } from './sokoban-client.js'
 
 interface SokobanResult {
@@ -23,6 +24,16 @@ interface SokobanResult {
   pushes: number
   undos: number
 }
+
+interface GestureStart {
+  id: number
+  x: number
+  y: number
+  onBoard: boolean
+}
+
+/** A deliberate pause before the compact deadlock dialog appears. */
+const deadlockDelayMs = 4000
 
 function replayState(board: ReturnType<typeof sokobanBoard>, history: readonly SokobanDirection[]) {
   try { return sokobanReplay(board, history) } catch {
@@ -37,9 +48,9 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
   const board = useMemo(() => sokobanBoard(content), [content])
   const [save, setSave] = useState<SokobanSave>(() => session.data as SokobanSave)
   const [clockMs, setClockMs] = useState(save.elapsedMs)
-  const [feedback, setFeedback] = useState('')
   const [problem, setProblem] = useState('')
   const [deadlock, setDeadlock] = useState('')
+  const [facing, setFacing] = useState<'left' | 'right'>('right')
   const [result, setResult] = useState<SokobanResult>()
   const boardRef = useRef<HTMLDivElement>(null)
   const saveRef = useRef(save)
@@ -49,11 +60,19 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
   const writeVersion = useRef(0)
   const deadlockSeq = useRef(0)
   const deadlockTimer = useRef<number | undefined>(undefined)
+  const gesture = useRef<GestureStart | undefined>(undefined)
+  const suppressClickUntil = useRef(0)
+  const moveRef = useRef<(direction: SokobanDirection) => void>(() => undefined)
   saveRef.current = save
 
   const info = replayState(board, save.history)
   const homes = sokobanBoxesOnTargets(board, info.state)
   const targets = board.targets.size
+  const boxSprites = useMemo<SokobanBoxSprite[]>(() => {
+    try { return sokobanTrackBoxes(board, save.history) } catch {
+      return board.boxes.map((cell, id) => ({ id, cell }))
+    }
+  }, [board, save.history])
   const difficulty = sokobanTiers.includes((level as SokobanLevel).difficulty as SokobanTier)
     ? (level as SokobanLevel).difficulty as SokobanTier : 'Easy'
   const complete = save.completed
@@ -98,18 +117,45 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
       if (snapshot.solved) return
       void proveSokobanDeadlockAsync(content, snapshot.state).then(status => {
         if (sequence !== deadlockSeq.current || saveRef.current.completed) return
-        if (status === 'deadlock') {
-          setDeadlock(t('No solution from here. Undo a move or reset.'))
-          setFeedback('')
-        }
+        if (status === 'deadlock') setDeadlock(t('No solution from here. Undo a move or reset.'))
       })
-    }, 1000)
+    }, deadlockDelayMs)
   }
 
   useEffect(() => {
+    const up = (event: PointerEvent) => {
+      const start = gesture.current
+      if (!start || start.id !== event.pointerId) return
+      gesture.current = undefined
+      if (start.onBoard || saveRef.current.completed) return
+      const dx = event.clientX - start.x
+      const dy = event.clientY - start.y
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return
+      suppressClickUntil.current = performance.now() + 350
+      moveRef.current(swipeDirection(dx, dy))
+    }
+    const cancel = (event: PointerEvent) => {
+      if (gesture.current?.id === event.pointerId) gesture.current = undefined
+    }
+    const click = (event: MouseEvent) => {
+      if (performance.now() >= suppressClickUntil.current) return
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+    document.addEventListener('click', click, true)
+    return () => {
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+      document.removeEventListener('click', click, true)
+    }
+  }, [])
+
+  useEffect(() => {
     boardRef.current?.focus()
-    // A resumed attempt may already be deadlocked. Check it after the same
-    // one-second playtest delay used for a fresh move.
+    // A resumed attempt may already be deadlocked. Use the same playtest delay
+    // as a fresh move before proving it.
     if (!saveRef.current.completed && saveRef.current.history.length) scheduleDeadlock()
     // The mount-only check deliberately reads the initial save.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -144,18 +190,14 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     if (deadlockTimer.current !== undefined) window.clearTimeout(deadlockTimer.current)
   }, [])
 
-  function blockedMessage(current: ReturnType<typeof replayState>['state'], direction: SokobanDirection) {
-    const next = sokobanStep(current.player, direction, content.width, content.height)
-    const boxAhead = next !== undefined && current.boxes.includes(next)
-    return boxAhead ? t('That pod has no room behind it.') : t('A hedge blocks the way.')
-  }
-
   function move(direction: SokobanDirection) {
     const current = saveRef.current
     if (current.completed) return
     const snapshot = replayState(board, current.history)
     const moved = sokobanMove(board, snapshot.state, direction)
-    if (!moved) { setFeedback(blockedMessage(snapshot.state, direction)); return }
+    if (!moved) return
+    if (direction === 'left') setFacing('left')
+    else if (direction === 'right') setFacing('right')
     cancelDeadlock()
     const history = [...current.history, direction]
     const solved = sokobanIsSolved(board, moved.state)
@@ -167,7 +209,6 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
       completed: solved,
       completedAt: solved ? Date.now() : undefined,
     }
-    setFeedback(solved ? t('Every pod found its nest.') : moved.pushed ? t('Pushed a pod.') : '')
     void commit(next)
     boardRef.current?.focus()
     if (solved) {
@@ -177,17 +218,20 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
       scheduleDeadlock()
     }
   }
+  moveRef.current = move
 
   function undo() {
     const current = saveRef.current
     if (current.completed || !current.history.length) return
+    const undone = current.history[current.history.length - 1]
     const history = current.history.slice(0, -1)
     const elapsedMs = takeElapsed()
     cancelDeadlock()
+    if (undone === 'left') setFacing('right')
+    else if (undone === 'right') setFacing('left')
     const next: SokobanSave = { ...current, history, elapsedMs, undos: current.undos + 1,
       completed: false, completedAt: undefined }
     void commit(next)
-    setFeedback(t('Stepped back one move.'))
     boardRef.current?.focus()
   }
 
@@ -199,9 +243,18 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     const next: SokobanSave = { ...current, history: [], elapsedMs, undos: current.undos + 1,
       completed: false, completedAt: undefined }
     setResult(undefined)
+    setFacing('right')
     void commit(next)
-    setFeedback(t('Board reset.'))
     boardRef.current?.focus()
+  }
+
+  function pointerDown(event: ReactPointerEvent<HTMLElement>) {
+    if (saveRef.current.completed || !event.isPrimary || event.button !== 0) return
+    const target = event.target
+    gesture.current = {
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      onBoard: target instanceof Element && Boolean(target.closest('.sokoban-board')),
+    }
   }
 
   async function viewLeaderboard() {
@@ -230,7 +283,8 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
 
   const finished = save.completed && !result
 
-  return <section className="play-page sokoban-play" aria-labelledby="sokoban-title">
+  return <section className="play-page sokoban-play" aria-labelledby="sokoban-title"
+    onPointerDown={pointerDown}>
     <div className="game-navigation">
       <button className="text-button back" onClick={() => {
         void (async () => {
@@ -254,16 +308,17 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
       </div>
       <div className="sokoban-stats">
         <div><span>{t('Time')}</span><strong>{displayTime(clockMs)}</strong></div>
-        <div><span>{t('Pods home')}</span><strong>{homes}/{targets}</strong></div>
+        <div><span>{t('Boxes home')}</span><strong>{homes}/{targets}</strong></div>
       </div>
     </div>
     <div className="sokoban-layout">
       <div className="sokoban-board-wrap">
         <SokobanBoard boardRef={boardRef} content={content} state={info.state} onMove={move}
-          onUndo={undo} onReset={reset} label={t('Sokoban board')} disabled={complete}/>
+          onUndo={undo} onReset={reset} label={t('Sokoban board')} disabled={complete}
+          boxSprites={boxSprites} facing={facing}/>
         {problem && <p className="error" role="alert">{t('Save failed. {detail}', { detail: knownMessage(t, problem) })}</p>}
         {finished && <section className="panel sokoban-finished" role="status">
-          <h2>{t('Nest complete!')}</h2>
+          <h2>{t('Puzzle solved!')}</h2>
           <p>{displayTime(save.elapsedMs)} · {t('{count, plural, one {# move} other {# moves}}', { count: save.history.length })}</p>
           <div className="button-bar">
             {canPlayAgain && <button className="primary" onClick={playAgain}>{t('Play again')}</button>}
@@ -291,25 +346,26 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
             <RotateCcw size={17} aria-hidden="true"/> {t('Reset')}
           </button>
         </div>
-        {deadlock && <div className="sokoban-deadlock" role="alert">
-          <strong>{t('Deadlocked')}</strong>
-          <p>{deadlock}</p>
-          <button type="button" className="secondary" onClick={undo}>{t('Undo a move')}</button>
-        </div>}
-        {!deadlock && <p className="sokoban-feedback" role="status">{feedback || (complete ? t('Every pod found its nest.') : t('Push a pod. Walking into it moves it one square.'))}</p>}
       </div>
     </div>
     <p className="visually-hidden" aria-live="polite">
-      {deadlock || feedback}{deadlock || feedback ? ' ' : ''}
-      {t('{home} of {count} pods home.', { home: homes, count: targets })}
+      {t('{home} of {count} boxes on targets.', { home: homes, count: targets })}
       {' '}{t('{moves} moves, {pushes} pushes.', { moves: info.moves, pushes: info.pushes })}
     </p>
+    {deadlock && <section className="celebration-results-card sokoban-deadlock-modal" role="dialog"
+      aria-modal="false" aria-labelledby="sokoban-deadlock-title">
+      <h2 id="sokoban-deadlock-title">{t('Deadlocked')}</h2>
+      <p>{deadlock}</p>
+      <div className="button-bar">
+        <button type="button" className="primary" onClick={undo}>{t('Undo a move')}</button>
+        <button type="button" className="secondary" onClick={reset}>{t('Reset')}</button>
+      </div>
+    </section>}
     {result && <CelebrationOverlay reader={reader} theme="sokoban-theme"
-      heading={t('Nest complete!')}
+      heading={t('Puzzle solved!')}
       result={{
         elapsedMs: result.elapsedMs,
         bestMs,
-        description: t('Every pod is home.'),
         stats: [
           { label: t('Moves'), value: String(result.moves) },
           { label: t('Pushes'), value: String(result.pushes) },

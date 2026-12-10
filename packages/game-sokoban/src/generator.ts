@@ -25,7 +25,7 @@ interface TierProfile {
 
 /**
  * Calibrated generation envelopes. Easy boards are open 6 x 6 rooms with two
- * or three pods; later tiers add boxes, space and interdependent pulls. Every
+ * or three boxes; later tiers add space and interdependent pulls. Every
  * candidate is measured after generation, so these are starting points rather
  * than labels.
  */

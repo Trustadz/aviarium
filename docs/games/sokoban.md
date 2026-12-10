@@ -8,17 +8,20 @@ walks into it and the square beyond is free. Boxes are never pulled.
 ## Identity and presentation
 
 - Game id: `sokoban`; title: **Sokoban**; `beta: true`.
-- Original theme: **Hollow Grove**. Pip, a ground bird, nudges clay seed pods
-  into woven nest rings. The board is moss floor, hedge walls, clay pods and
-  concentric nest rings; the light and dark palettes live in
+- Original theme: **Hollow Grove**. Pip, a ground bird, pushes clay crates onto
+  target rings. The board is moss floor, hedge walls, wooden crates and clear
+  target points; the light and dark palettes live in
   [`sokoban.css`](../../apps/web/src/sokoban.css).
 - Mascot, Library card, app icons and wide art are original SVGs under
   `apps/web/src/art/game-menu/`.
 - Inputs: keyboard arrows/WASD, on-screen direction buttons, and one-swipe
-  movement. Undo and Reset are always visible. A swipe submits one movement
-  regardless of gesture length.
+  movement anywhere in the play surface, including over the controls and
+  buttons. Undo and Reset are always visible. A swipe submits one movement
+  regardless of gesture length. The play surface has no idle or in-play
+  feedback line; the board, animation and result screens carry the feedback.
 - The play surface fits from phone portrait through ultrawide desktop without
-  page scrolling. Reader mode is grayscale with shape and border cues.
+  page scrolling. The visible board is at most 10 squares wide including its
+  wall columns, leaving at most 8 playable squares per row. Reader mode is grayscale with shape and border cues.
 
 ## Rules and saves
 
@@ -27,7 +30,9 @@ walks into it and the square beyond is free. Boxes are never pulled.
   the box nor the player.
 - The puzzle is complete when every box is on a target.
 - The save stores `history`, the complete list of accepted player steps, plus
-  `undos`. The server replays the history from the level start, so every push
+  `undos`. Crates use stable identities through that history so a pushed crate
+  slides from square to square instead of fading out and in; Pip faces left or
+  right after a horizontal move. The server replays the history from the level start, so every push
   proves the player could reach the square behind the box. A completed save
   must end solved; an unsolved save cannot be marked complete.
 - Undo removes the last step and increments `undos`; reset clears the history
@@ -205,18 +210,24 @@ Automated:
 
 Manual:
 
-1. Open **Library → Sokoban**, start Easy, push a pod with arrows, a direction
-   button and a swipe. Confirm one swipe is one move.
+1. Open **Library → Sokoban**, start Easy, push a box with arrows, a direction
+   button and a swipe. Confirm one swipe is one move, including a swipe that
+   starts on a D-pad, Undo or Reset button, and that the box slides rather than
+   fading in and out. Move left and right and confirm Pip faces the direction
+   of travel.
 2. Deadlock check: open **Play a seed** and paste
    `AVS1.eyJnYW1lIjoic29rb2JhbiIsInZlcnNpb24iOjEsInNlZWQiOiJkZWFkbG9jay1zZWFyY2gtMCIsImJvYXJkIjp7ImRpZmZpY3VsdHkiOiJFYXN5In0sIm9wdGlvbnMiOnt9fQ`,
-   then start and press **Left, Down, Right**. Wait one second. Confirm the
-   inline deadlock alert appears, then Undo and confirm it disappears. Repeat
-   the moves and Undo before the second to confirm no stale alert appears.
+   then start and press **Left, Down, Right**. Wait four seconds. Confirm the
+   compact deadlock dialog appears without covering the board, then Undo and
+   confirm it disappears. Repeat the moves and Undo before the dialog appears
+   to confirm no stale dialog appears.
 3. Leave and resume from Continue; confirm the move count and board state.
 4. Open **How to play** and perform the legal push, blocked push and undo
    examples.
 5. Open **Play a seed**, paste a copied code, and confirm the same board and
-   difficulty. Edit the difficulty and confirm the board changes.
+   difficulty. Edit the difficulty and confirm the board changes. Confirm
+   generated and authored boards are at most 10 content columns wide and no
+   row has more than 8 playable squares.
 6. Complete a puzzle, view the result stats and leaderboard, then open the same
    board from the leaderboard row.
 7. In test mode, enable Sokoban in Daily Challenges and start the slot; confirm

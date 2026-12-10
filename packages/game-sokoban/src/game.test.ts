@@ -5,8 +5,9 @@ import {
   type SokobanSave,
 } from './index.js'
 import {
-  parseSokobanContent, sokobanBoard, sokobanDirections, sokobanInitialState, sokobanIsSolved,
-  sokobanMove, sokobanQuickDeadlock, sokobanReplay, sokobanTiers, type SokobanDirection,
+  parseSokobanContent, sokobanBoard, sokobanContentIssue, sokobanDirections, sokobanInitialState,
+  sokobanIsSolved, sokobanMove, sokobanQuickDeadlock, sokobanReplay, sokobanTiers, sokobanTrackBoxes,
+  type SokobanDirection,
 } from './index.js'
 import { generateSokobanPuzzle } from './generator.js'
 import { rateSokobanDirections, rateSokobanSolution } from './rating.js'
@@ -135,6 +136,34 @@ test('the challenge capability generates the requested daily board', async () =>
   assert.equal(first.difficulty, 'Medium')
   assert.ok(sokobanGame.challenge?.optionGroups?.length)
   assert.equal(sokobanGame.challenge?.options?.difficulty, 'Medium')
+})
+
+test('a board may be at most eight playable squares wide', () => {
+  const issue = sokobanContentIssue({
+    width: 10, height: 5,
+    rows: [
+      '##########',
+      '#        #',
+      '         #',
+      '#        #',
+      '##########',
+    ],
+  })
+  assert.equal(issue, 'sokoban_level_width')
+  const generated = generateSokobanPuzzle('width-limit', 'Genius')
+  assert.equal(sokobanContentIssue(generated.content), undefined)
+  for (const row of generated.content.rows)
+    assert.ok([...row].filter(character => character !== '#').length <= 8)
+})
+
+test('box identities survive pushes for sliding animation', () => {
+  const puzzle = generateSokobanPuzzle('box-identity', 'Medium')
+  const board = sokobanBoard(parseSokobanContent(puzzle.content))
+  const sprites = sokobanTrackBoxes(board, puzzle.solution)
+  assert.equal(sprites.length, board.boxes.length)
+  assert.equal(new Set(sprites.map(sprite => sprite.id)).size, board.boxes.length)
+  assert.deepEqual(sprites.map(sprite => sprite.cell).sort((left, right) => left - right),
+    [...board.targets].sort((left, right) => left - right))
 })
 
 test('a corner trap is proved a deadlock and a normal board is not', () => {

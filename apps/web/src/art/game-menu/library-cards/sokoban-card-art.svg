@@ -9,7 +9,7 @@
       <stop offset="0" stop-color="#A9C08F"/>
       <stop offset="1" stop-color="#6F8E63"/>
     </linearGradient>
-    <linearGradient id="cardPod" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="cardCrate" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#D98B63"/>
       <stop offset="1" stop-color="#B5583F"/>
     </linearGradient>
@@ -26,12 +26,13 @@
     <ellipse cx="66" cy="106" rx="64" ry="21" fill="url(#cardNest)"/>
     <ellipse cx="66" cy="101" rx="45" ry="12" fill="#7B5A3E"/>
     <ellipse cx="66" cy="101" rx="31" ry="8" fill="#4C3A2B"/>
-    <g transform="translate(20 26) rotate(7)">
-      <path d="M0 30c0-18 11-30 25-30s25 12 25 30v13c0 14-11 22-25 22S0 57 0 43z" fill="url(#cardPod)"/>
-      <path d="M5 28c12 6 29 6 40 0M6 43c11 5 27 5 38 0" fill="none" stroke="#8F3F2E" stroke-width="3" opacity=".55"/>
-      <path d="M25 1c0-8 3-13 10-15-1 7-4 12-10 15z" fill="#7D9A63"/>
-      <circle cx="15" cy="34" r="2" fill="#F0B08C" opacity=".65"/>
-      <circle cx="33" cy="40" r="1.6" fill="#F0B08C" opacity=".55"/>
+    <g transform="translate(22 22) rotate(6)">
+      <rect x="0" y="3" width="48" height="44" rx="5" fill="#5B3327" opacity=".28"/>
+      <rect x="0" y="0" width="48" height="44" rx="5" fill="url(#cardCrate)"/>
+      <rect x="4" y="4" width="40" height="36" rx="2" fill="#C46B4C"/>
+      <path d="M4 4l40 36M44 4L4 40" fill="none" stroke="#8F3F2E" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M0 8h48l-4-8H4z" fill="#E8AE86"/>
+      <circle cx="8" cy="11" r="1.5" fill="#F0B08C"/><circle cx="40" cy="11" r="1.5" fill="#F0B08C"/>
     </g>
   </g>
   <g transform="translate(92 42)">

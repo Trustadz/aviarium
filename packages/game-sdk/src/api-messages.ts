@@ -64,6 +64,7 @@ export const apiMessages = {
   minesweeper_finished_invalid: "This Minesweeper run has an inconsistent finish.",
   sokoban_level_invalid: "This Sokoban board is not valid.",
   sokoban_level_unsupported: "This Sokoban board size is not supported.",
+  sokoban_level_width: "Sokoban levels are at most 8 playable squares wide.",
   sokoban_level_player: "A Sokoban board needs exactly one player.",
   sokoban_level_boxes: "A Sokoban board needs as many boxes as targets.",
   sokoban_level_connected: "Every Sokoban box and target must be reachable.",
