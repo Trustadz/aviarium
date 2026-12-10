@@ -7,6 +7,7 @@ import { generateQuickPuzzle, quickPlayVersion } from '../dist/packages/sudoku/s
 import { quickPlayId } from '../dist/packages/sudoku/src/seed-code.js'
 import { formatSeedCode as formatGameSeedCode } from '../dist/packages/game-sdk/src/seed-code.js'
 import { generateZipPuzzle, zipColumn, zipRow } from '../dist/packages/game-zip/src/rules.js'
+import { createZipAttempt, zipGeneratorVersion, zipLevelId } from '../dist/packages/game-zip/src/contracts.js'
 import { validate } from '../dist/packages/sudoku/src/solver.js'
 import { rules } from '../dist/packages/sudoku/src/rules.js'
 import { createNonogramAttempt, nonogramLevels } from '../dist/packages/nonograms/src/contracts.js'
@@ -45,7 +46,7 @@ async function until(check, label) {
   }
   throw new Error('Timed out waiting for ' + label)
 }
-async function syncPastUnavailableLevel(browser, token) {
+async function syncPastRejectedSaves(browser, token) {
   const headers = { Cookie: 'aviarium=' + token }
   const { user } = await request('/api/me', { headers })
   const descriptor = () => ({ seed: crypto.randomUUID(), difficulty: 'Medium', version: quickPlayVersion })
@@ -53,6 +54,28 @@ async function syncPastUnavailableLevel(browser, token) {
   const available = descriptor()
   const publishLevel = body => request('/api/games/sudoku/quick-play', { method: 'POST', headers, body })
   await publishLevel(available)
+
+  const zipSeed = crypto.randomUUID()
+  const zipLevel = await request('/api/games/zip/quick-play', {
+    method: 'POST', headers, body: { seed: zipSeed, version: zipGeneratorVersion },
+  })
+  const zipData = createZipAttempt(zipLevel)
+  const zipMutation = {
+    sessionId: crypto.randomUUID(), mutationId: crypto.randomUUID(), baseRevision: 0, archived: true,
+    data: zipData, quickPlay: { seed: zipSeed, version: 3 },
+  }
+  const pushZip = (body, expected = 200) => request('/api/progress', { method: 'POST', headers, body, expected })
+  const syncedZip = await pushZip(zipMutation)
+  assert.equal(syncedZip.data.level, zipLevel.id)
+  assert.deepEqual(await pushZip(zipMutation), syncedZip, 'retried saves retain their idempotent result')
+  const missingZip = {
+    ...zipMutation, sessionId: crypto.randomUUID(), mutationId: crypto.randomUUID(),
+    data: { ...zipData, level: zipLevelId(zipSeed, 3) },
+  }
+  const oldZip = await pushZip(missingZip, 410)
+  assert.equal(oldZip.code, 'level_version_retired', 'a missing beta board with an unsupported older generator is retired')
+  const futureZip = await pushZip({ ...missingZip, quickPlay: { seed: zipSeed, version: zipGeneratorVersion + 1 } }, 422)
+  assert.equal(futureZip.code, 'level_version_unavailable', 'an older server does not retire a board from a newer generator')
 
   const now = Date.now()
   const queued = await Promise.all([missing, available].map(async (puzzle, index) => {
@@ -63,17 +86,29 @@ async function syncPastUnavailableLevel(browser, token) {
       game: 'sudoku', format: 1, ruleset: 1, level, levelRevision: 1,
       board: rules.create(Array.from(grid, Number)), undo: [], redo: [], elapsedMs: 50, completed: false,
     }
-    const updated = now - 2 + index
+    const updated = now - 4 + index * 2
     const sent = { sessionId: id, mutationId: crypto.randomUUID(), baseRevision: 0, data, archived: true, updatedAt: updated }
     return { id, profile: user.id, revision: 0, data, archived: true, updated, dirty: false, sent }
   }))
   const retiredId = crypto.randomUUID()
+  const retiredBeta = {
+    id: missingZip.sessionId, profile: user.id, revision: 0, data: missingZip.data,
+    archived: true, updated: now - 6, dirty: false, sent: { ...missingZip, updatedAt: now - 6 },
+  }
   const retired = {
-    ...queued[0], id: retiredId, updated: now - 3,
+    ...queued[0], id: retiredId, updated: now - 5,
     data: { ...queued[0].data, level: 'first-light', board: rules.create(Array.from(
       '298541700703980005000030089429100800006290350300008002540316908031879004087405603', Number)) },
   }
   retired.sent = { ...retired.sent, sessionId: retired.id, mutationId: crypto.randomUUID(), data: retired.data, updatedAt: retired.updated }
+  const rejectedId = crypto.randomUUID()
+  const rejected = {
+    ...queued[1], id: rejectedId, updated: now - 3,
+    sent: {
+      ...queued[1].sent, sessionId: rejectedId, mutationId: crypto.randomUUID(), updatedAt: now - 3,
+      data: { ...queued[1].data, elapsedMs: 'invalid' },
+    },
+  }
 
   const context = await browser.newContext({ serviceWorkers: 'block' })
   try {
@@ -91,20 +126,24 @@ async function syncPastUnavailableLevel(browser, token) {
         tx.onabort = () => { db.close(); reject(tx.error) }
         for (const row of rows) tx.objectStore('sessions').put(row)
       }
-    }), [retired, ...queued])
+    }), [retiredBeta, retired, ...queued, rejected])
 
     const retiredResponse = page.waitForResponse(response => response.status() === 410 &&
       response.url() === origin + '/api/progress' && response.request().method() === 'POST')
     const failed = page.waitForResponse(response => response.status() === 422 &&
       response.url() === origin + '/api/progress' && response.request().method() === 'POST')
+    const invalid = page.waitForResponse(response => response.status() === 400 &&
+      response.url() === origin + '/api/progress' && response.request().method() === 'POST')
     const pulled = page.waitForResponse(readProgress)
     await page.reload()
     assert.equal((await (await retiredResponse).json()).code, 'level_version_retired')
     assert.equal((await (await failed).json()).code, 'level_version_unavailable')
+    assert.equal((await (await invalid).json()).code, 'invalid_request')
     const progress = await (await pulled).json()
     assert.ok(progress.sessions.some(save => save.id === queued[1].id), 'the later save synced')
     assert.ok(progress.sessions.every(save => save.id !== queued[0].id), 'the unavailable save is still local')
     assert.ok(progress.sessions.every(save => save.id !== retired.id), 'the retired save is still local')
+    assert.ok(progress.sessions.every(save => save.id !== retiredBeta.id), 'the retired beta save is still local')
     const notice = page.getByText('Some progress is saved only on this device', { exact: false })
     await notice.waitFor()
 
@@ -137,9 +176,10 @@ async function syncPastUnavailableLevel(browser, token) {
     assert.equal(recoveredResponse.status(), 200)
     assert.deepEqual(recoveredResponse.request().postDataJSON(), queued[0].sent)
     await refreshed
-    assert.deepEqual(reposted, [queued[0].id], 'the retired save does not retry after reload')
+    assert.deepEqual(reposted, [queued[0].id, rejected.id], 'only recoverable or invalid saves are retried')
     await notice.waitFor({ state: 'hidden' })
-    console.info('Progress sync checks passed: retired save remains local without retries, unavailable save recovers, and other saves sync.')
+    await page.getByText('Some progress could not sync and is still saved on this device', { exact: false }).waitFor()
+    console.info('Progress sync checks passed: obsolete Zip hints, retained invalid saves, retired saves, and recovery after a missing revision returns.')
   } finally {
     await context.close()
   }
@@ -690,7 +730,7 @@ if (adminToken && playerToken) {
 
 const browser = await chromium.launch({ executablePath: process.env.AVIARIUM_CHROMIUM, args: ['--no-sandbox'] })
 try {
-  await syncPastUnavailableLevel(browser, playbackToken)
+  await syncPastRejectedSaves(browser, playbackToken)
   // Keep the guide and game checks on an account without the API fixtures'
   // resumable saves; the save cap would otherwise be part of what is tested.
   await practiceGameGuides(browser, adminToken ?? playbackToken)

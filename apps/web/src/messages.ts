@@ -656,6 +656,7 @@ export const dutch = {
   "Swordfish": "Swordfish",
   "Sync delayed.": "Synchronisatie vertraagd.",
   "Some progress is saved only on this device because a puzzle version is unavailable.": "Een deel van je voortgang staat alleen op dit apparaat omdat een puzzelversie niet beschikbaar is.",
+  "Some progress could not sync and is still saved on this device.": "Een deel van je voortgang kon niet worden gesynchroniseerd en staat nog op dit apparaat.",
   "Test environment": "Testomgeving",
   "Test on server": "Op de server testen",
   "Test user role": "Rol van de testgebruiker",

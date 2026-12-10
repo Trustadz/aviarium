@@ -186,7 +186,7 @@ async function synchronize(profile: string, extras: MutationExtras) {
   // Earlier completions unlock later stops in an ordered pack.
   const dirty = (await listSessions(profile)).filter(session => session.dirty || session.sent).reverse()
   const deferred = new Map<string, string>()
-  let unavailableError: ApiError | undefined
+  let deferredError: ApiError | undefined
   for (const pending of dirty) {
     const mutation = await db.transaction('rw', db.sessions, db.levels, async () => {
       const current = await db.sessions.get(pending.id)
@@ -214,10 +214,10 @@ async function synchronize(profile: string, extras: MutationExtras) {
         })
         continue
       }
-      if (error.status !== 422) throw error
-      if (error.code === 'level_version_unavailable') unavailableError ??= error
-      // The unavailable save may be a completion required to unlock later pack stops.
-      else if (!unavailableError || (error.code !== 'pack_chapter_locked' && error.code !== 'pack_stop_locked')) throw error
+      // Validation rejected this particular mutation. Keep it for retry and
+      // let the server validate subsequent saves in order.
+      if (error.status !== 422 && !(error.status === 400 && error.code === 'invalid_request')) throw error
+      deferredError ??= error
       deferred.set(mutation.sessionId, mutation.mutationId)
       continue
     }
@@ -260,7 +260,7 @@ async function synchronize(profile: string, extras: MutationExtras) {
     await db.completions.bulkPut(progress.completions.map(completion =>
       ({ ...completion, profile, key: profile + ':' + levelKey(completion.level, completion.revision) })))
   })
-  if (unavailableError) throw unavailableError
+  if (deferredError) throw deferredError
 }
 
 export function downloadFile(name: string, text: string) {
