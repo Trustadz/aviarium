@@ -41,7 +41,9 @@ export function serverGameFromDefinition(
     data: definition.play.save.schema,
     ...mutationStatus,
     ...challengeMutationField,
-    ...(definition.generation?.quickPlay ? { quickPlay: definition.generation.quickPlay.optional() } : {}),
+    // This descriptor is only a fallback for a missing level. A stale
+    // generator version cannot invalidate a save against a published board.
+    ...(definition.generation?.quickPlay ? { quickPlay: definition.generation.quickPlay.optional().catch(undefined) } : {}),
   })
 
   return {
@@ -87,6 +89,16 @@ export function serverGameFromDefinition(
       },
     },
     readMutation: input => mutationSchema.parse(input) as AttemptMutation,
+    isRetiredLevel(attempt, quickPlay) {
+      if (definition.play.save.isRetiredLevel?.(attempt)) return true
+      const generation = definition.generation
+      if (!definition.meta.beta || !generation?.quickPlay) return false
+      const version = (quickPlay as { version?: unknown } | null | undefined)?.version
+      if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version >= generation.version)
+        return false
+      const descriptor = generation.quickPlay.safeParse(quickPlay)
+      return !descriptor.success && descriptor.error.issues.some(issue => issue.path.length === 1 && issue.path[0] === 'version')
+    },
     async resolveGeneratedLevel(db: PoolClient, mutation: AttemptMutation) {
       const generation = definition.generation
       if (!generation?.quickPlay || mutation.data.levelRevision !== 1) return

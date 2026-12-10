@@ -55,7 +55,7 @@ The game supplies:
 - `meta` (title, description, tags, e-reader/input metadata);
 - the save schema, `create`, and `validate`;
 - the rules schema and defaults;
-- optional generation (option schema, defaults, fields, pure `generate`, optional `rate`/`ratingTiers` for a measured difficulty pool);
+- optional generation (option schema, defaults, fields, pure `generate`, optional `rate`/`ratingTiers` for a measured difficulty pool, plus optional `seedForTier`/`ratingTierKey` for option-dependent boards);
 - optional leaderboard interpretation;
 - optional challenge defaults and option groups;
 - pack schemas, even when the game has no authored packs;
@@ -73,7 +73,7 @@ The platform supplies:
 
 A game must not add a pack table, a leaderboard table, a resume route, a
 challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
-`generation.rate`/`ratingTiers` and reuse the platform seed pool instead.
+`generation.rate`/`ratingTiers` and reuse the platform seed pool instead. If the board depends on a tier option, declare `seedForTier` (tier-encoded seeds) and `ratingTierKey` (the challenge option key) rather than adding a variant column or scheduler.
 
 ## 3. Save and run semantics
 

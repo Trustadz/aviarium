@@ -89,6 +89,17 @@ export interface GameGeneration<Options, Level extends GameLevel> {
   rate?(content: GeneratedContent, options: Options): Promise<GenerationRating> | GenerationRating
   /** The ordered tiers `rate` can return, easiest first. */
   ratingTiers?: readonly string[]
+  /**
+   * The option-group key whose value names the requested rating tier. Defaults
+   * to `tier`; games whose difficulty option has another key can declare it.
+   */
+  ratingTierKey?: string
+  /**
+   * Build a seed that already carries the requested tier for seed-pool
+   * generation. Games whose board depends on the difficulty option use this
+   * so the pool's one seed column can rate every tier. The nonce is unique.
+   */
+  seedForTier?: (tier: string, nonce: string) => string
 }
 
 /** A game-owned difficulty rating for one generated board. */
@@ -110,6 +121,8 @@ export interface SaveContext<Rules extends GameRuleValues> {
 export interface GamePlay<Level extends GameLevel, Attempt extends GameAttempt, Rules extends GameRuleValues> {
   save: {
     schema: z.ZodType<Attempt>
+    /** Identify a permanently retired puzzle after the server cannot find its revision. */
+    isRetiredLevel?(attempt: Pick<GameAttempt, 'level' | 'levelRevision' | 'ruleset'>): boolean
     create(level: Level, context: SaveContext<Rules>): Attempt
     /** Throws GameRuleError; the platform maps it to the API envelope. */
     validate(attempt: Attempt, level: Level, context: SaveContext<Rules>): void

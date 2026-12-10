@@ -74,3 +74,6 @@ feedback. See [guide smoke coverage](../tests/smoke.mjs) and
 - [Zip](../apps/web/src/ZipGuide.tsx) starts on a 5 × 5 board with four
   checkpoints and one wall, using the real path rules to teach tracing,
   exact-route dragging, tap-to-jump, and the final-number rule.
+- [Minesweeper](../apps/web/src/MinesweeperGuide.tsx) starts with a fixed 6 × 6
+  board and uses the real reveal, flag, and chord rules to teach the first safe
+  square, numbers, and flag mode.

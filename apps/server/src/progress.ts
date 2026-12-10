@@ -159,8 +159,16 @@ export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<
   })
   app.post('/api/progress', async request => {
     const user = await requireUser(request)
-    const game = serverGames.get(mutationHeader.parse(request.body).data.game)
-    if (!game) throw new HttpError(422, 'level_version_unavailable')
+    const { data: { game: gameId, level: levelId, levelRevision, ruleset, packRevision } } = mutationHeader.parse(request.body)
+    function rejectUnavailable(reason: string, packId?: string, attemptedPackRevision = packRevision): never {
+      request.log.warn({
+        code: 'level_version_unavailable', reason, game: gameId, level: levelId, levelRevision, ruleset,
+        packId, packRevision: attemptedPackRevision,
+      }, 'Progress sync rejected')
+      throw new HttpError(422, 'level_version_unavailable')
+    }
+    const game = serverGames.get(gameId)
+    if (!game) return rejectUnavailable('game_unavailable')
     const mutation = game.readMutation(request.body)
     const fingerprint = digest(JSON.stringify(mutation))
     return transaction(async db => {
@@ -175,23 +183,30 @@ export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<
         `SELECT id,revision,ruleset,title,grid,content,difficulty,source,pack,seed,generator_version AS "generatorVersion"
           FROM published_levels WHERE id=$1 AND revision=$2 AND game_id=$3`, [mutation.data.level, mutation.data.levelRevision, game.id])
       const level = published ?? await game.resolveGeneratedLevel?.(db, mutation)
-      if (!level || level.ruleset !== mutation.data.ruleset) throw new HttpError(422, 'level_version_unavailable')
+      if (!level) {
+        // Challenge boards are published by the server, not reconstructed from client hints.
+        const quickPlay = mutation.challenge ? undefined : (request.body as { quickPlay?: unknown }).quickPlay
+        if (game.isRetiredLevel?.(mutation.data, quickPlay))
+          throw new HttpError(410, 'level_version_retired')
+        return rejectUnavailable('level_revision_unavailable')
+      }
+      if (level.ruleset !== mutation.data.ruleset) return rejectUnavailable('ruleset_mismatch', level.pack?.id)
       let packRules: ProgressionRules | undefined
       let activePack: PackRevision | undefined
       if (level.pack && (!level.pack.legacyStandalone || mutation.data.packRevision !== undefined)) {
-        const packRevision = mutation.data.packRevision ?? level.pack.revision
+        const revision = mutation.data.packRevision ?? level.pack.revision
         const { rows: [snapshot] } = await db.query<{ data: PackDocument }>(
-          'SELECT data FROM pack_revisions WHERE pack_id=$1 AND revision=$2', [level.pack.id, packRevision])
-        if (!snapshot) throw new HttpError(422, 'level_version_unavailable')
-        const pack: PackRevision = { id: level.pack.id, revision: packRevision, builtIn: false, data: snapshot.data }
+          'SELECT data FROM pack_revisions WHERE pack_id=$1 AND revision=$2', [level.pack.id, revision])
+        if (!snapshot) return rejectUnavailable('pack_revision_unavailable', level.pack.id, revision)
+        const pack: PackRevision = { id: level.pack.id, revision, builtIn: false, data: snapshot.data }
         activePack = pack
         const stops = packProgressPath(pack).stops
         const index = stops.findIndex(item => item.id === mutation.data.level && item.revision === mutation.data.levelRevision)
-        if (index < 0) throw new HttpError(422, 'level_version_unavailable')
+        if (index < 0) return rejectUnavailable('level_absent_from_pack', pack.id, revision)
         const stop = stops[index]
         const chapterIndex = pack.data.chapters.findIndex(item => item.id === stop.chapter)
         const chapter = pack.data.chapters[chapterIndex]
-        if (!chapter) throw new HttpError(422, 'level_version_unavailable')
+        if (!chapter) return rejectUnavailable('pack_chapter_unavailable', pack.id, revision)
         packRules = effectiveChapterRules(chapter, stop.chapterStop)
         let completions: PackCompletion[] = []
         if (chapterIndex > 0 || (packRules.inOrder && stop.chapterStop > 1)) {
@@ -212,7 +227,7 @@ export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<
             throw new HttpError(422, 'pack_stop_locked')
         }
       } else if (mutation.data.packRevision !== undefined) {
-        throw new HttpError(422, 'level_version_unavailable')
+        return rejectUnavailable('unexpected_pack_revision', level.pack?.id)
       }
       if (mutation.challenge)
         return handleChallengeMutation(db, user, game, level, mutation, requestNow(request), challengeGames)

@@ -69,21 +69,25 @@ export function challengeGameFromDefinition(
     },
     async generate(recipe) {
       const options = generation.options.schema.parse(recipe.selection.options)
-      const requestedTier = generation.rate && recipe.selection.options.tier !== undefined
-        ? String(recipe.selection.options.tier) : undefined
+      const tierKey = generation.ratingTierKey ?? 'tier'
+      const requestedTier = generation.rate && recipe.selection.options[tierKey] !== undefined
+        ? String(recipe.selection.options[tierKey]) : undefined
       if (requestedTier && seedPool) {
         const picked = await seedPool.draw(definition.id, generation.version, requestedTier, recipe.seed)
-        if (!picked) throw new Error('challenge_generation_failed')
-        const generated = await generation.generate(picked.seed, options)
-        if (!generated) throw new Error('challenge_generation_failed')
-        generated.difficulty = picked.tier
-        if (generation.verify) await generation.verify(generated, options as never)
-        const result: ChallengeGeneratedLevel = {
-          ruleset: generated.ruleset, title: 'Daily challenge', difficulty: generated.difficulty,
-          grid: generated.grid ?? undefined, content: generated.content, rules: recipe.selection.rules,
-          generatorVersion: generated.generatorVersion,
+        if (picked) {
+          const generated = await generation.generate(picked.seed, options)
+          if (!generated) throw new Error('challenge_generation_failed')
+          generated.difficulty = picked.tier
+          if (generation.verify) await generation.verify(generated, options as never)
+          const result: ChallengeGeneratedLevel = {
+            ruleset: generated.ruleset, title: 'Daily challenge', difficulty: generated.difficulty,
+            grid: generated.grid ?? undefined, content: generated.content, rules: recipe.selection.rules,
+            generatorVersion: generated.generatorVersion,
+          }
+          return result
         }
-        return result
+        // The approved pool is empty or unreachable. Fall through to the
+        // normal generate-and-rate loop rather than failing the challenge.
       }
       const attempts = requestedTier ? 80 : 1
       for (let attempt = 0; attempt < attempts; attempt += 1) {
