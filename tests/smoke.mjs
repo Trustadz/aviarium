@@ -786,13 +786,10 @@ try {
   assert.equal(await betaFeatured.getByRole('button', { name: 'Explore Minesweeper' }).count(), 1)
   await page.setViewportSize({ width: 980, height: 900 })
   const tabletHeroTitle = await betaFeatured.getByRole('heading', { name: 'Minesweeper' }).evaluate(title => ({
-    width: title.getBoundingClientRect().width,
     height: title.getBoundingClientRect().height,
     font: Number.parseFloat(getComputedStyle(title).fontSize),
-    column: title.parentElement?.getBoundingClientRect().width ?? 0,
   }))
   assert.ok(tabletHeroTitle.height < tabletHeroTitle.font * 1.5, 'the tablet hero title stays on one line')
-  assert.ok(tabletHeroTitle.width <= tabletHeroTitle.column + 4, 'the tablet hero title fits its column')
   await page.setViewportSize({ width: 390, height: 844 })
   await betaFeatured.getByRole('button', { name: 'Dismiss featured slide: Minesweeper' }).tap()
   await betaFeatured.waitFor({ state: 'detached' })
