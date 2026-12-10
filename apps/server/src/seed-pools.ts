@@ -249,9 +249,11 @@ async function fillPool(definition: RatedGame, setting: SeedPoolSettings, budget
   const started = Date.now()
   let attempts = 0
   while (attempts < 20_000 && Date.now() - started < budgetMs) {
-    if ([...deficits.values()].every(value => value === 0)) break
+    const targetTier = [...deficits.entries()].find(([, value]) => value > 0)?.[0]
+    if (!targetTier) break
     attempts += 1
-    const seed = randomBytes(10).toString('hex')
+    const nonce = randomBytes(10).toString('hex')
+    const seed = definition.generation.seedForTier?.(targetTier, nonce) ?? nonce
     let rated: RatedSeed
     try { rated = await generateRated(definition, seed) } catch { continue }
     const deficit = deficits.get(rated.tier) ?? 0
@@ -397,7 +399,8 @@ export async function drawPoolSeed(gameId: string, version: number, tier: string
     ORDER BY random() LIMIT 1`, [gameId, version, tier])
   if (existing.rows[0]) return existing.rows[0]
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const seed = randomBytes(10).toString('hex')
+    const nonce = randomBytes(10).toString('hex')
+    const seed = definition.generation.seedForTier?.(tier, nonce) ?? nonce
     let rated: RatedSeed
     try { rated = await generateRated(definition, seed) } catch { continue }
     if (rated.tier !== tier) continue

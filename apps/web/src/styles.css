@@ -183,6 +183,53 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   --error-background: #593b35; --error-text: #ffd4c6; --feedback: #f5b49c;
   --card-art: linear-gradient(135deg, #244960, #3b5972);
 }
+.minesweeper-theme {
+  --game-page: #f4edf7;
+  --surface: #fffdf2; --text: #38283f; --muted: #685273;
+  --accent: #694084; --accent-strong: #503066; --button-text: #fffbfd;
+  --tint: #eddef1; --border: #c2b1ca;
+  --error-background: #f7e1e8; --error-text: #7b1f3a; --feedback: #503066;
+  --ms-frame: #543366;
+  --ms-hidden: #d7bbdf; --ms-hidden-hover: #e3cde9;
+  --ms-revealed: #fff6fb; --ms-revealed-line: #e6d5ec;
+  --ms-mine-bg: #f2d3d9; --ms-explode: #9c365b; --ms-flag: #9c365b; --ms-wrong: #7b1f3a;
+  --ms-number-1: #0d6e9c; --ms-number-2: #2b7a4b; --ms-number-3: #b03a28;
+  --ms-number-4: #5b3a8a; --ms-number-5: #8a4b1f; --ms-number-6: #0f766e;
+  --ms-number-7: #3b3b3b; --ms-number-8: #6b5a45;
+  --card-art: linear-gradient(135deg, #f4edf7, #f8d9d2);
+  color: var(--text);
+}
+.app[data-theme=dark] .minesweeper-theme {
+  --game-page: #20172a;
+  --surface: #30213c; --text: #faeff9; --muted: #ccbad1;
+  --accent: #dbc0f2; --accent-strong: #ead4fa; --button-text: #2c1a3a;
+  --tint: #483254; --border: #765d83;
+  --error-background: #4a2035; --error-text: #ffd4e2; --feedback: #ead4fa;
+  --ms-frame: #543366;
+  --ms-hidden: #685279; --ms-hidden-hover: #785e8a;
+  --ms-revealed: #291e35; --ms-revealed-line: #39274a;
+  --ms-mine-bg: #5a2c3e; --ms-explode: #d96a8b; --ms-flag: #f4d58d; --ms-wrong: #ffd0c4;
+  --ms-number-1: #7dd3fc; --ms-number-2: #86efac; --ms-number-3: #fca5a5;
+  --ms-number-4: #c4b5fd; --ms-number-5: #fdba74; --ms-number-6: #5eead4;
+  --ms-number-7: #e5e7eb; --ms-number-8: #d6d3d1;
+  --card-art: linear-gradient(135deg, #2a1d36, #4a2c55);
+  color: var(--text);
+}
+.app.reader .minesweeper-theme {
+  --ms-frame: #333; --ms-hidden: #e3e3e3; --ms-hidden-hover: #d0d0d0;
+  --ms-revealed: #fff; --ms-revealed-line: #999; --ms-mine-bg: #ddd; --ms-explode: #555;
+  --ms-flag: #111; --ms-wrong: #000;
+  --ms-number-1: #000; --ms-number-2: #000; --ms-number-3: #000; --ms-number-4: #000;
+  --ms-number-5: #000; --ms-number-6: #000; --ms-number-7: #000; --ms-number-8: #000;
+  --card-art: var(--tint);
+}
+.app[data-theme=dark].reader .minesweeper-theme {
+  --ms-frame: #ccc; --ms-hidden: #303030; --ms-hidden-hover: #3d3d3d;
+  --ms-revealed: #080808; --ms-revealed-line: #777; --ms-mine-bg: #444; --ms-explode: #ddd;
+  --ms-flag: #fff; --ms-wrong: #fff;
+  --ms-number-1: #fff; --ms-number-2: #fff; --ms-number-3: #fff; --ms-number-4: #fff;
+  --ms-number-5: #fff; --ms-number-6: #fff; --ms-number-7: #fff; --ms-number-8: #fff;
+}
 .frame { --frame-gutter: 32px; width: min(1120px, calc(100% - 2 * var(--frame-gutter))); margin-inline: auto; }
 .site-header { background: var(--surface); border-bottom: 1px solid var(--border); padding-top: env(safe-area-inset-top, 0px); }
 .header-frame { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; }
@@ -341,6 +388,43 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   font-size: clamp(2.65rem, 5.5vw, 3.9rem); line-height: 1; margin-block: 8px 12px;
 }
 .hero-slide.hero-challenges .hero-actions { margin-top: 15px; }
+.hero-minesweeper {
+  --hero-base: #f4edf7;
+  --hero-text: #38283f;
+  --hero-button: #694084;
+  --hero-button-hover: #503066;
+  --hero-button-text: #fffbfd;
+  background: linear-gradient(90deg, #f4edf7 0%, #f4edf7 40%, #f2e0f2 62%, #f2e0f2 100%);
+  border-color: #d8c7e3;
+}
+.app[data-theme=dark] .hero-minesweeper {
+  --hero-base: #20172a;
+  --hero-text: #faeff9;
+  --hero-button: #dbc0f2;
+  --hero-button-hover: #ead4fa;
+  --hero-button-text: #2c1a3a;
+  background: #20172a; border-color: #4b355c;
+}
+.hero-slide.hero-minesweeper .hero-content { width: min(48%, 540px); }
+.hero-slide.hero-minesweeper h1 {
+  font-size: clamp(2.4rem, 5.6vw, 5.4rem);
+  overflow-wrap: normal; word-break: normal;
+}
+.hero-slide.hero-minesweeper .hero-kicker span { background: #e88955; }
+.hero-minesweeper-art {
+  position: absolute; inset: 0 0 0 auto; z-index: 1; width: 54%; overflow: hidden; pointer-events: none;
+}
+.hero-minesweeper-art::before {
+  content: ''; position: absolute; inset: 0 auto 0 0; z-index: 1; width: 34%; pointer-events: none;
+  background: linear-gradient(90deg, var(--hero-base) 0%, var(--hero-base) 32%, transparent 100%);
+}
+.hero-minesweeper-art img {
+  display: none; width: 100%; height: 100%; object-fit: cover; object-position: right center;
+  pointer-events: none; user-select: none; -webkit-user-drag: none;
+}
+.hero-minesweeper-art .hero-minesweeper-light { display: block; }
+.app[data-theme=dark] .hero-minesweeper-art .hero-minesweeper-light { display: none; }
+.app[data-theme=dark] .hero-minesweeper-art .hero-minesweeper-dark { display: block; }
 .hero-challenge-art {
   position: absolute; inset: 0 clamp(16px, 5vw, 65px) 0 auto; margin-block: auto;
   width: min(44%, 410px); height: 90%; object-fit: contain; pointer-events: none;
@@ -644,6 +728,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   --hero-button-text: var(--button-text);
 }
 .reader .hero-cover { opacity: .3; }
+.reader .hero-minesweeper-art img { filter: grayscale(1); }
 .reader .hero-kicker span { background: var(--text); }
 .reader .hero p { color: var(--text); }
 .reader .hero-action { background: var(--accent); color: var(--button-text); }
@@ -659,6 +744,9 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   --zip-checkpoint-next: var(--text); --zip-cell-tint: var(--muted); --card-art: var(--tint);
 }
 .settings-panel > .section-heading { margin-bottom: 12px; }
+@media (max-width: 1120px) {
+  .hero { height: auto; min-height: 342px; }
+}
 @media (max-width: 800px) {
   .frame, .app-shell { --frame-gutter: 18px; }
   .main-frame.game-content { padding-inline: 18px; }
@@ -685,6 +773,16 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   .hero-slide.hero-nonograms .hero-art { right: 0; }
   .hero-slide.hero-challenges .hero-content { width: 65%; }
   .hero-slide.hero-challenges h1 { font-size: clamp(1.9rem, 8vw, 3.2rem); overflow-wrap: anywhere; }
+  .hero-slide.hero-minesweeper { min-height: 330px; }
+  .hero-slide.hero-minesweeper .hero-content { width: auto; }
+  .hero-slide.hero-minesweeper h1 { font-size: clamp(2.4rem, 10vw, 3rem); }
+  .hero-minesweeper-art { right: 0; width: 100%; height: 100%; }
+  .hero-minesweeper-art img { object-position: right bottom; }
+  .hero-minesweeper-art .hero-minesweeper-light, .hero-minesweeper-art .hero-minesweeper-dark { display: none; }
+  .app[data-theme=dark] .hero-minesweeper-art .hero-minesweeper-dark { display: none; }
+  .hero-minesweeper-art .hero-minesweeper-mobile-light { display: block; }
+  .app[data-theme=dark] .hero-minesweeper-art .hero-minesweeper-mobile-light { display: none; }
+  .app[data-theme=dark] .hero-minesweeper-art .hero-minesweeper-mobile-dark { display: block; }
   .hero-challenge-art { inset: auto 8px 78px auto; width: 43%; height: 112px; }
   .hero-cover { width: 100%; }
   .hero-cover img { object-position: 67% center; }
@@ -1511,7 +1609,6 @@ button.chapter-card:focus-visible { outline: 3px solid var(--accent); outline-of
       .pack-workspace select:open::picker(select) { opacity: 0; transform: translateY(-8px); }
     }
   }
-}
 @media (prefers-reduced-motion: no-preference) {
   .studio-tab-indicator { transition: transform 240ms ease, width 240ms ease, opacity 170ms ease; }
   .switch-control { transition: background-color 220ms ease, border-color 220ms ease; }

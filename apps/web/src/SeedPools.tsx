@@ -20,6 +20,8 @@ interface PoolRow {
   nextRun: string | null
 }
 
+const tierName = (tier: string) => tier.charAt(0).toUpperCase() + tier.slice(1)
+
 export function SeedPools({ accountId, formatDate }: { accountId: string; formatDate: (value?: string | null) => string }) {
   const t = useT()
   const [rows, setRows] = useState<PoolRow[]>([])
@@ -74,7 +76,7 @@ export function SeedPools({ accountId, formatDate }: { accountId: string; format
           <label>{t('Generator version')}<input value={row.generatorVersion} readOnly/></label>
         </div>
         <div className="pool-targets">
-          {row.tiers.map(tier => <label key={tier}>{tier}<input type="number" min={0} max={2000} value={draft.targets[tier] ?? 0}
+          {row.tiers.map(tier => <label key={tier}>{tierName(tier)}<input type="number" min={0} max={2000} value={draft.targets[tier] ?? 0}
             disabled={busy} onChange={event => setDrafts(current => ({ ...current,
               [row.game]: { ...draft, targets: { ...draft.targets, [tier]: Number(event.target.value) } } }))}/></label>)}
         </div>
@@ -91,7 +93,7 @@ export function SeedPools({ accountId, formatDate }: { accountId: string; format
         </div>
         <div className="pool-counts">
           {row.tiers.map(tier => <span key={tier} className="badge">
-            {tier}: {row.unplayed[tier] ?? 0} / {draft.targets[tier] ?? 0}
+            {tierName(tier)}: {row.unplayed[tier] ?? 0} / {draft.targets[tier] ?? 0}
             {' · '}{t('{count} approved', { count: row.counts[tier] ?? 0 })}
           </span>)}
           {row.pending > 0 && <span className="badge">{t('{count} pending', { count: row.pending })}</span>}

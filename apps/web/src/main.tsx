@@ -882,14 +882,16 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
               ...game, description: t(inStudioCatalog ? game.studioDescription ?? game.description : game.description), href: catalogPage(game),
               artClass: game.theme, art: game.preview(game.sample?.(packs)),
               appIcon: theme === 'dark' ? game.darkAppIcon ?? game.appIcon : game.appIcon,
+              cardArt: theme === 'dark' ? game.darkCardArt ?? game.cardArt : game.cardArt,
               favorite: favorite?.active ?? false, toggleFavorite: favorite?.toggle,
               removeDownload: manageInstalls && installed.includes(game.id) ? () => perform(() => remove(game.id)) : undefined,
             }
           })} categories={catalogCategories} category={category} setCategory={setCategory} query={query} setQuery={setQuery} link={link}/>
       </>
-      : inLeaderboards ? <LeaderboardCatalog games={visibleGames(games, showBetaGames)} sessions={sessions} accountId={account?.id} online={online} link={link}/>
+      : inLeaderboards ? <LeaderboardCatalog games={games.filter(game => showBetaGames || !game.beta ||
+        sessions.some(session => session.data.game === game.id))} sessions={sessions} accountId={account?.id} online={online} link={link}/>
       : playing ? <playing.game.Player key={playing.session.id} session={playing.session} level={playing.level} pack={playing.pack}
-        preferences={{ ...prefs, ...playing.session.data.playOptions }} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode}/> : undefined}
+        preferences={{ ...prefs, ...playing.session.data.playOptions }} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode} compact={playing.game.id === 'minesweeper'}/> : undefined}
         bestMs={playing.challenge ? undefined : Number.isFinite(bestMs) ? bestMs : undefined}
         bestScore={playing.challenge ? undefined : bestScore || undefined}
         testMode={Boolean(account?.testRole)} persist={playing.review ? () => Promise.resolve() : data => record(playing, data)}

@@ -3,6 +3,10 @@ import { ArrowRight, X } from 'lucide-react'
 import { packCover, type PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import { starterPack } from '../../../packages/nonograms/src/puzzles.js'
 import challengeArt from './art/daily-challenges.webp'
+import minesweeperHeroLight from './art/minesweeper-hero-light.png'
+import minesweeperHeroDark from './art/minesweeper-hero-dark.png'
+import minesweeperHeroMobileLight from './art/minesweeper-hero-mobile-light.png'
+import minesweeperHeroMobileDark from './art/minesweeper-hero-mobile-dark.png'
 import type { WebGame } from './game-web.js'
 import { useT } from './i18n.js'
 import type { Message } from './messages.js'
@@ -21,6 +25,10 @@ const featuredSlides: readonly FeaturedSlide[] = [
   {
     id: 'zip-beta', game: 'zip', label: 'New in Aviarium',
     description: 'Connect the numbers in order and fill every square.',
+  },
+  {
+    id: 'minesweeper-launch', game: 'minesweeper', label: 'New in Aviarium',
+    description: 'Read the clues. Flag the mines. Clear the board.',
   },
   {
     id: 'daily-challenges-launch', game: 'challenges', title: 'Daily challenges', label: 'New in Aviarium',
@@ -264,7 +272,13 @@ function FeaturedCarousel({ packs, reader, open, openChallenges, slides, initial
           </button>
         </div>
       </div>
-      {!game ? <img className="hero-challenge-art" src={challengeArt} alt="" draggable={false}/>
+      {slide.game === 'minesweeper' ? <div className="hero-minesweeper-art" aria-hidden="true">
+        <img className="hero-minesweeper-light" src={minesweeperHeroLight} alt="" draggable={false}/>
+        <img className="hero-minesweeper-dark" src={minesweeperHeroDark} alt="" draggable={false}/>
+        <img className="hero-minesweeper-mobile-light" src={minesweeperHeroMobileLight} alt="" draggable={false}/>
+        <img className="hero-minesweeper-mobile-dark" src={minesweeperHeroMobileDark} alt="" draggable={false}/>
+      </div>
+        : !game ? <img className="hero-challenge-art" src={challengeArt} alt="" draggable={false}/>
         : cover ? <div className="hero-cover" aria-hidden="true"><img src={cover} alt="" draggable={false}/></div>
         : <div className={'hero-art ' + game.theme} aria-hidden="true">{game.preview(game.sample?.(packs))}</div>}
     </div>
