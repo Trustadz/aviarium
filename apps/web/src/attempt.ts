@@ -13,3 +13,19 @@ export function isUntouched(initial: GameAttempt, next: GameAttempt) {
   ))
   return comparable(initial) === comparable(next)
 }
+
+/**
+ * Compare two saves by value. A sync can return the same save with a higher
+ * revision and a different key order, so key order must not count as a change.
+ */
+export function sameAttemptData(left: GameAttempt, right: GameAttempt) {
+  return stableJson(left) === stableJson(right)
+}
+
+function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return item
+    const record = item as Record<string, unknown>
+    return Object.fromEntries(Object.keys(record).sort().map(key => [key, record[key]]))
+  })
+}

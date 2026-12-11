@@ -4,6 +4,7 @@ import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { PackCompletion, PackDraftRecord, PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import { isResumable, levelKey, savedGameLimit, type AttemptMutation, type GameAttempt, type SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
 export { isResumable, levelKey } from '../../../packages/game-sdk/src/progress.js'
+import { sameAttemptData } from './attempt.js'
 import { api, ApiError, json } from './api.js'
 import { randomId } from './random.js'
 
@@ -117,13 +118,17 @@ export function writeAttempt(expected: LocalSession, data: LocalSession['data'])
     const current = await db.sessions.get(expected.id)
     if (!current || current.profile !== expected.profile || current.archived)
       throw new Error('This saved game was deleted.')
-    const concurrent = !expected.challenge && (current.revision !== expected.revision || current.updated !== expected.updated)
+    // A sync can update the stored revision and timestamp without changing the
+    // save. That is our own data, not a concurrent edit, so keep writing to the
+    // same attempt instead of forking a conflict copy.
+    const changed = current.revision !== expected.revision || current.updated !== expected.updated
+    const concurrent = !expected.challenge && changed && !sameAttemptData(current.data, expected.data)
     const retired = current.retired
     const dirty = expected.profile !== localProfile && !retired
     const next: LocalSession = concurrent
       ? { ...expected, id: randomId(), parentId: expected.id, revision: 0, sent: undefined,
           updated: Date.now(), data, dirty, retired, archived: false }
-      : { ...expected, sent: current.sent, updated: Math.max(Date.now(), expected.updated + 1), data, dirty, retired }
+      : { ...current, sent: current.sent, updated: Math.max(Date.now(), current.updated + 1), data, dirty, retired }
     await db.sessions.put(next)
     if (concurrent) await trimSavedGames(next.profile)
     return next
