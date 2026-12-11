@@ -215,6 +215,85 @@ async function gameFits(page, label, boardSelector) {
   assert.ok(bounds.boardBottom <= bounds.viewportHeight, label + ': the board should stay inside the viewport.')
   assert.ok(bounds.boardWidth > 60 && bounds.boardHeight > 60, label + ': the board should remain usable.')
 }
+
+async function savedSessions(page) {
+  return page.evaluate(async () => {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      const request = indexedDB.open('aviarium')
+      const db = await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      if (!db.objectStoreNames.contains('sessions')) {
+        db.close()
+        await new Promise(resolve => setTimeout(resolve, 100))
+        continue
+      }
+      const rows = db.transaction('sessions', 'readonly').objectStore('sessions').getAll()
+      return await new Promise((resolve, reject) => {
+        rows.onsuccess = () => resolve(rows.result)
+        rows.onerror = () => reject(rows.error)
+      })
+    }
+    throw new Error('The app database did not initialize.')
+  })
+}
+
+/**
+ * A sync can advance a save's revision while its board is still open. The next
+ * move must keep writing to that attempt instead of forking a conflict copy.
+ */
+async function continue2048AfterSync(browser, token) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  try {
+    await context.addCookies([{ name: 'aviarium', value: token, url: origin }])
+    const page = await context.newPage()
+    await page.goto(origin + '/games/2048')
+    await page.getByRole('button', { name: 'New game', exact: true }).waitFor()
+    const existing = new Set((await savedSessions(page)).map(item => item.id))
+    await page.getByRole('button', { name: 'New game', exact: true }).click()
+    const board = page.getByRole('group', { name: '2048 board', exact: true })
+    await board.waitFor()
+    const mine = async () => (await savedSessions(page)).filter(item =>
+      item.data.game === '2048' && !item.archived && !existing.has(item.id))
+    for (const key of ['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp']) {
+      await board.press(key)
+      await page.waitForTimeout(250)
+      if ((await mine()).length) break
+    }
+    const [row] = await mine()
+    assert.ok(row, 'the first 2048 move created a save')
+    await page.waitForTimeout(500)
+    await page.evaluate(async id => {
+      const request = indexedDB.open('aviarium')
+      const db = await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const tx = db.transaction('sessions', 'readwrite')
+      const store = tx.objectStore('sessions')
+      const get = store.get(id)
+      get.onsuccess = () => {
+        store.put({ ...get.result, revision: get.result.revision + 1, updated: get.result.updated + 1000 })
+      }
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = resolve
+        tx.onerror = () => reject(tx.error)
+      })
+    }, row.id)
+    for (const key of ['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp']) {
+      await board.press(key)
+      await page.waitForTimeout(250)
+    }
+    const after = await mine()
+    assert.equal(after.length, 1, 'continuing after a sync keeps one 2048 save')
+    assert.equal(after[0].id, row.id)
+    assert.ok(after[0].data.moves.length > row.data.moves.length, 'the next move continues the same save')
+    assert.equal(await page.getByText('changed in another tab or device', { exact: false }).count(), 0)
+  } finally {
+    await context.close()
+  }
+}
 async function practiceGameGuides(browser, token) {
   const context = await browser.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true })
   try {
@@ -2053,6 +2132,8 @@ try {
   assert.equal(await desktopPage.getByRole('banner').count(), 0)
   await desktopContext.close()
   console.info('Shell and origin Back checks passed: mobile header and bottom bar, desktop sidebar, shelled pack browsing, and shortcut returns.')
+
+  await continue2048AfterSync(browser, playbackToken)
 
   console.info('Browser checks passed: mobile controls, notes, history, keyboard, pause, e-reader, offline reload and resume', adminToken ? ', studio and admin' : '', playerToken ? ', two-browser sync' : '')
 } finally {
