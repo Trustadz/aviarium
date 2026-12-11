@@ -36,11 +36,13 @@ walks into it and the square beyond is free. Boxes are never pulled.
   grayscale with shape and border cues.
 - The Galah walk cycle uses the supplied 24-pose sprite sheet: four directions,
   with the 690 ms contact/pass phase timing from the supplied preview, shared by
-  the grid slide, and an idle breath every 333 ms. Eggs nudge and settle when pushed,
-  nests settle when filled, and the menu mascot bobs gently. Interior wall
-  cells reuse a 56-unit crop of the same meadow frame, so walls inside the
-  level look like the frame outside. Motion is disabled by
-  `prefers-reduced-motion`.
+  the grid slide, and an idle breath every 333 ms. The Galah reaches the egg
+  before the egg starts its contact-push slide, so the egg is pushed from the
+  board instead of floating ahead of the bird; nests settle when filled.
+  Interior wall cells reuse a crop of the current Penpot hedge frame, so walls
+  inside the level look like the frame outside. The Library card art and card
+  body share `#ecddd3` in light mode and `#594047` in dark mode. Motion is
+  disabled by `prefers-reduced-motion`.
 - When the last egg lands, the board finishes the 690 ms movement and egg/nest
   settle, then waits 300 ms before the result overlay opens.
 

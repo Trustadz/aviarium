@@ -117,6 +117,7 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
       aspectRatio: content.width + ' / ' + content.height } as CSSProperties}
     onKeyDown={handleKey} onPointerDown={pointerDown} onPointerUp={pointerUp}
     onPointerCancel={pointerCancel} onLostPointerCapture={pointerCancel}>
+    <div className="sk-floor-backdrop" aria-hidden="true"/>
     <div className="sk-grid" aria-hidden="true">
       {cells.map(cell => <div key={cell} className={cellClasses(board, cell, content.width, content.height)}>
         {board.targets.has(cell) && <span className={'sk-nest' + (eggs.has(cell) ? ' is-filled' : '')}>
@@ -125,17 +126,33 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
       </div>)}
     </div>
     <div className="sk-entities" aria-hidden="true">
-      {sprites.map(sprite => <span key={sprite.id} className={'sk-entity sk-entity-egg' +
-        (board.targets.has(sprite.cell) ? ' is-home' : '') +
-        (motion?.pushedTo === sprite.cell ? ' is-pushed' : '')}
-        style={{ '--sk-x': sokobanColumn(sprite.cell, content.width),
-          '--sk-y': sokobanRow(sprite.cell, content.width) } as CSSProperties}>
-        <EggArt/>
-      </span>)}
+      {sprites.map(sprite => {
+        const pushed = motion?.pushedTo === sprite.cell
+        const [dx, dy] = motion ? directionDelta(motion.direction) : [0, 0]
+        return <span key={sprite.id} className={'sk-entity sk-entity-egg' +
+          (board.targets.has(sprite.cell) ? ' is-home' : '') +
+          (pushed ? ' is-pushed' : '')}
+          style={{ '--sk-x': sokobanColumn(sprite.cell, content.width),
+            '--sk-y': sokobanRow(sprite.cell, content.width) } as CSSProperties}>
+          <span key={pushed ? motion?.id : 'idle'}
+            className={'sk-motion-layer' + (pushed ? ' sk-egg-motion' : '')}
+            style={{ '--sk-dx': pushed ? -dx : 0, '--sk-dy': pushed ? -dy : 0,
+              '--sk-lean': pushed ? `${-dx * 12}deg` : '0deg',
+              '--sk-sx': pushed && !dx ? 1.055 : 1,
+              '--sk-sy': pushed && !dx ? .925 : 1 } as CSSProperties}>
+            <EggArt/>
+          </span>
+        </span>
+      })}
       <span className={'sk-entity sk-entity-galah' + (motion ? ' is-moving' : '')}
         style={{ '--sk-x': sokobanColumn(state.player, content.width),
           '--sk-y': sokobanRow(state.player, content.width) } as CSSProperties}>
-        <Galah direction={facing} moving={Boolean(motion)} motionId={motion?.id}/>
+        <span key={motion?.id ?? 'idle'}
+          className={'sk-motion-layer' + (motion ? ' sk-galah-motion' : '')}
+          style={{ '--sk-dx': motion ? -directionDelta(motion.direction)[0] : 0,
+            '--sk-dy': motion ? -directionDelta(motion.direction)[1] : 0 } as CSSProperties}>
+          <Galah direction={facing} moving={Boolean(motion)} motionId={motion?.id}/>
+        </span>
       </span>
     </div>
     <p id={helpId} className="visually-hidden">{help}</p>
@@ -149,6 +166,15 @@ function keyDirection(key: string): SokobanDirection | undefined {
     case 'ArrowLeft': case 'a': case 'A': return 'left'
     case 'ArrowRight': case 'd': case 'D': return 'right'
     default: return undefined
+  }
+}
+
+function directionDelta(direction: SokobanDirection): [number, number] {
+  switch (direction) {
+    case 'left': return [-1, 0]
+    case 'right': return [1, 0]
+    case 'up': return [0, -1]
+    case 'down': return [0, 1]
   }
 }
 

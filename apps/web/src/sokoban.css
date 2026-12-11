@@ -8,8 +8,8 @@
   --sokoban-muted: #70584F;
   --sokoban-line: #D6BFB3;
   --sokoban-brown: #6C5145;
-  --sokoban-floor: #E6CEBC;
-  --sokoban-floor-edge: #CCAE99;
+  --sokoban-floor: #D9BEAA;
+  --sokoban-floor-edge: #C7AC98;
   --sokoban-wall: #3E5538;
   --sokoban-wall-top: #668455;
   --sokoban-wall-edge: #2B3C2C;
@@ -43,8 +43,8 @@
   --sokoban-muted: #D4B9B2;
   --sokoban-line: #71565A;
   --sokoban-brown: #6C5145;
-  --sokoban-floor: #64504A;
-  --sokoban-floor-edge: #85675C;
+  --sokoban-floor: #745B53;
+  --sokoban-floor-edge: #8A6F64;
   --sokoban-wall: #2B3C2C;
   --sokoban-wall-top: #425D40;
   --sokoban-wall-edge: #1F2E22;
@@ -181,6 +181,11 @@
 }
 .sokoban-board:focus-visible { outline: 3px solid var(--sokoban-focus); outline-offset: 4px; }
 
+.sk-floor-backdrop {
+  position: absolute;
+  inset: 12.06% 10.33%;
+  background: var(--sokoban-floor);
+}
 .sk-grid {
   position: absolute;
   inset: 0;
@@ -222,21 +227,39 @@
   transform: translate(calc(var(--sk-x) * 100%), calc(var(--sk-y) * 100%));
 }
 .sk-entity svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.sk-entity-egg { z-index: 3; transition: transform .69s cubic-bezier(.2, .8, .2, 1); }
+.sk-motion-layer { display: block; width: 100%; height: 100%; }
+.sk-entity-egg { z-index: 3; }
 .sk-entity-egg.is-home { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--sokoban-nest-line) 55%, transparent)); }
-.sk-entity-egg.is-pushed .sk-egg { animation: sk-egg-settle .69s cubic-bezier(.2, .8, .2, 1); }
-.sk-entity-galah { z-index: 4; transition: transform .69s cubic-bezier(.2, .8, .2, 1); }
+.sk-entity-egg.is-pushed .sk-egg-motion { animation: sk-egg-push .69s cubic-bezier(.35, .07, .45, .98) both; }
+.sk-entity-egg.is-pushed .sk-egg { transform-origin: 50% 78.6%; animation: sk-egg-lean .69s ease-in-out both; }
+.sk-entity-galah { z-index: 4; }
+.sk-entity-galah.is-moving .sk-galah-motion { animation: sk-galah-push .69s cubic-bezier(.35, .07, .45, .98) both; }
 
 .sk-egg-shadow { fill: var(--sokoban-egg-shadow); }
 .sk-egg-body { fill: var(--sokoban-egg); }
 .sk-egg-shade { fill: var(--sokoban-egg-shade); }
 .sk-egg-shine { fill: none; stroke: var(--sokoban-egg-shine); stroke-width: 2.1; stroke-linecap: round; }
 
-@keyframes sk-egg-settle {
-  0% { transform: translateY(0) scale(1, 1); }
-  35% { transform: translateY(-2%) scale(1.04, .96); }
-  68% { transform: translateY(1%) scale(.985, 1.015); }
-  100% { transform: translateY(0) scale(1, 1); }
+@keyframes sk-galah-push {
+  0% { transform: translate(calc(var(--sk-dx) * 100%), calc(var(--sk-dy) * 100%)); }
+  27%, 32% { transform: translate(calc(var(--sk-dx) * 60%), calc(var(--sk-dy) * 60%)); }
+  48% { transform: translate(calc(var(--sk-dx) * 31%), calc(var(--sk-dy) * 31%)); }
+  64% { transform: translate(calc(var(--sk-dx) * 5%), calc(var(--sk-dy) * 5%)); }
+  76%, 100% { transform: translate(0, 0); }
+}
+@keyframes sk-egg-push {
+  0%, 32% { transform: translate(calc(var(--sk-dx) * 100%), calc(var(--sk-dy) * 100%)); }
+  48% { transform: translate(calc(var(--sk-dx) * 71%), calc(var(--sk-dy) * 71%)); }
+  64% { transform: translate(calc(var(--sk-dx) * 41%), calc(var(--sk-dy) * 41%)); }
+  76% { transform: translate(calc(var(--sk-dx) * 22%), calc(var(--sk-dy) * 22%)); }
+  89% { transform: translate(calc(var(--sk-dx) * 5%), calc(var(--sk-dy) * 5%)); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes sk-egg-lean {
+  0%, 26% { transform: rotate(0deg) scale(1, 1); }
+  36% { transform: rotate(var(--sk-lean)) scale(var(--sk-sx), var(--sk-sy)); }
+  62% { transform: rotate(0deg) scale(.99, 1.015); }
+  86%, 100% { transform: rotate(0deg) scale(1, 1); }
 }
 @keyframes sk-nest-settle {
   0% { transform: scale(.92); opacity: .75; }
@@ -453,10 +476,15 @@
 .sk-preview-egg-shadow { fill: var(--sokoban-egg-shadow); }
 .sk-preview-egg { fill: var(--sokoban-egg); stroke: var(--sokoban-egg-shade); stroke-width: .03; }
 .game-card-image .sokoban-preview { width: auto; height: 150px; max-width: 100%; }
+.game-card:has(> .game-card-image.sokoban-theme) { background: #ECDDD3; }
+.game-card:has(> .game-card-image.sokoban-theme) .game-card-body { background: #ECDDD3; }
 .game-card-image.sokoban-theme .game-card-art {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: contain; background: var(--sokoban-surface);
+  object-fit: contain; background: #ECDDD3;
 }
+.app[data-theme=dark] .game-card-image.sokoban-theme .game-card-art { background: #594047; }
+.app[data-theme=dark] .game-card:has(> .game-card-image.sokoban-theme),
+.app[data-theme=dark] .game-card:has(> .game-card-image.sokoban-theme) .game-card-body { background: #594047; }
 .continue-preview .sokoban-preview {
   width: 100%; height: 100%; padding: 1px; border-radius: 6px; transform: none; box-shadow: none;
   background: var(--sokoban-wall-edge);
