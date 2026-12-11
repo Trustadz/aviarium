@@ -41,8 +41,10 @@ walks into it and the square beyond is free. Boxes are never pulled.
   egg starts its contact-push slide, so the egg is pushed from the board instead
   of floating ahead of the bird. Nests settle when filled. The current Penpot
   Galah colors are applied by theme: the light-mode beak is darker and the
-  dark-mode feet are lighter. Interior walls use the blocked-push hedge clump
-  from the How-to-play frame, so they look like the hedge obstacles in Penpot.
+  dark-mode feet are lighter. Interior walls use the blocked-push hedge clump from the How-to-play
+  frame: isolated walls keep a full leafy edge, while walls touching the outer
+  hedge are drawn as a single clump attached to it. Nest rims stay clipped
+  inside their cells and above the wall layer.
   The Library card art and card body share `#ecddd3` in light mode and
   `#594047` in dark mode. Motion is disabled by `prefers-reduced-motion`.
 - When the last egg lands, the board finishes the 690 ms movement and egg/nest

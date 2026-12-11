@@ -29,7 +29,13 @@ function cellClasses(board: ReturnType<typeof sokobanBoard>, cell: number, width
     classes.push('is-wall')
     const row = Math.floor(cell / width)
     const column = cell % width
-    if (row > 0 && row < height - 1 && column > 0 && column < width - 1) classes.push('is-inner-wall')
+    if (row > 0 && row < height - 1 && column > 0 && column < width - 1) {
+      classes.push('is-inner-wall')
+      if (column === width - 2) classes.push('is-wall-attached-right')
+      else if (column === 1) classes.push('is-wall-attached-left')
+      else if (row === 1) classes.push('is-wall-attached-top')
+      else if (row === height - 2) classes.push('is-wall-attached-bottom')
+    }
   }
   else {
     classes.push('is-floor')
@@ -45,6 +51,16 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
   const localRef = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: number; x: number; y: number } | undefined>(undefined)
   const board = sokobanBoard(content)
+  const attachedWalls = [...board.walls].flatMap(cell => {
+    const row = Math.floor(cell / content.width)
+    const column = cell % content.width
+    if (row <= 0 || row >= content.height - 1 || column <= 0 || column >= content.width - 1) return []
+    const side = column === content.width - 2 ? 'right'
+      : column === 1 ? 'left'
+        : row === 1 ? 'top'
+          : row === content.height - 2 ? 'bottom' : undefined
+    return side ? [{ cell, side, row, column }] : []
+  })
   const mergedRef = (node: HTMLDivElement | null) => {
     localRef.current = node
     if (typeof boardRef === 'function') boardRef(node)
@@ -124,6 +140,17 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
           <NestArt/>
         </span>}
       </div>)}
+    </div>
+    <div className="sk-walls" aria-hidden="true">
+      {attachedWalls.map(wall => {
+        const x = wall.side === 'left' ? wall.column - 1 : wall.column
+        const y = wall.side === 'top' ? wall.row - 1 : wall.row
+        const width = wall.side === 'left' || wall.side === 'right' ? 2 : 1
+        const height = wall.side === 'top' || wall.side === 'bottom' ? 2 : 1
+        return <span key={wall.cell} className={'sk-wall-attached is-' + wall.side}
+          style={{ left: `${x / content.width * 100}%`, top: `${y / content.height * 100}%`,
+            width: `${width / content.width * 100}%`, height: `${height / content.height * 100}%` } as CSSProperties}/>
+      })}
     </div>
     <div className="sk-entities" aria-hidden="true">
       {sprites.map(sprite => {

@@ -14,7 +14,7 @@
   --sokoban-wall-top: #668455;
   --sokoban-wall-edge: #2B3C2C;
   --sokoban-board-bg: url('./art/sokoban/board-meadow-light.svg');
-  --sokoban-wall-tile: url('./art/sokoban/meadow-tile-light.png');
+  --sokoban-wall-standalone: url('./art/sokoban/wall-standalone-light.png');
   --sokoban-nest-shadow: #775035;
   --sokoban-nest: #C9966A;
   --sokoban-nest-line: #AB7950;
@@ -53,7 +53,7 @@
   --sokoban-wall-top: #425D40;
   --sokoban-wall-edge: #1F2E22;
   --sokoban-board-bg: url('./art/sokoban/board-meadow-dark.svg');
-  --sokoban-wall-tile: url('./art/sokoban/meadow-tile-dark.png');
+  --sokoban-wall-standalone: url('./art/sokoban/wall-standalone-dark.png');
   --sokoban-nest-shadow: #DBA674;
   --sokoban-nest: #835D47;
   --sokoban-nest-line: #F3C492;
@@ -201,21 +201,32 @@
   grid-template-columns: repeat(var(--sk-cols), minmax(0, 1fr));
   grid-template-rows: repeat(var(--sk-rows), minmax(0, 1fr));
 }
-.sk-cell { position: relative; min-width: 0; min-height: 0; background: transparent; }
+.sk-cell { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: transparent; }
 .sk-cell.is-floor {
   background: var(--sokoban-floor);
   box-shadow: inset 0 0 0 .5px var(--sokoban-floor-edge);
 }
 .sk-cell.is-wall { background: transparent; }
 .sk-cell.is-wall.is-inner-wall {
-  background-image: var(--sokoban-wall-tile);
-  background-size: 100% 100%;
+  background-image: var(--sokoban-wall-standalone);
+  background-size: 92% 92%;
+  background-position: center;
+  background-repeat: no-repeat;
 }
-
+.sk-cell.is-wall.is-inner-wall.is-wall-attached-right,
+.sk-cell.is-wall.is-inner-wall.is-wall-attached-left,
+.sk-cell.is-wall.is-inner-wall.is-wall-attached-top,
+.sk-cell.is-wall.is-inner-wall.is-wall-attached-bottom { background-image: none; }
+.sk-wall-attached { position: absolute; z-index: 2; pointer-events: none; background-image: var(--sokoban-wall-standalone); background-repeat: no-repeat; background-size: auto 135%; background-position: left center; mask-image: linear-gradient(to bottom, transparent 0, #000 4px, #000 calc(100% - 4px), transparent 100%); }
+.sk-wall-attached.is-right { background-position: 62% center; }
+.sk-wall-attached.is-left { background-position: 38% center; transform: scaleX(-1); }
+.sk-wall-attached.is-top { background-position: center 62%; transform: rotate(90deg); }
+.sk-wall-attached.is-bottom { background-position: center 38%; transform: rotate(90deg); }
 .sk-nest {
+  overflow: hidden;
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 3;
   display: block;
   pointer-events: none;
 }
