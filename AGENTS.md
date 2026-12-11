@@ -34,6 +34,10 @@ it specifies a narrower scope or a different workflow.
   behind-the-scenes logic unless the user explicitly asks for that text. Keep
   Quick Play cards to controls and actions; use How to play only for requested
   instructions.
+- Never add a default, idle, or unsolicited in-play textual feedback line.
+  Do not add textual feedback of any kind unless the user explicitly asks for
+  it. Communicate gameplay through the board, controls, animation, sound, and
+  result screens instead.
 
 ## Branch, test, and review
 

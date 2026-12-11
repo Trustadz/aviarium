@@ -1,0 +1,1 @@
+**Sokoban beta.** Aviarium now includes a standalone Sokoban game with classic push-only rules, five generated difficulty tiers, keyboard, centered phone controls and full-surface one-swipe gestures, undo and reset, seed replay, leaderboards that record moves and pushes, and a test-only Daily Challenge flow. The original Hollow Grove theme, Pip mascot and artwork are included.

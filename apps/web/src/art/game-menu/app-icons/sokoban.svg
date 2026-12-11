@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Sokoban app icon</title>
+  <defs>
+    <linearGradient id="ibg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F2E7D2"/>
+      <stop offset="1" stop-color="#DDC8A8"/>
+    </linearGradient>
+    <linearGradient id="icrate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#DB8D64"/>
+      <stop offset="1" stop-color="#B3573F"/>
+    </linearGradient>
+    <linearGradient id="ibird" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A9C08F"/>
+      <stop offset="1" stop-color="#64825B"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="48" fill="url(#ibg)"/>
+  <circle cx="128" cy="128" r="88" fill="#CFE0B8" opacity=".5"/>
+  <ellipse cx="128" cy="176" rx="66" ry="22" fill="#C79A62"/>
+  <ellipse cx="128" cy="171" rx="48" ry="13" fill="#7B5A3E"/>
+  <ellipse cx="128" cy="171" rx="33" ry="8" fill="#4C3A2B"/>
+  <g transform="translate(84 92) rotate(6)">
+    <rect x="0" y="4" width="68" height="60" rx="7" fill="#3A221B" opacity=".3"/>
+    <rect x="0" y="0" width="68" height="60" rx="7" fill="url(#icrate)"/>
+    <rect x="5" y="5" width="58" height="50" rx="3" fill="#C46B4C"/>
+    <path d="M5 5l58 50M63 5L5 55" fill="none" stroke="#8F3F2E" stroke-width="5" stroke-linecap="round"/>
+    <path d="M0 10h68l-5-10H5z" fill="#E8AE86"/>
+    <circle cx="10" cy="14" r="2" fill="#F0B08C"/><circle cx="58" cy="14" r="2" fill="#F0B08C"/>
+    <circle cx="10" cy="50" r="2" fill="#F0B08C"/><circle cx="58" cy="50" r="2" fill="#F0B08C"/>
+  </g>
+  <g transform="translate(52 54)">
+    <path d="M10 84c-9 5-14 13-12 22 7-2 14-6 19-13z" fill="#5E7B55"/>
+    <path d="M12 12C12 1 27-7 44-7s32 8 32 19c0 5-1 9-3 12 7 8 11 18 11 29 0 22-15 34-40 34S4 75 4 53c0-11 4-21 11-29-2-3-3-7-3-12z" fill="url(#ibird)"/>
+    <path d="M21 53c0-13 10-22 23-22s23 9 23 22c0 14-10 22-23 22S21 67 21 53z" fill="#F3E7CD"/>
+    <path d="M28 8c-3-8 0-15 5-17 1 6 2 12 1 16M44 5C44-2 49-8 56-10c-1 7-2 13-6 17" fill="#D9774B"/>
+    <circle cx="68" cy="36" r="3.8" fill="#22332A"/>
+    <circle cx="69.2" cy="34.5" r="1.2" fill="#FFF8E9"/>
+    <path d="M79 44l17 5-17 6z" fill="#E2A24C"/>
+    <path d="M31 49c9 5 22 5 31 0l2 6c-11 5-24 5-34 0z" fill="#B8563E"/>
+    <path d="M27 84c-1 7 0 12 2 15M55 85c1 6 1 11-1 14M22 100h12M50 100h11" fill="none" stroke="#4D3A2C" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 708" role="img" aria-labelledby="title">
+  <title id="title">Pip in the Hollow Grove with clay crates and target rings</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F6ECD9"/>
+      <stop offset=".65" stop-color="#E9DAC0"/>
+      <stop offset="1" stop-color="#D9C6A6"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".7" cy=".25" r=".55">
+      <stop offset="0" stop-color="#FFF6DF"/>
+      <stop offset="1" stop-color="#FFF6DF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#B7CBA0"/>
+      <stop offset="1" stop-color="#8AA476"/>
+    </linearGradient>
+    <linearGradient id="hill2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9DB78A"/>
+      <stop offset="1" stop-color="#6E8B61"/>
+    </linearGradient>
+    <linearGradient id="wideCrate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#DE9066"/>
+      <stop offset="1" stop-color="#B5583F"/>
+    </linearGradient>
+    <linearGradient id="wideNest" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E8C692"/>
+      <stop offset="1" stop-color="#B98A54"/>
+    </linearGradient>
+    <linearGradient id="wideBird" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#AAC18F"/>
+      <stop offset="1" stop-color="#64825B"/>
+    </linearGradient>
+  </defs>
+  <rect width="1360" height="708" fill="url(#sky)"/>
+  <rect width="1360" height="708" fill="url(#glow)"/>
+  <circle cx="1034" cy="148" r="88" fill="#F7D9A0" opacity=".55"/>
+  <circle cx="1034" cy="148" r="62" fill="#F8E3B5" opacity=".7"/>
+  <path d="M0 430c150-64 286-78 430-42 154 39 260 46 406 2 150-45 302-40 524 32v286H0z" fill="url(#hill)"/>
+  <path d="M0 530c180-58 334-58 486-10 150 47 292 50 442 2 140-44 264-40 432 12v174H0z" fill="url(#hill2)"/>
+  <path d="M0 600c196-46 360-42 512 4 158 48 296 48 444 4 134-40 258-36 404 4v96H0z" fill="#58744F" opacity=".45"/>
+  <!-- trees -->
+  <g opacity=".7">
+    <path d="M120 480c-18-98 14-186 86-250M206 230c-34-12-58-34-70-68M206 230c36-8 64-26 84-54M206 230c-6-40 4-74 30-102" fill="none" stroke="#6E8A60" stroke-width="10" stroke-linecap="round"/>
+    <path d="M1200 486c-12-86 18-160 86-216M1286 270c-30-10-52-30-64-60M1286 270c32-8 58-24 76-50" fill="none" stroke="#6E8A60" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <!-- target rings -->
+  <g transform="translate(210 486)">
+    <ellipse cx="0" cy="0" rx="108" ry="36" fill="url(#wideNest)"/>
+    <ellipse cx="0" cy="-6" rx="78" ry="22" fill="#7B5A3E"/>
+    <ellipse cx="0" cy="-6" rx="54" ry="14" fill="#4C3A2B"/>
+    <path d="M-96 2c28 16 62 22 96 22s68-6 96-22" fill="none" stroke="#8D6844" stroke-width="6" stroke-linecap="round" opacity=".65"/>
+  </g>
+  <g transform="translate(1084 520) scale(.8)">
+    <ellipse cx="0" cy="0" rx="108" ry="36" fill="url(#wideNest)"/>
+    <ellipse cx="0" cy="-6" rx="78" ry="22" fill="#7B5A3E"/>
+    <ellipse cx="0" cy="-6" rx="54" ry="14" fill="#4C3A2B"/>
+  </g>
+  <!-- crates -->
+  <g transform="translate(350 430) rotate(-6)">
+    <rect x="0" y="5" width="104" height="94" rx="10" fill="#3A221B" opacity=".28"/>
+    <rect x="0" y="0" width="104" height="94" rx="10" fill="url(#wideCrate)"/>
+    <rect x="8" y="8" width="88" height="78" rx="4" fill="#C46B4C"/>
+    <path d="M8 8l88 78M96 8L8 86" fill="none" stroke="#8F3F2E" stroke-width="7" stroke-linecap="round"/>
+    <path d="M0 15h104l-7-15H7z" fill="#E8AE86"/>
+    <path d="M8 51h88" stroke="#8F3F2E" stroke-width="3" opacity=".5"/>
+    <circle cx="16" cy="20" r="3" fill="#F0B08C"/><circle cx="88" cy="20" r="3" fill="#F0B08C"/>
+    <circle cx="16" cy="80" r="3" fill="#F0B08C"/><circle cx="88" cy="80" r="3" fill="#F0B08C"/>
+  </g>
+  <g transform="translate(910 444) rotate(6) scale(.78)">
+    <rect x="0" y="4" width="104" height="94" rx="10" fill="#3A221B" opacity=".28"/>
+    <rect x="0" y="0" width="104" height="94" rx="10" fill="url(#wideCrate)"/>
+    <rect x="8" y="8" width="88" height="78" rx="4" fill="#C46B4C"/>
+    <path d="M8 8l88 78M96 8L8 86" fill="none" stroke="#8F3F2E" stroke-width="7" stroke-linecap="round"/>
+    <path d="M0 15h104l-7-15H7z" fill="#E8AE86"/>
+    <circle cx="16" cy="20" r="3" fill="#F0B08C"/><circle cx="88" cy="80" r="3" fill="#F0B08C"/>
+  </g>
+  <!-- Pip -->
+  <g transform="translate(566 226) scale(1.75)">
+    <path d="M20 168c-26 13-40 36-33 59 18-4 39-17 53-38z" fill="#5E7B55"/>
+    <path d="M30 30C30 10 55-4 86-4s56 14 56 34c0 8-2 15-6 22 12 12 19 29 19 48 0 38-26 60-69 60S17 138 17 100c0-20 7-37 20-49-5-7-7-14-7-21z" fill="url(#wideBird)"/>
+    <path d="M46 94c0-23 17-38 41-38s41 15 41 38c0 24-17 38-41 38S46 118 46 94z" fill="#F3E7CD"/>
+    <path d="M60 18c-6-14-1-26 9-31 3 12 5 22 3 30M83 13C83 1 91-9 103-13c-1 13-4 23-11 30" fill="#D9774B"/>
+    <path d="M125 62c15 6 25 20 23 35-13-3-23-13-29-26z" fill="#7E9C6C"/>
+    <circle cx="123" cy="63" r="6.4" fill="#22332A"/>
+    <circle cx="125" cy="60.5" r="2.1" fill="#FFF8E9"/>
+    <path d="M143 76l29 8-29 10z" fill="#E2A24C"/>
+    <path d="M143 76l29 8-27 2z" fill="#C98336"/>
+    <path d="M60 85c15 8 38 8 53 0l3 10c-18 9-41 9-59 0z" fill="#B8563E"/>
+    <path d="M63 95c-3 15 0 28 8 36l10-7c-6-8-8-18-6-27z" fill="#A64B37"/>
+    <path d="M58 148c-2 11-1 20 2 27M102 150c2 10 2 19-1 26M50 175h20M94 176h19" fill="none" stroke="#4D3A2C" stroke-width="7" stroke-linecap="round"/>
+    <ellipse cx="56" cy="72" rx="7" ry="4.5" fill="#E8B89A" opacity=".7"/>
+  </g>
+  <!-- foreground grasses -->
+  <g fill="none" stroke="#4F6B49" stroke-linecap="round" opacity=".8">
+    <path d="M80 700c16-46 26-78 44-104M96 700c-2-30 2-54 12-74M1240 700c-14-42-24-72-40-96M1224 700c2-28-2-50-10-68" stroke-width="7"/>
+    <path d="M440 700c10-28 18-48 30-64M720 700c-8-30-6-54 2-74M1000 700c12-32 22-52 36-68" stroke-width="5"/>
+  </g>
+  <g fill="#D9774B" opacity=".8">
+    <circle cx="514" cy="602" r="8"/><circle cx="528" cy="592" r="6"/><circle cx="500" cy="590" r="5"/>
+    <circle cx="830" cy="640" r="7"/><circle cx="846" cy="630" r="5"/>
+  </g>
+</svg>
