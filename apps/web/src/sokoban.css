@@ -330,7 +330,7 @@
   --hero-button-text: #FFF8F1;
   border-color: #71565A;
 }
-.hero-slide.hero-sokoban .hero-cover img { object-position: 67% center; }
+.hero-slide.hero-sokoban .hero-cover img { object-fit: contain; object-position: right center; }
 .hero-slide.hero-sokoban .hero-cover::after {
   background: linear-gradient(90deg, var(--hero-base), color-mix(in srgb, var(--hero-base) 94%, transparent) 44%, transparent 76%);
 }
@@ -339,7 +339,7 @@
 /* Game menu: the same paper cards, brown primary action and galah companion. */
 .sokoban-theme .game-menu-page { color: var(--sokoban-ink); }
 .sokoban-theme .game-menu-title-row h1 { color: var(--sokoban-ink); }
-.sokoban-theme .game-menu-mascot-sokoban { width: 84px; height: 84px; margin: 0 0 -4px 6px; animation: sk-galah-bob 2.8s ease-in-out infinite; }
+.sokoban-theme .game-menu-mascot-sokoban { width: 120px; height: 72px; margin: 0 0 -4px 8px; }
 .sokoban-theme .continue-games { color: var(--sokoban-ink); }
 .sokoban-theme .continue-card,
 .sokoban-theme .quick-play-card,
@@ -367,11 +367,6 @@
 .sokoban-theme .game-menu-destination { color: var(--sokoban-ink); }
 .sokoban-theme .game-menu-destination:hover { background: var(--sokoban-accent-soft); }
 .sokoban-theme .game-menu-destinations { overflow: hidden; }
-
-@keyframes sk-galah-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
-}
 
 /* How to play: the same board and galah in the guide's lesson cards. */
 .guide-sokoban { width: min(100%, 300px); margin-inline: auto; }
@@ -444,7 +439,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sk-entity, .sk-entity-egg .sk-egg, .sk-nest-art { transition: none; animation: none; }
-  .sokoban-theme .game-menu-mascot-sokoban { animation: none; }
 }
 
 @media (max-width: 760px), (orientation: portrait) {

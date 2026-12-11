@@ -16,12 +16,11 @@ import { displayTime } from './SudokuMenu.js'
 import { randomId } from './random.js'
 import { SokobanPreview } from './SokobanPreview.js'
 import { SokobanBlockedExample, SokobanPushExample, SokobanUndoExample } from './SokobanGuide.js'
-import sokobanCardArt from './art/game-menu/library-cards/sokoban-card-art.svg'
-import sokobanDarkCardArt from './art/game-menu/library-cards/sokoban-card-art-dark.svg'
-import sokobanAppIcon from './art/game-menu/app-icons/sokoban.svg'
-import sokobanDarkAppIcon from './art/game-menu/app-icons/sokoban-dark.svg'
-import sokobanMascot from './art/game-menu/mascots/sokoban-mascot.svg'
-import sokobanWideArt from './art/game-menu/feature/sokoban.svg'
+import sokobanCardArt from './art/game-menu/library-cards/sokoban-banner.png'
+import sokobanAppIcon from './art/game-menu/app-icons/sokoban.png'
+import sokobanDarkAppIcon from './art/game-menu/app-icons/sokoban-dark.png'
+import sokobanMascot from './art/game-menu/mascots/sokoban-mascot.png'
+import sokobanWideArt from './art/game-menu/feature/sokoban.png'
 
 const difficultyKey = (profile: string) => 'aviarium:sokoban-difficulty:' + profile
 
@@ -103,7 +102,7 @@ function tags(t: Translate, row: LeaderboardStanding) {
 export const sokobanWeb: Omit<WebGame, 'url'> = {
   ...sokoban,
   description: 'Push every egg into a nest. Eggs never pull.',
-  theme: 'sokoban-theme', mascot: sokobanMascot, cardArt: sokobanCardArt, darkCardArt: sokobanDarkCardArt,
+  theme: 'sokoban-theme', mascot: sokobanMascot, cardArt: sokobanCardArt,
   appIcon: sokobanAppIcon, darkAppIcon: sokobanDarkAppIcon, wideArt: sokobanWideArt,
   connectMessage: 'Connect to install Sokoban on this device.',
   guideIntro: 'Push every egg into a nest.',
