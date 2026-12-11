@@ -111,14 +111,17 @@ tier and score.
 For the browser, start from `/games/sokoban` in a test-mode preview. Check the
 library card and menu, all five difficulties, keyboard/WASD, the D-pad, one
 swipe = one move anywhere in the play surface including over buttons,
-undo/reset, a centered D-pad and Undo/Reset row at 393 px, sliding boxes,
-left/right facing, continue/resume (the resume title shows only the
+undo/reset, a centered D-pad and Undo/Reset row at 393 px, sliding eggs,
+egg-settle and nest-settle motion, four-direction facing and the Galah walk
+cycle, idle breathing, continue/resume (the resume title shows only the
 difficulty), seed replay with
 a changed difficulty, the result overlay and leaderboard row, and the Daily
 Challenge start/completion flow in test mode. Confirm there is no visible
 default or in-play feedback line. Confirm there is no extra alert or
 status message anywhere in play. Confirm no board row has more than eight
-playable squares. Check reader mode, Dutch copy, 200% text for horizontal overflow,
-and viewport fit at 390×844, 360×800, 320×568, 844×390, 768×1024 and 1280×800.
+playable squares. Check the light and dark meadow palettes, the card art,
+the guide intro and three lesson cards, reader mode, Dutch copy, reduced
+motion, 200% text for horizontal overflow, and viewport fit at 390×844,
+360×800, 320×568, 844×390, 768×1024 and 1280×800.
 `node --import tsx scripts/sokoban-evidence.ts` prints the difficulty
 calibration and startup evidence.

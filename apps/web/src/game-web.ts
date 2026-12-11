@@ -100,6 +100,8 @@ export interface WebGame extends GameMetadata {
   /** Present when the game supports the shared seed review flow. */
   seed?: GameSeed
   guide?: Parameters<typeof GameGuide>[0]['sections']
+  /** Optional one-line introduction under the How to play heading. */
+  guideIntro?: Message
   packs?: PackPresentation
   /** A pack that should only be listed while beta games are enabled. */
   packIsBeta?(pack: PackRevision): boolean

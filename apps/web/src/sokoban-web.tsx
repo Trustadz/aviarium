@@ -17,6 +17,7 @@ import { randomId } from './random.js'
 import { SokobanPreview } from './SokobanPreview.js'
 import { SokobanBlockedExample, SokobanPushExample, SokobanUndoExample } from './SokobanGuide.js'
 import sokobanCardArt from './art/game-menu/library-cards/sokoban-card-art.svg'
+import sokobanDarkCardArt from './art/game-menu/library-cards/sokoban-card-art-dark.svg'
 import sokobanAppIcon from './art/game-menu/app-icons/sokoban.svg'
 import sokobanDarkAppIcon from './art/game-menu/app-icons/sokoban-dark.svg'
 import sokobanMascot from './art/game-menu/mascots/sokoban-mascot.svg'
@@ -101,32 +102,25 @@ function tags(t: Translate, row: LeaderboardStanding) {
 
 export const sokobanWeb: Omit<WebGame, 'url'> = {
   ...sokoban,
-  description: 'Push every crate onto a target. Boxes never pull.',
-  theme: 'sokoban-theme', mascot: sokobanMascot, cardArt: sokobanCardArt,
+  description: 'Push every egg into a nest. Eggs never pull.',
+  theme: 'sokoban-theme', mascot: sokobanMascot, cardArt: sokobanCardArt, darkCardArt: sokobanDarkCardArt,
   appIcon: sokobanAppIcon, darkAppIcon: sokobanDarkAppIcon, wideArt: sokobanWideArt,
   connectMessage: 'Connect to install Sokoban on this device.',
+  guideIntro: 'Push every egg into a nest.',
   guide: [
     {
-      title: 'Nudge the boxes home',
-      paragraphs: [
-        'Move one square at a time. Walking into a box pushes it one square, but only when the square beyond the box is free. Boxes can never be pulled.',
-        'Finish by putting every box on a target.',
-      ],
+      title: 'Push an egg',
+      paragraphs: ['Push the egg right into its nest.'],
       Example: SokobanPushExample,
     },
     {
-      title: 'When a push is blocked',
-      paragraphs: [
-        'If a hedge or another box is behind the box, the push does not happen. The player does not move either.',
-        'Walk around to the other side and try again.',
-      ],
+      title: 'Blocked push',
+      paragraphs: ['Try pushing right with a hedge in the way.'],
       Example: SokobanBlockedExample,
     },
     {
-      title: 'Take a move back',
-      paragraphs: [
-        'Changed your mind? Undo returns the box and the player to the previous position. Reset starts the board over.',
-      ],
+      title: 'Undo a move',
+      paragraphs: ['Push right, then undo the move.'],
       Example: SokobanUndoExample,
     },
   ],

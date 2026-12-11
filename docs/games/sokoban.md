@@ -8,12 +8,16 @@ walks into it and the square beyond is free. Boxes are never pulled.
 ## Identity and presentation
 
 - Game id: `sokoban`; title: **Sokoban**; `beta: true`.
-- Original theme: **Hollow Grove**. Pip, a ground bird, pushes clay crates onto
-  target rings. The board is moss floor, hedge walls, wooden crates and clear
-  target points; the light and dark palettes live in
-  [`sokoban.css`](../../apps/web/src/sokoban.css).
+- Original theme: **Galah Meadow**. A pink galah pushes eggs into woven nests.
+  The board is a dense meadow frame around warm clay tiles; eggs, nests and the
+  galah are the supplied Penpot artwork. Light and dark palettes live in
+  [`sokoban.css`](../../apps/web/src/sokoban.css), with the meadow frames in
+  [`apps/web/src/art/sokoban/`](../../apps/web/src/art/sokoban/).
+- The presentation calls the game's boxes **eggs** and its targets **nests**;
+  the shared rules and save data keep the renderer-neutral `boxes` and
+  `targets` names.
 - Mascot, Library card, app icons and wide art are original SVGs under
-  `apps/web/src/art/game-menu/`.
+  `apps/web/src/art/game-menu/` and the Sokoban art directory.
 - Inputs: keyboard arrows/WASD, on-screen direction buttons, and one-swipe
   movement anywhere in the play surface, including over the controls and
   buttons. Undo and Reset are always visible. On phones the D-pad is centered
@@ -24,7 +28,12 @@ walks into it and the square beyond is free. Boxes are never pulled.
   feedback line; the board, animation and result screens carry the feedback.
 - The play surface fits from phone portrait through ultrawide desktop without
   page scrolling. The visible board is at most 10 squares wide including its
-  wall columns, leaving at most 8 playable squares per row. Reader mode is grayscale with shape and border cues.
+  wall columns, leaving at most 8 playable squares per row. Reader mode is
+  grayscale with shape and border cues.
+- The Galah walk cycle uses the supplied 24-pose sprite sheet: four directions,
+  with contact/pass frames at 120 ms while moving and an idle breath every
+  2.2 s. Eggs nudge and settle when pushed, nests settle when filled, and the
+  menu mascot bobs gently. Motion is disabled by `prefers-reduced-motion`.
 
 ## Rules and saves
 
@@ -33,11 +42,11 @@ walks into it and the square beyond is free. Boxes are never pulled.
   the box nor the player.
 - The puzzle is complete when every box is on a target.
 - The save stores `history`, the complete list of accepted player steps, plus
-  `undos`. Crates use stable identities through that history so a pushed crate
-  slides from square to square instead of fading out and in; Pip faces left or
-  right after a horizontal move. The server replays the history from the level start, so every push
-  proves the player could reach the square behind the box. A completed save
-  must end solved; an unsolved save cannot be marked complete.
+  `undos`. Eggs use stable identities through that history so a pushed egg
+  slides from square to square instead of fading out and in; the Galah faces
+  the direction of travel. The server replays the history from the level start,
+  so every push proves the player could reach the square behind the egg. A
+  completed save must end solved; an unsolved save cannot be marked complete.
 - Undo removes the last step and increments `undos`; reset clears the history
   but keeps the attempt and its elapsed time. A solved attempt is completed
   and is not resumable.
@@ -212,15 +221,15 @@ Automated:
 
 Manual:
 
-1. Open **Library → Sokoban**, start Easy, push a box with arrows, a direction
-   button and a swipe. Confirm one swipe is one move, including a swipe that
-   starts on a D-pad, Undo or Reset button, and that the box slides rather than
-   fading in and out. Move left and right and confirm Pip faces the direction
-   of travel.
+1. Open **Library → Sokoban**, start Easy, push an egg with arrows, the D-pad
+   and a swipe. Confirm one swipe is one move, including a swipe that starts on
+   a D-pad, Undo or Reset button. Confirm the egg slides and settles, the nest
+   settles when filled, and the Galah turns to face each movement direction
+   and plays its walk cycle.
 2. Leave and resume from Continue; confirm the move count, board state, and
    that the resume title shows only the difficulty.
-3. Open **How to play** and perform the legal push, blocked push and undo
-   examples.
+3. Open **How to play**, confirm the one-line intro and the three illustrated
+   cards, then perform the legal push, blocked push and undo examples.
 4. Open **Play a seed**, paste a copied code, and confirm the same board and
    difficulty. Edit the difficulty and confirm the board changes. Confirm
    generated and authored boards are at most 10 content columns wide and no

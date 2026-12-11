@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw, Trophy, Undo2 } from 'lucide-react'
 import {
   parseSokobanContent, sokobanBoard, sokobanBoxesOnTargets, sokobanDirections, sokobanIsSolved,
-  sokobanMove, sokobanReplay, sokobanTiers, sokobanTrackBoxes, type SokobanBoxSprite,
+  sokobanMove, sokobanReplay, sokobanStep, sokobanTiers, sokobanTrackBoxes, type SokobanBoxSprite,
   type SokobanDirection, type SokobanTier,
 } from '../../../packages/game-sokoban/src/board.js'
 import {
@@ -16,6 +16,7 @@ import type { Message } from './messages.js'
 import { displayTime } from './SudokuMenu.js'
 import { randomId } from './random.js'
 import { SokobanBoard, swipeDirection } from './SokobanBoard.js'
+import type { SokobanMotion } from './SokobanArt.js'
 
 interface SokobanResult {
   elapsedMs: number
@@ -29,6 +30,10 @@ interface GestureStart {
   x: number
   y: number
   onBoard: boolean
+}
+
+const oppositeDirection: Record<SokobanDirection, SokobanDirection> = {
+  up: 'down', down: 'up', left: 'right', right: 'left',
 }
 
 function replayState(board: ReturnType<typeof sokobanBoard>, history: readonly SokobanDirection[]) {
@@ -45,7 +50,9 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
   const [save, setSave] = useState<SokobanSave>(() => session.data as SokobanSave)
   const [clockMs, setClockMs] = useState(save.elapsedMs)
   const [problem, setProblem] = useState('')
-  const [facing, setFacing] = useState<'left' | 'right'>('right')
+  const [facing, setFacing] = useState<SokobanDirection>(() =>
+    save.history.length ? save.history[save.history.length - 1] : 'right')
+  const [motion, setMotion] = useState<SokobanMotion>()
   const [result, setResult] = useState<SokobanResult>()
   const boardRef = useRef<HTMLDivElement>(null)
   const saveRef = useRef(save)
@@ -56,6 +63,8 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
   const gesture = useRef<GestureStart | undefined>(undefined)
   const suppressClickUntil = useRef(0)
   const moveRef = useRef<(direction: SokobanDirection) => void>(() => undefined)
+  const motionSeq = useRef(0)
+  const motionTimer = useRef<number | undefined>(undefined)
   saveRef.current = save
 
   const info = replayState(board, save.history)
@@ -94,6 +103,15 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     return commit({ ...saveRef.current, elapsedMs: takeElapsed() })
   }
 
+  function playMotion(direction: SokobanDirection, pushedTo?: number) {
+    if (motionTimer.current !== undefined) window.clearTimeout(motionTimer.current)
+    motionSeq.current += 1
+    const id = motionSeq.current
+    setFacing(direction)
+    setMotion({ direction, id, pushedTo })
+    motionTimer.current = window.setTimeout(() => setMotion(undefined), 520)
+  }
+
   useEffect(() => {
     const up = (event: PointerEvent) => {
       const start = gesture.current
@@ -129,6 +147,9 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
 
   useEffect(() => {
     boardRef.current?.focus()
+    return () => {
+      if (motionTimer.current !== undefined) window.clearTimeout(motionTimer.current)
+    }
   }, [])
 
   useEffect(() => {
@@ -162,8 +183,9 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     const snapshot = replayState(board, current.history)
     const moved = sokobanMove(board, snapshot.state, direction)
     if (!moved) return
-    if (direction === 'left') setFacing('left')
-    else if (direction === 'right') setFacing('right')
+    const ahead = sokobanStep(snapshot.state.player, direction, content.width, content.height)
+    const beyond = ahead === undefined ? undefined : sokobanStep(ahead, direction, content.width, content.height)
+    playMotion(direction, moved.pushed ? beyond : undefined)
     const history = [...current.history, direction]
     const solved = sokobanIsSolved(board, moved.state)
     const elapsedMs = takeElapsed()
@@ -189,8 +211,7 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     const undone = current.history[current.history.length - 1]
     const history = current.history.slice(0, -1)
     const elapsedMs = takeElapsed()
-    if (undone === 'left') setFacing('right')
-    else if (undone === 'right') setFacing('left')
+    playMotion(oppositeDirection[undone])
     const next: SokobanSave = { ...current, history, elapsedMs, undos: current.undos + 1,
       completed: false, completedAt: undefined }
     void commit(next)
@@ -203,6 +224,8 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     const elapsedMs = takeElapsed()
     const next: SokobanSave = { ...current, history: [], elapsedMs, undos: current.undos + 1,
       completed: false, completedAt: undefined }
+    if (motionTimer.current !== undefined) window.clearTimeout(motionTimer.current)
+    setMotion(undefined)
     setResult(undefined)
     setFacing('right')
     void commit(next)
@@ -243,6 +266,7 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
   ]
 
   const finished = save.completed && !result
+  const mode = challenge ? t('Daily challenge') : t('Quick Play')
 
   return <section className="play-page sokoban-play" aria-labelledby="sokoban-title"
     onPointerDown={pointerDown}>
@@ -259,24 +283,19 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
           onClick={leaderboard.open}><Trophy size={18}/></button>}
       </div>
     </div>
-    <div className="sokoban-heading">
-      <div>
-        <p className="eyebrow">{challenge ? t('Daily challenge') : t('Quick Play')}</p>
-        <h1 id="sokoban-title">{t('Sokoban')}</h1>
-        <p className="muted">{t('{difficulty} · {width} × {height}', {
-          difficulty: t(difficulty as Message), width: content.width, height: content.height,
-        })}</p>
-      </div>
-      <div className="sokoban-stats">
-        <div><span>{t('Time')}</span><strong>{displayTime(clockMs)}</strong></div>
-        <div><span>{t('Boxes home')}</span><strong>{homes}/{targets}</strong></div>
-      </div>
-    </div>
+    <header className="sokoban-heading">
+      <h1 id="sokoban-title">{t('Sokoban')}</h1>
+      <p className="sokoban-subtitle">{t('{mode} · {difficulty} · {width} × {height}', {
+        mode, difficulty: t(difficulty as Message), width: content.width, height: content.height,
+      })}</p>
+    </header>
     <div className="sokoban-layout">
       <div className="sokoban-board-wrap">
-        <SokobanBoard boardRef={boardRef} content={content} state={info.state} onMove={move}
-          onUndo={undo} onReset={reset} label={t('Sokoban board')} disabled={complete}
-          boxSprites={boxSprites} facing={facing}/>
+        <div className="sokoban-board-frame">
+          <SokobanBoard boardRef={boardRef} content={content} state={info.state} onMove={move}
+            onUndo={undo} onReset={reset} label={t('Sokoban board')} disabled={complete}
+            boxSprites={boxSprites} facing={facing} motion={motion}/>
+        </div>
         {problem && <p className="error" role="alert">{t('Save failed. {detail}', { detail: knownMessage(t, problem) })}</p>}
         {finished && <section className="panel sokoban-finished" role="status">
           <h2>{t('Puzzle solved!')}</h2>
@@ -288,29 +307,40 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
           </div>
         </section>}
       </div>
-      <div className="sokoban-controls">
-        <div className="sokoban-dpad" role="group" aria-label={t('Movement')}>
-          <button type="button" className="sk-dpad-button sk-dpad-up" aria-label={t('Move up')}
-            onClick={() => move('up')} disabled={complete}><ArrowUp size={26} aria-hidden="true"/></button>
-          <button type="button" className="sk-dpad-button sk-dpad-left" aria-label={t('Move left')}
-            onClick={() => move('left')} disabled={complete}><ArrowLeft size={26} aria-hidden="true"/></button>
-          <button type="button" className="sk-dpad-button sk-dpad-down" aria-label={t('Move down')}
-            onClick={() => move('down')} disabled={complete}><ArrowDown size={26} aria-hidden="true"/></button>
-          <button type="button" className="sk-dpad-button sk-dpad-right" aria-label={t('Move right')}
-            onClick={() => move('right')} disabled={complete}><ArrowRight size={26} aria-hidden="true"/></button>
+      <aside className="sokoban-panel">
+        <h2 className="sokoban-panel-title">{t('Puzzle status')}</h2>
+        <div className="sokoban-stats">
+          <div><span>{t('Time')}</span><strong>{displayTime(clockMs)}</strong></div>
+          <div><span>{t('Eggs home')}</span><strong>{homes}/{targets}</strong></div>
         </div>
-        <div className="sokoban-actions">
-          <button type="button" className="secondary" onClick={undo} disabled={!save.history.length || complete}>
-            <Undo2 size={17} aria-hidden="true"/> {t('Undo')}
-          </button>
-          <button type="button" className="secondary" onClick={reset} disabled={complete}>
-            <RotateCcw size={17} aria-hidden="true"/> {t('Reset')}
-          </button>
+        <div className="sokoban-panel-divider" aria-hidden="true"/>
+        <div className="sokoban-move">
+          <h3>{t('Move')}</h3>
+          <div className="sokoban-controls">
+            <div className="sokoban-dpad" role="group" aria-label={t('Movement')}>
+              <button type="button" className="sk-dpad-button sk-dpad-up" aria-label={t('Move up')}
+                onClick={() => move('up')} disabled={complete}><ArrowUp size={26} aria-hidden="true"/></button>
+              <button type="button" className="sk-dpad-button sk-dpad-left" aria-label={t('Move left')}
+                onClick={() => move('left')} disabled={complete}><ArrowLeft size={26} aria-hidden="true"/></button>
+              <button type="button" className="sk-dpad-button sk-dpad-down" aria-label={t('Move down')}
+                onClick={() => move('down')} disabled={complete}><ArrowDown size={26} aria-hidden="true"/></button>
+              <button type="button" className="sk-dpad-button sk-dpad-right" aria-label={t('Move right')}
+                onClick={() => move('right')} disabled={complete}><ArrowRight size={26} aria-hidden="true"/></button>
+            </div>
+            <div className="sokoban-actions">
+              <button type="button" className="secondary" onClick={undo} disabled={!save.history.length || complete}>
+                <Undo2 size={17} aria-hidden="true"/> {t('Undo')}
+              </button>
+              <button type="button" className="secondary" onClick={reset} disabled={complete}>
+                <RotateCcw size={17} aria-hidden="true"/> {t('Reset')}
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      </aside>
     </div>
     <p className="visually-hidden" aria-live="polite">
-      {t('{home} of {count} boxes on targets.', { home: homes, count: targets })}
+      {t('{home} of {count} eggs in nests.', { home: homes, count: targets })}
       {' '}{t('{moves} moves, {pushes} pushes.', { moves: info.moves, pushes: info.pushes })}
     </p>
     {result && <CelebrationOverlay reader={reader} theme="sokoban-theme"

@@ -3,6 +3,7 @@ import {
   sokobanBoard, sokobanColumn, sokobanDirections, sokobanRow, sokobanStep,
   type SokobanBoxSprite, type SokobanContent, type SokobanDirection, type SokobanState,
 } from '../../../packages/game-sokoban/src/board.js'
+import { EggArt, Galah, NestArt, type SokobanMotion } from './SokobanArt.js'
 import { useT } from './i18n.js'
 import './sokoban.css'
 
@@ -16,41 +17,10 @@ export interface SokobanBoardProps {
   className?: string
   boardRef?: Ref<HTMLDivElement>
   disabled?: boolean
-  /** Stable box identities keep a pushed crate sliding instead of fading. */
+  /** Stable egg identities keep a pushed egg sliding instead of fading. */
   boxSprites?: readonly SokobanBoxSprite[]
-  facing?: 'left' | 'right'
-}
-
-function Crate() {
-  return <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-    <rect className="sk-box-shadow" x="8" y="15" width="48" height="43" rx="6"/>
-    <rect className="sk-box-side" x="8" y="12" width="48" height="43" rx="6"/>
-    <rect className="sk-box-face" x="12" y="16" width="40" height="35" rx="3"/>
-    <path className="sk-box-brace" d="M12 16l40 35M52 16L12 51"/>
-    <path className="sk-box-lid" d="M8 18h48l-4-8H12z"/>
-    <path className="sk-box-plank" d="M12 33h40"/>
-    <circle className="sk-box-nail" cx="16" cy="20" r="1.8"/>
-    <circle className="sk-box-nail" cx="48" cy="20" r="1.8"/>
-    <circle className="sk-box-nail" cx="16" cy="47" r="1.8"/>
-    <circle className="sk-box-nail" cx="48" cy="47" r="1.8"/>
-  </svg>
-}
-
-function Pip({ facing }: { facing: 'left' | 'right' }) {
-  return <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-    <g transform={facing === 'left' ? 'translate(64 0) scale(-1 1)' : undefined}>
-      <path className="sk-pip-tail" d="M14 43c-6 4-9 10-7 15 4-1 8-4 11-9z"/>
-      <path className="sk-pip-body" d="M13 34c0-13 8-22 20-22 11 0 19 9 19 22 0 12-8 19-19 19-12 0-20-7-20-19z"/>
-      <path className="sk-pip-belly" d="M22 38c0-7 5-12 12-12s12 5 12 12c0 7-5 11-12 11s-12-4-12-11z"/>
-      <path className="sk-pip-crest" d="M24 13c-2-5 0-9 4-11 1 4 2 7 1 10M33 11c0-5 3-8 7-9-1 4-2 7-5 9"/>
-      <path className="sk-pip-wing" d="M44 30c5 2 8 7 7 12-4-1-7-4-9-8z"/>
-      <circle className="sk-pip-eye" cx="42" cy="30" r="2.2"/>
-      <circle className="sk-pip-eye-shine" cx="42.7" cy="29.3" r=".7"/>
-      <path className="sk-pip-beak" d="M50 34l9 3-9 3z"/>
-      <path className="sk-pip-feet" d="M25 52v5M39 52v5M22 57h7M36 57h7"/>
-      <path className="sk-pip-scarf" d="M19 27c7 4 18 4 25 0l1 4c-9 4-18 4-27 0z"/>
-    </g>
-  </svg>
+  facing?: SokobanDirection
+  motion?: SokobanMotion
 }
 
 function cellClasses(board: ReturnType<typeof sokobanBoard>, cell: number) {
@@ -64,7 +34,7 @@ function cellClasses(board: ReturnType<typeof sokobanBoard>, cell: number) {
 }
 
 export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, className, boardRef,
-  disabled = false, boxSprites, facing = 'right' }: SokobanBoardProps) {
+  disabled = false, boxSprites, facing = 'right', motion }: SokobanBoardProps) {
   const t = useT()
   const helpId = useId()
   const localRef = useRef<HTMLDivElement>(null)
@@ -78,15 +48,16 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
   const total = content.width * content.height
   const cells = Array.from({ length: total }, (_, cell) => cell)
   const sprites = boxSprites ?? state.boxes.map((cell, id) => ({ id, cell }))
-  const boxSummary = state.boxes.map(box => t('row {row}, column {column}', {
+  const eggs = new Set(state.boxes)
+  const eggSummary = state.boxes.map(box => t('row {row}, column {column}', {
     row: sokobanRow(box, content.width) + 1, column: sokobanColumn(box, content.width) + 1,
   })).join('; ')
-  const targetSummary = [...board.targets].map(target => t('row {row}, column {column}', {
+  const nestSummary = [...board.targets].map(target => t('row {row}, column {column}', {
     row: sokobanRow(target, content.width) + 1, column: sokobanColumn(target, content.width) + 1,
   })).join('; ')
-  const help = t('Player at row {row}, column {column}. Boxes: {boxes}. Targets: {targets}.',
+  const help = t('Player at row {row}, column {column}. Eggs: {eggs}. Nests: {nests}.',
     { row: sokobanRow(state.player, content.width) + 1, column: sokobanColumn(state.player, content.width) + 1,
-      boxes: boxSummary, targets: targetSummary })
+      eggs: eggSummary, nests: nestSummary })
 
   function handleKey(event: KeyboardEvent<HTMLDivElement>) {
     if (disabled) return
@@ -143,20 +114,23 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
     onPointerCancel={pointerCancel} onLostPointerCapture={pointerCancel}>
     <div className="sk-grid" aria-hidden="true">
       {cells.map(cell => <div key={cell} className={cellClasses(board, cell)}>
-        {board.targets.has(cell) && <span className="sk-target"/>}
+        {board.targets.has(cell) && <span className={'sk-nest' + (eggs.has(cell) ? ' is-filled' : '')}>
+          <NestArt/>
+        </span>}
       </div>)}
     </div>
     <div className="sk-entities" aria-hidden="true">
-      {sprites.map(sprite => <span key={sprite.id} className={'sk-entity sk-entity-box' +
-        (board.targets.has(sprite.cell) ? ' is-home' : '')}
+      {sprites.map(sprite => <span key={sprite.id} className={'sk-entity sk-entity-egg' +
+        (board.targets.has(sprite.cell) ? ' is-home' : '') +
+        (motion?.pushedTo === sprite.cell ? ' is-pushed' : '')}
         style={{ '--sk-x': sokobanColumn(sprite.cell, content.width),
           '--sk-y': sokobanRow(sprite.cell, content.width) } as CSSProperties}>
-        <Crate/>
+        <EggArt/>
       </span>)}
-      <span className={'sk-entity sk-entity-pip' + (facing === 'left' ? ' is-facing-left' : '')}
+      <span className={'sk-entity sk-entity-galah' + (motion ? ' is-moving' : '')}
         style={{ '--sk-x': sokobanColumn(state.player, content.width),
           '--sk-y': sokobanRow(state.player, content.width) } as CSSProperties}>
-        <Pip facing={facing}/>
+        <Galah direction={facing} moving={Boolean(motion)} motionId={motion?.id}/>
       </span>
     </div>
     <p id={helpId} className="visually-hidden">{help}</p>
