@@ -88,7 +88,7 @@ export function SeedScreen({ game, initialCode, launch, back }: {
       const played = await seed.played?.(payload.seed, board)
       const rating = played ?? seedRating
       if (rating) setSeedRating(rating)
-      const level = await seed.generate(payload.seed, board)
+      const level = await seed.generate(payload.seed, board, payload.version)
       await launch((rating ? { ...level, difficulty: rating.tier } : level) as GameLevel, { playOptions: options })
     } catch (reason) {
       setProblem(reason instanceof Error ? reason.message : t('Could not prepare this seed.'))

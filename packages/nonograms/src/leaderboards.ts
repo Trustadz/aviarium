@@ -1,41 +1,62 @@
 import type { GameLevel } from '../../game-sdk/src/index.js'
 import type { LeaderboardBoardKey } from '../../game-sdk/src/leaderboards.js'
+import { difficultyLabels, type DifficultyLabel } from './difficulty/config.js'
 import { randomDifficulties, randomSizes, type Puzzle } from './puzzles.js'
 
 /**
- * Random Nonograms are grouped by grid size and difficulty. The seed stays on
- * the result so another player can reopen the exact clue grid.
+ * New Quick Play boards are grouped by measured difficulty only. The nine
+ * pre-rating size/difficulty boards stay readable so existing results keep
+ * their place and old links keep working, but new generated levels post to the
+ * tier boards. A level's generator version decides which family it belongs to.
  */
-export const nonogramLeaderboardRulesVersion = 1
-export const nonogramQuickBoards = randomSizes.flatMap(size => randomDifficulties.map(difficulty => ({
-  key: 'quick:' + size + ':' + difficulty,
-  kind: 'quick' as const,
-  meta: { size, difficulty },
-})))
+export const nonogramLeaderboardRulesVersion = 2
+
+function tierBoard(difficulty: DifficultyLabel): LeaderboardBoardKey {
+  return { key: 'quick:' + difficulty.toLowerCase(), kind: 'quick', meta: { difficulty } }
+}
+
+function legacyBoard(size: number, difficulty: string): LeaderboardBoardKey {
+  return { key: 'quick:' + size + ':' + difficulty, kind: 'quick', meta: { size, difficulty } }
+}
+
+export const nonogramQuickBoards = [
+  ...difficultyLabels.map(tierBoard),
+  ...randomSizes.flatMap(size => randomDifficulties.map(difficulty => legacyBoard(size, difficulty))),
+]
 
 type BoardLevel = Pick<GameLevel, 'id' | 'revision' | 'source'> & {
   difficulty?: string | null
   content?: Puzzle | null
+  generatorVersion?: number | null
 }
 
 export function nonogramBoardKey(level: BoardLevel): LeaderboardBoardKey {
-  const difficulty = randomDifficulties.find(value => value === level.difficulty)
+  const difficulty = difficultyLabels.find(value => value === level.difficulty)
+  const legacy = randomDifficulties.find(value => value === level.difficulty)
   const size = level.content?.rows.length
   const knownSize = size ? randomSizes.find(value => value === size) : undefined
-  if (level.source === 'Generated' && knownSize && difficulty)
-    return { key: 'quick:' + knownSize + ':' + difficulty, kind: 'quick', meta: { size: knownSize, difficulty } }
-  return { key: 'level:' + level.id + ':' + level.revision, kind: 'level', meta: {},
-    levelId: level.id, levelRevision: level.revision }
+  if ((level.source === 'Generated' || level.source === 'Challenge') && difficulty) {
+    if (level.generatorVersion === 1 && legacy && knownSize) return legacyBoard(knownSize, legacy)
+    return tierBoard(difficulty)
+  }
+  return {
+    key: 'level:' + level.id + ':' + level.revision, kind: 'level', meta: {},
+    levelId: level.id, levelRevision: level.revision,
+  }
 }
 
 export function parseNonogramBoard(key: string): LeaderboardBoardKey | undefined {
   if (key.startsWith('quick:')) {
     const parts = key.split(':')
+    if (parts.length === 2) {
+      const difficulty = difficultyLabels.find(value => value.toLowerCase() === parts[1])
+      return difficulty ? tierBoard(difficulty) : undefined
+    }
     if (parts.length !== 3) return undefined
     const size = randomSizes.find(value => String(value) === parts[1])
     const difficulty = randomDifficulties.find(value => value === parts[2])
     if (!size || !difficulty) return undefined
-    return { key, kind: 'quick', meta: { size, difficulty } }
+    return legacyBoard(size, difficulty)
   }
   if (!key.startsWith('level:')) return undefined
   const rest = key.slice('level:'.length)

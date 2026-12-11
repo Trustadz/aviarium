@@ -7,8 +7,8 @@ import { selectSlate, type OccurrenceRow, type SeriesRow } from './challenges/st
 
 const gameSelections: ChallengeGameSelection[] = [
   { game: 'sudoku', options: { difficulty: ['Medium'], autoNotes: ['off'], hints: ['on'] } },
-  { game: 'nonograms', options: { size: ['5'], difficulty: ['Easy', 'Medium', 'Hard'] } },
-  { game: 'nonograms', options: { size: ['10'], difficulty: ['Easy', 'Medium'] } },
+  { game: 'nonograms', options: { difficulty: ['Easy', 'Medium', 'Hard'] } },
+  { game: 'nonograms', options: { difficulty: ['Extreme'] } },
 ]
 
 const series: SeriesRow = {
@@ -35,10 +35,8 @@ test('game selections choose distinct games and one profile per game', () => {
   assert.equal(sudoku.rules.hints, true)
   const nonogram = slate.find(item => item.game.id === 'nonograms')
   assert.ok(nonogram)
-  const size = Number(nonogram.options.size)
-  assert.ok(size === 5 || size === 10)
-  if (size === 10) assert.notEqual(nonogram.options.difficulty, 'Hard')
-  assert.deepEqual(nonogram.groups.size, String(size))
+  assert.ok(['Easy', 'Medium', 'Hard', 'Extreme', 'Genius'].includes(String(nonogram.options.difficulty)))
+  assert.deepEqual(nonogram.groups.difficulty, String(nonogram.options.difficulty))
   assert.deepEqual(selectSlate(series, occurrence, challengeGames).map(item => ({
     game: item.game.id, groups: item.groups,
   })), slate.map(item => ({ game: item.game.id, groups: item.groups })))
@@ -46,8 +44,8 @@ test('game selections choose distinct games and one profile per game', () => {
 
 test('a duplicated game still occupies only one daily slot', () => {
   const onlyNonograms: ChallengeGameSelection[] = [
-    { game: 'nonograms', options: { size: ['5'], difficulty: ['Easy'] } },
-    { game: 'nonograms', options: { size: ['10'], difficulty: ['Medium'] } },
+    { game: 'nonograms', options: { difficulty: ['Easy'] } },
+    { game: 'nonograms', options: { difficulty: ['Medium'] } },
   ]
   const slate = selectSlate({ ...series, game_selections: onlyNonograms },
     { ...occurrence, settings: { gameLimit: 2, gameSelections: onlyNonograms } }, challengeGames)

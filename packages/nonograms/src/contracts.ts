@@ -4,6 +4,8 @@ import { definePackSchemas, packLevelFields, packLevelId, progressionRules, type
 import { attemptIdentity, attemptOutcome, attemptPlayOptions, challengeMutationField, mutationHeader, packRevisionField, type PlayOptions } from '../../game-sdk/src/progress.js'
 import { fromPicture, randomDifficulties, randomPuzzle, randomSizes, type Cell, type Puzzle } from './puzzles.js'
 import { sha256 } from '../../game-sdk/src/sha256.js'
+import { difficultyLabels, type DifficultyLabel, type DifficultyLevel } from './difficulty/config.js'
+import { createRandom, generatePuzzle, tierSizes } from './difficulty/generate.js'
 
 export const nonogramsId = 'nonograms'
 /** A new hint can be requested again after this many milliseconds. */
@@ -47,11 +49,19 @@ export function resetNonogramInput(save: NonogramSave): NonogramSave {
   return { ...save, board: Array<Cell>(save.board.length).fill(0), undo: [] }
 }
 
-export const quickDescriptor = z.object({
+/** The pre-rating Quick Play descriptor kept for old seeds and saved attempts. */
+export const legacyQuickDescriptor = z.object({
   seed: z.uuid(), size: gridSizeSchema, difficulty: z.enum(randomDifficulties), version: z.literal(1),
 })
+/** A difficulty-owned Quick Play descriptor. The generator picks the board size. */
+export const quickDescriptorV2 = z.object({
+  seed: z.uuid(), difficulty: z.enum(difficultyLabels), version: z.literal(2),
+})
+export const quickDescriptor = z.union([quickDescriptorV2, legacyQuickDescriptor])
 export const nonogramMutation = mutationHeader.extend({ data: nonogramSaveSchema, ...challengeMutationField, quickPlay: quickDescriptor.optional() })
-type QuickDescriptor = z.infer<typeof quickDescriptor>
+export type QuickDescriptor = z.infer<typeof quickDescriptor>
+export type LegacyQuickDescriptor = z.infer<typeof legacyQuickDescriptor>
+export type TierQuickDescriptor = z.infer<typeof quickDescriptorV2>
 
 const pictureSchema = z.array(z.string().regex(/^[.#]+$/).max(largestGridSize)).max(largestGridSize)
 export const nonogramRulesSchema = progressionRules.extend({
@@ -70,7 +80,7 @@ export type NonogramPack = PackRevision<z.infer<typeof nonogramPacks.published>>
 
 export interface NonogramLevel extends GameLevel {
   content: Puzzle
-  difficulty?: QuickDescriptor['difficulty']
+  difficulty?: DifficultyLabel
 }
 
 export function nonogramLevels(pack: NonogramPack): NonogramLevel[] {
@@ -105,8 +115,13 @@ export function createNonogramAttempt(level: NonogramLevel, pack?: PackRevision,
 }
 
 export async function quickNonogram(descriptor: QuickDescriptor): Promise<NonogramLevel | undefined> {
-  const { seed, size, difficulty, version } = descriptor
-  const key = JSON.stringify([version, seed, size, difficulty])
+  return descriptor.version === 1 ? legacyQuickNonogram(descriptor) : tierQuickNonogram(descriptor)
+}
+
+/** Frozen v1 generation: old seeds and saved attempts must keep their boards. */
+async function legacyQuickNonogram(descriptor: LegacyQuickDescriptor): Promise<NonogramLevel | undefined> {
+  const { seed, size, difficulty } = descriptor
+  const key = JSON.stringify([1, seed, size, difficulty])
   const bytes = await sha256(new TextEncoder().encode(key))
   let state = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0)
   const random = () => {
@@ -115,7 +130,39 @@ export async function quickNonogram(descriptor: QuickDescriptor): Promise<Nonogr
   }
   const content = randomPuzzle({ size, difficulty }, random)
   if (!content) return undefined
-  const id = 'nonograms-quick-' + [...bytes.slice(0, 16)].map(byte => byte.toString(16).padStart(2, '0')).join('')
-  return { game: nonogramsId, id, title: 'Random puzzle', ruleset: 1, revision: 1,
-    source: 'Generated', seed, generatorVersion: version, content, difficulty }
+  return {
+    game: nonogramsId, id: quickId(bytes), title: 'Random puzzle', ruleset: 1, revision: 1,
+    source: 'Generated', seed, generatorVersion: 1, content, difficulty,
+  }
+}
+
+/**
+ * The tier generation path. The requested difficulty is a target: the
+ * generator only returns a board whose measured difficulty equals it. The
+ * board size is part of the difficulty profile, never a separate setting.
+ */
+async function tierQuickNonogram(descriptor: TierQuickDescriptor): Promise<NonogramLevel | undefined> {
+  const { seed, difficulty } = descriptor
+  const level = (difficultyLabels.indexOf(difficulty) + 1) as DifficultyLevel
+  const key = JSON.stringify([2, seed, difficulty])
+  const bytes = await sha256(new TextEncoder().encode(key))
+  const id = quickId(bytes)
+  const sizes = [...tierSizes[level]]
+  // Hard has two supported sizes; the seed chooses which one is tried first so
+  // both appear in Quick Play. The fallback keeps generation deterministic.
+  if (sizes.length > 1 && bytes[0]! % 2 === 1) sizes.reverse()
+  for (const size of sizes) {
+    const random = createRandom('nonograms|2|' + seed + '|' + difficulty + '|' + size)
+    const generated = generatePuzzle({ width: size, height: size, target: level, random })
+    if (generated.status !== 'generated') continue
+    return {
+      game: nonogramsId, id, title: 'Random puzzle', ruleset: 1, revision: 1,
+      source: 'Generated', seed, generatorVersion: 2, content: generated.content, difficulty,
+    }
+  }
+  return undefined
+}
+
+function quickId(bytes: Uint8Array) {
+  return 'nonograms-quick-' + [...bytes.slice(0, 16)].map(byte => byte.toString(16).padStart(2, '0')).join('')
 }

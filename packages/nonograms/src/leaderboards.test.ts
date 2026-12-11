@@ -4,15 +4,18 @@ import { nonogramBoardKey, nonogramPuzzleContent, parseNonogramBoard } from './l
 
 const puzzle = { rows: [[1], [1], [1], [1], [1]], columns: [[1], [1], [1], [1], [1]] }
 
-test('groups random Nonograms by size and difficulty', () => {
+test('groups rated Nonograms by measured difficulty', () => {
   assert.deepEqual(nonogramBoardKey({ id: 'nonograms-quick-abc', revision: 1, source: 'Generated',
-    difficulty: 'Medium', content: puzzle }), { key: 'quick:5:Medium', kind: 'quick', meta: { size: 5, difficulty: 'Medium' } })
+    difficulty: 'Medium', content: puzzle }), { key: 'quick:medium', kind: 'quick', meta: { difficulty: 'Medium' } })
+  assert.deepEqual(nonogramBoardKey({ id: 'nonograms-quick-old', revision: 1, source: 'Generated',
+    difficulty: 'Medium', content: puzzle, generatorVersion: 1 }), { key: 'quick:5:Medium', kind: 'quick', meta: { size: 5, difficulty: 'Medium' } })
   assert.deepEqual(nonogramBoardKey({ id: 'nonograms-egg', revision: 2, source: 'Built-in', content: puzzle }),
     { key: 'level:nonograms-egg:2', kind: 'level', meta: {}, levelId: 'nonograms-egg', levelRevision: 2 })
 })
 
 test('only supports random sizes the game generates', () => {
   assert.deepEqual(parseNonogramBoard('quick:10:Hard'), { key: 'quick:10:Hard', kind: 'quick', meta: { size: 10, difficulty: 'Hard' } })
+  assert.deepEqual(parseNonogramBoard('quick:genius'), { key: 'quick:genius', kind: 'quick', meta: { difficulty: 'Genius' } })
   assert.equal(parseNonogramBoard('quick:7:Hard'), undefined)
   assert.equal(parseNonogramBoard('quick:10:Extreme'), undefined)
   assert.equal(parseNonogramBoard('level:nonograms-egg:0'), undefined)

@@ -4,6 +4,7 @@ import { validateGameRegistry } from '../../game-sdk/src/game.js'
 import { fromPicture, randomDifficulties, randomSizes } from './puzzles.js'
 import { nonogramsGame } from './game.js'
 import type { NonogramLevel } from './contracts.js'
+import type { Puzzle } from './puzzles.js'
 
 const picture = ['..#..', '..#..', '#####', '..#..', '..#..']
 const puzzle = fromPicture(picture)
@@ -65,4 +66,30 @@ test('built-in Nonogram packs materialize and verify through the contract', asyn
   assert.equal(verified.chapters.reduce((total, chapter) => total + chapter.puzzles.length, 0),
     builtIn.data.chapters.reduce((total, chapter) => total + chapter.puzzles.length, 0))
   assert.ok(randomSizes.includes(5) && randomDifficulties.includes('Easy'))
+})
+
+test('generation supports tiered requests and preserves the frozen v1 path', async () => {
+  const generation = nonogramsGame.generation!
+  const seed = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+  const legacy = await generation.generate(seed, { size: 5, difficulty: 'Easy' })
+  assert.ok(legacy)
+  assert.equal(legacy.difficulty, 'Easy')
+  assert.equal(legacy.generatorVersion, 1)
+  const legacyLevel = await generation.materialize!(seed, { size: 5, difficulty: 'Easy' }, legacy)
+  assert.deepEqual(legacyLevel.content, legacy.content)
+  assert.deepEqual(generation.describe!(legacyLevel), {
+    quickPlay: { seed, size: 5, difficulty: 'Easy', version: 1 },
+  })
+  const rating = await generation.rate!(legacy, { size: 5, difficulty: 'Easy' })
+  assert.equal(rating.tier, 'Easy')
+
+  const tiered = await generation.generate(seed, { difficulty: 'Genius' })
+  assert.ok(tiered)
+  assert.equal(tiered.difficulty, 'Genius')
+  assert.equal(tiered.generatorVersion, 2)
+  assert.equal((tiered.content as Puzzle).rows.length, 15)
+  const tieredLevel = await generation.materialize!(seed, { difficulty: 'Genius' }, tiered)
+  assert.deepEqual(generation.describe!(tieredLevel), {
+    quickPlay: { seed, difficulty: 'Genius', version: 2 },
+  })
 })

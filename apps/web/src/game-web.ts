@@ -62,7 +62,9 @@ export interface GamePlayOption {
 
 /** Game-owned bridge from a shared seed payload to a playable generated level. */
 export interface GameSeed {
-  generate(seed: string, board: Record<string, unknown>): Promise<GameLevel>
+  /** Seed payload versions this game can still regenerate, oldest first. */
+  versions?: readonly number[]
+  generate(seed: string, board: Record<string, unknown>, version?: number): Promise<GameLevel>
   summary(t: Translate, board: Record<string, unknown>): string
   /** Optional server rating for a shared seed. */
   rating?(seed: string, board: Record<string, unknown>): Promise<{ tier: string } | undefined>

@@ -1553,7 +1553,7 @@ try {
   await nonogramContext.setOffline(true)
   await nonogramPage.reload()
   await nonogramPage.getByRole('button', { name: /Options/ }).tap()
-  await chooseBrand(nonogramPage, 'Grid size', '15')
+  await chooseBrand(nonogramPage, 'Difficulty', 'Extreme')
   await nonogramPage.getByRole('button', { name: 'Start puzzle', exact: true }).tap()
   await squares.first().tap()
   assert.equal(await squares.count(), 225)

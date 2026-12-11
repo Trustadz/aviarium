@@ -16,7 +16,7 @@ const sudokuRecipe = {
 const nonogramRecipe = {
   seriesId: 'daily', occurrenceId: '00000000-0000-4000-8000-000000000000', periodKey: '2026-11-24',
   game: 'nonograms', seed,
-  selection: { groups: { size: '10', difficulty: 'Medium' }, options: { size: 10, difficulty: 'Medium' }, rules: {} },
+  selection: { groups: { difficulty: 'Medium' }, options: { difficulty: 'Medium' }, rules: {} },
 }
 
 test('the challenge registry is derived from the game registry', () => {
@@ -84,6 +84,16 @@ test('Sudoku challenges offer Mini Sudoku with its supported difficulties', asyn
   assert.equal(first.ruleset, 3)
   assert.equal(first.difficulty, 'Easy')
   assert.equal(first.grid, second.grid)
+})
+
+test('Nonograms challenges expose the five difficulty tiers and no size group', () => {
+  const nonograms = challengeGames.find(game => game.id === 'nonograms')!
+  assert.deepEqual(nonograms.optionGroups.map(group => group.key), ['difficulty', 'nonogramTimer'])
+  const difficulty = nonograms.optionGroups[0]!
+  assert.equal(difficulty.kind, 'generation')
+  assert.deepEqual(difficulty.choices.map(choice => choice.id), ['Easy', 'Medium', 'Hard', 'Extreme', 'Genius'])
+  assert.deepEqual(difficulty.defaultEnabled, ['Easy', 'Medium', 'Hard', 'Extreme', 'Genius'])
+  assert.equal(nonograms.optionGroups.some(group => group.key === 'size'), false)
 })
 
 test('Nonograms challenge generation is deterministic and records elapsed time', async () => {

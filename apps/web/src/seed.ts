@@ -41,8 +41,10 @@ export function seedCode(game: WebGame, level: GameLevel, preferences: ProfilePr
 export function parseSeed(game: WebGame, input: string): ParsedSeed {
   const definition = gameDefinition(game.id)
   if (!definition?.generation) return { ok: false, error: 'malformed' }
-  const parsed = parseSeedCode(input, game.id, definition.generation.version)
+  const parsed = parseSeedCode(input, game.id)
   if (!parsed.ok) return parsed
+  const accepted = game.seed?.versions ?? [definition.generation.version]
+  if (!accepted.includes(parsed.value.version)) return { ok: false, error: 'unsupported-version' }
   const board = definition.generation.options.schema.safeParse(parsed.value.board)
   if (!board.success) return { ok: false, error: 'invalid-options' }
   const options = Object.fromEntries((game.playOptions ?? []).map(option => {

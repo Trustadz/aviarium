@@ -1,14 +1,16 @@
 import { z } from 'zod'
-import { GameRuleError, gameContractVersion, type GameDefinition, type StoredLevel } from '../../game-sdk/src/game.js'
+import { GameRuleError, gameContractVersion, type GameDefinition, type GenerationRating, type StoredLevel } from '../../game-sdk/src/game.js'
 import { upgradePackDocument, type PackDocument } from '../../game-sdk/src/packs.js'
 import { nonogramBuiltInPacks } from './built-in-packs.js'
 import {
-  createNonogramAttempt, gridSizeSchema, nonogramLevels, nonogramPacks, nonogramRulesSchema, nonogramsId, nonogramSaveSchema,
-  puzzleSchema, quickDescriptor, quickNonogram, sameNonogramLevel, type NonogramEntry, type NonogramLevel, type NonogramPack,
-  type NonogramRules, type NonogramSave,
+  createNonogramAttempt, gridSizeSchema, legacyQuickDescriptor, nonogramLevels, nonogramPacks, nonogramRulesSchema,
+  nonogramsId, nonogramSaveSchema, puzzleSchema, quickDescriptor, quickDescriptorV2, quickNonogram, sameNonogramLevel,
+  type NonogramEntry, type NonogramLevel, type NonogramPack, type NonogramRules, type NonogramSave,
 } from './contracts.js'
 import { nonograms } from './metadata.js'
-import { matchesClues, randomDifficulties, randomSizes, solveByDeduction, type Puzzle, type RandomOptions } from './puzzles.js'
+import { matchesClues, randomDifficulties, randomSizes, solveByDeduction, type Puzzle } from './puzzles.js'
+import { difficultyLabels, type DifficultyLabel } from './difficulty/config.js'
+import { gradePuzzle } from './difficulty/grade.js'
 import {
   nonogramBoardKey, nonogramLeaderboardRulesVersion, nonogramPuzzleContent, nonogramQuickBoards, parseNonogramBoard,
 } from './leaderboards.js'
@@ -20,19 +22,18 @@ const settingGroup = (key: string, label: string, on: boolean) => ({
   defaultEnabled: [on ? 'on' : 'off'],
 })
 const challengeSettingGroups = [settingGroup('nonogramTimer', 'Show timer', true)]
-const sizeGroup = {
-  key: 'size',
-  label: 'Grid size',
-  kind: 'generation' as const,
-  choices: randomSizes.map(size => ({ id: String(size), label: String(size) + ' × ' + String(size), value: size })),
-  defaultEnabled: ['10'],
-}
 const difficultyGroup = {
   key: 'difficulty',
   label: 'Difficulty',
   kind: 'generation' as const,
-  choices: randomDifficulties.map(difficulty => ({ id: difficulty, label: difficulty, value: difficulty })),
-  defaultEnabled: ['Easy', 'Medium', 'Hard'],
+  choices: difficultyLabels.map(difficulty => ({ id: difficulty, label: difficulty, value: difficulty })),
+  defaultEnabled: [...difficultyLabels],
+}
+
+/** Generation options. `size` is accepted only for old v1 descriptors. */
+export interface NonogramGenerationOptions {
+  difficulty: DifficultyLabel
+  size?: (typeof randomSizes)[number]
 }
 
 export function verifyNonogramPack(input: unknown, _prior: readonly StoredLevel[] = []): PackDocument {
@@ -57,7 +58,7 @@ export function validateNonogramAttempt(input: unknown, level: StoredLevel) {
 }
 
 /** Nonograms' complete game definition; the platform owns packs, boards and challenges. */
-export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, NonogramRules, RandomOptions> = {
+export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, NonogramRules, NonogramGenerationOptions> = {
   contractVersion: gameContractVersion,
   id: nonograms.id,
   meta: nonograms,
@@ -71,32 +72,40 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Nonogram
     rules: { schema: nonogramRulesSchema, defaults: defaultRules },
   },
   generation: {
-    version: 1,
+    version: 2,
     quickPlay: quickDescriptor,
     describe(level) {
-      const parsed = quickDescriptor.safeParse({ seed: level.seed, size: level.content.rows.length,
-        difficulty: level.difficulty, version: level.generatorVersion })
-      return level.source === 'Generated' && parsed.success ? { quickPlay: parsed.data } : undefined
+      if (level.source !== 'Generated') return undefined
+      if (level.generatorVersion === 1) {
+        const parsed = legacyQuickDescriptor.safeParse({
+          seed: level.seed, size: level.content.rows.length, difficulty: level.difficulty, version: 1,
+        })
+        return parsed.success ? { quickPlay: parsed.data } : undefined
+      }
+      const parsed = quickDescriptorV2.safeParse({ seed: level.seed, difficulty: level.difficulty, version: 2 })
+      return parsed.success ? { quickPlay: parsed.data } : undefined
     },
     options: {
-      schema: z.object({ size: gridSizeSchema, difficulty: z.enum(randomDifficulties) }),
-      defaults: { size: 10, difficulty: 'Medium' },
+      schema: z.object({ difficulty: z.enum(difficultyLabels), size: gridSizeSchema.optional() }),
+      defaults: { difficulty: 'Medium' },
       fields: [
-        { key: 'size', label: 'Grid size', choices: randomSizes.map(size => ({ value: size, label: size + ' × ' + size })) },
-        { key: 'difficulty', label: 'Difficulty', choices: randomDifficulties.map(difficulty => ({ value: difficulty, label: difficulty })) },
+        { key: 'difficulty', label: 'Difficulty', choices: difficultyLabels.map(difficulty => ({ value: difficulty, label: difficulty })) },
       ],
     },
     generate: async (seed, options) => {
-      const level = await quickNonogram({ ...options, seed, version: 1 })
+      const level = await generateFromOptions(seed, options)
       if (!level) return undefined
-      return { ruleset: 1, title: level.title, difficulty: level.difficulty, content: level.content,
-        rules: {}, generatorVersion: level.generatorVersion ?? 1 }
+      return {
+        ruleset: 1, title: level.title, difficulty: level.difficulty, content: level.content,
+        generatorVersion: level.generatorVersion ?? 2,
+      }
     },
-    materialize: async (seed, options, _content) => {
-      const level = await quickNonogram({ ...options, seed, version: 1 })
+    materialize: async (seed, options) => {
+      const level = await generateFromOptions(seed, options)
       if (!level) throw new GameRuleError('challenge_generation_failed')
       return level
     },
+    rate: (content, options) => rateGenerated(content.content as Puzzle | null, options),
   },
   packs: {
     schemas: {
@@ -123,8 +132,36 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Nonogram
     },
   },
   challenge: {
-    options: { size: 10, difficulty: 'Medium' },
+    options: { difficulty: 'Medium' },
     rules: defaultRules,
-    optionGroups: [sizeGroup, difficultyGroup, ...challengeSettingGroups],
+    optionGroups: [difficultyGroup, ...challengeSettingGroups],
   },
+}
+
+async function generateFromOptions(seed: string, options: NonogramGenerationOptions) {
+  if (options.size) {
+    // A v1 descriptor from an old client, seed code or saved attempt. Keep the
+    // frozen board and its legacy label.
+    const difficulty = randomDifficulties.find(value => value === options.difficulty)
+    if (!difficulty) return undefined
+    return quickNonogram({ seed, size: options.size, difficulty, version: 1 })
+  }
+  return quickNonogram({ seed, difficulty: options.difficulty, version: 2 })
+}
+
+function rateGenerated(content: Puzzle | null, options: NonogramGenerationOptions): GenerationRating {
+  if (!content) throw new GameRuleError('puzzle_revision_unavailable')
+  const report = gradePuzzle(content)
+  if (options.size) {
+    // Old boards keep their legacy label; the measured report stays available
+    // in metrics for calibration.
+    return {
+      tier: options.difficulty,
+      score: report.difficultyScore ?? 0,
+      metrics: { ...report, legacyTier: options.difficulty },
+    }
+  }
+  if (report.status !== 'rated' || !report.difficultyLabel)
+    throw new GameRuleError('puzzle_revision_unavailable')
+  return { tier: report.difficultyLabel, score: report.difficultyScore ?? 0, metrics: report }
 }

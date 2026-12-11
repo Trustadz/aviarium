@@ -2,9 +2,11 @@ import { NonogramExample } from './NonogramGuide.js'
 import { lazy, useState } from 'react'
 import {
   createNonogramAttempt, gridSizeSchema, nonogramsId, quickNonogram, quickDescriptor,
-  type NonogramEntry, type NonogramLevel, type NonogramRules, type NonogramSave,
+  type NonogramEntry, type NonogramLevel, type NonogramRules, type NonogramSave, type QuickDescriptor,
 } from '../../../packages/nonograms/src/contracts.js'
-import { randomDifficulties, randomSizes, type RandomOptions } from '../../../packages/nonograms/src/puzzles.js'
+import { difficultyLabels, type DifficultyLabel } from '../../../packages/nonograms/src/difficulty/config.js'
+import { randomDifficulties } from '../../../packages/nonograms/src/puzzles.js'
+import workerUrl from './nonogram-quick-worker.ts?worker&url'
 import { nonogramBoardKey } from '../../../packages/nonograms/src/leaderboards.js'
 import { knownMessage, useT, type Translate } from './i18n.js'
 import { randomId } from './random.js'
@@ -58,40 +60,63 @@ export const nonogramPresentation: PackPresentation = {
   },
 }
 
+async function inWorker(descriptor: QuickDescriptor): Promise<NonogramLevel | undefined> {
+  const worker = new Worker(workerUrl)
+  try {
+    return await new Promise<NonogramLevel | undefined>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Generation timed out.')), 30_000)
+      worker.onmessage = (event: MessageEvent<{ level?: NonogramLevel; error?: string }>) => {
+        clearTimeout(timer)
+        if (event.data.error) reject(new Error(event.data.error))
+        else resolve(event.data.level)
+      }
+      worker.onerror = () => { clearTimeout(timer); reject(new Error('Generation worker failed.')) }
+      worker.postMessage(descriptor)
+    })
+  } finally {
+    worker.terminate()
+  }
+}
+
+/** Keep puzzle generation off the rendering thread; fall back if workers are blocked. */
+async function prepareQuick(descriptor: QuickDescriptor) {
+  try {
+    const level = await inWorker(descriptor)
+    if (level) return level
+  } catch { /* Fall through to the same deterministic generator on the main thread. */ }
+  return quickNonogram(descriptor)
+}
+
 function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, perform }: GameMenuContext) {
   const t = useT()
   const key = 'aviarium:nonograms-options:' + profile
-  const [options, setOptions] = useState<RandomOptions>(() => {
+  const [options, setOptions] = useState<{ difficulty: DifficultyLabel }>(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
-      const parsed = quickDescriptor.pick({ size: true, difficulty: true }).safeParse(saved)
-      if (parsed.success) return parsed.data
-    } catch { /* Use the starting options if storage is unavailable. */ }
-    return { size: 10, difficulty: 'Medium' }
+      const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as { difficulty?: unknown; size?: unknown } | null
+      const difficulty = difficultyLabels.find(value => value === saved?.difficulty)
+      if (difficulty) return { difficulty }
+    } catch { /* Use the starting difficulty if storage is unavailable. */ }
+    return { difficulty: 'Medium' }
   })
   const [busy, setBusy] = useState(false)
-  function update(next: RandomOptions) {
+  function update(next: { difficulty: DifficultyLabel }) {
     setOptions(next)
     try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* The current selection stays usable. */ }
   }
   const timer = Boolean(preferences.nonogramTimer ?? true)
   const hints = Boolean(preferences.nonogramHints ?? true)
-  const summary = options.size + ' × ' + options.size + ' · ' + t('Hints') + ' ' +
+  const summary = t('Hints') + ' ' +
     (hints ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()) + ' · ' +
     t('Timer') + ' ' + (timer ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase())
   return <QuickPlayCard primary={{
     key: 'difficulty', label: t('Difficulty'), value: options.difficulty,
-    choices: randomDifficulties.map(value => ({ value, label: t(value) })),
+    choices: difficultyLabels.map(value => ({ value, label: t(value) })),
     disabled: busy,
     onChange: value => {
-      const difficulty = randomDifficulties.find(item => item === value)
-      if (difficulty) update({ ...options, difficulty })
+      const difficulty = difficultyLabels.find(item => item === value)
+      if (difficulty) update({ difficulty })
     },
   }} options={[
-    { key: 'size', label: t('Grid size'), value: options.size,
-      choices: randomSizes.map(size => ({ value: size, label: size + ' × ' + size })),
-      disabled: busy,
-      onChange: (value: string) => update({ ...options, size: gridSizeSchema.parse(Number(value)) }) },
     { key: 'hints', label: t('Hints'), checked: hints,
       onChange: (checked: boolean) => updatePreferences({ nonogramHints: checked }) },
     { key: 'timer', label: t('Show timer'), checked: timer,
@@ -103,7 +128,7 @@ function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, p
       setBusy(true)
       perform(async () => {
         try {
-          const level = await quickNonogram({ ...options, seed: randomId(), version: 1 })
+          const level = await prepareQuick({ seed: randomId(), difficulty: options.difficulty, version: 2 })
           if (!level) throw new Error('No random puzzle found. Try again.')
           await launch(level, { playOptions: { nonogramTimer: timer, nonogramHints: hints } })
         } finally { setBusy(false) }
@@ -142,14 +167,26 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
     { key: 'nonogramTimer', label: 'Show timer', default: true },
   ],
   seed: {
-    generate: async (seed, board) => {
-      const level = await quickNonogram({ seed, size: gridSizeSchema.parse(Number(board.size)),
-        difficulty: randomDifficulties.find(value => value === board.difficulty) ?? 'Medium', version: 1 })
+    versions: [1, 2],
+    generate: async (seed, board, version = 2) => {
+      if (version === 1) {
+        const size = gridSizeSchema.parse(Number(board.size))
+        const difficulty = randomDifficulties.find(value => value === board.difficulty)
+        if (!difficulty) throw new Error('This seed code has options this game cannot use.')
+        const level = await prepareQuick({ seed, size, difficulty, version: 1 })
+        if (!level) throw new Error('Could not prepare this seed.')
+        return level
+      }
+      const difficulty = difficultyLabels.find(value => value === board.difficulty)
+      if (!difficulty) throw new Error('This seed code has options this game cannot use.')
+      const level = await prepareQuick({ seed, difficulty, version: 2 })
       if (!level) throw new Error('Could not prepare this seed.')
       return level
     },
-    summary: (t, board) => [t(randomDifficulties.find(value => value === board.difficulty) ?? 'Medium'),
-      String(board.size) + ' × ' + String(board.size)].join(' · '),
+    summary: (t, board) => {
+      const difficulty = knownMessage(t, String(board.difficulty ?? 'Medium'))
+      return board.size ? difficulty + ' · ' + board.size + ' × ' + board.size : difficulty
+    },
   },
   preview: (level, data, thumbnail) => <NonogramsPreview puzzle={(level as NonogramLevel | undefined)?.content}
     marks={(data as NonogramSave | undefined)?.board} thumbnail={thumbnail}/>,
@@ -163,8 +200,10 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
   mutationExtras: input => {
     const level = input as NonogramLevel | undefined
     if (level?.source !== 'Generated') return
-    const parsed = quickDescriptor.safeParse({ seed: level.seed, size: level.content.rows.length,
-      difficulty: level.difficulty, version: level.generatorVersion })
+    const descriptor = level.generatorVersion === 1
+      ? { seed: level.seed, size: level.content.rows.length, difficulty: level.difficulty, version: 1 }
+      : { seed: level.seed, difficulty: level.difficulty, version: 2 }
+    const parsed = quickDescriptor.safeParse(descriptor)
     return parsed.success ? { quickPlay: parsed.data } : undefined
   },
   favorite: 'favoriteNonograms',
