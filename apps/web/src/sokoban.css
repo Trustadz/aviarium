@@ -210,7 +210,7 @@
 .sk-nest-shadow { fill: var(--sokoban-nest-shadow); }
 .sk-nest-rim { fill: var(--sokoban-nest); }
 .sk-nest-twigs { fill: none; stroke: var(--sokoban-nest-line); stroke-width: 1.7; stroke-linecap: round; }
-.sk-nest.is-filled .sk-nest-art { animation: sk-nest-settle .26s ease-out; }
+.sk-nest.is-filled .sk-nest-art { animation: sk-nest-settle .69s ease-out; }
 
 .sk-entities { position: absolute; inset: 0; pointer-events: none; }
 .sk-entity {
@@ -222,10 +222,10 @@
   transform: translate(calc(var(--sk-x) * 100%), calc(var(--sk-y) * 100%));
 }
 .sk-entity svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.sk-entity-egg { z-index: 3; transition: transform .26s cubic-bezier(.2, .8, .2, 1); }
+.sk-entity-egg { z-index: 3; transition: transform .69s cubic-bezier(.2, .8, .2, 1); }
 .sk-entity-egg.is-home { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--sokoban-nest-line) 55%, transparent)); }
-.sk-entity-egg.is-pushed .sk-egg { animation: sk-egg-settle .26s cubic-bezier(.2, .8, .2, 1); }
-.sk-entity-galah { z-index: 4; transition: transform .26s cubic-bezier(.2, .8, .2, 1); }
+.sk-entity-egg.is-pushed .sk-egg { animation: sk-egg-settle .69s cubic-bezier(.2, .8, .2, 1); }
+.sk-entity-galah { z-index: 4; transition: transform .69s cubic-bezier(.2, .8, .2, 1); }
 
 .sk-egg-shadow { fill: var(--sokoban-egg-shadow); }
 .sk-egg-body { fill: var(--sokoban-egg); }
@@ -312,6 +312,29 @@
 .sokoban-finished { width: min(100%, 430px); text-align: center; }
 .sokoban-finished h2 { font-size: 1.3rem; }
 .sokoban-finished .button-bar { justify-content: center; }
+
+.hero-sokoban {
+  --hero-base: #F5EEEA;
+  --hero-text: #402E29;
+  --hero-button: #6C5145;
+  --hero-button-hover: #5A4138;
+  --hero-button-text: #FFF8F1;
+  background: var(--hero-base);
+  border-color: #D6BFB3;
+}
+.app[data-theme=dark]:not(.reader) .hero-sokoban {
+  --hero-base: #2A2224;
+  --hero-text: #FFF1EB;
+  --hero-button: #6C5145;
+  --hero-button-hover: #806056;
+  --hero-button-text: #FFF8F1;
+  border-color: #71565A;
+}
+.hero-slide.hero-sokoban .hero-cover img { object-position: 67% center; }
+.hero-slide.hero-sokoban .hero-cover::after {
+  background: linear-gradient(90deg, var(--hero-base), color-mix(in srgb, var(--hero-base) 94%, transparent) 44%, transparent 76%);
+}
+.hero-slide.hero-sokoban .hero-content > p:not(.hero-kicker) { max-width: 62%; }
 
 /* Game menu: the same paper cards, brown primary action and galah companion. */
 .sokoban-theme .game-menu-page { color: var(--sokoban-ink); }

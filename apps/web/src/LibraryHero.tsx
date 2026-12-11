@@ -38,6 +38,10 @@ const featuredSlides: readonly FeaturedSlide[] = [
     id: 'nonograms-launch', game: 'nonograms', label: 'New game',
     description: 'Use row and column clues to reveal a picture. Start with the Sulphur-crested Cockatoos pack.',
   },
+  {
+    id: 'sokoban-redesign', game: 'sokoban', label: 'New in Aviarium',
+    description: 'Push every egg into a nest. Meet Galah in the meadow.',
+  },
 ]
 
 const dismissalKey = 'aviarium:dismissed-featured-slides'

@@ -1610,6 +1610,7 @@ export const dutch = {
   "Push an egg": "Duw een ei",
   "Blocked push": "Geblokkeerde duw",
   "Undo a move": "Zet een zet terug",
+  "Push every egg into a nest. Meet Galah in the meadow.": "Duw elk ei in een nest. Ontmoet Galah in de weide.",
   "Push every egg into a nest.": "Duw elk ei in een nest.",
   "Push every egg into a nest. Eggs never pull.": "Duw elk ei in een nest. Eieren trekken nooit.",
   "Boxes home": "Kisten thuis",

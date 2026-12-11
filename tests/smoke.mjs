@@ -928,7 +928,7 @@ try {
   }
   await layoutToggle.tap()
   assert.equal(await catalog.getAttribute('data-library-layout'), 'icons')
-  const zipFeature = featured.locator('.hero-cover img')
+  const zipFeature = featured.locator('.hero-slide[data-active] .hero-cover img')
   const wideArt = await zipFeature.evaluate(async image => { await image.decode(); return image.currentSrc })
   assert.equal(await featured.evaluate(slider => getComputedStyle(slider).minHeight), featuredMinHeight)
   await featured.getByRole('button', { name: 'Explore Zip', exact: true }).tap()
@@ -954,6 +954,9 @@ try {
   assert.ok(tabletHeroTitle.height < tabletHeroTitle.font * 1.5, 'the tablet hero title stays on one line')
   await page.setViewportSize({ width: 390, height: 844 })
   await betaFeatured.getByRole('button', { name: 'Dismiss featured slide: Minesweeper' }).tap()
+  await betaFeatured.getByRole('heading', { name: 'Sokoban', exact: true }).waitFor()
+  await betaFeatured.locator('.hero-slide[data-active] .hero-cover img').evaluate(image => image.decode())
+  await betaFeatured.getByRole('button', { name: 'Dismiss featured slide: Sokoban' }).tap()
   await betaFeatured.waitFor({ state: 'detached' })
   await openSettings(page, 'Account settings')
   await until(() => betaSwitch.isChecked(), 'beta preference restored after reload')

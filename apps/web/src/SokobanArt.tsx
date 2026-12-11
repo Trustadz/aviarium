@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react'
 import type { SokobanDirection } from '../../../packages/game-sokoban/src/board.js'
 import { galahSprites } from './art/sokoban/galah-sprites.js'
 
-const walkFrames = ['contactA', 'passA', 'contactB', 'passB'] as const
-
-/** The galah walk and the grid slide must finish together. */
-export const SOKOBAN_MOTION_MS = 260
+/** The preview's push animation is 690 ms; movement and walk must share it. */
+export const SOKOBAN_MOTION_MS = 690
+const idlePhases = ['idle', 'idleBreath', 'idleBreath', 'idle'] as const
 
 export interface SokobanMotion {
   direction: SokobanDirection
@@ -37,31 +36,36 @@ export function Galah({ direction, moving, motionId }: {
   motionId?: number
 }) {
   const reduced = useReducedMotion()
-  const [frame, setFrame] = useState(0)
-  const [breath, setBreath] = useState(false)
+  const [idleFrame, setIdleFrame] = useState(0)
+  const [walkPose, setWalkPose] = useState('idle')
 
   useEffect(() => {
-    if (moving || reduced) {
-      setFrame(0)
-      return
-    }
-    const timer = window.setInterval(() => setBreath(value => !value), 2200)
+    if (moving || reduced) return
+    const timer = window.setInterval(() => setIdleFrame(value => (value + 1) % idlePhases.length), 333)
     return () => window.clearInterval(timer)
   }, [moving, reduced])
 
   useEffect(() => {
     if (!moving || reduced) {
-      setFrame(0)
+      setWalkPose('idle')
       return
     }
-    setFrame(0)
-    const timer = window.setInterval(() => setFrame(value => (value + 1) % walkFrames.length), 120)
-    return () => window.clearInterval(timer)
+    const started = performance.now()
+    let frame = 0
+    const tick = () => {
+      const t = Math.min(1, (performance.now() - started) / SOKOBAN_MOTION_MS)
+      setWalkPose(t < .13 ? 'contactA'
+        : t < .23 ? 'passA'
+          : t < .39 ? 'contactB'
+            : t < .5 ? 'passB'
+              : t < .65 ? 'contactA' : 'idle')
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => cancelAnimationFrame(frame)
   }, [moving, motionId, reduced])
 
-  const pose = moving && !reduced
-    ? walkFrames[frame]
-    : breath && !reduced ? 'idleBreath' : 'idle'
+  const pose = moving && !reduced ? walkPose : idlePhases[idleFrame]
   const key = 'galah-' + direction + '-' + pose
   return <svg className="sk-galah" viewBox="0 0 56 56" aria-hidden="true" focusable="false"
     data-galah={direction} data-pose={pose}>

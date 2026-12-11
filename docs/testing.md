@@ -109,11 +109,11 @@ the generator proof and from an exhaustive A* solution and expects the same
 tier and score.
 
 For the browser, start from `/games/sokoban` in a test-mode preview. Check the
-library card and menu, all five difficulties, keyboard/WASD, the D-pad, one
+Library hero slide, library card and menu, all five difficulties, keyboard/WASD, the D-pad, one
 swipe = one move anywhere in the play surface including over buttons,
 undo/reset, a centered D-pad and Undo/Reset row at 393 px, sliding eggs,
 egg-settle and nest-settle motion, four-direction facing and the Galah walk
-cycle stopping with the 260 ms slide, interior walls matching the meadow
+cycle stopping with the 690 ms slide, interior walls matching the meadow
 frame, the two-second post-animation result delay, idle breathing,
 continue/resume (the resume title shows only the difficulty), seed replay with
 a changed difficulty, the result overlay and leaderboard row, and the Daily

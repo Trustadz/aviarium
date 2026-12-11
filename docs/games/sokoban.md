@@ -17,7 +17,8 @@ walks into it and the square beyond is free. Boxes are never pulled.
   the shared rules and save data keep the renderer-neutral `boxes` and
   `targets` names.
 - Mascot, Library card, app icons and wide art are original SVGs under
-  `apps/web/src/art/game-menu/` and the Sokoban art directory.
+  `apps/web/src/art/game-menu/` and the Sokoban art directory. The Library hero
+  slide uses the meadow board scene, not the square app icon.
 - Inputs: keyboard arrows/WASD, on-screen direction buttons, and one-swipe
   movement anywhere in the play surface, including over the controls and
   buttons. Undo and Reset are always visible. On phones the D-pad is centered
@@ -31,13 +32,13 @@ walks into it and the square beyond is free. Boxes are never pulled.
   wall columns, leaving at most 8 playable squares per row. Reader mode is
   grayscale with shape and border cues.
 - The Galah walk cycle uses the supplied 24-pose sprite sheet: four directions,
-  with 120 ms contact/pass frames constrained to the same 260 ms as the grid
-  slide, and an idle breath every 2.2 s. Eggs nudge and settle when pushed,
+  with the 690 ms contact/pass phase timing from the supplied preview, shared by
+  the grid slide, and an idle breath every 333 ms. Eggs nudge and settle when pushed,
   nests settle when filled, and the menu mascot bobs gently. Interior wall
   cells reuse a 56-unit crop of the same meadow frame, so walls inside the
   level look like the frame outside. Motion is disabled by
   `prefers-reduced-motion`.
-- When the last egg lands, the board finishes the 260 ms movement and egg/nest
+- When the last egg lands, the board finishes the 690 ms movement and egg/nest
   settle, then waits two seconds before the result overlay opens.
 
 ## Rules and saves
@@ -218,7 +219,8 @@ Automated:
 - `apps/server/src/sokoban-game.test.ts`: server registry/challenge
   capability, beta production exclusion, challenge generation/record, server
   save validation, leaderboard recording and generated-level resolution.
-- Browser checks used the LAN preview: library card, menu, all five tiers,
+- Browser checks used the LAN preview: Library hero slide, library card, menu,
+  all five tiers,
   keyboard/D-pad/swipe, undo/reset, resume, seed replay, result overlay,
   leaderboard, Daily Challenge
   start/completion, reader mode, Dutch localization, and viewport fit at
@@ -234,8 +236,10 @@ Manual:
    wall uses the same foliage as the outer meadow frame.
 2. Leave and resume from Continue; confirm the move count, board state, and
    that the resume title shows only the difficulty.
-3. Open **How to play**, confirm the one-line intro and the three illustrated
-   cards, then perform the legal push, blocked push and undo examples.
+3. Enable beta games if needed, open the Library hero and select **Sokoban**;
+   confirm the meadow scene and Explore action. Open **How to play**, confirm
+   the one-line intro and the three illustrated cards, then perform the legal
+   push, blocked push and undo examples.
 4. Open **Play a seed**, paste a copied code, and confirm the same board and
    difficulty. Edit the difficulty and confirm the board changes. Confirm
    generated and authored boards are at most 10 content columns wide and no
