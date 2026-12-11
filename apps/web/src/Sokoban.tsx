@@ -208,7 +208,7 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
       resultTimer.current = window.setTimeout(() => {
         setResultPending(false)
         setResult(pending)
-      }, SOKOBAN_MOTION_MS + 2000)
+      }, SOKOBAN_MOTION_MS + 300)
     }
   }
   moveRef.current = move

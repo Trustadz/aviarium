@@ -455,7 +455,7 @@
 .game-card-image .sokoban-preview { width: auto; height: 150px; max-width: 100%; }
 .game-card-image.sokoban-theme .game-card-art {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: contain; background: var(--sokoban-page);
+  object-fit: contain; background: var(--sokoban-surface);
 }
 .continue-preview .sokoban-preview {
   width: 100%; height: 100%; padding: 1px; border-radius: 6px; transform: none; box-shadow: none;

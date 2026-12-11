@@ -130,9 +130,9 @@ try {
   assert.equal(await page.locator('.sk-entity-galah .sk-galah').first().getAttribute('data-galah'), 'left')
   await resetButton.click()
   await press(solveMoves)
-  await page.waitForTimeout(1200)
+  await page.waitForTimeout(650)
   assert.equal(await page.getByRole('heading', { name: 'Puzzle solved!' }).count(), 0,
-    'the result waits for the final egg animation and a two-second beat')
+    'the result waits for the final egg animation and the 300 ms beat')
   await page.getByRole('heading', { name: 'Puzzle solved!' }).waitFor({ timeout: 4000 })
   assert.equal(await page.locator('.celebration-stats').count(), 0, 'only the time shows during the celebration')
   await page.getByRole('button', { name: 'Back to menu' }).waitFor({ timeout: 6000 })

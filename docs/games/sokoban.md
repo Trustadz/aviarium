@@ -42,7 +42,7 @@ walks into it and the square beyond is free. Boxes are never pulled.
   level look like the frame outside. Motion is disabled by
   `prefers-reduced-motion`.
 - When the last egg lands, the board finishes the 690 ms movement and egg/nest
-  settle, then waits two seconds before the result overlay opens.
+  settle, then waits 300 ms before the result overlay opens.
 
 ## Rules and saves
 

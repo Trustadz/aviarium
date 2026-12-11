@@ -114,7 +114,7 @@ swipe = one move anywhere in the play surface including over buttons,
 undo/reset, a centered D-pad and Undo/Reset row at 393 px, sliding eggs,
 egg-settle and nest-settle motion, four-direction facing and the Galah walk
 cycle stopping with the 690 ms slide, interior walls matching the meadow
-frame, the two-second post-animation result delay, the staged result card
+frame, the 300 ms post-animation result delay, the staged result card
 (time only during the celebration, then Moves/Undos/actions after 0.5 s with
 no Pushes or save line), idle breathing,
 continue/resume (the resume title shows only the difficulty), seed replay with
