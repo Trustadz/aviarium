@@ -4,7 +4,7 @@ import {
   parseSokobanContent, sokobanBoard, sokobanDirections, sokobanInitialState, sokobanIsSolved, sokobanMove,
   sokobanReplay, sokobanStep, sokobanTrackBoxes, type SokobanContent, type SokobanDirection,
 } from '../../../packages/game-sokoban/src/board.js'
-import type { SokobanMotion } from './SokobanArt.js'
+import { SOKOBAN_MOTION_MS, type SokobanMotion } from './SokobanArt.js'
 import { useT } from './i18n.js'
 import { SokobanBoard } from './SokobanBoard.js'
 
@@ -75,7 +75,7 @@ function SokobanPractice({ mode }: { mode: Mode }) {
     motionSeq.current += 1
     setFacing(direction)
     setMotion({ direction, id: motionSeq.current, pushedTo })
-    motionTimer.current = window.setTimeout(() => setMotion(undefined), 520)
+    motionTimer.current = window.setTimeout(() => setMotion(undefined), SOKOBAN_MOTION_MS)
   }
 
   function apply(next: SokobanDirection[]) {

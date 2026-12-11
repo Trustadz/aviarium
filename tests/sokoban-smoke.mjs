@@ -130,7 +130,10 @@ try {
   assert.equal(await page.locator('.sk-entity-galah .sk-galah').first().getAttribute('data-galah'), 'left')
   await resetButton.click()
   await press(solveMoves)
-  await page.getByRole('heading', { name: 'Puzzle solved!' }).waitFor({ timeout: 5000 })
+  await page.waitForTimeout(1200)
+  assert.equal(await page.getByRole('heading', { name: 'Puzzle solved!' }).count(), 0,
+    'the result waits for the final egg animation and a two-second beat')
+  await page.getByRole('heading', { name: 'Puzzle solved!' }).waitFor({ timeout: 4000 })
   const resultText = await page.locator('body').innerText()
   assert.match(resultText, /MOVES/)
   assert.match(resultText, /PUSHES/)

@@ -31,9 +31,14 @@ walks into it and the square beyond is free. Boxes are never pulled.
   wall columns, leaving at most 8 playable squares per row. Reader mode is
   grayscale with shape and border cues.
 - The Galah walk cycle uses the supplied 24-pose sprite sheet: four directions,
-  with contact/pass frames at 120 ms while moving and an idle breath every
-  2.2 s. Eggs nudge and settle when pushed, nests settle when filled, and the
-  menu mascot bobs gently. Motion is disabled by `prefers-reduced-motion`.
+  with 120 ms contact/pass frames constrained to the same 260 ms as the grid
+  slide, and an idle breath every 2.2 s. Eggs nudge and settle when pushed,
+  nests settle when filled, and the menu mascot bobs gently. Interior wall
+  cells reuse a 56-unit crop of the same meadow frame, so walls inside the
+  level look like the frame outside. Motion is disabled by
+  `prefers-reduced-motion`.
+- When the last egg lands, the board finishes the 260 ms movement and egg/nest
+  settle, then waits two seconds before the result overlay opens.
 
 ## Rules and saves
 
@@ -225,7 +230,8 @@ Manual:
    and a swipe. Confirm one swipe is one move, including a swipe that starts on
    a D-pad, Undo or Reset button. Confirm the egg slides and settles, the nest
    settles when filled, and the Galah turns to face each movement direction
-   and plays its walk cycle.
+   and stops its walk cycle exactly when the slide ends. Check that an interior
+   wall uses the same foliage as the outer meadow frame.
 2. Leave and resume from Continue; confirm the move count, board state, and
    that the resume title shows only the difficulty.
 3. Open **How to play**, confirm the one-line intro and the three illustrated
@@ -234,7 +240,8 @@ Manual:
    difficulty. Edit the difficulty and confirm the board changes. Confirm
    generated and authored boards are at most 10 content columns wide and no
    row has more than 8 playable squares.
-5. Complete a puzzle, view the result stats and leaderboard, then open the same
-   board from the leaderboard row.
+5. Complete a puzzle, confirm the final egg/nest animation finishes, wait two
+   seconds for the overlay, then view the result stats and leaderboard and open
+   the same board from the leaderboard row.
 6. In test mode, enable Sokoban in Daily Challenges and start the slot; confirm
    the board, timer, completion and standings.

@@ -16,7 +16,7 @@ import type { Message } from './messages.js'
 import { displayTime } from './SudokuMenu.js'
 import { randomId } from './random.js'
 import { SokobanBoard, swipeDirection } from './SokobanBoard.js'
-import type { SokobanMotion } from './SokobanArt.js'
+import { SOKOBAN_MOTION_MS, type SokobanMotion } from './SokobanArt.js'
 
 interface SokobanResult {
   elapsedMs: number
@@ -54,6 +54,7 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     save.history.length ? save.history[save.history.length - 1] : 'right')
   const [motion, setMotion] = useState<SokobanMotion>()
   const [result, setResult] = useState<SokobanResult>()
+  const [resultPending, setResultPending] = useState(false)
   const boardRef = useRef<HTMLDivElement>(null)
   const saveRef = useRef(save)
   const persistRef = useRef(persist)
@@ -65,6 +66,7 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
   const moveRef = useRef<(direction: SokobanDirection) => void>(() => undefined)
   const motionSeq = useRef(0)
   const motionTimer = useRef<number | undefined>(undefined)
+  const resultTimer = useRef<number | undefined>(undefined)
   saveRef.current = save
 
   const info = replayState(board, save.history)
@@ -109,7 +111,7 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     const id = motionSeq.current
     setFacing(direction)
     setMotion({ direction, id, pushedTo })
-    motionTimer.current = window.setTimeout(() => setMotion(undefined), 520)
+    motionTimer.current = window.setTimeout(() => setMotion(undefined), SOKOBAN_MOTION_MS)
   }
 
   useEffect(() => {
@@ -149,6 +151,7 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     boardRef.current?.focus()
     return () => {
       if (motionTimer.current !== undefined) window.clearTimeout(motionTimer.current)
+      if (resultTimer.current !== undefined) window.clearTimeout(resultTimer.current)
     }
   }, [])
 
@@ -200,7 +203,12 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     boardRef.current?.focus()
     if (solved) {
       const pushes = sokobanReplay(board, history).pushes
-      setResult({ elapsedMs, moves: history.length, pushes, undos: next.undos })
+      const pending = { elapsedMs, moves: history.length, pushes, undos: next.undos }
+      setResultPending(true)
+      resultTimer.current = window.setTimeout(() => {
+        setResultPending(false)
+        setResult(pending)
+      }, SOKOBAN_MOTION_MS + 2000)
     }
   }
   moveRef.current = move
@@ -225,7 +233,9 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     const next: SokobanSave = { ...current, history: [], elapsedMs, undos: current.undos + 1,
       completed: false, completedAt: undefined }
     if (motionTimer.current !== undefined) window.clearTimeout(motionTimer.current)
+    if (resultTimer.current !== undefined) window.clearTimeout(resultTimer.current)
     setMotion(undefined)
+    setResultPending(false)
     setResult(undefined)
     setFacing('right')
     void commit(next)
@@ -265,7 +275,7 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     ...(leaderboard ? [{ kind: 'secondary' as const, label: t('View leaderboard'), onClick: () => { void viewLeaderboard() } }] : []),
   ]
 
-  const finished = save.completed && !result
+  const finished = save.completed && !result && !resultPending
   const mode = challenge ? t('Daily challenge') : t('Quick Play')
 
   return <section className="play-page sokoban-play" aria-labelledby="sokoban-title"

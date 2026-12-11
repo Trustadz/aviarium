@@ -4,6 +4,9 @@ import { galahSprites } from './art/sokoban/galah-sprites.js'
 
 const walkFrames = ['contactA', 'passA', 'contactB', 'passB'] as const
 
+/** The galah walk and the grid slide must finish together. */
+export const SOKOBAN_MOTION_MS = 260
+
 export interface SokobanMotion {
   direction: SokobanDirection
   id: number

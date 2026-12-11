@@ -113,8 +113,9 @@ library card and menu, all five difficulties, keyboard/WASD, the D-pad, one
 swipe = one move anywhere in the play surface including over buttons,
 undo/reset, a centered D-pad and Undo/Reset row at 393 px, sliding eggs,
 egg-settle and nest-settle motion, four-direction facing and the Galah walk
-cycle, idle breathing, continue/resume (the resume title shows only the
-difficulty), seed replay with
+cycle stopping with the 260 ms slide, interior walls matching the meadow
+frame, the two-second post-animation result delay, idle breathing,
+continue/resume (the resume title shows only the difficulty), seed replay with
 a changed difficulty, the result overlay and leaderboard row, and the Daily
 Challenge start/completion flow in test mode. Confirm there is no visible
 default or in-play feedback line. Confirm there is no extra alert or

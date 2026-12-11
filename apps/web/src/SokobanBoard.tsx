@@ -23,9 +23,14 @@ export interface SokobanBoardProps {
   motion?: SokobanMotion
 }
 
-function cellClasses(board: ReturnType<typeof sokobanBoard>, cell: number) {
+function cellClasses(board: ReturnType<typeof sokobanBoard>, cell: number, width: number, height: number) {
   const classes = ['sk-cell']
-  if (board.walls.has(cell)) classes.push('is-wall')
+  if (board.walls.has(cell)) {
+    classes.push('is-wall')
+    const row = Math.floor(cell / width)
+    const column = cell % width
+    if (row > 0 && row < height - 1 && column > 0 && column < width - 1) classes.push('is-inner-wall')
+  }
   else {
     classes.push('is-floor')
     if (board.targets.has(cell)) classes.push('is-target')
@@ -113,7 +118,7 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
     onKeyDown={handleKey} onPointerDown={pointerDown} onPointerUp={pointerUp}
     onPointerCancel={pointerCancel} onLostPointerCapture={pointerCancel}>
     <div className="sk-grid" aria-hidden="true">
-      {cells.map(cell => <div key={cell} className={cellClasses(board, cell)}>
+      {cells.map(cell => <div key={cell} className={cellClasses(board, cell, content.width, content.height)}>
         {board.targets.has(cell) && <span className={'sk-nest' + (eggs.has(cell) ? ' is-filled' : '')}>
           <NestArt/>
         </span>}
