@@ -14,7 +14,7 @@
   --sokoban-wall-top: #668455;
   --sokoban-wall-edge: #2B3C2C;
   --sokoban-board-bg: url('./art/sokoban/board-meadow-light.svg');
-  --sokoban-wall-tile: url('./art/sokoban/meadow-tile-light.svg');
+  --sokoban-wall-tile: url('./art/sokoban/meadow-tile-light.png');
   --sokoban-nest-shadow: #775035;
   --sokoban-nest: #C9966A;
   --sokoban-nest-line: #AB7950;
@@ -25,6 +25,10 @@
   --sokoban-accent: #6C5145;
   --sokoban-accent-soft: #EAD8CE;
   --sokoban-focus: #935418;
+  --sk-galah-beak: #8B634F;
+  --sk-galah-beak-hi: #DFB989;
+  --sk-galah-foot: #76584E;
+  --sk-galah-toe: #665147;
   --game-page: var(--sokoban-page);
   --text: var(--sokoban-ink);
   --muted: var(--sokoban-muted);
@@ -49,7 +53,7 @@
   --sokoban-wall-top: #425D40;
   --sokoban-wall-edge: #1F2E22;
   --sokoban-board-bg: url('./art/sokoban/board-meadow-dark.svg');
-  --sokoban-wall-tile: url('./art/sokoban/meadow-tile-dark.svg');
+  --sokoban-wall-tile: url('./art/sokoban/meadow-tile-dark.png');
   --sokoban-nest-shadow: #DBA674;
   --sokoban-nest: #835D47;
   --sokoban-nest-line: #F3C492;
@@ -60,6 +64,10 @@
   --sokoban-accent: #6C5145;
   --sokoban-accent-soft: #5D4445;
   --sokoban-focus: #F3C492;
+  --sk-galah-beak: #E8CDAA;
+  --sk-galah-beak-hi: #FFF0D5;
+  --sk-galah-foot: #D5AF99;
+  --sk-galah-toe: #C5A08B;
   --game-page: var(--sokoban-page);
   --text: var(--sokoban-ink);
   --muted: var(--sokoban-muted);
@@ -230,10 +238,10 @@
 .sk-motion-layer { display: block; width: 100%; height: 100%; }
 .sk-entity-egg { z-index: 3; }
 .sk-entity-egg.is-home { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--sokoban-nest-line) 55%, transparent)); }
-.sk-entity-egg.is-pushed .sk-egg-motion { animation: sk-egg-push .69s cubic-bezier(.35, .07, .45, .98) both; }
+.sk-entity-egg.is-pushed .sk-egg-motion { animation: sk-egg-push .69s ease-in-out both; }
 .sk-entity-egg.is-pushed .sk-egg { transform-origin: 50% 78.6%; animation: sk-egg-lean .69s ease-in-out both; }
 .sk-entity-galah { z-index: 4; }
-.sk-entity-galah.is-moving .sk-galah-motion { animation: sk-galah-push .69s cubic-bezier(.35, .07, .45, .98) both; }
+.sk-entity-galah.is-moving .sk-galah-motion { animation: sk-galah-push .69s ease-in-out both; }
 
 .sk-egg-shadow { fill: var(--sokoban-egg-shadow); }
 .sk-egg-body { fill: var(--sokoban-egg); }
@@ -242,24 +250,17 @@
 
 @keyframes sk-galah-push {
   0% { transform: translate(calc(var(--sk-dx) * 100%), calc(var(--sk-dy) * 100%)); }
-  27%, 32% { transform: translate(calc(var(--sk-dx) * 60%), calc(var(--sk-dy) * 60%)); }
-  48% { transform: translate(calc(var(--sk-dx) * 31%), calc(var(--sk-dy) * 31%)); }
-  64% { transform: translate(calc(var(--sk-dx) * 5%), calc(var(--sk-dy) * 5%)); }
-  76%, 100% { transform: translate(0, 0); }
+  100% { transform: translate(0, 0); }
 }
 @keyframes sk-egg-push {
-  0%, 32% { transform: translate(calc(var(--sk-dx) * 100%), calc(var(--sk-dy) * 100%)); }
-  48% { transform: translate(calc(var(--sk-dx) * 71%), calc(var(--sk-dy) * 71%)); }
-  64% { transform: translate(calc(var(--sk-dx) * 41%), calc(var(--sk-dy) * 41%)); }
-  76% { transform: translate(calc(var(--sk-dx) * 22%), calc(var(--sk-dy) * 22%)); }
-  89% { transform: translate(calc(var(--sk-dx) * 5%), calc(var(--sk-dy) * 5%)); }
+  0%, 30% { transform: translate(calc(var(--sk-dx) * 100%), calc(var(--sk-dy) * 100%)); }
   100% { transform: translate(0, 0); }
 }
 @keyframes sk-egg-lean {
-  0%, 26% { transform: rotate(0deg) scale(1, 1); }
-  36% { transform: rotate(var(--sk-lean)) scale(var(--sk-sx), var(--sk-sy)); }
-  62% { transform: rotate(0deg) scale(.99, 1.015); }
-  86%, 100% { transform: rotate(0deg) scale(1, 1); }
+  0%, 28% { transform: rotate(0deg) scale(1, 1); }
+  38% { transform: rotate(var(--sk-lean)) scale(var(--sk-sx), var(--sk-sy)); }
+  64% { transform: rotate(0deg) scale(.99, 1.015); }
+  88%, 100% { transform: rotate(0deg) scale(1, 1); }
 }
 @keyframes sk-nest-settle {
   0% { transform: scale(.92); opacity: .75; }
