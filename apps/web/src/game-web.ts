@@ -89,6 +89,11 @@ export interface WebGame extends GameMetadata {
   cardArt?: string
   /** Optional wide illustration for the guide header and Featured slide. */
   wideArt?: string
+  /** Optional dark-theme variant of the wide hero/guide artwork. */
+  darkWideArt?: string
+  /** Optional phone-sized wide artwork for the Library hero. */
+  wideArtMobile?: string
+  darkWideArtMobile?: string
   /** Optional dark-theme variant of the 184px Library card illustration. */
   darkCardArt?: string
   /** Square illustration for the four-column Library view. */

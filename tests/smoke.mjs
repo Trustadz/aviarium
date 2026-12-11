@@ -955,7 +955,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await betaFeatured.getByRole('button', { name: 'Dismiss featured slide: Minesweeper' }).tap()
   await betaFeatured.getByRole('heading', { name: 'Sokoban', exact: true }).waitFor()
-  await betaFeatured.locator('.hero-slide[data-active] .hero-cover img').evaluate(image => image.decode())
+  await betaFeatured.locator('.hero-slide[data-active] .hero-art-light img').evaluate(image => image.decode())
   await betaFeatured.getByRole('button', { name: 'Dismiss featured slide: Sokoban' }).tap()
   await betaFeatured.waitFor({ state: 'detached' })
   await openSettings(page, 'Account settings')

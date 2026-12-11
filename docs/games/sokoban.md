@@ -16,11 +16,12 @@ walks into it and the square beyond is free. Boxes are never pulled.
 - The presentation calls the game's boxes **eggs** and its targets **nests**;
   the shared rules and save data keep the renderer-neutral `boxes` and
   `targets` names.
-- The Penpot artwork is used by role: `sokoban-menu.png` for the menu mascot,
-  `sokoban-banner.png` for the Library card, `sokoban-hero.png` for the Library
-  hero slide, and `sokoban-icon.png` for the square app icons. The board,
-  eggs, nests and play Galah come from the Penpot meadow assets; the app icon
-  is not reused as the menu, card or hero illustration.
+- The Penpot artwork is used by role: `sokoban-mascot.png` for the menu mascot,
+  `sokoban-banner-light/dark.png` for the Library cards, the
+  `sokoban-hero-*` assets for the Library hero, and
+  `app-icons/sokoban.png`/`sokoban-dark.png` for the square app icons. The
+  board, eggs, nests and play Galah come from the Penpot meadow assets; the
+  app icon is not reused as the menu, card or hero illustration.
 - Inputs: keyboard arrows/WASD, on-screen direction buttons, and one-swipe
   movement anywhere in the play surface, including over the controls and
   buttons. Undo and Reset are always visible. On phones the D-pad is centered

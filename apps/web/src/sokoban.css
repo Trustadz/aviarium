@@ -313,8 +313,9 @@
 .sokoban-finished h2 { font-size: 1.3rem; }
 .sokoban-finished .button-bar { justify-content: center; }
 
-.hero-sokoban {
-  --hero-base: #F5EEEA;
+.hero.hero-sokoban,
+.hero-slide.hero-sokoban {
+  --hero-base: #ECDDD3;
   --hero-text: #402E29;
   --hero-button: #6C5145;
   --hero-button-hover: #5A4138;
@@ -322,7 +323,8 @@
   background: var(--hero-base);
   border-color: #D6BFB3;
 }
-.app[data-theme=dark]:not(.reader) .hero-sokoban {
+.app[data-theme=dark]:not(.reader) .hero.hero-sokoban,
+.app[data-theme=dark]:not(.reader) .hero-slide.hero-sokoban {
   --hero-base: #2A2224;
   --hero-text: #FFF1EB;
   --hero-button: #6C5145;
@@ -331,15 +333,48 @@
   border-color: #71565A;
 }
 .hero-slide.hero-sokoban .hero-cover img { object-fit: contain; object-position: right center; }
+.hero-slide.hero-sokoban .hero-action { background: #6C5145; color: #FFF8F1; }
+.hero-slide.hero-sokoban .hero-action:hover:not(:disabled) { background: #5A4138; }
+.hero-slide.hero-sokoban h1 { font-size: clamp(2.25rem, 4.7vw, 3.25rem); }
+@media (max-width: 760px) {
+  .hero-slide.hero-sokoban h1 { font-size: 36px; }
+  .hero-slide.hero-sokoban .hero-content > p:not(.hero-kicker) { font-size: 14px; white-space: pre-line; }
+}
+.hero-slide.hero-sokoban .hero-content > p:not(.hero-kicker) { max-width: 58%; white-space: normal; }
+.hero-cover picture { display: block; width: 100%; height: 100%; }
+.hero-cover .hero-art-dark { display: none !important; }
+.app[data-theme=dark] .hero-cover .hero-art-light { display: none !important; }
+.app[data-theme=dark] .hero-cover .hero-art-dark { display: block !important; }
 .hero-slide.hero-sokoban .hero-cover::after {
   background: linear-gradient(90deg, var(--hero-base), color-mix(in srgb, var(--hero-base) 94%, transparent) 44%, transparent 76%);
 }
+@media (min-width: 761px) {
+  .hero-slide.hero-sokoban .hero-cover::after { background: none; }
+}
 .hero-slide.hero-sokoban .hero-content > p:not(.hero-kicker) { max-width: 62%; }
+
+@media (min-width: 761px) {
+  .app .sokoban-theme .catalog.game-menu-page {
+    display: grid;
+    grid-template-columns: minmax(0, 620px) minmax(0, 476px);
+    column-gap: 24px;
+    align-items: start;
+    max-width: 1120px !important;
+    width: 100% !important;
+    margin-inline: auto;
+  }
+  .sokoban-theme .catalog.game-menu-page > .game-menu-top,
+  .sokoban-theme .game-menu-page > .continue-games { grid-column: 1 / -1; }
+  .sokoban-theme .game-menu-page > .quick-play-card { grid-column: 1; margin: 0; }
+  .sokoban-theme .game-menu-page > .game-menu-destinations { grid-column: 2; margin: 0; }
+  .sokoban-theme .game-menu-page > .quick-play-card,
+  .sokoban-theme .game-menu-page > .game-menu-destinations { align-self: start; }
+}
 
 /* Game menu: the same paper cards, brown primary action and galah companion. */
 .sokoban-theme .game-menu-page { color: var(--sokoban-ink); }
 .sokoban-theme .game-menu-title-row h1 { color: var(--sokoban-ink); }
-.sokoban-theme .game-menu-mascot-sokoban { width: 120px; height: 72px; margin: 0 0 -4px 8px; }
+.sokoban-theme .game-menu-mascot-sokoban { width: 112px; height: 87px; margin: 0 0 -5px 8px; }
 .sokoban-theme .continue-games { color: var(--sokoban-ink); }
 .sokoban-theme .continue-card,
 .sokoban-theme .quick-play-card,
@@ -354,6 +389,9 @@
 .sokoban-theme .quick-play-card { padding: 20px; }
 .sokoban-theme .quick-play-card-heading h2 { color: var(--sokoban-ink); }
 .sokoban-theme .quick-play-choice > span { color: var(--sokoban-ink); font-weight: 700; }
+.sokoban-theme .quick-play-card-main { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.sokoban-theme .quick-play-card-main .quick-play-choice { flex: 0 0 auto; width: 100%; }
+.sokoban-theme .quick-play-start { width: 100%; }
 .sokoban-theme .brand-select-trigger {
   --accent: var(--sokoban-brown); --button-text: #FFF8F1;
   background: var(--sokoban-metric); background-image: none; border-color: var(--sokoban-line);
