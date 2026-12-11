@@ -360,12 +360,11 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
         bestMs,
         stats: [
           { label: t('Moves'), value: String(result.moves) },
-          { label: t('Pushes'), value: String(result.pushes) },
           { label: t('Undos'), value: String(result.undos) },
         ],
-        saveNote: problem ? t('Save failed. {detail}', { detail: knownMessage(t, problem) }) : t('Saved'),
       }}
       actions={actions} celebrate={bestMs === undefined || result.elapsedMs < bestMs}
+      staged
       onClose={() => setResult(undefined)}>{standingsPanel}</CelebrationOverlay>}
   </section>
 }

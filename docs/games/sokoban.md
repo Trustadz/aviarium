@@ -61,7 +61,10 @@ walks into it and the square beyond is free. Boxes are never pulled.
   and is not resumable.
 - Result data records `moves`, `pushes`, `walking`, `undos`, difficulty, size
   and targets in `aids`. The leaderboard ranks completed runs by active solve
-  time (`ms`, lower is better). The game has one Quick Play board per tier.
+  time (`ms`, lower is better). The result card initially shows only the time
+  during the celebration; 0.5 s after the celebration it expands upward to
+  reveal Moves and Undos plus the actions. Pushes stay in the result data but
+  are not shown on the card. The save-status line is not shown.
 
 ## Generation
 
@@ -247,8 +250,9 @@ Manual:
    difficulty. Edit the difficulty and confirm the board changes. Confirm
    generated and authored boards are at most 10 content columns wide and no
    row has more than 8 playable squares.
-5. Complete a puzzle, confirm the final egg/nest animation finishes, wait two
-   seconds for the overlay, then view the result stats and leaderboard and open
-   the same board from the leaderboard row.
+5. Complete a puzzle, confirm the final egg/nest animation finishes and the
+   overlay starts with only the time during the celebration. After the
+   celebration and 0.5 s, confirm the card expands upward to show Moves, Undos,
+   standings and actions, with no Pushes row and no save-status line.
 6. In test mode, enable Sokoban in Daily Challenges and start the slot; confirm
    the board, timer, completion and standings.

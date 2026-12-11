@@ -40,7 +40,8 @@ const resultsLeadMs = 2500
 
 export type CelebrationVariant = 'budgies' | 'cockatiel'
 
-export function CelebrationOverlay({ result, actions, onClose, reader, preview = false, celebrate = true, variant, children, heading, theme }: {
+export function CelebrationOverlay({ result, actions, onClose, reader, preview = false, celebrate = true, variant, children, heading, theme,
+  staged = false }: {
   result: CelebrationResult
   actions: readonly CelebrationAction[]
   onClose: () => void
@@ -52,6 +53,8 @@ export function CelebrationOverlay({ result, actions, onClose, reader, preview =
   theme?: string
   children?: ReactNode
   heading?: string
+  /** Show only the headline and time during the celebration, then reveal details. */
+  staged?: boolean
 }) {
   const t = useT()
   const [reduced] = useState(() => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -59,6 +62,7 @@ export function CelebrationOverlay({ result, actions, onClose, reader, preview =
     ? variant ?? (Math.random() < .5 ? 'budgies' : 'cockatiel')
     : undefined)
   const [celebrating, setCelebrating] = useState(() => animation !== undefined)
+  const [showDetails, setShowDetails] = useState(() => !staged || !celebrating)
   const overlay = useRef<HTMLDivElement>(null)
   const results = useRef<HTMLElement>(null)
   const closeRef = useRef(onClose)
@@ -77,6 +81,13 @@ export function CelebrationOverlay({ result, actions, onClose, reader, preview =
     const timer = window.setTimeout(() => setCelebrating(false), duration)
     return () => window.clearTimeout(timer)
   }, [celebrating, duration])
+
+  useEffect(() => {
+    if (!staged) { setShowDetails(true); return }
+    if (celebrating) { setShowDetails(false); return }
+    const timer = window.setTimeout(() => setShowDetails(true), animation ? 500 : 0)
+    return () => window.clearTimeout(timer)
+  }, [animation, celebrating, staged])
 
   useEffect(() => {
     const game = document.querySelector<HTMLElement>('main')
@@ -127,6 +138,7 @@ export function CelebrationOverlay({ result, actions, onClose, reader, preview =
 
   return createPortal(<div ref={overlay} className={'celebration-overlay' + (theme ? ' game-theme ' + theme : '')} data-reader={reader}
     role="dialog" aria-modal="true" data-phase={celebrating ? 'celebrate' : 'results'}
+    data-staged={staged || undefined} data-stage={staged ? (showDetails ? 'shown' : 'hidden') : undefined}
     data-variant={animation}
     aria-label={title}
     style={{ '--results-reveal-at': `${duration - resultsLeadMs}ms` } as CSSProperties}>
@@ -150,23 +162,25 @@ export function CelebrationOverlay({ result, actions, onClose, reader, preview =
               : primary.best !== undefined ? <span className="celebration-best">{result.primary ? t('Best {value}', { value: primary.best }) : t('Best {time}', { time: primary.best })}</span>
                 : null}
           </div>}
-          {result.description && <p className="celebration-line">{result.description}</p>}
-          <dl className="celebration-stats">
-            {result.stats.map(stat => <div key={stat.label}>
-              <dt>{stat.label}</dt>
-              <dd>{stat.value}</dd>
-            </div>)}
-          </dl>
-          {children}
-          {result.saveNote && <p className={result.saveError ? 'celebration-save error' : 'celebration-save'}
-            role={result.saveError ? 'alert' : undefined}>{result.saveNote}</p>}
-          <div className="celebration-actions">
-            {actions.map(action => <button type="button" key={action.label}
-              className={action.kind === 'primary' ? 'primary' : action.kind === 'text' ? 'text-button' : 'secondary'}
-              onClick={action.onClick}>
-              {action.kind === 'primary' && <ArrowRight size={17}/>} {action.label}
-            </button>)}
-          </div>
+          {showDetails && <>
+            {result.description && <p className="celebration-line">{result.description}</p>}
+            <dl className="celebration-stats">
+              {result.stats.map(stat => <div key={stat.label}>
+                <dt>{stat.label}</dt>
+                <dd>{stat.value}</dd>
+              </div>)}
+            </dl>
+            {children}
+            {result.saveNote && <p className={result.saveError ? 'celebration-save error' : 'celebration-save'}
+              role={result.saveError ? 'alert' : undefined}>{result.saveNote}</p>}
+            <div className="celebration-actions">
+              {actions.map(action => <button type="button" key={action.label}
+                className={action.kind === 'primary' ? 'primary' : action.kind === 'text' ? 'text-button' : 'secondary'}
+                onClick={action.onClick}>
+                {action.kind === 'primary' && <ArrowRight size={17}/>} {action.label}
+              </button>)}
+            </div>
+          </>}
         </div>
       </div>
     </section>
