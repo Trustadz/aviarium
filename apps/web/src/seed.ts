@@ -54,8 +54,8 @@ export function parseSeed(game: WebGame, input: string): ParsedSeed {
   return { ok: true, value: { ...parsed.value, board: board.data as SeedBoard, options } }
 }
 
-export function seedBoardFields(game: WebGame): readonly GameOptionField[] {
-  return gameDefinition(game.id)?.generation?.options.fields ?? []
+export function seedBoardFields(game: WebGame, version = gameDefinition(game.id)?.generation?.version ?? 1): readonly GameOptionField[] {
+  return game.seed?.fields?.(version) ?? gameDefinition(game.id)?.generation?.options.fields ?? []
 }
 
 export function seedGenerationVersion(game: WebGame) {

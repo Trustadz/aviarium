@@ -7,7 +7,9 @@ const size = 5
 const filled = Array.from({ length: size * size }, (_, index): Cell =>
   index % 3 === 0 ? 1 : index % 3 === 1 ? 2 : 0)
 
-function save(overrides: Partial<NonogramSave> = {}): NonogramSave {
+type MonoNonogramSave = Extract<NonogramSave, { format: 1 }>
+
+function save(overrides: Partial<MonoNonogramSave> = {}): MonoNonogramSave {
   return {
     game: 'nonograms', level: 'egg', levelRevision: 1, ruleset: 1, format: 1,
     elapsedMs: 4_321, completed: false, packRevision: 2,

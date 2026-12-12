@@ -49,8 +49,15 @@ platform supplies everything around it.
     platform rates generated levels, fills the rated seed pool, serves seed
     lists, and lets a challenge request a tier. Games without `rate` keep the
     old unrated generation path;
+  - optional `seedForTier(tier, nonce)` when the board also depends on a
+    generation option, so the pool's seed column can rate every tier;
+  - optional `ratingTierKey` naming the challenge option group that selects
+    the tier (default `tier`);
   - optional `describe(level)` for legacy Quick Play mutation extras.
 - `leaderboard` (optional) — result interpretation:
+  - optional `cooldown: false` when every completed run should post instead of
+    hiding a repeat of the same start inside the platform window. Omit it to
+    keep the 30-day per-puzzle cooldown;
   - optional Quick Play boards;
   - optional board key/parse overrides;
   - `result(level, attempt, rules)` returning `value`, `unit`, `aids`,

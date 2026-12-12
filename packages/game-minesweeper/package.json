@@ -1,0 +1,7 @@
+{
+  "name": "@aviarium/game-minesweeper",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": "./src/index.ts"
+}

@@ -212,6 +212,7 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
       ? [{ kind: 'secondary' as const, label: t(challenge ? 'Back to challenges' : 'Back to menu'), onClick: finish ?? leave }]
       : []),
     ...(leaderboard ? [{ kind: 'secondary' as const, label: t('View leaderboard'), onClick: () => { void viewLeaderboard() } }] : []),
+    { kind: 'secondary' as const, label: t('View board'), onClick: () => setResult(undefined) },
   ]
 
   const finished = save.completed && !result
@@ -284,10 +285,8 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
       result={{
         elapsedMs: result.elapsedMs,
         bestMs,
-        description: t('You filled every square with one line.'),
         stats: [
           { label: t('Squares'), value: String(cells) },
-          { label: t('Checkpoints'), value: String(content.checkpoints.length) },
           { label: t('Undos'), value: String(result.undos) },
         ],
         saveNote: problem ? t('Save failed. {detail}', { detail: knownMessage(t, problem) }) : t('Saved'),

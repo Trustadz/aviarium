@@ -23,6 +23,14 @@ test('the Nonograms definition passes registry validation', () => {
   assert.ok(nonogramsGame.challenge)
 })
 
+test('Nonogram daily challenges expose an on-by-default hints option', () => {
+  const group = nonogramsGame.challenge?.optionGroups?.find(item => item.key === 'nonogramHints')
+  assert.ok(group)
+  assert.deepEqual(group.defaultEnabled, ['on'])
+  assert.equal(group.choices.find(choice => choice.id === 'on')?.value, true)
+  assert.equal(group.choices.find(choice => choice.id === 'off')?.value, false)
+})
+
 test('Nonograms generation is deterministic and materializes a content level', async () => {
   const generation = nonogramsGame.generation!
   assert.ok(generation.materialize)
@@ -78,7 +86,7 @@ test('generation supports tiered requests and preserves the frozen v1 path', asy
   const legacyLevel = await generation.materialize!(seed, { size: 5, difficulty: 'Easy' }, legacy)
   assert.deepEqual(legacyLevel.content, legacy.content)
   assert.deepEqual(generation.describe!(legacyLevel), {
-    quickPlay: { seed, size: 5, difficulty: 'Easy', version: 1 },
+    quickPlay: { seed, size: 5, difficulty: 'Easy', variation: 'classic', version: 1 },
   })
   const rating = await generation.rate!(legacy, { size: 5, difficulty: 'Easy' })
   assert.equal(rating.tier, 'Easy')

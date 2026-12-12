@@ -43,6 +43,7 @@ test('the 2048 definition exposes a save, a generator and a score board', () => 
   assert.equal(twenty48Game.meta.title, '2048')
   assert.ok(twenty48Game.generation)
   assert.ok(twenty48Game.leaderboard)
+  assert.equal(twenty48Game.leaderboard.cooldown, false)
   assert.deepEqual(twenty48QuickBoards.map(board => board.key), ['quick:classic'])
   assert.equal(twenty48Game.play.save.validate !== undefined, true)
 })

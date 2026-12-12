@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  generateZipContent, generateZipPuzzle, parseZipContent, rateZipContent, zipBruteForceRating,
+  generateZipContent, generateZipPuzzle, normalizeZipCheckpoints, parseZipContent, rateZipContent,
+  zipBruteForceRating, zipCheckpointsTouch,
   zipCellCount, zipContentIssue, zipPathComplete, zipPathIssue, zipPlayableCells, zipSolve, zipStep,
   zipMobileMaxHeight, zipMobileMaxWidth, zipTemplates, zipTierForScore, zipTiers, type ZipContent,
 } from './rules.js'
@@ -34,6 +35,39 @@ test('the templates include squares, rectangles, diamonds, octagons and L shapes
   assert.ok(zipTemplates.some(template => template.shape === 'octagon' && template.width === 8 && template.height === 10 && template.cells.length === 76))
   assert.ok(zipTemplates.some(template => template.shape === 'ell'))
   assert.ok(zipTemplates.some(template => template.shape === 'holes' && template.width === 8 && template.height === 10))
+})
+
+test('adjacent interior checkpoints are removed unless a wall separates them', () => {
+  const content: ZipContent = {
+    width: 4, height: 4, checkpoints: [0, 1, 6, 15], walls: [], shape: 'square',
+  }
+  assert.deepEqual(normalizeZipCheckpoints(content).checkpoints, [0, 6, 15])
+  assert.deepEqual(normalizeZipCheckpoints({ ...content, walls: ['0-1'] }).checkpoints, [0, 1, 6, 15])
+  assert.equal(zipCheckpointsTouch(content, 0, 1), true)
+  assert.equal(zipCheckpointsTouch({ ...content, walls: ['0-1'] }, 0, 1), false)
+})
+
+test('generated interior checkpoints never touch without a wall', () => {
+  for (let index = 0; index < 80; index += 1) {
+    const content = generateZipContent('spaced-checkpoints-' + index)
+    for (let first = 1; first + 1 < content.checkpoints.length; first += 1) {
+      for (let second = first + 1; second < content.checkpoints.length; second += 1) {
+        assert.equal(zipCheckpointsTouch(content, content.checkpoints[first]!, content.checkpoints[second]!),
+          false, `${content.checkpoints[first]}-${content.checkpoints[second]}`)
+      }
+    }
+  }
+})
+
+test('fewer checkpoints make the same road rate harder', () => {
+  const puzzle = generateZipPuzzle('hint-scarcity')
+  const route = puzzle.solution
+  const sparse: ZipContent = { ...puzzle.content, checkpoints: [route[0]!, route.at(-1)!] }
+  const many: ZipContent = {
+    ...puzzle.content,
+    checkpoints: [0, .2, .4, .6, .8, 1].map(fraction => route[Math.floor((route.length - 1) * fraction)]!),
+  }
+  assert.ok(rateZipContent(sparse, route).score > rateZipContent(many, route).score)
 })
 
 test('generation is deterministic and different seeds vary the board', () => {

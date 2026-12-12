@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { nonogramBoardKey, nonogramPuzzleContent, parseNonogramBoard } from './leaderboards.js'
+import { nonogramBoardKey, nonogramPuzzleContent, nonogramQuickBoards, parseNonogramBoard } from './leaderboards.js'
+import type { ColorPuzzle } from './puzzles.js'
 
 const puzzle = { rows: [[1], [1], [1], [1], [1]], columns: [[1], [1], [1], [1], [1]] }
+const colorPuzzle: ColorPuzzle = { colors: ['blue'], rows: [[{ length: 1, color: 'blue' as const }], [{ length: 1, color: 'blue' as const }], [{ length: 1, color: 'blue' as const }], [{ length: 1, color: 'blue' as const }], [{ length: 1, color: 'blue' as const }]], columns: [[{ length: 1, color: 'blue' as const }], [{ length: 1, color: 'blue' as const }], [{ length: 1, color: 'blue' as const }], [{ length: 1, color: 'blue' as const }], [{ length: 1, color: 'blue' as const }]] }
 
 test('groups rated Nonograms by measured difficulty', () => {
   assert.deepEqual(nonogramBoardKey({ id: 'nonograms-quick-abc', revision: 1, source: 'Generated',
@@ -11,6 +13,10 @@ test('groups rated Nonograms by measured difficulty', () => {
     difficulty: 'Medium', content: puzzle, generatorVersion: 1 }), { key: 'quick:5:Medium', kind: 'quick', meta: { size: 5, difficulty: 'Medium' } })
   assert.deepEqual(nonogramBoardKey({ id: 'nonograms-egg', revision: 2, source: 'Built-in', content: puzzle }),
     { key: 'level:nonograms-egg:2', kind: 'level', meta: {}, levelId: 'nonograms-egg', levelRevision: 2 })
+  assert.deepEqual(nonogramBoardKey({ id: 'nonograms-quick-color', revision: 1, source: 'Generated',
+    difficulty: 'Medium', content: colorPuzzle }), { key: 'quick:color:5:Medium', kind: 'quick',
+    meta: { size: 5, difficulty: 'Medium', color: 1 } })
+  assert.equal(nonogramQuickBoards.length, 23)
 })
 
 test('only supports random sizes the game generates', () => {
@@ -18,6 +24,9 @@ test('only supports random sizes the game generates', () => {
   assert.deepEqual(parseNonogramBoard('quick:genius'), { key: 'quick:genius', kind: 'quick', meta: { difficulty: 'Genius' } })
   assert.equal(parseNonogramBoard('quick:7:Hard'), undefined)
   assert.equal(parseNonogramBoard('quick:10:Extreme'), undefined)
+  assert.deepEqual(parseNonogramBoard('quick:color:15:Hard'), { key: 'quick:color:15:Hard', kind: 'quick',
+    meta: { size: 15, difficulty: 'Hard', color: 1 } })
+  assert.equal(parseNonogramBoard('quick:color:15:Extreme'), undefined)
   assert.equal(parseNonogramBoard('level:nonograms-egg:0'), undefined)
 })
 
@@ -25,4 +34,5 @@ test('canonical clue content distinguishes different puzzles', () => {
   const other = { rows: [[2], [1]], columns: [[1], [1]] }
   assert.notEqual(nonogramPuzzleContent(puzzle), nonogramPuzzleContent(other))
   assert.equal(nonogramPuzzleContent(puzzle), '1;1;1;1;1|1;1;1;1;1')
+  assert.ok(nonogramPuzzleContent(colorPuzzle).startsWith('color|'))
 })

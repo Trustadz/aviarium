@@ -1,0 +1,1 @@
+**Daily challenge hint option.** Nonogram daily challenges now include an **Enable hints** setting alongside the timer, so admins can turn hints on or off for the Nonogram slot. The challenge rule overrides the player's own hint preference for that run.

@@ -72,7 +72,12 @@ think stops on the easiest route, and a small penalty for wide branching:
 
 ```text
 seconds ≈ cells × 0.55 + thinkStops × 2.5 + max(0, maxChoices - 2) × 1.5
+          + max(0, 8 - checkpoints) × 4 - max(0, checkpoints - 8) × 2
 ```
+
+Each numbered checkpoint is a hint. A board with only the start and end
+checkpoints is harder than the same road with regular stops; extra checkpoints
+beyond eight make the route easier to follow.
 
 The current bands are:
 
@@ -101,7 +106,10 @@ varies:
   8 × 10, a diamond at 8, an 8 × 10 octagon, an 8 × 10 rectangle with a
   central 2 × 2 hole, and an 8 × 8 L shape.
 - Checkpoints are spread along the hidden route; the count varies from 2 up to
-  about half the route length depending on the seed.
+  about half the route length depending on the seed. Interior checkpoints do
+  not share an edge unless a wall separates them. Existing content is
+  normalized by dropping redundant touching checkpoints without changing the
+  road.
 - Walls are placed on non-route edges, preferring edges near the route. The
   count also varies by seed.
 
@@ -128,11 +136,13 @@ signals.
 
 ## Pre-generated seed pools
 
-The platform owns a generic, opt-in rated seed pool. Zip is the first game to
-use it:
+The platform owns a generic, opt-in rated seed pool. Zip introduced it; the
+beta Minesweeper game now reuses it with tier-encoded seeds:
 
 - A game opts in by exposing `generation.rate` and `generation.ratingTiers`.
-  Sudoku and Nonograms do not opt in and are unchanged.
+  Sudoku and Nonograms do not opt in and are unchanged. Games whose board also
+  depends on a generation option can add `seedForTier` and `ratingTierKey`;
+  Zip does not need them because its seed fully determines the board.
 - The server pre-generates seeds and rates each board with the game's rater.
   Rated seeds are stored by game, generator version, seed, tier, score,
   metrics, and shape/size metadata.
@@ -162,7 +172,8 @@ use it:
 - A daily challenge reserves one approved seed that **no player has played**
   (`play_count = 0`) for its tier and marks it as challenge-used, so the same
   board is not scheduled twice. The nightly fill tops the daily reserve back up
-  to its target.
+  to its target. If the pool cannot provide a tier seed, challenge generation
+  falls back to the normal generate-and-rate loop instead of failing.
 - A pasted seed is assumed to be solvable for the current generator version.
   The seed screen looks up its rating; if the server has already rated it, the
   tier is shown and the result is placed on that tier's leaderboard. If the
@@ -174,10 +185,11 @@ use it:
 - The seed code carries the game, generator version, and seed only. The board
   settings are derived from the seed, so there is no shape/size dropdown to
   desync the shared board.
-- The current generator is version 5 and caps generated boards at 8 × 10.
-  Zip is beta, so it does not preserve backwards compatibility. Version 4 and
-  older seeds and stored levels are not supported; the generator version bump
-  intentionally invalidates them.
+- The current generator is version 7 and caps generated boards at 8 × 10.
+  Version 5 and 6 stored levels remain playable and are normalized for
+  checkpoint spacing; version 5 and 6 seed codes are not offered for sharing.
+  Two-checkpoint boards are rare. Older seeds and levels are not supported
+  while Zip is beta.
 
 ## Generation and verification
 
@@ -195,10 +207,10 @@ use it:
 - The generator keeps the hidden route as a **proof**. The server's
   `generation.verify` checks that proof with the same path validator used for
   saves. Authored content without a proof falls back to a bounded solver.
-- The generator version is 5, the ruleset is 2, and the save format is 2. The
-  generator version bump is required because the template set and the tier
-  bands changed. Version 3 and older seeds and levels are intentionally not
-  supported while Zip is beta.
+- The generator version is 7, the ruleset is 2, and the save format is 2. The
+  bump covers checkpoint spacing, rare two-checkpoint boards and hint-aware
+  scoring. Version 5 and 6 stored levels remain playable; their seed codes are
+  not re-shared.
 - Seed codes use the platform-owned `AVS1` format with an empty board payload.
 
 ## Saves and server validation

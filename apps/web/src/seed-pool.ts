@@ -16,6 +16,7 @@ interface CachedPool { at: number; seeds: SeedPoolEntry[] }
 interface PendingReport { game: string; seed: string; version: number; tier?: string; source?: 'pregen' | 'played' | 'shared' }
 
 const cachePrefix = 'aviarium:seed-pool:'
+const lastPrefix = 'aviarium:seed-last:'
 const queueKey = 'aviarium:seed-reports'
 const cacheTtl = 30 * 60_000
 
@@ -35,13 +36,25 @@ function writeCache(game: string, version: number, tier: string, seeds: SeedPool
   } catch { /* The fetched list is still usable for this session. */ }
 }
 
-function randomEntry(seeds: readonly SeedPoolEntry[]) {
-  return seeds.length ? seeds[Math.floor(Math.random() * seeds.length)] : undefined
+function lastSeed(game: string, version: number, tier: string) {
+  try { return localStorage.getItem(lastPrefix + game + ':' + version + ':' + tier) ?? undefined }
+  catch { return undefined }
 }
 
-export async function poolSeeds(game: string, tier: string, version: number): Promise<SeedPoolEntry[]> {
+function rememberSeed(game: string, version: number, tier: string, seed: string) {
+  try { localStorage.setItem(lastPrefix + game + ':' + version + ':' + tier, seed) }
+  catch { /* The next random pick can still repeat once. */ }
+}
+
+function randomEntry(seeds: readonly SeedPoolEntry[], exclude?: string) {
+  const available = exclude && seeds.length > 1 ? seeds.filter(entry => entry.seed !== exclude) : seeds
+  return available.length ? available[Math.floor(Math.random() * available.length)] : undefined
+}
+
+export async function poolSeeds(game: string, tier: string, version: number,
+  force = false): Promise<SeedPoolEntry[]> {
   const cached = readCache(game, version, tier)
-  if (cached && Date.now() - cached.at < cacheTtl && cached.seeds.length) return cached.seeds
+  if (!force && cached && Date.now() - cached.at < cacheTtl && cached.seeds.length) return cached.seeds
   try {
     const result = await api<{ seeds: SeedPoolEntry[] }>('/games/' + game + '/seed-pool?' +
       new URLSearchParams({ tier, version: String(version) }).toString())
@@ -55,20 +68,22 @@ export async function poolSeeds(game: string, tier: string, version: number): Pr
 /** Pick a pre-rated seed for a tier, with a server-side one-off fallback. */
 export async function pickPoolSeed(game: string, tier: string, version: number): Promise<SeedPoolEntry | undefined> {
   const cached = readCache(game, version, tier)
-  if (cached && cached.seeds.length && Date.now() - cached.at < cacheTtl)
-    return randomEntry(cached.seeds)
-  const seeds = await poolSeeds(game, tier, version)
-  if (seeds.length) return randomEntry(seeds)
-  try {
-    const result = await api<{ seed: SeedPoolEntry }>('/games/' + game + '/seed-pool/draw', {
-      method: 'POST', body: JSON.stringify({ tier, version }), headers: { 'Content-Type': 'application/json' },
-    })
-    const next = [result.seed, ...(readCache(game, version, tier)?.seeds ?? [])]
-    writeCache(game, version, tier, next)
-    return result.seed
-  } catch {
-    return randomEntry(readCache(game, version, tier)?.seeds ?? [])
+  const last = lastSeed(game, version, tier)
+  // A single fallback seed is not a pool: it would pin every Quick Play start
+  // to the same board until the cache expires. Refresh before choosing, and
+  // let the caller generate a fresh local board if the pool is still tiny.
+  if (cached && cached.seeds.length >= 2 && Date.now() - cached.at < cacheTtl) {
+    const entry = randomEntry(cached.seeds, last)
+    if (entry) rememberSeed(game, version, tier, entry.seed)
+    return entry
   }
+  const seeds = await poolSeeds(game, tier, version, true)
+  if (seeds.length >= 2) {
+    const entry = randomEntry(seeds, last)
+    if (entry) rememberSeed(game, version, tier, entry.seed)
+    return entry
+  }
+  return undefined
 }
 
 export async function lookupSeedRating(game: string, seed: string, version: number) {

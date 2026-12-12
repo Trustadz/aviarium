@@ -55,7 +55,7 @@ The game supplies:
 - `meta` (title, description, tags, e-reader/input metadata);
 - the save schema, `create`, and `validate`;
 - the rules schema and defaults;
-- optional generation (option schema, defaults, fields, pure `generate`, optional `rate`/`ratingTiers` for a measured difficulty pool);
+- optional generation (option schema, defaults, fields, pure `generate`, optional `rate`/`ratingTiers` for a measured difficulty pool, plus optional `seedForTier`/`ratingTierKey` for option-dependent boards);
 - optional leaderboard interpretation;
 - optional challenge defaults and option groups;
 - pack schemas, even when the game has no authored packs;
@@ -73,7 +73,7 @@ The platform supplies:
 
 A game must not add a pack table, a leaderboard table, a resume route, a
 challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
-`generation.rate`/`ratingTiers` and reuse the platform seed pool instead.
+`generation.rate`/`ratingTiers` and reuse the platform seed pool instead. If the board depends on a tier option, declare `seedForTier` (tier-encoded seeds) and `ratingTierKey` (the challenge option key) rather than adding a variant column or scheduler.
 
 ## 3. Save and run semantics
 
@@ -131,9 +131,12 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   per-puzzle cooldown. It must include everything that makes the start
   different (seed, generator version, size, rules). A repeat inside 30 days is
   saved but stored as `cooldown` and hidden; it does not remove the completion.
+  A game whose score varies between runs of the same start may set
+  `leaderboard.cooldown: false` to post every completion immediately; 2048 does.
 - Boards group results by the game's settings. Quick Play boards normally group
   by difficulty/size; level boards use the exact level revision. The exact
-  start is stored separately for the cooldown and for "play this board".
+  start is stored separately for the cooldown (when enabled) and for "play this
+  board".
 - A game gets **one** result row per completed attempt. If a game needs two
   independent standings from one attempt (for example a time board and a score
   board), that is a platform capability, not a reason to return two results

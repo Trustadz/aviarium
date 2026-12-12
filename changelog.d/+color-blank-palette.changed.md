@@ -1,0 +1,1 @@
+**Color Nonograms blank marks.** The Color palette now starts with the blank `×` choice, before the colors, and blank cells use the same mark as Classic. Empty Color rows and columns no longer show a `0` clue.

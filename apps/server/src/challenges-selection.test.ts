@@ -37,6 +37,9 @@ test('game selections choose distinct games and one profile per game', () => {
   assert.ok(nonogram)
   assert.ok(['Easy', 'Medium', 'Hard', 'Extreme', 'Genius'].includes(String(nonogram.options.difficulty)))
   assert.deepEqual(nonogram.groups.difficulty, String(nonogram.options.difficulty))
+  assert.equal(nonogram.options.size, undefined)
+  assert.equal(nonogram.rules.nonogramHints, true)
+  assert.equal(nonogram.groups.nonogramHints, 'on')
   assert.deepEqual(selectSlate(series, occurrence, challengeGames).map(item => ({
     game: item.game.id, groups: item.groups,
   })), slate.map(item => ({ game: item.game.id, groups: item.groups })))
@@ -51,6 +54,18 @@ test('a duplicated game still occupies only one daily slot', () => {
     { ...occurrence, settings: { gameLimit: 2, gameSelections: onlyNonograms } }, challengeGames)
   assert.equal(slate.length, 1)
   assert.equal(slate[0]!.game.id, 'nonograms')
+})
+
+test('Nonogram daily challenges can disable hints', () => {
+  const noHints: ChallengeGameSelection[] = [{
+    game: 'nonograms', options: { difficulty: ['Medium'], nonogramHints: ['off'] },
+  }]
+  const slate = selectSlate({ ...series, game_selections: noHints },
+    { ...occurrence, settings: { gameLimit: 1, gameSelections: noHints } }, challengeGames)
+  assert.equal(slate.length, 1)
+  assert.equal(slate[0]!.game.id, 'nonograms')
+  assert.equal(slate[0]!.groups.nonogramHints, 'off')
+  assert.equal(slate[0]!.rules.nonogramHints, false)
 })
 
 test('a Mini Sudoku selection generates a 6 × 6 slot', () => {

@@ -11,12 +11,12 @@ const tools = [['Fill', '■', 1], ['Mark blank', '×', 2], ['Erase', '□', 0]]
 
 export function NonogramExample() {
   const t = useT()
-  const [marks, setMarks] = useState(start)
+  const [marks, setMarks] = useState<number[]>(start)
   const [tool, setTool] = useState<Cell>(1)
   const { cells, isPainting, pointerHandlers } = useNonogramStroke(marks, tool, false, setMarks)
-  const solved = matchesClues(puzzle, marks)
+  const solved = matchesClues(puzzle, marks as Cell[])
   const conflicts = puzzle.columns.map((runs, column) =>
-    !fillsFitClues(puzzle.rows.map((_, row) => cells[row * puzzle.columns.length + column]), runs))
+    !fillsFitClues(puzzle.rows.map((_, row) => cells[row * puzzle.columns.length + column]) as Cell[], runs))
 
   function mark(column: number) {
     if (isPainting()) return

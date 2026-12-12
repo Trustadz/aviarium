@@ -63,6 +63,7 @@ export function zipPuzzleKey(level: BoardLevel) {
 
 export function zipSeedCode(level: BoardLevel & { seed?: string | null; generatorVersion?: number | null }) {
   if (!level.seed) return undefined
+  if (level.generatorVersion && level.generatorVersion !== zipGeneratorVersion) return undefined
   return formatSeedCode({
     game: zipId,
     version: level.generatorVersion ?? zipGeneratorVersion,

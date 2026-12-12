@@ -6,6 +6,7 @@ import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { PackDocument } from '../../../packages/game-sdk/src/packs.js'
 import { sudokuGame } from '../../../packages/sudoku/src/game.js'
 import { nonogramsGame } from '../../../packages/nonograms/src/game.js'
+import { twenty48Game } from '../../../packages/game-2048/src/game.js'
 import { createGameRegistry } from './game-registry.js'
 import { serverGameFromDefinition } from './server-game-adapter.js'
 import { challengeGameFromDefinition } from './challenges/definition.js'
@@ -74,6 +75,11 @@ test('registry validation rejects duplicate ids and malformed definitions', () =
   assert.throws(() => createGameRegistry([sudokuGame, sudokuGame]), /duplicate game id/)
   assert.throws(() => createGameRegistry([{ ...fixture, contractVersion: 99 } as unknown as typeof fixture]),
     /unsupported contract version/)
+})
+
+test('the server adapter preserves the leaderboard cooldown default and opt-out', () => {
+  assert.equal(serverGameFromDefinition(fixture).leaderboards?.cooldown, true)
+  assert.equal(serverGameFromDefinition(twenty48Game).leaderboards?.cooldown, false)
 })
 
 test('the definition-backed server adapter preserves a challenge claim', () => {

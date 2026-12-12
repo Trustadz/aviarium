@@ -49,9 +49,10 @@ try {
   })
 
   const database = await isolatedDatabase()
-  const origin = 'http://127.0.0.1:4183'
+  const browserPort = process.env.AVIARIUM_BROWSER_TEST_PORT ?? '4183'
+  const origin = 'http://127.0.0.1:' + browserPort
   app = start(['dist/apps/server/src/app.js'], {
-    DATABASE_URL: database, HOST: '127.0.0.1', PORT: '4183', PUBLIC_ORIGIN: origin,
+    DATABASE_URL: database, HOST: '127.0.0.1', PORT: browserPort, PUBLIC_ORIGIN: origin,
     LOGIN_ENABLED: 'true', TEST_ENVIRONMENT: 'false', OIDC_ISSUER: '', OIDC_CLIENT_ID: '', OIDC_CLIENT_SECRET: '',
     OIDC_CALLBACK_URL: '',
   })

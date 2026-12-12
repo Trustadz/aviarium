@@ -46,6 +46,8 @@ export interface LeaderboardBoardInfo {
   kind: LeaderboardBoardKind
   difficulty?: string
   size?: number
+  /** A Color Nonogram Quick Play board; its key is separate from Classic. */
+  color?: boolean
   levelTitle?: string
   packTitle?: string
   levelId?: string

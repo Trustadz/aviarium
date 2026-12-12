@@ -1,0 +1,1 @@
+Keep daily challenge results and other independent saves syncing when an older save is rejected. If an obsolete beta Quick Play board is missing from the server, its save stays on the device without repeatedly trying to upload.

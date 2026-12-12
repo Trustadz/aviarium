@@ -1,6 +1,6 @@
 import type { BuiltInPack } from '../../game-sdk/src/packs.js'
 import { nonogramsId } from './contracts.js'
-import { fromPicture, starterPack } from './puzzles.js'
+import { fromColorPicture, fromPicture, pictureColors, starterPack } from './puzzles.js'
 
 const id = 'nonograms-' + starterPack.id
 const coverFile = 'cockatoos-portrait.webp'
@@ -14,6 +14,43 @@ function originalLevel(id: typeof starterPack.puzzles[number]['id']) {
 // Campaign IDs are assigned once. Moving an entry never changes its ID.
 function pictureLevel(id: number, title: string, rows: string, introduction?: string) {
   return { levelId: 'nonograms-cockatoos-' + id, levelRevision: 2, title, content: fromPicture(rows.split('/')), ruleset: 1, introduction }
+}
+
+// Color Nonograms use their own built-in pack so the variation is playable
+// without authoring. Different colors may touch, which is why each picture is
+// verified with the color solver rather than the monochrome one.
+const colorPackId = 'nonograms-color-aviary'
+
+function colorLevel(id: string, title: string, rows: string, introduction?: string) {
+  const picture = rows.split('/')
+  return {
+    levelId: 'nonograms-color-' + id, levelRevision: 1, title,
+    content: fromColorPicture(picture, pictureColors(picture)), ruleset: 1, introduction,
+  }
+}
+
+export const nonogramColorPack = {
+  id: colorPackId,
+  revision: 1,
+  coverFile: 'color-aviary-portrait.webp',
+  data: {
+    format: 2 as const, game: nonogramsId,
+    title: 'Painted Aviary',
+    description: 'Reveal pixel-art birds, blossoms, and pond life in a palette of colors. Different colors may touch, so read each run’s color as well as its length.',
+    chapters: [{
+      id: 'chapter-1', title: 'Painted Aviary',
+      description: 'Six small pixel pictures. Start with the blue egg, then follow the garden down to the water.',
+      theme: 'default' as const, rules,
+      puzzles: [
+        colorLevel('1', 'Blue Egg', '..oo./.obbo/.obbo/..oo./.ggg.'),
+        colorLevel('2', 'Garden Frame', '........../..bbbbbb../..b....b../..b.oo.b../..b.oo.b../..b....b../..bbbbbb../....gg..../...gggg.../....gg....'),
+        colorLevel('3', 'River Fish', '........../...oooo.../..oooooo../.oobboooo./.oobboooo./..oooooo../...oooo.../.....o..../....o...../..........'),
+        colorLevel('4', 'Bottlebrush', '....gg..../...gggg.../....gg..../..rrggrr../.rrrggrrr./..rrggrr../....gg..../....gg..../...gggg.../....gg....'),
+        colorLevel('5', 'Red Bird', '.............../.....rrrr....../....rrrrrr...../...rrrrrrrr..../...rr....rr..../...rr.bb.rr..../...rr.bb.rr..../...rrrrrrrr..../....rrrrrr...../.....rrrr....../......gg......./......gg......./.....gggg....../......gg......./...............'),
+        colorLevel('6', 'Gum Blossom', '.............../......gg......./......gg......./......gg......./..rr..gg..rr.../.rrrr.gg.rrrr../rrrryyggyyrrrr./.rrrr.gg.rrrr../..rr..gg..rr.../......gg......./......gg......./....gggggg...../......gg......./......gg......./...............', 'The garden ends under a flowering gum. Reveal the blossom at the top of the tree.'),
+      ],
+    }],
+  },
 }
 
 // Seed the original revision first so old saves and links can still resolve.
@@ -165,4 +202,4 @@ export const nonogramBuiltInPacks: readonly BuiltInPack[] = [{
       ] },
     ],
   },
-}]
+}, nonogramColorPack]

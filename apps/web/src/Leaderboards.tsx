@@ -51,9 +51,10 @@ export function leaderboardBoardTitle(t: Translate, board: LeaderboardBoardInfo,
   if (board.kind === 'quick') {
     const title = game ? knownMessage(t, game.title) : board.game
     const difficulty = board.difficulty ? t(board.difficulty as Message) : ''
-    return board.size
+    const label = board.size
       ? t('{difficulty} {size} × {size} {game}', { difficulty, size: board.size, game: title })
       : t('{difficulty} {game}', { difficulty, game: title })
+    return board.color ? t('Color') + ' · ' + label : label
   }
   const level = board.levelTitle ? knownMessage(t, board.levelTitle) : t('Puzzle')
   return board.packTitle ? t('{pack} · {level}', { pack: knownMessage(t, board.packTitle), level }) : level
@@ -224,9 +225,10 @@ export function LeaderboardCatalog({ games, sessions, accountId, online, link }:
 function QuickCard({ entry, game, link }: { entry: LeaderboardSummary; game: WebGame; link: Link }) {
   const t = useT()
   const href = boardPath(game.id, entry.board.key)
-  const title = entry.board.size
+  const sizeTitle = entry.board.size
     ? t('{size} × {size}', { size: entry.board.size })
     : entry.board.difficulty ? t(entry.board.difficulty as Message) : leaderboardBoardTitle(t, entry.board, game)
+  const title = entry.board.color ? t('Color') + ' · ' + sizeTitle : sizeTitle
   return <a className="leaderboard-card panel leaderboard-quick-card" href={href} onClick={event => link(event, href)}>
     <div className="leaderboard-card-head"><h3>{title}</h3>
       {entry.board.size && entry.board.difficulty &&
@@ -507,6 +509,7 @@ export function LeaderboardBoardView({ game, boardKey, accountId, online, back, 
             : detail.board.packTitle ? knownMessage(t, detail.board.packTitle) : t('Puzzles')}</p>
           <h1>{title}</h1>
           <div className="leaderboard-board-meta">
+            {detail.board.color && <span className="badge">{t('Color')}</span>}
             {detail.board.difficulty
               ? <span className="badge">{t(detail.board.difficulty as Message)}</span>
               : detail.level && game.packs

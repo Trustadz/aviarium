@@ -1,11 +1,11 @@
 import { NonogramExample } from './NonogramGuide.js'
 import { lazy, useState } from 'react'
 import {
-  createNonogramAttempt, gridSizeSchema, nonogramsId, quickNonogram, quickDescriptor,
+  createNonogramAttempt, gridSizeSchema, nonogramsId, quickDescriptor, quickNonogram,
   type NonogramEntry, type NonogramLevel, type NonogramRules, type NonogramSave, type QuickDescriptor,
 } from '../../../packages/nonograms/src/contracts.js'
+import { isColorPuzzle, randomDifficulties, randomSizes } from '../../../packages/nonograms/src/puzzles.js'
 import { difficultyLabels, type DifficultyLabel } from '../../../packages/nonograms/src/difficulty/config.js'
-import { randomDifficulties } from '../../../packages/nonograms/src/puzzles.js'
 import workerUrl from './nonogram-quick-worker.ts?worker&url'
 import { nonogramBoardKey } from '../../../packages/nonograms/src/leaderboards.js'
 import { knownMessage, useT, type Translate } from './i18n.js'
@@ -17,10 +17,12 @@ import nonogramsMascot from './art/game-menu/mascots/nonograms-mascot.svg'
 import type { GameMenuContext, WebGame } from './game-web.js'
 import { QuickPlayCard } from './QuickPlay.js'
 import type { PackPresentation } from './GamePacks.js'
+import type { PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import { effectiveChapterRules, type PackChapter } from '../../../packages/game-sdk/src/packs.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import { NonogramsPreview } from './NonogramsPreview.js'
 import { displayTime } from './SudokuMenu.js'
+import { betaGamesEnabled } from '../../../packages/game-sdk/src/preferences.js'
 
 function title(t: Translate, level: GameLevel) {
   return level.source === 'Built-in' || level.source === 'Generated' ? knownMessage(t, level.title) : level.title
@@ -33,16 +35,18 @@ export const nonogramPresentation: PackPresentation = {
   chapterTitle: (t, pack, chapter) => pack.builtIn ? knownMessage(t, chapter.title) : chapter.title,
   chapterDescription: (t, pack, chapter) => pack.builtIn ? knownMessage(t, chapter.description) : chapter.description,
   levelTitle: title,
-  detail: (_t, level) => {
-    const { rows, columns } = (level as NonogramLevel).content
-    return rows.length + ' × ' + columns.length
+  detail: (t, level) => {
+    const content = (level as NonogramLevel).content
+    const { rows, columns } = content
+    return rows.length + ' × ' + columns.length +
+      (isColorPuzzle(content) ? ' · ' + t('{count, plural, one {# color} other {# colors}}', { count: content.colors.length }) : '')
   },
   details: () => undefined,
   chapterDetails: () => undefined,
   ruleLabels: (t, _pack, chapter) => {
     const rules = chapter.rules as NonogramRules
     return [t(rules.inOrder ? 'In order' : 'Pick & choose'),
-      !rules.hints && t('No hints'),
+      rules.hints === false && t('No hints'),
       ...(rules.hideClueConflicts ? [t('Clue conflicts hidden')] : []),
       ...(rules.timeTrial ? [t('Always show timer')] : [])].filter((label): label is string => typeof label === 'string')
   },
@@ -87,36 +91,64 @@ async function prepareQuick(descriptor: QuickDescriptor) {
   return quickNonogram(descriptor)
 }
 
+type QuickSize = (typeof randomSizes)[number]
+type QuickOptions = { variation: 'classic' | 'color'; difficulty: DifficultyLabel; size: QuickSize }
+
 function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, perform }: GameMenuContext) {
   const t = useT()
   const key = 'aviarium:nonograms-options:' + profile
-  const [options, setOptions] = useState<{ difficulty: DifficultyLabel }>(() => {
+  const colorEnabled = betaGamesEnabled(preferences)
+  const [options, setOptions] = useState<QuickOptions>(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as { difficulty?: unknown; size?: unknown } | null
-      const difficulty = difficultyLabels.find(value => value === saved?.difficulty)
-      if (difficulty) return { difficulty }
-    } catch { /* Use the starting difficulty if storage is unavailable. */ }
-    return { difficulty: 'Medium' }
+      const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<QuickOptions> | null
+      const variation = colorEnabled && saved?.variation === 'color' ? 'color' : 'classic'
+      const size = randomSizes.find(value => value === saved?.size) ?? 10
+      const difficulty = variation === 'color'
+        ? randomDifficulties.find(value => value === saved?.difficulty) ?? 'Medium'
+        : difficultyLabels.find(value => value === saved?.difficulty) ?? 'Medium'
+      return { variation, difficulty, size }
+    } catch { /* Use the starting options if storage is unavailable. */ }
+    return { variation: 'classic', difficulty: 'Medium', size: 10 }
   })
   const [busy, setBusy] = useState(false)
-  function update(next: { difficulty: DifficultyLabel }) {
+  const variation = colorEnabled && options.variation === 'color' ? 'color' : 'classic'
+  const difficultyChoices = variation === 'color' ? randomDifficulties : difficultyLabels
+  function update(next: QuickOptions) {
     setOptions(next)
     try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* The current selection stays usable. */ }
   }
   const timer = Boolean(preferences.nonogramTimer ?? true)
   const hints = Boolean(preferences.nonogramHints ?? true)
-  const summary = t('Hints') + ' ' +
-    (hints ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()) + ' · ' +
-    t('Timer') + ' ' + (timer ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase())
-  return <QuickPlayCard primary={{
-    key: 'difficulty', label: t('Difficulty'), value: options.difficulty,
-    choices: difficultyLabels.map(value => ({ value, label: t(value) })),
-    disabled: busy,
-    onChange: value => {
-      const difficulty = difficultyLabels.find(item => item === value)
-      if (difficulty) update({ difficulty })
-    },
-  }} options={[
+  const summary = [
+    ...(colorEnabled ? [t(variation === 'color' ? 'Color' : 'Classic')] : []),
+    t(options.difficulty),
+    ...(variation === 'color' ? [options.size + ' × ' + options.size] : []),
+    t('Hints') + ' ' + (hints ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()),
+    t('Timer') + ' ' + (timer ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()),
+  ].join(' · ')
+  return <QuickPlayCard primary={[
+    ...(colorEnabled ? [{ key: 'variation', label: t('Variation'), value: variation,
+      choices: [{ value: 'classic', label: t('Classic') },
+        { value: 'color', label: t('Color') + ' · ' + t('Beta') }],
+      disabled: busy,
+      onChange: (value: string) => {
+        if (value === 'color' && colorEnabled) {
+          const difficulty = randomDifficulties.find(item => item === options.difficulty) ?? 'Medium'
+          update({ ...options, variation: 'color', difficulty })
+        } else if (value === 'classic') update({ ...options, variation: 'classic' })
+      } }] : []),
+    { key: 'difficulty', label: t('Difficulty'), value: options.difficulty,
+      choices: difficultyChoices.map(value => ({ value, label: t(value) })),
+      disabled: busy,
+      onChange: (value: string) => {
+        const difficulty = difficultyChoices.find(item => item === value)
+        if (difficulty) update({ ...options, difficulty })
+      } },
+    ...(variation === 'color' ? [{ key: 'size', label: t('Grid size'), value: options.size,
+      choices: randomSizes.map(size => ({ value: size, label: size + ' × ' + size })),
+      disabled: busy,
+      onChange: (value: string) => update({ ...options, size: gridSizeSchema.parse(Number(value)) }) }] : []),
+  ]} options={[
     { key: 'hints', label: t('Hints'), checked: hints,
       onChange: (checked: boolean) => updatePreferences({ nonogramHints: checked }) },
     { key: 'timer', label: t('Show timer'), checked: timer,
@@ -128,7 +160,12 @@ function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, p
       setBusy(true)
       perform(async () => {
         try {
-          const level = await prepareQuick({ seed: randomId(), difficulty: options.difficulty, version: 2 })
+          const descriptor: QuickDescriptor = variation === 'color'
+            ? { seed: randomId(), size: options.size,
+              difficulty: randomDifficulties.find(item => item === options.difficulty) ?? 'Medium',
+              variation: 'color', version: 1 }
+            : { seed: randomId(), difficulty: options.difficulty, version: 2 }
+          const level = await prepareQuick(descriptor)
           if (!level) throw new Error('No random puzzle found. Try again.')
           await launch(level, { playOptions: { nonogramTimer: timer, nonogramHints: hints } })
         } finally { setBusy(false) }
@@ -137,8 +174,8 @@ function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, p
 }
 
 export const nonogramsWeb: Omit<WebGame, 'url'> = {
-  id: nonogramsId, title: 'Nonograms', description: 'Use row and column clues to reveal a picture.',
-  studioDescription: 'Draw Nonograms and publish them in puzzle packs.',
+  id: nonogramsId, title: 'Nonograms', description: 'Use row and column clues to reveal a picture, in monochrome or color.',
+  studioDescription: 'Draw monochrome or color Nonograms and publish them in puzzle packs.',
   tags: ['Logic', 'Picross'], eReader: true, input: ['keyboard', 'pointer', 'touch'], theme: 'nonogram-theme',
   mascot: nonogramsMascot, cardArt: nonogramsCardArt, appIcon: nonogramsAppIcon, darkAppIcon: nonogramsDarkAppIcon,
   connectMessage: 'Connect to install Nonograms on this device.',
@@ -146,7 +183,7 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
     { title: 'The goal', paragraphs: [
       'Reveal a picture by filling some squares and leaving the others blank. The numbers beside a row or above a column tell you how many filled squares go together.',
       'Read row clues from left to right and column clues from top to bottom. A clue of 2 1 means two filled squares together, then at least one blank, then one filled square. A 0 means every square in that line is blank.',
-      'A row or column clue changes color once its filled squares form exactly the groups it asks for. That confirms the clue is fulfilled, not that the squares are part of the picture.',
+      'A check appears in the row or column status rail once its filled squares form exactly the groups it asks for. That confirms the line is fulfilled, not that the squares are part of the picture.',
     ], Example: NonogramExample },
     { title: 'Use the controls', paragraphs: [
       'Choose Fill to draw the picture, Mark blank to put an × where you know a square stays empty, or Erase to clear either mark. The picture is solved as soon as the filled squares match all clues. Marking blanks is optional.',
@@ -157,10 +194,18 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
       'Hint opens a panel that points out a row or column. Ask it to highlight the squares the clues force, then reveal one square you can fill or cross out. The hint stays open while you mark squares, so you can re-read it. Each step has its own eight-second cooldown, and some packs turn them off.',
       'Hints are informational: they are saved with the puzzle and shown when you finish, but they never change your leaderboard rank.',
     ] },
+    { title: 'Color Nonograms', paragraphs: [
+      'Some puzzles use several colors. Every clue has a number and a color, and a filled square must have the color of its run.',
+      'Different colors may touch, so a color change ends one run and starts another without a blank square. Two runs of the same color still need at least one blank between them.',
+      'Choose a color from the palette, then fill squares with it. Mark blank and Erase work as before. The board is solved when every line’s colored runs match its clues.',
+      'Quick Play can generate a Color puzzle too. Easy uses two colors, Medium three, and Hard up to four.',
+    ] },
   ],
   Player: lazy(() => import('./Nonograms.js')),
   Studio: lazy(() => import('./NonogramsStudio.js')),
   packs: nonogramPresentation,
+  packIsBeta: (pack: PackRevision) => pack.data.chapters.some(chapter =>
+    chapter.puzzles.some(entry => isColorPuzzle((entry as NonogramEntry).content))),
   menu: context => <QuickPlay {...context}/>,
   playOptions: [
     { key: 'nonogramHints', label: 'Hints', default: true },
@@ -168,12 +213,19 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
   ],
   seed: {
     versions: [1, 2],
+    fields: version => version === 1
+      ? [
+          { key: 'difficulty', label: 'Difficulty', choices: randomDifficulties.map(difficulty => ({ value: difficulty, label: difficulty })) },
+          { key: 'size', label: 'Grid size', choices: randomSizes.map(size => ({ value: size, label: size + ' × ' + size })) },
+        ]
+      : [{ key: 'difficulty', label: 'Difficulty', choices: difficultyLabels.map(difficulty => ({ value: difficulty, label: difficulty })) }],
     generate: async (seed, board, version = 2) => {
       if (version === 1) {
         const size = gridSizeSchema.parse(Number(board.size))
+        const variation = board.variation === 'color' ? 'color' : 'classic'
         const difficulty = randomDifficulties.find(value => value === board.difficulty)
         if (!difficulty) throw new Error('This seed code has options this game cannot use.')
-        const level = await prepareQuick({ seed, size, difficulty, version: 1 })
+        const level = await prepareQuick({ seed, size, difficulty, variation, version: 1 })
         if (!level) throw new Error('Could not prepare this seed.')
         return level
       }
@@ -185,6 +237,8 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
     },
     summary: (t, board) => {
       const difficulty = knownMessage(t, String(board.difficulty ?? 'Medium'))
+      if (board.variation === 'color')
+        return [t('Color'), difficulty, String(board.size) + ' × ' + String(board.size)].join(' · ')
       return board.size ? difficulty + ' · ' + board.size + ' × ' + board.size : difficulty
     },
   },
@@ -201,7 +255,8 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
     const level = input as NonogramLevel | undefined
     if (level?.source !== 'Generated') return
     const descriptor = level.generatorVersion === 1
-      ? { seed: level.seed, size: level.content.rows.length, difficulty: level.difficulty, version: 1 }
+      ? { seed: level.seed, size: level.content.rows.length, difficulty: level.difficulty,
+        variation: isColorPuzzle(level.content) ? 'color' : 'classic', version: 1 }
       : { seed: level.seed, difficulty: level.difficulty, version: 2 }
     const parsed = quickDescriptor.safeParse(descriptor)
     return parsed.success ? { quickPlay: parsed.data } : undefined

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { clues, fromPicture, randomPuzzle, starterPack, type Cell, type Puzzle } from '../puzzles.js'
+import { clues, fromPicture, isColorPuzzle, randomPuzzle, starterPack, type Cell, type Puzzle } from '../puzzles.js'
 import { analyzeLine, EMPTY, FILLED, UNKNOWN } from './line.js'
 import { deduceLine } from './techniques.js'
 import { solvePuzzle } from './solve.js'
@@ -229,7 +229,7 @@ test('generation is deterministic for a seed and fails explicitly at budget', ()
 
 test('legacy v1 quick descriptors reproduce the frozen generator exactly', async () => {
   const seed = '11111111-1111-4111-8111-111111111111'
-  const descriptor = { seed, size: 10 as const, difficulty: 'Medium' as const, version: 1 as const }
+  const descriptor = { seed, size: 10 as const, difficulty: 'Medium' as const, variation: 'classic' as const, version: 1 as const }
   const level = await quickNonogram(descriptor)
   assert.ok(level)
   const key = JSON.stringify([1, seed, descriptor.size, descriptor.difficulty])
@@ -253,7 +253,8 @@ test('v2 quick descriptors are deterministic and meet the requested tier', async
     assert.deepEqual(first.content, second.content)
     assert.equal(first.difficulty, difficulty)
     assert.equal(first.generatorVersion, 2)
-    const report = gradePuzzle(first.content)
+    assert.equal(isColorPuzzle(first.content), false)
+    const report = gradePuzzle(first.content as Puzzle)
     assert.equal(report.difficultyLevel, difficultyLabels.indexOf(difficulty) + 1)
   }
 })
@@ -297,14 +298,15 @@ test('reproducible Genius and Extreme seeds solve without tier 5', async () => {
   })
   assert.ok(genius)
   assert.equal(genius.content.rows.length, 15)
-  const geniusReport = gradePuzzle(genius.content)
+  assert.equal(isColorPuzzle(genius.content), false)
+  const geniusReport = gradePuzzle(genius.content as Puzzle)
   assert.equal(geniusReport.difficultyLevel, 5)
   assert.equal(geniusReport.difficultyLabel, 'Genius')
   assert.equal(geniusReport.maxTechniqueTier, 4)
   assert.ok(geniusReport.advancedCells > 0)
   assert.equal(geniusReport.requiresMultiLineReasoning, false)
   assert.equal(geniusReport.validationStatus, 'unique')
-  assert.equal(verifyUniqueness(genius.content).status, 'unique')
+  assert.equal(verifyUniqueness(genius.content as Puzzle).status, 'unique')
   assert.notEqual(geniusReport.horizontalFirstSweeps, null)
   assert.ok(geniusReport.difficultyScore! >= 80)
 
@@ -312,7 +314,8 @@ test('reproducible Genius and Extreme seeds solve without tier 5', async () => {
     seed: '33333333-3333-4333-8333-333333333333', difficulty: 'Extreme', version: 2,
   })
   assert.ok(extreme)
-  const extremeReport = gradePuzzle(extreme.content)
+  assert.equal(isColorPuzzle(extreme.content), false)
+  const extremeReport = gradePuzzle(extreme.content as Puzzle)
   assert.equal(extremeReport.difficultyLevel, 4)
   assert.ok(extremeReport.difficultyScore! >= 60 && extremeReport.difficultyScore! < 80)
 })

@@ -64,6 +64,7 @@
 }
 
 .game-app-tile:hover { text-decoration: underline; }
+.library[data-library-layout="icons"] .game-app-tile { font-size: clamp(.68rem, 2.7vw, .84rem); line-height: 1.2; }
 
 .game-app-tile-icon { position: relative; display: block; width: min(100%, 90px); }
 

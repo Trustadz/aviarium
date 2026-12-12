@@ -4,11 +4,14 @@ import { upgradePackDocument, type PackDocument } from '../../game-sdk/src/packs
 import { nonogramBuiltInPacks } from './built-in-packs.js'
 import {
   createNonogramAttempt, gridSizeSchema, legacyQuickDescriptor, nonogramLevels, nonogramPacks, nonogramRulesSchema,
-  nonogramsId, nonogramSaveSchema, puzzleSchema, quickDescriptor, quickDescriptorV2, quickNonogram, sameNonogramLevel,
-  type NonogramEntry, type NonogramLevel, type NonogramPack, type NonogramRules, type NonogramSave,
+  nonogramsId, nonogramSaveSchema, puzzleContentSchema, quickDescriptor, quickDescriptorV2, quickNonogram,
+  quickVariations, sameNonogramLevel, type NonogramEntry, type NonogramLevel, type NonogramPack,
+  type NonogramRules, type NonogramSave,
 } from './contracts.js'
 import { nonograms } from './metadata.js'
-import { matchesClues, randomDifficulties, randomSizes, solveByDeduction, type Puzzle } from './puzzles.js'
+import {
+  isColorPuzzle, matchesPuzzle, randomDifficulties, randomSizes, solvePuzzle, type PuzzleContent,
+} from './puzzles.js'
 import { difficultyLabels, type DifficultyLabel } from './difficulty/config.js'
 import { gradePuzzle } from './difficulty/grade.js'
 import {
@@ -21,7 +24,10 @@ const settingGroup = (key: string, label: string, on: boolean) => ({
   choices: [{ id: 'on', label: 'On', value: true }, { id: 'off', label: 'Off', value: false }],
   defaultEnabled: [on ? 'on' : 'off'],
 })
-const challengeSettingGroups = [settingGroup('nonogramTimer', 'Show timer', true)]
+const challengeSettingGroups = [
+  settingGroup('nonogramHints', 'Enable hints', true),
+  settingGroup('nonogramTimer', 'Show timer', true),
+]
 const difficultyGroup = {
   key: 'difficulty',
   label: 'Difficulty',
@@ -30,10 +36,11 @@ const difficultyGroup = {
   defaultEnabled: [...difficultyLabels],
 }
 
-/** Generation options. `size` is accepted only for old v1 descriptors. */
+/** Generation options. `size` and `variation` are accepted for legacy v1 descriptors. */
 export interface NonogramGenerationOptions {
   difficulty: DifficultyLabel
   size?: (typeof randomSizes)[number]
+  variation?: (typeof quickVariations)[number]
 }
 
 export function verifyNonogramPack(input: unknown, _prior: readonly StoredLevel[] = []): PackDocument {
@@ -41,19 +48,27 @@ export function verifyNonogramPack(input: unknown, _prior: readonly StoredLevel[
   if (!draft.chapters.some(chapter => chapter.puzzles.length)) throw new GameRuleError('pack_empty')
   for (const chapter of draft.chapters) {
     if (!chapter.puzzles.length) throw new GameRuleError('pack_chapter_empty', { chapter: chapter.title })
-    for (const entry of chapter.puzzles)
-      if (!entry.content.rows.some(runs => runs[0] > 0) || !solveByDeduction(entry.content))
+    for (const entry of chapter.puzzles) {
+      const hasFill = isColorPuzzle(entry.content)
+        ? entry.content.rows.some(runs => runs.length > 0)
+        : entry.content.rows.some(runs => runs[0] > 0)
+      if (!hasFill || !solvePuzzle(entry.content))
         throw new GameRuleError('pack_puzzle_unverified', { title: entry.title })
+    }
   }
   return nonogramPacks.published.parse(draft) as PackDocument
 }
 
 export function validateNonogramAttempt(input: unknown, level: StoredLevel) {
   const save = nonogramSaveSchema.parse(input)
-  const puzzle = puzzleSchema.parse(level.content)
+  const puzzle = puzzleContentSchema.parse(level.content)
   const length = puzzle.rows.length * puzzle.columns.length
-  if ([save.board, ...save.undo].some(board => board.length !== length) ||
-      save.completed !== matchesClues(puzzle, save.board))
+  const wrongFormat = isColorPuzzle(puzzle) ? save.format !== 2 : save.format !== 1
+  const outOfPalette = isColorPuzzle(puzzle) &&
+    [save.board, ...save.undo].some(board => board.some(mark => mark > puzzle.colors.length + 1))
+  if (wrongFormat || outOfPalette ||
+      [save.board, ...save.undo].some(board => board.length !== length) ||
+      save.completed !== matchesPuzzle(puzzle, save.board))
     throw new GameRuleError('saved_solution_invalid')
 }
 
@@ -75,19 +90,25 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Nonogram
     version: 2,
     quickPlay: quickDescriptor,
     describe(level) {
-      if (level.source !== 'Generated') return undefined
+      const variation = isColorPuzzle(level.content) ? 'color' : 'classic'
       if (level.generatorVersion === 1) {
         const parsed = legacyQuickDescriptor.safeParse({
-          seed: level.seed, size: level.content.rows.length, difficulty: level.difficulty, version: 1,
+          seed: level.seed, size: level.content.rows.length, difficulty: level.difficulty, variation, version: 1,
         })
         return parsed.success ? { quickPlay: parsed.data } : undefined
       }
       const parsed = quickDescriptorV2.safeParse({ seed: level.seed, difficulty: level.difficulty, version: 2 })
-      return parsed.success ? { quickPlay: parsed.data } : undefined
+      return level.source === 'Generated' && parsed.success ? { quickPlay: parsed.data } : undefined
     },
     options: {
-      schema: z.object({ difficulty: z.enum(difficultyLabels), size: gridSizeSchema.optional() }),
+      schema: z.object({
+        difficulty: z.enum(difficultyLabels),
+        size: gridSizeSchema.optional(),
+        variation: z.enum(quickVariations).optional(),
+      }),
       defaults: { difficulty: 'Medium' },
+      // Variation and size are legacy classic/color controls. New classic Quick
+      // Play and daily challenges expose difficulty only.
       fields: [
         { key: 'difficulty', label: 'Difficulty', choices: difficultyLabels.map(difficulty => ({ value: difficulty, label: difficulty })) },
       ],
@@ -105,7 +126,7 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Nonogram
       if (!level) throw new GameRuleError('challenge_generation_failed')
       return level
     },
-    rate: (content, options) => rateGenerated(content.content as Puzzle | null, options),
+    rate: (content, options) => rateGenerated(content.content as PuzzleContent | null, options),
   },
   packs: {
     schemas: {
@@ -127,7 +148,7 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Nonogram
       return {
         value: save.elapsedMs, unit: 'ms', lowerIsBetter: true,
         rulesVersion: nonogramLeaderboardRulesVersion,
-        puzzleContent: nonogramPuzzleContent(level.content as Puzzle),
+        puzzleContent: nonogramPuzzleContent(level.content as PuzzleContent),
       }
     },
   },
@@ -139,28 +160,38 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Nonogram
 }
 
 async function generateFromOptions(seed: string, options: NonogramGenerationOptions) {
+  if (options.variation === 'color') {
+    if (!options.size) return undefined
+    const difficulty = randomDifficulties.find(value => value === options.difficulty)
+    if (!difficulty) return undefined
+    return quickNonogram({ seed, size: options.size, difficulty, variation: 'color', version: 1 })
+  }
   if (options.size) {
     // A v1 descriptor from an old client, seed code or saved attempt. Keep the
     // frozen board and its legacy label.
     const difficulty = randomDifficulties.find(value => value === options.difficulty)
     if (!difficulty) return undefined
-    return quickNonogram({ seed, size: options.size, difficulty, version: 1 })
+    return quickNonogram({ seed, size: options.size, difficulty, variation: 'classic', version: 1 })
   }
   return quickNonogram({ seed, difficulty: options.difficulty, version: 2 })
 }
 
-function rateGenerated(content: Puzzle | null, options: NonogramGenerationOptions): GenerationRating {
+function rateGenerated(content: PuzzleContent | null, options: NonogramGenerationOptions): GenerationRating {
   if (!content) throw new GameRuleError('puzzle_revision_unavailable')
-  const report = gradePuzzle(content)
-  if (options.size) {
-    // Old boards keep their legacy label; the measured report stays available
-    // in metrics for calibration.
+  if (isColorPuzzle(content) || options.size) {
+    // Color and old classic boards keep their legacy labels; the measured
+    // report is stored in metrics for calibration where it applies.
     return {
       tier: options.difficulty,
-      score: report.difficultyScore ?? 0,
-      metrics: { ...report, legacyTier: options.difficulty },
+      score: 0,
+      metrics: {
+        legacy: true,
+        color: isColorPuzzle(content),
+        ...(!isColorPuzzle(content) ? { report: gradePuzzle(content) } : {}),
+      },
     }
   }
+  const report = gradePuzzle(content)
   if (report.status !== 'rated' || !report.difficultyLabel)
     throw new GameRuleError('puzzle_revision_unavailable')
   return { tier: report.difficultyLabel, score: report.difficultyScore ?? 0, metrics: report }

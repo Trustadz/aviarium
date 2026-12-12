@@ -2,6 +2,7 @@ import {
   validateGameRegistry, type GameDefinition, type GameRegistry, type RegisteredGame,
 } from '../../../packages/game-sdk/src/game.js'
 import { nonogramsGame } from '../../../packages/nonograms/src/game.js'
+import { minesweeperGame } from '../../../packages/game-minesweeper/src/game.js'
 import { twenty48Game } from '../../../packages/game-2048/src/game.js'
 import { zipGame } from '../../../packages/game-zip/src/game.js'
 import { sudokuGame } from '../../../packages/sudoku/src/game.js'
@@ -25,5 +26,5 @@ export function createGameRegistry(definitions: readonly GameDefinition<any, any
 }
 
 /** The installed game definitions. Adding a game starts here. */
-export const builtInGameDefinitions = [sudokuGame, nonogramsGame, twenty48Game, zipGame] as const
+export const builtInGameDefinitions = [sudokuGame, nonogramsGame, twenty48Game, zipGame, minesweeperGame] as const
 export const gameRegistry = createGameRegistry(builtInGameDefinitions)

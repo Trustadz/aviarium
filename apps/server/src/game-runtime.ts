@@ -22,6 +22,8 @@ export interface GamePacks {
 }
 
 export interface GameLeaderboards {
+  /** Default: true. Set false to post every completion without a repeat cooldown. */
+  cooldown?: boolean
   quickBoards: readonly { key: string; kind: 'quick'; meta: Record<string, string | number> }[]
   boardKey(level: LevelRecord): LeaderboardBoardKey
   parseBoard(key: string): LeaderboardBoardKey | undefined
@@ -35,6 +37,7 @@ export interface ServerGame {
   preferences?: z.ZodObject
   routes?(app: FastifyInstance): void
   readMutation(input: unknown): AttemptMutation
+  isRetiredLevel?(attempt: GameAttempt, quickPlay?: unknown): boolean
   resolveGeneratedLevel?(db: PoolClient, mutation: AttemptMutation): Promise<LevelRecord | undefined>
   validateAttempt(attempt: GameAttempt, level: LevelRecord, rules?: ProgressionRules): void
 }

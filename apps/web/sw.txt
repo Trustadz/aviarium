@@ -1,7 +1,7 @@
 const version = '__VERSION__'
 const shellCache = 'aviarium-' + version
 const gameAssets = __GAME_ASSETS__
-const shellAssets = __SHELL_ASSETS__
+const shellAssets = new Set(['/index.html', '/manifest.webmanifest', ...__SHELL_ASSETS__])
 function shellRoute(path) {
   const route = path.replace(/\/$/, '')
   if (['', '/about', '/leaderboards', '/studio', '/studio/packs', '/admin'].includes(route)) return true
@@ -54,9 +54,7 @@ async function installedGames() {
 }
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(shellCache).then(cache => cache.addAll([
-    '/index.html', '/manifest.webmanifest', '/aviarium.svg', '/icon-192.png', '/icon-512.png', ...shellAssets,
-  ])))
+  event.waitUntil(caches.open(shellCache).then(cache => cache.addAll([...shellAssets])))
 })
 
 self.addEventListener('activate', event => {
@@ -141,13 +139,13 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin || event.request.method !== 'GET') return
   if (event.request.mode === 'navigate' && shellRoute(url.pathname)) {
     event.respondWith(caches.open(shellCache).then(cache => cache.match('/index.html')).then(hit => hit || fetch(event.request)))
-  } else if (url.pathname.startsWith('/assets/') || url.pathname.endsWith('.png') || url.pathname === '/aviarium.svg' || url.pathname === '/manifest.webmanifest') {
+  } else if (shellAssets.has(url.pathname) || url.pathname.startsWith('/assets/')) {
     event.respondWith((async () => {
-      const shell = await (await caches.open(shellCache)).match(event.request)
+      const shell = await caches.match(url.pathname, { cacheName: shellCache })
       if (shell) return shell
       for (const [game, assets] of Object.entries(gameAssets)) {
         if (assets.includes(url.pathname)) {
-          const hit = await caches.match(event.request, { cacheName: gameCache(game) })
+          const hit = await caches.match(url.pathname, { cacheName: gameCache(game) })
           if (hit) return hit
         }
       }

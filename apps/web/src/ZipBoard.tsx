@@ -168,8 +168,13 @@ export function ZipBoard({ content, path, onCell, onDragCell, onTapCell, onDirec
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
     observer?.observe(wrap)
     for (const element of wrap.children) if (element !== board) observer?.observe(element)
+    // The finished panel is added after completion; recompute when the wrap's
+    // children change so the board and the end-game actions stay visible.
+    const mutations = typeof MutationObserver === 'undefined' ? undefined
+      : new MutationObserver(update)
+    mutations?.observe(wrap, { childList: true })
     window.addEventListener('resize', update)
-    return () => { observer?.disconnect(); window.removeEventListener('resize', update) }
+    return () => { observer?.disconnect(); mutations?.disconnect(); window.removeEventListener('resize', update) }
   }, [content.width, content.height])
 
   const t = useT()

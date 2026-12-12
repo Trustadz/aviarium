@@ -3,6 +3,7 @@ import type { GameLevel, GameMetadata } from '../../../packages/game-sdk/src/ind
 import type { LeaderboardStanding } from '../../../packages/game-sdk/src/leaderboards.js'
 import type { PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { GameAttempt, PlayOptions } from '../../../packages/game-sdk/src/progress.js'
+import type { GameOptionField } from '../../../packages/game-sdk/src/game.js'
 import type { GameGuide } from './GameGuide.js'
 import type { PackPresentation } from './GamePacks.js'
 import type { Translate } from './i18n.js'
@@ -64,6 +65,8 @@ export interface GamePlayOption {
 export interface GameSeed {
   /** Seed payload versions this game can still regenerate, oldest first. */
   versions?: readonly number[]
+  /** Board fields appropriate to a payload version; defaults to generation fields. */
+  fields?(version: number): readonly GameOptionField[]
   generate(seed: string, board: Record<string, unknown>, version?: number): Promise<GameLevel>
   summary(t: Translate, board: Record<string, unknown>): string
   /** Optional server rating for a shared seed. */
@@ -91,6 +94,8 @@ export interface WebGame extends GameMetadata {
   cardArt?: string
   /** Optional wide illustration for the guide header and Featured slide. */
   wideArt?: string
+  /** Optional dark-theme variant of the 184px Library card illustration. */
+  darkCardArt?: string
   /** Square illustration for the four-column Library view. */
   appIcon?: string
   /** Dark-theme variant of the square Library illustration. */
@@ -101,6 +106,8 @@ export interface WebGame extends GameMetadata {
   seed?: GameSeed
   guide?: Parameters<typeof GameGuide>[0]['sections']
   packs?: PackPresentation
+  /** A pack that should only be listed while beta games are enabled. */
+  packIsBeta?(pack: PackRevision): boolean
   /** Omit for games with no authorable packs; such games are hidden from Studio. */
   Studio?: ComponentType<PackStudioProps>
   Player: ComponentType<GamePlayerProps>

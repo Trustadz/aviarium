@@ -1,10 +1,12 @@
 # Nonogram difficulty and generation
 
-This document records the design of the monochrome Nonogram difficulty engine.
-The player board, hints, packs and Studio are unchanged; the engine owns how
-Quick Play and daily challenges choose and rate a board.
+This document records the design of the monochrome Classic Nonogram difficulty
+engine. The newer Color board, Color Quick Play and the shared hints/packs are
+preserved as they are; this engine owns how Classic Quick Play and daily
+challenges choose and rate a board. Color Quick Play keeps its own generator,
+size control and palette.
 
-## Difficulty levels
+## Difficulty levels (Classic)
 
 | Level | Label | Board sizes | Required technique |
 |---:|---|---|---|
@@ -14,7 +16,7 @@ Quick Play and daily challenges choose and rate a board.
 | 4 | Extreme | 15 × 15 | tier 3-4 |
 | 5 | Genius | 15 × 15 | tier 4 |
 
-The size is part of the difficulty profile, never a separate Quick Play setting.
+The size is part of the Classic difficulty profile, never a separate Classic Quick Play setting.
 The grader still accepts any rectangular board up to 30 × 30 and never assumes
 the size alone decides the level.
 
@@ -112,17 +114,22 @@ reported explicitly; no lower-difficulty board is returned as the request.
 
 ## Compatibility
 
-- The v1 generator, descriptor, level id and boards are frozen. Old seeds and
-  saved attempts regenerate byte-identical boards and keep their legacy labels.
-- `quickDescriptor` is a union: v2 is `{seed, difficulty, version: 2}`, v1 is
-  `{seed, size, difficulty, version: 1}`. `generation.options.schema` accepts the
-  optional legacy `size`.
-- Seed codes accept versions 1 and 2 (nonogram only). A v1 code regenerates the
-  frozen board; new codes carry a tier.
-- The nine legacy leaderboard boards stay readable; new levels post to
-  `quick:easy` through `quick:genius`. A level's `generatorVersion` decides.
-- Daily challenge settings expose one Difficulty group (five values) and keep
-  the timer rule. Challenge generation uses the same tier-targeted generator.
+- The v1 generator, descriptor, level id and boards are frozen. Old Classic and
+  Color seeds and saved attempts regenerate byte-identical boards and keep their
+  legacy labels.
+- `quickDescriptor` is a union: v2 is the tiered Classic
+  `{seed, difficulty, version: 2}`; v1 is
+  `{seed, size, difficulty, variation, version: 1}` for old Classic and Color.
+  `generation.options.schema` accepts the legacy `size` and `variation`.
+- Seed codes accept versions 1 and 2. A v1 code regenerates the frozen Classic
+  or Color board; new Classic codes carry a tier. The seed editor shows v1
+  boards the legacy difficulty/size fields and v2 boards the five Classic tiers.
+- Leaderboards keep the five new Classic tier boards, the nine frozen Classic
+  size/difficulty boards and the nine Color size/difficulty boards. A level's
+  generator version and content decide the board.
+- Daily challenge settings expose one Classic Difficulty group (five values) and
+  keep the hints and timer rules. Color is a beta Quick Play variation and is
+  not offered as a daily challenge.
 - The seed pool is not enabled for Nonograms: its fill loop generates with
   default options, so it cannot target all five tiers. Challenges are generated
   on demand with a single tier-targeted call.
@@ -132,9 +139,12 @@ reported explicitly; no lower-difficulty board is returned as the request.
 - Tier 5 (bounded contradiction) is implemented but disabled; `Genius` is
   reachable through tier-4 single-line reasoning and the score.
 - The board remains 5 × 5, 10 × 10 and 15 × 15; rectangular boards are supported
-  by the grader but not offered by the game.
-- Generated Quick Play pictures are random monochrome patterns; there is no
-  authored artwork to preserve.
+  by the grader but not offered by the game. Color Quick Play still selects its
+  own size and uses the separate Color generator.
+- Color puzzles are not measured by this engine. Color Quick Play and the
+  Painted Aviary pack keep the newer Color gameboard and its own generator.
+- Generated Classic Quick Play pictures are random monochrome patterns; there is
+  no authored artwork to preserve.
 - Duplicate clue grids are not detected across separate generation calls.
 - Player telemetry is not used yet; the weights and thresholds are the initial
   research values and are ready for calibration.
