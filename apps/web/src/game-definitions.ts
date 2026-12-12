@@ -6,6 +6,7 @@ import { nonogramsGame } from '../../../packages/nonograms/src/game.js'
 import { minesweeperGame } from '../../../packages/game-minesweeper/src/game.js'
 import { twenty48Game } from '../../../packages/game-2048/src/game.js'
 import { zipGame } from '../../../packages/game-zip/src/game.js'
+import { sokobanGame } from '../../../packages/game-sokoban/src/game.js'
 import { sudokuGame } from '../../../packages/sudoku/src/game.js'
 
 /**
@@ -18,6 +19,7 @@ export const webGameDefinitions = new Map<string, GameDefinition<any, any, any, 
   [twenty48Game.id, twenty48Game],
   [zipGame.id, zipGame],
   [minesweeperGame.id, minesweeperGame],
+  [sokobanGame.id, sokobanGame],
 ])
 
 export function gameDefinition(gameId: string) {

@@ -503,3 +503,27 @@
   .celebration-flock, .celebration-cockatiel, .celebration-burst, .celebration-sparkle, .celebration-flash, .celebration-glow { display: none; }
 }
 
+
+/* Staged results: headline and time during the celebration, then the rest. */
+.celebration-overlay[data-staged=true] .celebration-results-card { transition: max-height .5s cubic-bezier(.2,.8,.2,1); }
+.celebration-overlay[data-staged=true][data-stage=hidden] .celebration-results-card {
+  max-height: 240px;
+  overflow: hidden;
+}
+.celebration-overlay[data-staged=true][data-stage=shown] .celebration-results-card {
+  max-height: calc(100dvh - 110px);
+}
+.celebration-overlay[data-staged=true][data-stage=shown] .celebration-stats,
+.celebration-overlay[data-staged=true][data-stage=shown] .celebration-actions,
+.celebration-overlay[data-staged=true][data-stage=shown] .celebration-line {
+  animation: celebration-details-in .4s ease both;
+}
+@keyframes celebration-details-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 600px) {
+  .celebration-overlay[data-staged=true][data-stage=shown] .celebration-results-card {
+    max-height: calc(100dvh - 58px);
+  }
+}

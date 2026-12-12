@@ -296,7 +296,8 @@ async function continue2048AfterSync(browser, token) {
   }
 }
 async function practiceGameGuides(browser, token) {
-  const context = await browser.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })
+  const context = await browser.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true,
+    serviceWorkers: 'block' })
   try {
     await context.addCookies([{ name: 'aviarium', value: token, url: origin }])
     const page = await context.newPage()
@@ -592,13 +593,22 @@ async function practiceGameGuides(browser, token) {
     await page.getByRole('grid', { name: 'Minesweeper board' }).locator('.ms-cell').nth(loseAt).tap()
     await page.getByRole('heading', { name: 'Mine hit!' }).waitFor()
     await page.getByRole('button', { name: 'Back to menu', exact: true }).tap()
+    await page.getByRole('heading', { name: 'Minesweeper', exact: true }).waitFor()
+    // The menu is a same-document route change; give it a beat before a full
+    // document navigation so a late route update cannot win the race.
+    await page.waitForTimeout(500)
 
     const tallSeed = 'z3.tall-9'
     const tallPuzzle = generateZipPuzzle(tallSeed)
     assert.equal(tallPuzzle.content.width, 4)
     assert.equal(tallPuzzle.content.height, 10)
     const tallCode = formatGameSeedCode({ game: 'zip', version: zipGeneratorVersion, seed: tallSeed, board: {}, options: {} })
-    await page.goto(origin + '/games/zip/seed?code=' + encodeURIComponent(tallCode))
+    const tallUrl = origin + '/games/zip/seed?code=' + encodeURIComponent(tallCode)
+    await page.goto(tallUrl)
+    if (!page.url().includes('/games/zip/seed')) {
+      await page.waitForTimeout(250)
+      await page.goto(tallUrl)
+    }
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
     const tallBoard = page.getByRole('group', { name: 'Zip board', exact: true })
     await tallBoard.waitFor()
@@ -643,7 +653,7 @@ if (adminToken && playerToken) {
   await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: { role: 'unknown' }, expected: 400 })
   const editor = await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: editorPatch(true) })
   assert.equal(editor.role, 'editor')
-  assert.deepEqual(editor.editorGames, ['sudoku', 'nonograms', '2048', 'zip', 'minesweeper'])
+  assert.deepEqual(editor.editorGames, ['sudoku', 'nonograms', '2048', 'zip', 'minesweeper', 'sokoban'])
   await request('/api/drafts', { headers: playerHeaders })
   await request('/api/games/nonograms/pack-drafts', { headers: playerHeaders })
   await request('/api/admin/users', { headers: playerHeaders, expected: 403 })
@@ -975,13 +985,14 @@ try {
   await page.reload()
   await page.getByRole('heading', { name: 'Game library' }).waitFor()
   assert.equal(await catalog.getAttribute('data-library-layout'), 'icons')
-  await until(async () => (await tiles.locator('.game-app-tile-title').allTextContents()).includes('Zip') &&
-    (await tiles.locator('.game-app-tile-title').allTextContents()).includes('Minesweeper'),
-    'beta games shown after enabling them')
+  await until(async () => {
+    const titles = await tiles.locator('.game-app-tile-title').allTextContents()
+    return titles.includes('Zip') && titles.includes('Minesweeper') && titles.includes('Sokoban')
+  }, 'beta games shown after enabling them')
   assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(),
-    ['2048', 'Minesweeper', 'Nonograms', 'Sudoku', 'Zip'])
-  assert.equal(await tiles.locator('.game-app-icon img').count(), 5)
-  assert.equal(await tiles.locator('.game-app-beta').count(), 2)
+    ['2048', 'Minesweeper', 'Nonograms', 'Sokoban', 'Sudoku', 'Zip'])
+  assert.equal(await tiles.locator('.game-app-icon img').count(), 6)
+  assert.equal(await tiles.locator('.game-app-beta').count(), 3)
   const zipCardArt = tiles.locator('.game-card-image.zip-theme img')
   for (const layout of ['rows', 'columns']) {
     await layoutToggle.tap()
@@ -994,7 +1005,7 @@ try {
   }
   await layoutToggle.tap()
   assert.equal(await catalog.getAttribute('data-library-layout'), 'icons')
-  const zipFeature = featured.locator('.hero-cover img')
+  const zipFeature = featured.locator('.hero-slide[data-active] .hero-cover img')
   const wideArt = await zipFeature.evaluate(async image => { await image.decode(); return image.currentSrc })
   assert.equal(await featured.evaluate(slider => getComputedStyle(slider).minHeight), featuredMinHeight)
   await featured.getByRole('button', { name: 'Explore Zip', exact: true }).tap()
@@ -1020,6 +1031,9 @@ try {
   assert.ok(tabletHeroTitle.height < tabletHeroTitle.font * 1.5, 'the tablet hero title stays on one line')
   await page.setViewportSize({ width: 390, height: 844 })
   await betaFeatured.getByRole('button', { name: 'Dismiss featured slide: Minesweeper' }).tap()
+  await betaFeatured.getByRole('heading', { name: 'Sokoban', exact: true }).waitFor()
+  await betaFeatured.locator('.hero-slide[data-active] .hero-art-light img').evaluate(image => image.decode())
+  await betaFeatured.getByRole('button', { name: 'Dismiss featured slide: Sokoban' }).tap()
   await betaFeatured.waitFor({ state: 'detached' })
   await openSettings(page, 'Account settings')
   await until(() => betaSwitch.isChecked(), 'beta preference restored after reload')

@@ -89,6 +89,11 @@ export interface WebGame extends GameMetadata {
   cardArt?: string
   /** Optional wide illustration for the guide header and Featured slide. */
   wideArt?: string
+  /** Optional dark-theme variant of the wide hero/guide artwork. */
+  darkWideArt?: string
+  /** Optional phone-sized wide artwork for the Library hero. */
+  wideArtMobile?: string
+  darkWideArtMobile?: string
   /** Optional dark-theme variant of the 184px Library card illustration. */
   darkCardArt?: string
   /** Square illustration for the four-column Library view. */
@@ -100,6 +105,8 @@ export interface WebGame extends GameMetadata {
   /** Present when the game supports the shared seed review flow. */
   seed?: GameSeed
   guide?: Parameters<typeof GameGuide>[0]['sections']
+  /** Optional one-line introduction under the How to play heading. */
+  guideIntro?: Message
   packs?: PackPresentation
   /** A pack that should only be listed while beta games are enabled. */
   packIsBeta?(pack: PackRevision): boolean
