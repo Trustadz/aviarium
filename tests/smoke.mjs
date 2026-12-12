@@ -296,7 +296,7 @@ async function continue2048AfterSync(browser, token) {
   }
 }
 async function practiceGameGuides(browser, token) {
-  const context = await browser.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true })
+  const context = await browser.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })
   try {
     await context.addCookies([{ name: 'aviarium', value: token, url: origin }])
     const page = await context.newPage()
