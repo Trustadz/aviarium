@@ -4,7 +4,7 @@ import {
   parseSokobanContent, sokobanBoard, sokobanDirections, sokobanInitialState, sokobanIsSolved, sokobanMove,
   sokobanReplay, sokobanStep, sokobanTrackBoxes, type SokobanContent, type SokobanDirection,
 } from '../../../packages/game-sokoban/src/board.js'
-import { SOKOBAN_MOTION_MS, type SokobanMotion } from './SokobanArt.js'
+import { sokobanMotionDuration, type SokobanMotion } from './SokobanArt.js'
 import { useT } from './i18n.js'
 import { SokobanBoard } from './SokobanBoard.js'
 
@@ -42,9 +42,6 @@ const undoContent: SokobanContent = {
 }
 
 type Mode = 'push' | 'blocked' | 'undo'
-const opposite: Record<SokobanDirection, SokobanDirection> = {
-  up: 'down', down: 'up', left: 'right', right: 'left',
-}
 
 export function SokobanPushExample() { return <SokobanPractice mode="push"/> }
 export function SokobanBlockedExample() { return <SokobanPractice mode="blocked"/> }
@@ -61,7 +58,6 @@ function SokobanPractice({ mode }: { mode: Mode }) {
   const [done, setDone] = useState(false)
   const [facing, setFacing] = useState<SokobanDirection>('right')
   const [motion, setMotion] = useState<SokobanMotion>()
-  const motionSeq = useRef(0)
   const motionTimer = useRef<number | undefined>(undefined)
   const state = history.length ? sokobanReplay(board, history).state : sokobanInitialState(board)
   const boxSprites = sokobanTrackBoxes(board, history)
@@ -70,12 +66,11 @@ function SokobanPractice({ mode }: { mode: Mode }) {
     if (motionTimer.current !== undefined) window.clearTimeout(motionTimer.current)
   }, [])
 
-  function playMotion(direction: SokobanDirection, pushedTo?: number) {
+  function playMotion(next: SokobanMotion) {
     if (motionTimer.current !== undefined) window.clearTimeout(motionTimer.current)
-    motionSeq.current += 1
-    setFacing(direction)
-    setMotion({ direction, id: motionSeq.current, pushedTo })
-    motionTimer.current = window.setTimeout(() => setMotion(undefined), SOKOBAN_MOTION_MS)
+    setFacing(next.direction)
+    setMotion(next)
+    motionTimer.current = window.setTimeout(() => setMotion(undefined), sokobanMotionDuration(next))
   }
 
   function apply(next: SokobanDirection[]) {
@@ -87,6 +82,7 @@ function SokobanPractice({ mode }: { mode: Mode }) {
     if (done) return
     const moved = sokobanMove(board, state, direction)
     if (!moved) {
+      playMotion({ direction, step: historyRef.current.length + 1, blocked: true })
       const next = sokobanStep(state.player, direction, content.width, content.height)
       const eggAhead = next !== undefined && state.boxes.includes(next)
       setFeedback(eggAhead && mode === 'blocked'
@@ -97,8 +93,8 @@ function SokobanPractice({ mode }: { mode: Mode }) {
     }
     const ahead = sokobanStep(state.player, direction, content.width, content.height)
     const beyond = ahead === undefined ? undefined : sokobanStep(ahead, direction, content.width, content.height)
-    playMotion(direction, moved.pushed ? beyond : undefined)
     const next = [...historyRef.current, direction]
+    playMotion({ direction, step: next.length, pushedTo: moved.pushed ? beyond : undefined })
     apply(next)
     const solved = sokobanIsSolved(board, moved.state)
     setDone(solved)
@@ -119,7 +115,10 @@ function SokobanPractice({ mode }: { mode: Mode }) {
     if (!current.length) return
     const undone = current[current.length - 1]
     const next = current.slice(0, -1)
-    playMotion(opposite[undone])
+    const previous = sokobanReplay(board, next).state
+    const ahead = sokobanStep(previous.player, undone, content.width, content.height)
+    playMotion({ direction: undone, step: current.length, reverse: true,
+      pushedTo: ahead !== undefined && previous.boxes.includes(ahead) ? ahead : undefined })
     apply(next)
     setDone(false)
     setFeedback(mode === 'undo' ? t('Undo puts the egg back and steps the player back.') : t('Stepped back one move.'))

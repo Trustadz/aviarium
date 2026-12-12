@@ -16,7 +16,7 @@ import type { Message } from './messages.js'
 import { displayTime } from './SudokuMenu.js'
 import { randomId } from './random.js'
 import { SokobanBoard, swipeDirection } from './SokobanBoard.js'
-import { SOKOBAN_MOTION_MS, type SokobanMotion } from './SokobanArt.js'
+import { SOKOBAN_MOTION_MS, sokobanMotionDuration, type SokobanMotion } from './SokobanArt.js'
 
 interface SokobanResult {
   elapsedMs: number
@@ -30,10 +30,7 @@ interface GestureStart {
   x: number
   y: number
   onBoard: boolean
-}
-
-const oppositeDirection: Record<SokobanDirection, SokobanDirection> = {
-  up: 'down', down: 'up', left: 'right', right: 'left',
+  handled?: true
 }
 
 function replayState(board: ReturnType<typeof sokobanBoard>, history: readonly SokobanDirection[]) {
@@ -62,9 +59,8 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
   const started = useRef(Date.now())
   const writeVersion = useRef(0)
   const gesture = useRef<GestureStart | undefined>(undefined)
-  const suppressClickUntil = useRef(0)
+  const suppressSwipeClick = useRef(false)
   const moveRef = useRef<(direction: SokobanDirection) => void>(() => undefined)
-  const motionSeq = useRef(0)
   const motionTimer = useRef<number | undefined>(undefined)
   const resultTimer = useRef<number | undefined>(undefined)
   saveRef.current = save
@@ -105,41 +101,49 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     return commit({ ...saveRef.current, elapsedMs: takeElapsed() })
   }
 
-  function playMotion(direction: SokobanDirection, pushedTo?: number) {
+  function playMotion(next: SokobanMotion) {
     if (motionTimer.current !== undefined) window.clearTimeout(motionTimer.current)
-    motionSeq.current += 1
-    const id = motionSeq.current
-    setFacing(direction)
-    setMotion({ direction, id, pushedTo })
-    motionTimer.current = window.setTimeout(() => setMotion(undefined), SOKOBAN_MOTION_MS)
+    setFacing(next.direction)
+    setMotion(next)
+    motionTimer.current = window.setTimeout(() => setMotion(undefined), sokobanMotionDuration(next))
   }
 
   useEffect(() => {
-    const up = (event: PointerEvent) => {
+    const handleSwipe = (event: PointerEvent) => {
       const start = gesture.current
-      if (!start || start.id !== event.pointerId) return
-      gesture.current = undefined
-      if (start.onBoard || saveRef.current.completed) return
-      const dx = event.clientX - start.x
-      const dy = event.clientY - start.y
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) return
-      suppressClickUntil.current = performance.now() + 350
-      moveRef.current(swipeDirection(dx, dy))
+      if (!start || start.id !== event.pointerId || start.onBoard || start.handled || saveRef.current.completed) return
+      const direction = swipeDirection(event.clientX - start.x, event.clientY - start.y)
+      if (!direction) return
+      start.handled = true
+      suppressSwipeClick.current = true
+      moveRef.current(direction)
     }
     const cancel = (event: PointerEvent) => {
       if (gesture.current?.id === event.pointerId) gesture.current = undefined
     }
-    const clear = () => { gesture.current = undefined }
+    const up = (event: PointerEvent) => {
+      handleSwipe(event)
+      cancel(event)
+    }
+    const clear = () => {
+      gesture.current = undefined
+      suppressSwipeClick.current = false
+    }
     const click = (event: MouseEvent) => {
-      if (performance.now() >= suppressClickUntil.current) return
+      const target = event.target
+      if (!suppressSwipeClick.current || !event.detail ||
+        !(target instanceof Element) || !target.closest('.sokoban-play')) return
+      suppressSwipeClick.current = false
       event.preventDefault()
       event.stopPropagation()
     }
+    document.addEventListener('pointermove', handleSwipe, true)
     document.addEventListener('pointerup', up, true)
     document.addEventListener('pointercancel', cancel, true)
     window.addEventListener('blur', clear)
     document.addEventListener('click', click, true)
     return () => {
+      document.removeEventListener('pointermove', handleSwipe, true)
       document.removeEventListener('pointerup', up, true)
       document.removeEventListener('pointercancel', cancel, true)
       window.removeEventListener('blur', clear)
@@ -185,11 +189,15 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     if (current.completed) return
     const snapshot = replayState(board, current.history)
     const moved = sokobanMove(board, snapshot.state, direction)
-    if (!moved) return
+    if (!moved) {
+      playMotion({ direction, step: current.history.length + 1, blocked: true })
+      boardRef.current?.focus()
+      return
+    }
     const ahead = sokobanStep(snapshot.state.player, direction, content.width, content.height)
     const beyond = ahead === undefined ? undefined : sokobanStep(ahead, direction, content.width, content.height)
-    playMotion(direction, moved.pushed ? beyond : undefined)
     const history = [...current.history, direction]
+    playMotion({ direction, step: history.length, pushedTo: moved.pushed ? beyond : undefined })
     const solved = sokobanIsSolved(board, moved.state)
     const elapsedMs = takeElapsed()
     const next: SokobanSave = {
@@ -219,7 +227,10 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     const undone = current.history[current.history.length - 1]
     const history = current.history.slice(0, -1)
     const elapsedMs = takeElapsed()
-    playMotion(oppositeDirection[undone])
+    const previous = replayState(board, history).state
+    const ahead = sokobanStep(previous.player, undone, content.width, content.height)
+    playMotion({ direction: undone, step: current.history.length, reverse: true,
+      pushedTo: ahead !== undefined && previous.boxes.includes(ahead) ? ahead : undefined })
     const next: SokobanSave = { ...current, history, elapsedMs, undos: current.undos + 1,
       completed: false, completedAt: undefined }
     void commit(next)
@@ -243,7 +254,9 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
   }
 
   function pointerDown(event: ReactPointerEvent<HTMLElement>) {
-    if (saveRef.current.completed || !event.isPrimary || event.button !== 0) return
+    if (!event.isPrimary || event.button !== 0) return
+    suppressSwipeClick.current = false
+    if (saveRef.current.completed) return
     const target = event.target
     gesture.current = {
       id: event.pointerId, x: event.clientX, y: event.clientY,
@@ -301,11 +314,9 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     </header>
     <div className="sokoban-layout">
       <div className="sokoban-board-wrap">
-        <div className="sokoban-board-frame">
-          <SokobanBoard boardRef={boardRef} content={content} state={info.state} onMove={move}
-            onUndo={undo} onReset={reset} label={t('Sokoban board')} disabled={complete}
-            boxSprites={boxSprites} facing={facing} motion={motion}/>
-        </div>
+        <SokobanBoard boardRef={boardRef} content={content} state={info.state} onMove={move}
+          onUndo={undo} onReset={reset} label={t('Sokoban board')} disabled={complete}
+          boxSprites={boxSprites} facing={facing} motion={motion}/>
         {problem && <p className="error" role="alert">{t('Save failed. {detail}', { detail: knownMessage(t, problem) })}</p>}
         {finished && <section className="panel sokoban-finished" role="status">
           <h2>{t('Puzzle solved!')}</h2>

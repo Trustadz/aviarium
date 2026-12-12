@@ -3,7 +3,9 @@ import {
   sokobanBoard, sokobanColumn, sokobanDirections, sokobanRow, sokobanStep,
   type SokobanBoxSprite, type SokobanContent, type SokobanDirection, type SokobanState,
 } from '../../../packages/game-sokoban/src/board.js'
-import { EggArt, Galah, NestArt, type SokobanMotion } from './SokobanArt.js'
+import { EggArt, Galah, NestArt, SOKOBAN_MOTION_MS, type SokobanMotion } from './SokobanArt.js'
+import { SokobanSprite } from './SokobanSprite.js'
+import { SokobanTerrain } from './SokobanTerrain.js'
 import { useT } from './i18n.js'
 import './sokoban.css'
 
@@ -23,27 +25,6 @@ export interface SokobanBoardProps {
   motion?: SokobanMotion
 }
 
-function cellClasses(board: ReturnType<typeof sokobanBoard>, cell: number, width: number, height: number) {
-  const classes = ['sk-cell']
-  if (board.walls.has(cell)) {
-    classes.push('is-wall')
-    const row = Math.floor(cell / width)
-    const column = cell % width
-    if (row > 0 && row < height - 1 && column > 0 && column < width - 1) {
-      classes.push('is-inner-wall')
-      if (column === width - 2) classes.push('is-wall-attached-right')
-      else if (column === 1) classes.push('is-wall-attached-left')
-      else if (row === 1) classes.push('is-wall-attached-top')
-      else if (row === height - 2) classes.push('is-wall-attached-bottom')
-    }
-  }
-  else {
-    classes.push('is-floor')
-    if (board.targets.has(cell)) classes.push('is-target')
-  }
-  return classes.join(' ')
-}
-
 export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, className, boardRef,
   disabled = false, boxSprites, facing = 'right', motion }: SokobanBoardProps) {
   const t = useT()
@@ -51,16 +32,6 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
   const localRef = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: number; x: number; y: number } | undefined>(undefined)
   const board = sokobanBoard(content)
-  const attachedWalls = [...board.walls].flatMap(cell => {
-    const row = Math.floor(cell / content.width)
-    const column = cell % content.width
-    if (row <= 0 || row >= content.height - 1 || column <= 0 || column >= content.width - 1) return []
-    const side = column === content.width - 2 ? 'right'
-      : column === 1 ? 'left'
-        : row === 1 ? 'top'
-          : row === content.height - 2 ? 'bottom' : undefined
-    return side ? [{ cell, side, row, column }] : []
-  })
   const mergedRef = (node: HTMLDivElement | null) => {
     localRef.current = node
     if (typeof boardRef === 'function') boardRef(node)
@@ -69,7 +40,8 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
   const total = content.width * content.height
   const cells = Array.from({ length: total }, (_, cell) => cell)
   const sprites = boxSprites ?? state.boxes.map((cell, id) => ({ id, cell }))
-  const eggs = new Set(state.boxes)
+  const rewindFrom = motion?.reverse && motion.pushedTo !== undefined
+    ? sokobanStep(motion.pushedTo, motion.direction, content.width, content.height) : undefined
   const eggSummary = state.boxes.map(box => t('row {row}, column {column}', {
     row: sokobanRow(box, content.width) + 1, column: sokobanColumn(box, content.width) + 1,
   })).join('; ')
@@ -83,20 +55,14 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
   function handleKey(event: KeyboardEvent<HTMLDivElement>) {
     if (disabled) return
     const direction = keyDirection(event.key)
-    if (direction) {
-      event.preventDefault()
-      onMove(direction)
-      return
-    }
-    if (event.key === 'Backspace' || event.key === 'Delete' || event.key === 'u' || event.key === 'U') {
-      event.preventDefault()
-      onUndo?.()
-      return
-    }
-    if (event.key === 'r' || event.key === 'R') {
-      event.preventDefault()
-      onReset?.()
-    }
+    const undo = ['Backspace', 'Delete', 'u', 'U'].includes(event.key)
+    const reset = event.key === 'r' || event.key === 'R'
+    if (!direction && !undo && !reset) return
+    event.preventDefault()
+    if (event.repeat) return
+    if (direction) onMove(direction)
+    else if (undo) onUndo?.()
+    else onReset?.()
   }
 
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
@@ -107,18 +73,18 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
   }
 
-  function pointerUp(event: PointerEvent<HTMLDivElement>) {
+  function handleSwipe(event: PointerEvent<HTMLDivElement>) {
     const start = drag.current
-    if (!start || start.id !== event.pointerId) return
+    if (!start || start.id !== event.pointerId || disabled) return
+    const direction = swipeDirection(event.clientX - start.x, event.clientY - start.y)
+    if (!direction) return
     drag.current = undefined
-    if (event.currentTarget.hasPointerCapture(event.pointerId))
-      event.currentTarget.releasePointerCapture(event.pointerId)
-    if (disabled) return
-    const dx = event.clientX - start.x
-    const dy = event.clientY - start.y
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) return
-    // One gesture is one movement, no matter how far the finger travelled.
-    onMove(swipeDirection(dx, dy))
+    onMove(direction)
+  }
+
+  function pointerUp(event: PointerEvent<HTMLDivElement>) {
+    handleSwipe(event)
+    pointerCancel(event)
   }
 
   function pointerCancel(event: PointerEvent<HTMLDivElement>) {
@@ -130,57 +96,29 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
     role="group" aria-label={label} aria-describedby={helpId} tabIndex={disabled ? -1 : 0}
     style={{ '--sk-cols': content.width, '--sk-rows': content.height,
       '--sk-ratio': content.width / content.height,
+      '--sk-nest-delay': `${SOKOBAN_MOTION_MS - 140}ms`,
       aspectRatio: content.width + ' / ' + content.height } as CSSProperties}
-    onKeyDown={handleKey} onPointerDown={pointerDown} onPointerUp={pointerUp}
+    onKeyDown={handleKey} onPointerDown={pointerDown} onPointerMove={handleSwipe} onPointerUp={pointerUp}
     onPointerCancel={pointerCancel} onLostPointerCapture={pointerCancel}>
-    <div className="sk-floor-backdrop" aria-hidden="true"/>
+    <SokobanTerrain content={content}/>
     <div className="sk-grid" aria-hidden="true">
-      {cells.map(cell => <div key={cell} className={cellClasses(board, cell, content.width, content.height)}>
-        {board.targets.has(cell) && <span className={'sk-nest' + (eggs.has(cell) ? ' is-filled' : '')}>
+      {cells.map(cell => <div key={cell} className={board.walls.has(cell) ? 'sk-cell is-wall' : 'sk-cell is-floor'}>
+        {board.targets.has(cell) && <span className={'sk-nest' +
+          (rewindFrom === cell ? ' is-rewinding' : !motion?.reverse && motion?.pushedTo === cell ? ' is-filling' : '')}>
           <NestArt/>
         </span>}
       </div>)}
     </div>
-    <div className="sk-walls" aria-hidden="true">
-      {attachedWalls.map(wall => {
-        const x = wall.side === 'left' ? wall.column - 1 : wall.column
-        const y = wall.side === 'top' ? wall.row - 1 : wall.row
-        const width = wall.side === 'left' || wall.side === 'right' ? 2 : 1
-        const height = wall.side === 'top' || wall.side === 'bottom' ? 2 : 1
-        return <span key={wall.cell} className={'sk-wall-attached is-' + wall.side}
-          style={{ left: `${x / content.width * 100}%`, top: `${y / content.height * 100}%`,
-            width: `${width / content.width * 100}%`, height: `${height / content.height * 100}%` } as CSSProperties}/>
-      })}
-    </div>
     <div className="sk-entities" aria-hidden="true">
-      {sprites.map(sprite => {
-        const pushed = motion?.pushedTo === sprite.cell
-        const [dx, dy] = motion ? directionDelta(motion.direction) : [0, 0]
-        return <span key={sprite.id} className={'sk-entity sk-entity-egg' +
-          (board.targets.has(sprite.cell) ? ' is-home' : '') +
-          (pushed ? ' is-pushed' : '')}
-          style={{ '--sk-x': sokobanColumn(sprite.cell, content.width),
-            '--sk-y': sokobanRow(sprite.cell, content.width) } as CSSProperties}>
-          <span key={pushed ? motion?.id : 'idle'}
-            className={'sk-motion-layer' + (pushed ? ' sk-egg-motion' : '')}
-            style={{ '--sk-dx': pushed ? -dx : 0, '--sk-dy': pushed ? -dy : 0,
-              '--sk-lean': pushed ? `${-dx * 12}deg` : '0deg',
-              '--sk-sx': pushed && !dx ? 1.055 : 1,
-              '--sk-sy': pushed && !dx ? .925 : 1 } as CSSProperties}>
-            <EggArt/>
-          </span>
-        </span>
-      })}
-      <span className={'sk-entity sk-entity-galah' + (motion ? ' is-moving' : '')}
-        style={{ '--sk-x': sokobanColumn(state.player, content.width),
-          '--sk-y': sokobanRow(state.player, content.width) } as CSSProperties}>
-        <span key={motion?.id ?? 'idle'}
-          className={'sk-motion-layer' + (motion ? ' sk-galah-motion' : '')}
-          style={{ '--sk-dx': motion ? -directionDelta(motion.direction)[0] : 0,
-            '--sk-dy': motion ? -directionDelta(motion.direction)[1] : 0 } as CSSProperties}>
-          <Galah direction={facing} moving={Boolean(motion)} motionId={motion?.id}/>
-        </span>
-      </span>
+      {sprites.map(sprite => <SokobanSprite key={sprite.id} kind="egg"
+        column={sokobanColumn(sprite.cell, content.width)} row={sokobanRow(sprite.cell, content.width)}
+        home={board.targets.has(sprite.cell)} pushed={motion?.pushedTo === sprite.cell} motion={motion}>
+        <EggArt/>
+      </SokobanSprite>)}
+      <SokobanSprite kind="galah" column={sokobanColumn(state.player, content.width)}
+        row={sokobanRow(state.player, content.width)} motion={motion}>
+        <Galah direction={facing} motion={motion}/>
+      </SokobanSprite>
     </div>
     <p id={helpId} className="visually-hidden">{help}</p>
   </div>
@@ -196,16 +134,8 @@ function keyDirection(key: string): SokobanDirection | undefined {
   }
 }
 
-function directionDelta(direction: SokobanDirection): [number, number] {
-  switch (direction) {
-    case 'left': return [-1, 0]
-    case 'right': return [1, 0]
-    case 'up': return [0, -1]
-    case 'down': return [0, 1]
-  }
-}
-
-export function swipeDirection(dx: number, dy: number): SokobanDirection {
+export function swipeDirection(dx: number, dy: number): SokobanDirection | undefined {
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) return
   return Math.abs(dx) >= Math.abs(dy) ? dx > 0 ? 'right' : 'left' : dy > 0 ? 'down' : 'up'
 }
 

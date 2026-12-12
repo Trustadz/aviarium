@@ -104,10 +104,52 @@ try {
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await page.getByRole('button', { name: 'Reset', exact: true }).click()
 
-  // Seed replay and a complete result card. First check that a swipe beginning
-  // on the Reset button still moves the player instead of resetting.
   await startSeed(solveCode)
   const resetButton = page.getByRole('button', { name: 'Reset', exact: true })
+  const liveMoves = page.locator('.sokoban-play .visually-hidden[aria-live="polite"]')
+  await page.locator('.sokoban-board').focus()
+  await page.keyboard.down('ArrowUp')
+  await page.keyboard.down('ArrowUp')
+  await page.keyboard.up('ArrowUp')
+  assert.match(await liveMoves.innerText(), /\b1 moves?,/, 'holding an arrow makes only one move')
+  await page.keyboard.press('ArrowUp')
+  assert.match(await liveMoves.innerText(), /\b2 moves,/, 'pressing the same arrow again makes another move')
+  await resetButton.click()
+
+  await press(['left'])
+  assert.match(await liveMoves.innerText(), /\b1 push(?:es)?\b/)
+  const approach = await page.locator('.sk-entity-galah .sk-motion-layer').evaluate(layer =>
+    layer.getAnimations()[0].effect.getKeyframes().map(frame => frame.transform))
+  assert.notEqual(approach[1], approach[2], 'the galah keeps moving through contact')
+  await page.keyboard.press('u')
+  const rewind = await page.locator('.sokoban-board').evaluate(board => {
+    const direction = selector => Array.from(board.querySelectorAll(selector)).flatMap(layer =>
+      layer.getAnimations().map(animation => animation.effect.getTiming().direction))
+    return {
+      facing: board.querySelector('.sk-galah').getAttribute('data-galah'),
+      galah: direction('.sk-entity-galah .sk-motion-layer'),
+      egg: direction('.sk-entity-egg .sk-motion-layer'),
+      shell: direction('.sk-egg-shell'),
+    }
+  })
+  assert.deepEqual(rewind, { facing: 'left', galah: ['reverse'], egg: ['reverse'], shell: ['reverse'] })
+  assert.match(await liveMoves.innerText(), /\b0 moves,/, 'undo restores the starting position')
+
+  // The board recognizes a swipe before release and only moves once.
+  const swipeBoard = await page.locator('.sokoban-board').boundingBox()
+  const swipeX = swipeBoard.x + swipeBoard.width / 2
+  const swipeY = swipeBoard.y + swipeBoard.height / 2
+  await page.mouse.move(swipeX, swipeY)
+  await page.mouse.down()
+  await page.mouse.move(swipeX, swipeY - 30)
+  assert.match(await liveMoves.innerText(), /\b1 moves?,/)
+  await page.mouse.move(swipeX, swipeY - 80)
+  await page.mouse.up()
+  assert.match(await liveMoves.innerText(), /\b1 moves?,/)
+  await resetButton.click()
+  assert.match(await liveMoves.innerText(), /\b0 moves,/)
+
+  // A swipe beginning on Reset must move the player instead of resetting.
   const resetBox = await resetButton.boundingBox()
   // A real touch swipe that starts over a button must move, not reset.
   const touch = await context.newCDPSession(page)
@@ -115,11 +157,13 @@ try {
   const startY = resetBox.y + resetBox.height / 2
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y: startY }] })
   await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: startX - 90, y: startY }] })
+  assert.match(await liveMoves.innerText(), /\b1 moves?,/, 'a swipe over Reset moves before the finger lifts')
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: startX - 115, y: startY }] })
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  await page.waitForTimeout(500)
-  assert.match(await page.locator('.sokoban-play .visually-hidden[aria-live="polite"]').innerText(), /1 move/)
-  await touch.detach()
+  assert.match(await liveMoves.innerText(), /\b1 moves?,/, 'one swipe sends one move without clicking Reset')
   await resetButton.click()
+  assert.match(await liveMoves.innerText(), /\b0 moves,/, 'a new tap works immediately after swiping')
+  await touch.detach()
   await page.waitForTimeout(400)
   await page.mouse.move(resetBox.x + resetBox.width / 2, resetBox.y + resetBox.height / 2)
   await page.mouse.down()
@@ -130,7 +174,7 @@ try {
   assert.equal(await page.locator('.sk-entity-galah .sk-galah').first().getAttribute('data-galah'), 'left')
   await resetButton.click()
   await press(solveMoves)
-  await page.waitForTimeout(650)
+  await page.waitForTimeout(415)
   assert.equal(await page.getByRole('heading', { name: 'Puzzle solved!' }).count(), 0,
     'the result waits for the final egg animation and the 300 ms beat')
   await page.getByRole('heading', { name: 'Puzzle solved!' }).waitFor({ timeout: 4000 })
@@ -147,7 +191,23 @@ try {
   await page.goto(origin + '/games/sokoban/how-to', { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: 'Move right' }).nth(0).click()
   assert.match(await page.locator('.guide-feedback').nth(0).innerText(), /egg is in its nest/)
+  const blockedBoard = page.locator('.sokoban-board').nth(1)
+  const blockedGalah = blockedBoard.locator('.sk-entity-galah')
+  const before = await blockedGalah.getAttribute('style')
   await page.getByRole('button', { name: 'Move right' }).nth(1).click()
+  const blocked = await blockedBoard.evaluate(board => {
+    const effect = board.querySelector('.sk-entity-galah .sk-motion-layer').getAnimations()[0].effect
+    return {
+      duration: effect.getTiming().duration,
+      positions: effect.getKeyframes().map(frame => frame.transform),
+      eggMoves: board.querySelector('.sk-entity-egg .sk-motion-layer').getAnimations().length,
+    }
+  })
+  assert.ok(blocked.duration <= 165)
+  assert.equal(blocked.positions[0], blocked.positions.at(-1), 'blocked galah returns to its starting point')
+  assert.match(blocked.positions[1], /translate\(14%/)
+  assert.equal(blocked.eggMoves, 0)
+  assert.equal(await blockedGalah.getAttribute('style'), before, 'a blocked push keeps the same logical cell')
   assert.match(await page.locator('.guide-feedback').nth(1).innerText(), /hedge stops the egg/)
   await page.getByRole('button', { name: 'Move right' }).nth(2).click()
   await page.getByRole('button', { name: 'Undo' }).nth(2).click()
