@@ -95,3 +95,35 @@ daily card leaves Continue, and checks the next day and the nav badge.
 `TEST_ENVIRONMENT=true` also accepts the test-only
 `X-Aviarium-Test-Now: <ISO>` header on challenge and progress requests so
 boundary/late scenarios do not wait for real time. Production ignores it.
+
+## Sokoban
+
+`packages/game-sokoban/src/game.test.ts` and
+`apps/server/src/sokoban-game.test.ts` cover deterministic generation for all
+five tiers, equal boxes/targets, no start-solved boards, legal forward-solution
+replay, save and forged-move validation, completion consistency, result
+statistics, challenge capability and beta rotation exclusion, server
+generated-level resolution. The tier
+rubric is computed from the starting board; a test rates the same board from
+the generator proof and from an exhaustive A* solution and expects the same
+tier and score.
+
+For the browser, start from `/games/sokoban` in a test-mode preview. Check the
+Library hero slide, library card and menu, all five difficulties, keyboard/WASD, the D-pad, one
+swipe = one move anywhere in the play surface including over buttons,
+undo/reset, a centered D-pad and Undo/Reset row at 393 px, sliding eggs,
+egg-settle and nest-settle motion, four-direction facing and the Galah walk
+cycle stopping with the 690 ms slide, the current Penpot hedge frame, blocked-push hedge-clump walls, theme-specific Galah beak/foot colors, the contact-delayed smooth egg push, the 300 ms post-animation result delay, the staged result card
+(time only during the celebration, then Moves/Undos/actions after 0.5 s with
+no Pushes or save line), idle breathing,
+continue/resume (the resume title shows only the difficulty), seed replay with
+a changed difficulty, the result overlay and leaderboard row, and the Daily
+Challenge start/completion flow in test mode. Confirm there is no visible
+default or in-play feedback line. Confirm there is no extra alert or
+status message anywhere in play. Confirm no board row has more than eight
+playable squares. Check the light and dark meadow palettes, the card art,
+the guide intro and three lesson cards, reader mode, Dutch copy, reduced
+motion, 200% text for horizontal overflow, and viewport fit at 390×844,
+360×800, 320×568, 844×390, 768×1024 and 1280×800.
+`node --import tsx scripts/sokoban-evidence.ts` prints the difficulty
+calibration and startup evidence.

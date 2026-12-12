@@ -91,6 +91,10 @@ try {
   await run('tests/platform-fixture-smoke.mjs', {
     AVIARIUM_PLATFORM_TEST_DATABASE_URL: await isolatedDatabase(),
   })
+  await run('tests/sokoban-smoke.mjs', {
+    AVIARIUM_SOKOBAN_TEST_DATABASE_URL: await isolatedDatabase(),
+    AVIARIUM_CHROMIUM: process.env.AVIARIUM_CHROMIUM,
+  })
 } finally {
   await stopApp()
   try {
