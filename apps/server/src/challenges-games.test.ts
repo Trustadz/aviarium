@@ -7,7 +7,9 @@ import { challengeGames, challengeGamesFromRegistry } from './challenges/registr
 import { zipGame } from '../../../packages/game-zip/src/game.js'
 import { minesweeperGame } from '../../../packages/game-minesweeper/src/game.js'
 import { seedForTier } from '../../../packages/game-minesweeper/src/contracts.js'
-import { generateZipPuzzle, zipPathIssue, zipSolve, type ZipContent } from '../../../packages/game-zip/src/rules.js'
+import { zipPathIssue, type ZipContent } from '../../../packages/game-zip/src/rules.js'
+import { generateZipPuzzle } from '../../../packages/game-zip/src/generation.js'
+import { zipCountSolutions } from '../../../packages/game-zip/src/graph.js'
 
 const seed = 'a'.repeat(64)
 const sudokuRecipe = {
@@ -148,8 +150,8 @@ test('Zip challenge generation matches the requested measured tier and records a
   assert.deepEqual(first.content, second.content)
   assert.equal(first.difficulty, 'Medium')
   const content = first.content as ZipContent
-  assert.equal(zipPathIssue(content, zipSolve(content, 1, 1_500_000).solutions[0] ?? [], true), undefined)
-  const solved = zipSolve(content, 1, 1_500_000).solutions[0]!
+  const solved = zipCountSolutions(content, 1, 1_500_000).solutions[0]!
+  assert.equal(zipPathIssue(content, solved, true), undefined)
   const level = {
     id: 'challenge-zip', revision: 1, ruleset: first.ruleset, title: 'Daily challenge',
     source: 'Challenge' as const, seed, generatorVersion: first.generatorVersion,
@@ -185,7 +187,7 @@ test('a rated challenge reserves an unplayed approved pool seed', async () => {
   const result = await game.generate(recipe)
   assert.equal(result.difficulty, 'Hard')
   assert.deepEqual(result.content, generateZipPuzzle('pool-seed').content)
-  assert.deepEqual(calls, [['zip', 7, 'Hard', seed]])
+  assert.deepEqual(calls, [['zip', 8, 'Hard', seed]])
 })
 
 test('Minesweeper challenge generation uses the seeded board options', async () => {

@@ -8,7 +8,10 @@ interface PoolRow {
   game: string
   enabled: boolean
   schedule: string
+  target: number
   targets: Record<string, number>
+  storeContent: boolean
+  maxPlayed: Record<string, number>
   counts: Record<string, number>
   unplayed: Record<string, number>
   tiers: string[]
@@ -28,12 +31,12 @@ export function SeedPools({ accountId, formatDate }: { accountId: string; format
   const [problem, setProblem] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
-  const [drafts, setDrafts] = useState<Record<string, { schedule: string; targets: Record<string, number> }>>({})
+  const [drafts, setDrafts] = useState<Record<string, { schedule: string; target: number; storeContent: boolean }>>({})
 
   function apply(next: PoolRow[], resetDrafts = false) {
     setRows(next)
     if (resetDrafts)
-      setDrafts(Object.fromEntries(next.map(row => [row.game, { schedule: row.schedule, targets: row.targets }])))
+      setDrafts(Object.fromEntries(next.map(row => [row.game, { schedule: row.schedule, target: row.target, storeContent: row.storeContent }])))
   }
   useEffect(() => {
     let active = true
@@ -55,12 +58,12 @@ export function SeedPools({ accountId, formatDate }: { accountId: string; format
     <div className="section-heading"><h2><Database size={21}/>{' '}{t('Seed pools')}</h2>
       <span className="badge">{rows.length}</span></div>
     <p>{t('Games with a difficulty rater can pre-generate rated seed lists. The worker fills the target counts and the app downloads the lists.')}</p>
-    <p className="muted">{t('Targets are unplayed approved seeds reserved for daily challenges. The approved pool can be larger.')}</p>
+    <p className="muted">{t('The target is the minimum unplayed approved reserve per difficulty for every player. The shared catalog grows when a player consumes more than that.')}</p>
     {message && <p className="feedback" role="status">{message}</p>}
     {problem && <p className="error" role="alert">{problem}</p>}
     {rows.map(row => {
       const game = findGame(row.game)
-      const draft = drafts[row.game] ?? { schedule: row.schedule, targets: row.targets }
+      const draft = drafts[row.game] ?? { schedule: row.schedule, target: row.target, storeContent: row.storeContent }
       return <section className="user-permissions" key={row.game} aria-label={game?.title ?? row.game}>
         <div className="section-heading"><h3>{game?.title ?? row.game}</h3>
           <label className="quick-play-option-switch"><span>{t('Scheduled fill')}</span>
@@ -76,14 +79,18 @@ export function SeedPools({ accountId, formatDate }: { accountId: string; format
           <label>{t('Generator version')}<input value={row.generatorVersion} readOnly/></label>
         </div>
         <div className="pool-targets">
-          {row.tiers.map(tier => <label key={tier}>{tierName(tier)}<input type="number" min={0} max={2000} value={draft.targets[tier] ?? 0}
+          <label>{t('Minimum unplayed per difficulty')}<input type="number" min={0} max={2000} value={draft.target}
             disabled={busy} onChange={event => setDrafts(current => ({ ...current,
-              [row.game]: { ...draft, targets: { ...draft.targets, [tier]: Number(event.target.value) } } }))}/></label>)}
+              [row.game]: { ...draft, target: Number(event.target.value) } }))}/></label>
+          <label className="quick-play-option-switch"><span>{t('Store boards')}</span>
+            <input type="checkbox" role="switch" checked={draft.storeContent} disabled={busy}
+              onChange={event => setDrafts(current => ({ ...current,
+                [row.game]: { ...draft, storeContent: event.target.checked } }))}/></label>
         </div>
         <div className="button-bar">
           <button className="primary" type="button" disabled={busy} onClick={() => run(async () => {
             const next = await api<PoolRow[]>('/admin/seed-pools/' + row.game,
-              json('PATCH', { schedule: draft.schedule, targets: draft.targets }), accountId)
+              json('PATCH', { schedule: draft.schedule, target: draft.target, storeContent: draft.storeContent }), accountId)
             apply(next, true); setMessage(t('Pool settings saved.'))
           })}>{t('Save settings')}</button>
           <button className="secondary" type="button" disabled={busy || Boolean(row.requestedAt)} onClick={() => run(async () => {
@@ -93,8 +100,8 @@ export function SeedPools({ accountId, formatDate }: { accountId: string; format
         </div>
         <div className="pool-counts">
           {row.tiers.map(tier => <span key={tier} className="badge">
-            {tierName(tier)}: {row.unplayed[tier] ?? 0} / {draft.targets[tier] ?? 0}
-            {' · '}{t('{count} approved', { count: row.counts[tier] ?? 0 })}
+            {tierName(tier)}: {row.counts[tier] ?? 0} / {row.targets[tier] ?? 0}
+            {row.maxPlayed[tier] > 0 ? ' · ' + t('{count} played by one player', { count: row.maxPlayed[tier] }) : ''}
           </span>)}
           {row.pending > 0 && <span className="badge">{t('{count} pending', { count: row.pending })}</span>}
         </div>

@@ -4,8 +4,10 @@ import {
   createZipAttempt, quickZip, zipGeneratorVersion, type ZipLevel, type ZipSave,
 } from '../../../packages/game-zip/src/contracts.js'
 import {
-  generateZipPuzzle, zipShapeName, zipShapeTitles, zipTiers, type ZipShape, type ZipTier,
+  zipShapeName, zipShapeTitles, zipTiers, type ZipShape, type ZipTier,
 } from '../../../packages/game-zip/src/rules.js'
+import { generateZipPuzzle } from '../../../packages/game-zip/src/generation.js'
+import { assessZipContent } from '../../../packages/game-zip/src/difficulty.js'
 import { zipBoardKey } from '../../../packages/game-zip/src/leaderboards.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { LeaderboardStanding } from '../../../packages/game-sdk/src/leaderboards.js'
@@ -16,8 +18,8 @@ import { QuickPlayCard } from './QuickPlay.js'
 import { displayTime } from './SudokuMenu.js'
 import { ZipPreview, zipPreviewSample } from './ZipPreview.js'
 import { ZipCorrectionExample, ZipExample } from './ZipGuide.js'
-import { pickPoolSeed, poolSeeds, lookupSeedRating, reportSeedPlayed } from './seed-pool.js'
-import { clientZipForTier } from './zip-client.js'
+import { pickPoolSeed, warmPool, lookupSeedRating, reportSeedPlayed } from './seed-pool.js'
+import { clientZipForTier, poolZipLevel, zipPoolMinimum } from './zip-client.js'
 import zipCardArt from './art/game-menu/library-cards/zip-card-art.png'
 import zipAppIcon from './art/game-menu/app-icons/zip.png'
 import zipDarkAppIcon from './art/game-menu/app-icons/zip-dark.png'
@@ -49,10 +51,14 @@ function ZipMenu({ canPlay, online, profile, launch, perform }: GameMenuContext)
     try { localStorage.setItem(tierKey(profile), next) } catch { /* The current selection stays usable. */ }
   }
   useEffect(() => {
-    if (!online) return
-    // Cache all five lists so the menu can still start offline after one visit.
-    void Promise.all(zipTiers.map(value => poolSeeds('zip', value, zipGeneratorVersion)))
-  }, [online])
+    // Cache all five lists with their finished boards so the menu can still
+    // start offline. A reconnect refreshes them; ordinary menu visits reuse
+    // the cache until it ages out or is drawn down.
+    void warmPool('zip', zipGeneratorVersion, zipTiers)
+    const refresh = () => { void warmPool('zip', zipGeneratorVersion, zipTiers, true) }
+    window.addEventListener('online', refresh)
+    return () => window.removeEventListener('online', refresh)
+  }, [])
   return <QuickPlayCard title={t('Quick Play')} actionLabel={t('Start puzzle')} busyLabel={t('Preparing puzzle…')}
     busy={busy} disabled={!canPlay} problem={problem || undefined}
     primary={{
@@ -66,10 +72,10 @@ function ZipMenu({ canPlay, online, profile, launch, perform }: GameMenuContext)
       setBusy(true); setProblem('')
       perform(async () => {
         try {
-          const pooled = await pickPoolSeed('zip', tier, zipGeneratorVersion)
+          const pooled = await pickPoolSeed('zip', tier, zipGeneratorVersion, zipPoolMinimum(tier))
           if (pooled) {
             void reportSeedPlayed('zip', pooled.seed, zipGeneratorVersion, tier, 'pregen')
-            await launch(quickZip(pooled.seed, tier))
+            await launch(await poolZipLevel(pooled, tier, zipGeneratorVersion))
             return
           }
           // No approved pool was reachable: rate a fresh board on this device.
@@ -95,8 +101,7 @@ function title(t: Translate, level: GameLevel) {
   const tier = zipTiers.includes(zipLevel.difficulty as ZipTier) ? zipLevel.difficulty as ZipTier : undefined
   if (level.source === 'Generated' && zipLevel.content) {
     const shape = zipShapeTitles[zipShapeName(zipLevel.content)]
-    return tier ? t('{difficulty} · {shape}', { difficulty: t(tier), shape: t(shape as Message) })
-      : t(shape as Message)
+    return tier ? t(tier) : t(shape as Message)
   }
   return knownMessage(t, level.title)
 }
@@ -156,8 +161,9 @@ export const zipWeb: Omit<WebGame, 'url'> = {
       const server = await lookupSeedRating('zip', seed, zipGeneratorVersion)
       if (server) return { tier: server.tier }
       try {
-        // A pasted seed the pool has not seen yet: use the same rater locally.
-        return { tier: generateZipPuzzle(seed, zipGeneratorVersion).rating.tier }
+        // A pasted seed the pool has not seen yet: use the same grader locally.
+        const puzzle = generateZipPuzzle(seed, zipGeneratorVersion)
+        return { tier: assessZipContent(puzzle.content).tier }
       } catch {
         console.warn('[zip] zip_seed_rating_failed', { seed, code: 'zip_seed_rating_failed' })
         return undefined

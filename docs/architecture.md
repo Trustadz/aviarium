@@ -16,7 +16,7 @@ an origin.
 | Sudoku play | [Player.tsx](../apps/web/src/Player.tsx), [Grid.tsx](../apps/web/src/Grid.tsx), [rules.ts](../packages/sudoku/src/rules.ts), [contracts.ts](../packages/sudoku/src/contracts.ts) | Keep the client, server verification, and persisted saves aligned. Exercise touch and keyboard play for input changes. |
 | Nonograms play | [Nonograms.tsx](../apps/web/src/Nonograms.tsx), [puzzles.ts](../packages/nonograms/src/puzzles.ts), [contracts.ts](../packages/nonograms/src/contracts.ts), [colors.test.ts](../packages/nonograms/src/colors.test.ts) | Keep clue validation, saved marks, Classic and Color save formats, and seeded Quick Play aligned across the browser and server. |
 | 2048 play | [Twenty48.tsx](../apps/web/src/Twenty48.tsx), [rules.ts](../packages/game-2048/src/rules.ts), [contracts.ts](../packages/game-2048/src/contracts.ts) | Keep seed reproduction, move replay, score verification, and the 2048 milestone aligned across the browser and server. |
-| Zip play | [Zip.tsx](../apps/web/src/Zip.tsx), [ZipBoard.tsx](../apps/web/src/ZipBoard.tsx), [rules.ts](../packages/game-zip/src/rules.ts), [game.ts](../packages/game-zip/src/game.ts) | Keep the measured difficulty tier, varied masked boards, pre-generated seed pool, exact-route drag rule, proof path, checkpoint order, walls, save validation, and time result aligned across the browser and server. |
+| Zip play | [Zip.tsx](../apps/web/src/Zip.tsx), [ZipBoard.tsx](../apps/web/src/ZipBoard.tsx), [rules.ts](../packages/game-zip/src/rules.ts), [difficulty.ts](../packages/game-zip/src/difficulty.ts), [generation.ts](../packages/game-zip/src/generation.ts), [game.ts](../packages/game-zip/src/game.ts) | Keep the mandatory unique-solution rule, the human-reasoning difficulty score, varied masked boards, targeted pre-generated seed pool, exact-route drag rule, proof path, checkpoint order, walls, save validation, and time result aligned across the browser and server. |
 | Minesweeper play | [Minesweeper.tsx](../apps/web/src/Minesweeper.tsx), [rules.ts](../packages/game-minesweeper/src/rules.ts), [contracts.ts](../packages/game-minesweeper/src/contracts.ts), [difficulty.ts](../packages/game-minesweeper/src/difficulty.ts) | Keep seed reproduction, first-click relocation, calculated difficulty and rating, pre-generated seed pool, save replay validation, and time results aligned across the browser and server. |
 | Sokoban play | [Sokoban.tsx](../apps/web/src/Sokoban.tsx), [SokobanBoard.tsx](../apps/web/src/SokobanBoard.tsx), [board.ts](../packages/game-sokoban/src/board.ts), [generator.ts](../packages/game-sokoban/src/generator.ts) | Keep the classic push-only rules, deterministic five-tier generator, legal-forward-solution proof, save replay, and active-time result aligned across the browser and server. |
 | Local and synced progress | [storage.ts](../apps/web/src/storage.ts), [progress.ts](../apps/server/src/progress.ts) | Check account isolation, reconnect and retry, concurrent edits, and old saves. |
@@ -76,6 +76,21 @@ an origin.
   size. Solving the puzzle ripples through the whole board before the result
   dialog. Progress saves immediately, and the ripples are skipped in e-reader
   mode and when the device requests reduced motion.
+- **Zip difficulty is proved and measured, not chosen.** Every generated or
+  newly published Zip board must have exactly one solution. An exact solver
+  counts solutions and distinguishes unsolved, non-unique and unverified
+  content. A second, human-like solver reasons about connections across the
+  whole board, never the known solution, and records deduction tier, proof
+  depth, dependency waves and misleading alternatives. Nine weighted metrics
+  produce a score and a level, with an advanced-deduction override. Grading
+  canonicalises rotations and reflections and caches by rating version.
+  Generation targets a tier with a deterministic generate, uniqueness-repair
+  and measure loop, and only RATED boards enter the pool. The shipped labels
+  remain Easy, Medium, Hard, Extreme and Genius. Migration 030 clears every old
+  Zip leaderboard submission and the retired seed ratings because they refer to
+  boards and tiers from the previous engine; saves, completions and published
+  levels stay. Published non-unique pack revisions and existing saves are
+  grandfathered rather than rewritten.
 - **Shared game contracts with game-specific logic.** The renderer-neutral SDK
   defines common types. Each game owns its codecs, rules, and generation. A
   stable ruleset, save format, and generator version let the browser and
@@ -173,9 +188,11 @@ an origin.
   ownership in the server operation. Write requests must match the configured
   origin. Local-only play and loopback test sessions have distinct behavior.
 - **PostgreSQL coordinates durable work.** The puzzle worker claims jobs
-  with a lease and runs expensive solving in a bounded worker thread.
-  Validation results refer to a draft revision. A publish request must
-  still verify the current revision. Backups also run inside the app process.
+  with a lease and runs expensive solving in a bounded worker thread. The
+  seed pool's generation and grading loop runs in its own worker thread,
+  so a long fill never blocks HTTP request handling. Validation results
+  refer to a draft revision. A publish request must still verify the
+  current revision. Backups run inside the app process.
 - **Schema upgrades travel with the app.** Startup applies the sorted SQL
   files in [migrations](../apps/server/migrations/) in a transaction under an
   advisory lock. The ledger records filenames. Add a new numbered file for a
@@ -272,27 +289,38 @@ product rules are documented in [daily challenges](challenges.md).
 ## Rated seed pools
 
 Games that expose `generation.rate` and `generation.ratingTiers` opt into the
-generic rated seed pool. The platform stores rated seeds in
-`game_seed_ratings` and per-game pool settings in `game_seed_pool_settings`;
-the background worker fills target counts per tier on the configured cron
-schedule. Admin can change the schedule and targets, and request a fill. Clients
-download compact seed lists per tier and pick a seed locally, so the board is
-still generated in the browser; when the pool is unavailable, the client rates
-and searches for the requested tier locally with a time budget (five seconds
-for Zip, 900 ms for Minesweeper). Seed plays are reported for usage counts and
-to rate pasted seeds on demand. Daily challenges reserve an approved seed that
-no player has played from the pool for the selected tier; the platform marks it
-challenge-used and the worker tops the never-played daily reserve back up. If
-the reserve cannot supply a tier, challenge generation falls back to the
-normal generate-and-rate loop. A game must not add its own seed table,
-scheduler or pool route; expose the rating hooks and reuse this module.
+generic rated seed pool. The platform stores the approved catalog in
+`game_seed_ratings`, per-game settings in `game_seed_pool_settings` and each
+account's plays in `game_seed_plays`. A play never consumes a board globally:
+the board is hidden only from the player who played it, so different players can
+receive the same board. The worker maintains the shared catalog at
+`target + max(played by one account)` for every tier, which keeps every player at
+or above the configured unplayed reserve. The target is one number per game
+(250 per difficulty by default), not a separate admin field per tier.
 
-Games whose board also depends on a generation option can declare two optional
+Approved boards are stored with their seed when the game's `store_content`
+setting is on. Storing content is the default and is exposed as a per-game admin
+switch; with it off the catalog keeps only seeds and ratings and the client
+rebuilds the board from the seed. Clients download the seed list per tier and,
+when content is stored, the finished boards too. The cache is scoped per account,
+played boards are removed locally, and the client tops up when connectivity
+returns, the cache ages, or the tier is drawn down. Offline play uses the cached
+approved boards; a cold cache falls back to the bundled curated boards. Seed
+plays are reported per account for history and for on-demand rating of pasted
+seeds. Daily challenges reserve a challenge-unused approved seed for the
+selected tier; the platform marks it challenge-used and the worker tops that
+reserve back up. If the reserve cannot supply a tier, challenge generation falls
+back to the normal generate-and-rate loop. A game must not add its own seed
+table, scheduler or pool route; expose the rating hooks and reuse this module.
+
+Games whose board also depends on a generation option can declare optional
 hooks. `generation.seedForTier(tier, nonce)` returns a seed that carries the
 tier, so the one seed column can rate every tier. `generation.ratingTierKey`
 names the challenge option group that selects the tier (default `tier`). Zip
 pioneered the pool; Minesweeper reuses it with tier-prefixed seeds and its
-`difficulty` option group. Sudoku and Nonograms are unchanged. Sokoban's
+`difficulty` option group. Zip also opts into stored board content because
+reconstructing a Genius board from its seed requires the uniqueness repair;
+Minesweeper is cheap to rebuild. Sudoku and Nonograms are unchanged. Sokoban's
 difficulty also changes generated content, but its compact deterministic
 generator stays under the two-second budget, so it generates locally and does
 not opt into the pool.

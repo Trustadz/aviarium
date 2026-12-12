@@ -5,7 +5,7 @@ import {
 import zipMascot from './art/game-menu/mascots/zip-mascot.webp'
 import './zip.css'
 
-const fallback: ZipContent = quickZip('preview').content
+const fallback: ZipContent = quickZip('preview-board').content
 
 function wallLine(wall: string, content: ZipContent) {
   const [left, right] = wall.split('-').map(Number)
@@ -60,6 +60,6 @@ export function ZipPreview({ level, attempt, thumbnail = false }: {
 let sample: ZipLevel | undefined
 
 export function zipPreviewSample() {
-  sample ??= quickZip('preview')
+  sample ??= quickZip('preview-board')
   return sample
 }

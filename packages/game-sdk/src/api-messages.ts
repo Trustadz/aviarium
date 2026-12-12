@@ -58,6 +58,8 @@ export const apiMessages = {
   zip_generation_failed: "Zip could not prepare this board.",
   zip_level_cells: "This Zip board has invalid playable squares.",
   zip_level_unsolved: "This Zip board has no verified solution.",
+  zip_level_non_unique: "This Zip board has more than one solution.",
+  zip_level_unverified: "This Zip board could not be verified in time.",
   minesweeper_level_invalid: "This Minesweeper board does not match its seed.",
   minesweeper_move_invalid: "This Minesweeper save contains an invalid move.",
   minesweeper_state_invalid: "This Minesweeper save does not match its moves.",

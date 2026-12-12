@@ -91,12 +91,14 @@ export function challengeGameFromDefinition(
       }
       const attempts = requestedTier ? 80 : 1
       for (let attempt = 0; attempt < attempts; attempt += 1) {
-        const seed = attempt === 0 ? recipe.seed : recipe.seed + ':' + attempt
+        const seed = attempt === 0 && requestedTier && generation.challengeSeedForTier
+          ? generation.challengeSeedForTier(requestedTier, recipe.seed)
+          : attempt === 0 ? recipe.seed : recipe.seed + ':' + attempt
         const generated = await generation.generate(seed, options)
         if (!generated) continue
         if (generation.rate) {
           const rating = await generation.rate(generated, options as never)
-          if (!rating) continue
+          if (!rating || rating.confirmed === false) continue
           generated.difficulty = rating.tier
           if (requestedTier && rating.tier !== requestedTier) continue
         }
