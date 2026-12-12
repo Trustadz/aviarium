@@ -6,7 +6,8 @@ import { chromium } from 'playwright'
 import { generateQuickPuzzle, quickPlayVersion } from '../dist/packages/sudoku/src/quick-play.js'
 import { quickPlayId } from '../dist/packages/sudoku/src/seed-code.js'
 import { formatSeedCode as formatGameSeedCode } from '../dist/packages/game-sdk/src/seed-code.js'
-import { generateZipPuzzle, zipColumn, zipRow } from '../dist/packages/game-zip/src/rules.js'
+import { zipColumn, zipRow } from '../dist/packages/game-zip/src/rules.js'
+import { generateZipPuzzle } from '../dist/packages/game-zip/src/generation.js'
 import { createZipAttempt, zipGeneratorVersion, zipLevelId } from '../dist/packages/game-zip/src/contracts.js'
 import { validate } from '../dist/packages/sudoku/src/solver.js'
 import { rules } from '../dist/packages/sudoku/src/rules.js'
@@ -382,16 +383,16 @@ async function practiceGameGuides(browser, token) {
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
     const ratedBoard = page.getByRole('group', { name: 'Zip board', exact: true })
     await ratedBoard.waitFor()
-    assert.match(await page.locator('.zip-level-tier').innerText(), /^Easy · /)
+    assert.match(await page.locator('.zip-level-tier').innerText(), /^Easy$/)
     const ratedSize = await ratedBoard.evaluate(element => ({
       width: Number(getComputedStyle(element).getPropertyValue('--zip-columns')),
       height: Number(getComputedStyle(element).getPropertyValue('--zip-rows')),
     }))
     assert.ok(ratedSize.width <= 8 && ratedSize.height <= 10, 'Zip board exceeds the mobile cap')
 
-    const dragSeed = 'smoke-v7-0'
+    const dragSeed = 'smoke-v8-0'
     const dragPuzzle = generateZipPuzzle(dragSeed)
-    const dragCode = formatGameSeedCode({ game: 'zip', version: 7, seed: dragSeed, board: {}, options: {} })
+    const dragCode = formatGameSeedCode({ game: 'zip', version: zipGeneratorVersion, seed: dragSeed, board: {}, options: {} })
     await page.goto(origin + '/games/zip/seed?code=' + encodeURIComponent(dragCode))
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
     await page.getByRole('group', { name: 'Zip board', exact: true }).waitFor()
@@ -513,11 +514,11 @@ async function practiceGameGuides(browser, token) {
     await page.getByRole('heading', { name: 'Mine hit!' }).waitFor()
     await page.getByRole('button', { name: 'Back to menu', exact: true }).tap()
 
-    const tallSeed = 'smoke-v7-1'
+    const tallSeed = 'z3.tall-9'
     const tallPuzzle = generateZipPuzzle(tallSeed)
     assert.equal(tallPuzzle.content.width, 4)
     assert.equal(tallPuzzle.content.height, 10)
-    const tallCode = formatGameSeedCode({ game: 'zip', version: 7, seed: tallSeed, board: {}, options: {} })
+    const tallCode = formatGameSeedCode({ game: 'zip', version: zipGeneratorVersion, seed: tallSeed, board: {}, options: {} })
     await page.goto(origin + '/games/zip/seed?code=' + encodeURIComponent(tallCode))
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
     const tallBoard = page.getByRole('group', { name: 'Zip board', exact: true })
@@ -525,17 +526,14 @@ async function practiceGameGuides(browser, token) {
     await page.waitForTimeout(150)
     const tallFit = await tallBoard.evaluate(element => {
       const wrap = element.parentElement
-      const hint = wrap?.querySelector('.zip-hint')
       const boardRect = element.getBoundingClientRect()
       const wrapRect = wrap?.getBoundingClientRect()
-      const hintRect = hint?.getBoundingClientRect()
       return { board: { width: boardRect.width, height: boardRect.height, bottom: boardRect.bottom },
-        wrap: wrapRect ? { width: wrapRect.width, height: wrapRect.height, bottom: wrapRect.bottom } : undefined,
-        hint: hintRect ? { height: hintRect.height } : undefined }
+        wrap: wrapRect ? { width: wrapRect.width, height: wrapRect.height, bottom: wrapRect.bottom } : undefined }
     })
-    assert.ok(tallFit.wrap && tallFit.hint)
+    assert.ok(tallFit.wrap)
     assert.ok(tallFit.board.width < tallFit.wrap.width - 20, 'a portrait board must not scale to the full width')
-    assert.ok(tallFit.board.bottom <= tallFit.wrap.bottom - tallFit.hint.height + 1, 'Zip board must fit above its hint')
+    assert.ok(tallFit.board.bottom <= tallFit.wrap.bottom + 1, 'Zip board must fit inside its wrap')
   } finally {
     await context.close()
   }

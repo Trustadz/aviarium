@@ -100,6 +100,29 @@ export interface GameGeneration<Options, Level extends GameLevel> {
    * so the pool's one seed column can rate every tier. The nonce is unique.
    */
   seedForTier?: (tier: string, nonce: string) => string
+  /**
+   * Build a seed that already grades into the requested tier for a cold
+   * challenge pool. This runs once while preparing a challenge, so it must be
+   * cheap; unlike `seedForTier`, it is not used to fill the pool.
+   */
+  challengeSeedForTier?: (tier: string, nonce: string) => string
+  /**
+   * Approved seeds to insert into the seed pool on its first run. They keep a
+   * cold pool varied instead of pinning Quick Play to one generated board.
+   * The pool rates each seed and checks the declared tier before storing it.
+   */
+  bootstrapSeeds?: readonly { tier: string; seed: string }[]
+  /**
+   * Minimum unplayed approved seeds to keep for each of this game's rating
+   * tiers. The platform default is 250 per difficulty.
+   */
+  poolTarget?: number
+  /**
+   * Whether approved boards are stored alongside their seeds. Storing content
+   * makes starts and offline play instant; turning it off saves space but asks
+   * the client to rebuild the board from the seed. Defaults to true.
+   */
+  storeContent?: boolean
 }
 
 /** A game-owned difficulty rating for one generated board. */
@@ -108,6 +131,12 @@ export interface GenerationRating {
   /** Game-owned numeric score; lower is easier. */
   score: number
   metrics?: unknown
+  /**
+   * False when the game could not complete the grade within its own budget.
+   * The seed pool and challenge loops skip unconfirmed ratings instead of
+   * treating a provisional tier as an approved board.
+   */
+  confirmed?: boolean
 }
 
 export interface SaveContext<Rules extends GameRuleValues> {

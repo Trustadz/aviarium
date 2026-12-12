@@ -30,6 +30,7 @@ import { SeedScreen, SeedShare } from './SeedScreen.js'
 import { seedCode } from './seed.js'
 import { CelebrationOverlay, type CelebrationVariant } from './CelebrationOverlay.js'
 import { registerOffline, useGameDownloads } from './offline.js'
+import { setSeedPoolAccount } from './seed-pool.js'
 import { randomId } from './random.js'
 import { findGame, games } from './registry.js'
 import { useSession } from './session.js'
@@ -183,6 +184,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const t = useT()
   const intl = useIntl()
   const accountId = account?.id
+  setSeedPoolAccount(accountId)
   const profile = accountId ?? localProfile
   const packIndexKey = 'aviarium:pack-index:' + profile
   const [path, setPath] = useState(location.pathname.replace(/\/$/, '') || '/')
@@ -899,7 +901,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       : inLeaderboards ? <LeaderboardCatalog games={games.filter(game => showBetaGames || !game.beta ||
         sessions.some(session => session.data.game === game.id))} sessions={sessions} accountId={account?.id} online={online} link={link}/>
       : playing ? <playing.game.Player key={playing.session.id} session={playing.session} level={playing.level} pack={playing.pack}
-        preferences={{ ...prefs, ...playing.session.data.playOptions }} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode} compact={playing.game.id === 'minesweeper'}/> : undefined}
+        preferences={{ ...prefs, ...playing.session.data.playOptions }} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode} compact={playing.game.id === 'minesweeper' || playing.game.id === 'zip'}/> : undefined}
         bestMs={playing.challenge ? undefined : Number.isFinite(bestMs) ? bestMs : undefined}
         bestScore={playing.challenge ? undefined : bestScore || undefined}
         testMode={Boolean(account?.testRole)} persist={playing.review ? () => Promise.resolve() : data => record(playing, data)}

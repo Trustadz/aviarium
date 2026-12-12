@@ -11,9 +11,11 @@ import {
   zipPackLevel, zipPacks, zipSaveSchema, type ZipEntry, type ZipLevel, type ZipSave,
 } from './contracts.js'
 import {
-  generateZipPuzzle, parseZipContent, rateZipContent, zipGeneratorVersion, zipPathIssue, zipRulesVersion,
-  zipSolve, zipTiers, type ZipContent, type ZipRating,
+  parseZipContent, zipGeneratorVersion, zipPathIssue, zipRulesVersion, zipTiers, type ZipContent,
 } from './rules.js'
+import { generateZipPuzzle, zipCuratedSeeds, zipSeedForTier } from './generation.js'
+import { assessZipContent } from './difficulty.js'
+import { zipCountSolutions } from './graph.js'
 import {
   parseZipBoard, zipBoardKey, zipLeaderboardRulesVersion, zipPuzzleKey, zipQuickBoards, zipResultAids,
   zipSeedCode,
@@ -25,7 +27,6 @@ const emptyOptions = z.object({})
 interface ZipGeneratedContent extends GeneratedContent {
   /** The generator's proof path. It is not persisted with the level. */
   solution?: number[]
-  rating?: ZipRating
 }
 
 function emptyPacks() {
@@ -42,7 +43,8 @@ function emptyPacks() {
       for (const chapter of draft.chapters) {
         for (const entry of chapter.puzzles as ZipEntry[]) {
           const content = parseZipContent(entry.content)
-          if (!zipSolve(content, 1, 1_500_000).solutions.length)
+          const solved = zipCountSolutions(content, 2, 1_500_000, Date.now() + 30_000)
+          if (solved.solutions.length !== 1 || !solved.complete)
             throw new GameRuleError('pack_puzzle_unverified', { title: entry.title })
         }
       }
@@ -106,15 +108,13 @@ export const zipGame: GameDefinition<ZipLevel, ZipSave, Record<string, never>, R
     },
     async generate(seed) {
       const puzzle = generateZipPuzzle(seed, zipGeneratorVersion)
-      const generated: ZipGeneratedContent = {
+      return {
         ruleset: zipRulesVersion,
         title: 'Zip',
         content: puzzle.content,
         generatorVersion: zipGeneratorVersion,
         solution: puzzle.solution,
-        rating: puzzle.rating,
       }
-      return generated
     },
     async materialize(seed, _options, content) {
       const tier = content.difficulty && zipTiers.includes(content.difficulty as never)
@@ -134,20 +134,36 @@ export const zipGame: GameDefinition<ZipLevel, ZipSave, Record<string, never>, R
     async verify(content, _options) {
       const zipContent = parseZipContent(content.content as ZipContent)
       const proof = (content as ZipGeneratedContent).solution
-      if (proof) {
-        if (zipPathIssue(zipContent, proof, true)) throw new GameRuleError('zip_level_invalid')
-        return
+      if (proof && zipPathIssue(zipContent, proof, true)) throw new GameRuleError('zip_level_invalid')
+      const solved = zipCountSolutions(zipContent, 2, 1_500_000, Date.now() + 10_000)
+      if (solved.solutions.length >= 2) throw new GameRuleError('zip_level_non_unique')
+      if (solved.solutions.length === 0) {
+        throw new GameRuleError(solved.complete ? 'zip_level_unsolved' : 'zip_level_unverified')
       }
-      const solved = zipSolve(zipContent, 1, 1_500_000)
-      if (!solved.solutions.length) throw new GameRuleError('zip_level_unsolved')
+      if (!solved.complete) throw new GameRuleError('zip_level_unverified')
     },
     rate(content, _options): GenerationRating {
-      const attached = (content as ZipGeneratedContent).rating
-      if (attached) return attached
       const zipContent = parseZipContent(content.content as ZipContent)
-      return rateZipContent(zipContent, (content as ZipGeneratedContent).solution)
+      const assessment = assessZipContent(zipContent)
+      // Per-move diagnostics are useful in development but too large for every
+      // seed-pool row; the summary keeps the seed pool columns and the metric
+      // breakdown.
+      const { moves: _moves, ...metrics } = assessment.metrics
+      return {
+        tier: assessment.tier,
+        score: assessment.score ?? 0,
+        metrics,
+        confirmed: assessment.confirmed,
+      }
     },
     ratingTiers: zipTiers,
+    seedForTier: (tier, nonce) => zipSeedForTier(tier, nonce, zipGeneratorVersion),
+    poolTarget: 250,
+    storeContent: true,
+    challengeSeedForTier: (tier, nonce) =>
+      (zipCuratedSeeds as Readonly<Record<string, readonly string[]>>)[tier]?.[0] ?? nonce,
+    bootstrapSeeds: Object.entries(zipCuratedSeeds).flatMap(([tier, seeds]) =>
+      seeds.map(seed => ({ tier, seed }))),
   },
   packs: emptyPacks(),
   leaderboard: {

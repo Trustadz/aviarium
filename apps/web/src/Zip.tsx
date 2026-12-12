@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, RotateCcw, Trophy, Undo2 } from 'lucide-react'
-import { quickZip, zipGeneratorVersion, type ZipLevel, type ZipSave } from '../../../packages/game-zip/src/contracts.js'
+import { ArrowLeft, RotateCcw, Trophy, Undo2, WandSparkles } from 'lucide-react'
+import { zipGeneratorVersion, type ZipLevel, type ZipSave } from '../../../packages/game-zip/src/contracts.js'
 import {
   parseZipContent, zipCellCount, zipNextCheckpoint, zipPlayableSet, zipShapeName, zipShapeTitles,
-  zipStep, zipTiers, type ZipStepIssue, type ZipTier,
+  zipStep, zipTiers, type ZipTier,
 } from '../../../packages/game-zip/src/rules.js'
+import { zipCountSolutions } from '../../../packages/game-zip/src/graph.js'
 import { errorMessage } from './api.js'
 import { CelebrationOverlay, type CelebrationAction } from './CelebrationOverlay.js'
 import type { GamePlayerProps } from './game-web.js'
 import { knownMessage, useT } from './i18n.js'
 import type { Message } from './messages.js'
 import { displayTime } from './SudokuMenu.js'
-import { randomId } from './random.js'
 import { ZipBoard } from './ZipBoard.js'
 import { pickPoolSeed, reportSeedPlayed } from './seed-pool.js'
+import { clientZipForTier, poolZipLevel, zipPoolMinimum } from './zip-client.js'
 
 interface ZipResult {
   elapsedMs: number
@@ -21,7 +22,7 @@ interface ZipResult {
 }
 
 export default function Zip({ session, level, persist, leave, finish, launch, leaderboard, bestMs,
-  challenge, standingsPanel, replay, reader, sync, seedShare }: GamePlayerProps) {
+  challenge, standingsPanel, replay, reader, sync, seedShare, testMode = false }: GamePlayerProps) {
   const t = useT()
   const content = useMemo(() => parseZipContent((level as ZipLevel).content), [level])
   const cells = zipCellCount(content)
@@ -32,7 +33,6 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
     return { ...data, path: [content.checkpoints[0]!] }
   })
   const [clockMs, setClockMs] = useState(save.elapsedMs)
-  const [feedback, setFeedback] = useState('')
   const [problem, setProblem] = useState('')
   const [result, setResult] = useState<ZipResult>()
   const boardRef = useRef<HTMLDivElement>(null)
@@ -102,17 +102,6 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
     return () => window.clearInterval(timer)
   }, [save.completed, save.elapsedMs])
 
-  function messageFor(issue: ZipStepIssue) {
-    switch (issue) {
-      case 'zip_move_start': return t('Start on 1.')
-      case 'zip_move_wall': return t('A wall blocks that move.')
-      case 'zip_move_checkpoint':
-        return t('Visit {number} next.', { number: zipNextCheckpoint(content, saveRef.current.path) })
-      case 'zip_move_finish': return t('The last number must be the final square.')
-      default: return t('That square is not next to the end of the line.')
-    }
-  }
-
   function moveDirection(direction: 'up' | 'down' | 'left' | 'right') {
     const current = saveRef.current
     if (current.completed) return
@@ -148,7 +137,7 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
     const current = saveRef.current
     if (current.completed) return
     const outcome = zipStep(content, current.path, cell)
-    if (outcome.issue) { setFeedback(messageFor(outcome.issue)); return }
+    if (outcome.issue) return
     if (outcome.path.length === current.path.length && !outcome.truncated) return
     const elapsedMs = takeElapsed()
     const completed = Boolean(outcome.completed)
@@ -160,7 +149,6 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
       completed,
       completedAt: completed ? Date.now() : undefined,
     }
-    setFeedback('')
     void commit(nextSave)
     if (completed) {
       setResult({ elapsedMs, undos: nextSave.undos })
@@ -172,7 +160,6 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
     if (current.completed || current.path.length <= 1) return
     const elapsedMs = takeElapsed()
     void commit({ ...current, path: current.path.slice(0, -1), elapsedMs, undos: current.undos + 1 })
-    setFeedback(t('Stepped back to {count} squares.', { count: current.path.length - 1 }))
     boardRef.current?.focus()
   }
 
@@ -182,7 +169,20 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
     const elapsedMs = takeElapsed()
     void commit({ ...current, path: [content.checkpoints[0]!], elapsedMs, undos: current.undos + 1,
       completed: false, completedAt: undefined })
-    setFeedback(t('Path cleared.'))
+    boardRef.current?.focus()
+  }
+
+  function autoSolve() {
+    const current = saveRef.current
+    if (current.completed) return
+    const solved = zipCountSolutions(content, 1, 2_000_000)
+    const solution = solved.solutions[0]
+    if (!solution) {
+      console.warn('[zip] auto_solve_failed', { level: level.id })
+      return
+    }
+    const elapsedMs = takeElapsed()
+    void commit({ ...current, path: solution, elapsedMs, completed: false, completedAt: undefined })
     boardRef.current?.focus()
   }
 
@@ -196,9 +196,15 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
     const tier = zipTiers.includes((level as ZipLevel).difficulty as ZipTier)
       ? (level as ZipLevel).difficulty as ZipTier : 'Medium'
     try {
-      const seed = await pickPoolSeed('zip', tier, zipGeneratorVersion)
-      if (seed) void reportSeedPlayed('zip', seed.seed, zipGeneratorVersion, tier, 'pregen')
-      await launch(quickZip(seed?.seed ?? randomId(), tier))
+      const seed = await pickPoolSeed('zip', tier, zipGeneratorVersion, zipPoolMinimum(tier))
+      if (seed) {
+        void reportSeedPlayed('zip', seed.seed, zipGeneratorVersion, tier, 'pregen')
+        await launch(await poolZipLevel(seed, tier, zipGeneratorVersion))
+        return
+      }
+      const local = clientZipForTier(tier)
+      if (!local) throw new Error(t("We couldn't prepare a puzzle. Try again."))
+      await launch(local)
     } catch (error) {
       setProblem(errorMessage(error))
     }
@@ -224,6 +230,8 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
         leave()
       }}><ArrowLeft size={17}/> {replay?.backLabel ?? t(challenge ? 'Back to challenges' : 'Back')}</button>
       <div className="game-nav-tools">
+        {testMode && !save.completed && <button className="text-button" onClick={autoSolve}
+          title={t('Auto solve')} aria-label={t('Auto solve')}><WandSparkles size={17} aria-hidden="true"/></button>}
         {seedShare}
         {leaderboard && <button className="icon-button" aria-label={t('Leaderboard')} title={t('Leaderboard')}
           onClick={leaderboard.open}><Trophy size={18}/></button>}
@@ -232,10 +240,7 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
     <div className="zip-heading">
       <div><p className="eyebrow">{challenge ? t('Daily challenge') : t('Quick Play')}</p><h1 id="zip-title">Zip</h1>
         <p className="muted zip-level-tier">{zipTiers.includes((level as ZipLevel).difficulty as ZipTier)
-          ? t('{difficulty} · {shape}', {
-              difficulty: t((level as ZipLevel).difficulty as ZipTier),
-              shape: t(zipShapeTitles[zipShapeName(content)] as Message),
-            })
+          ? t((level as ZipLevel).difficulty as ZipTier)
           : t(zipShapeTitles[zipShapeName(content)] as Message)}</p></div>
       <div className="zip-stats">
         <div><span>{t('Time')}</span><strong>{displayTime(clockMs)}</strong></div>
@@ -246,10 +251,6 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
       <ZipBoard boardRef={boardRef} content={content} path={save.path} onCell={step} onDragCell={dragCell}
         onTapCell={tapCell} onDirection={moveDirection} onUndo={undo} onReset={reset} label={t('Zip board')}
         disabled={complete}/>
-      <p className="zip-hint">{feedback || (save.path.length <= 1
-        ? t('Start on 1. Drag through every square.')
-        : next <= content.checkpoints.length ? t('Next checkpoint {number}.', { number: next })
-          : t('All checkpoints reached.'))}</p>
       {problem && <p className="error" role="alert">{t('Save failed. {detail}', { detail: knownMessage(t, problem) })}</p>}
       {finished && <section className="panel zip-finished" role="status">
         <h2>{t('Path complete!')}</h2>
@@ -275,9 +276,6 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
       </span>
     </div>
     <p className="visually-hidden" aria-live="polite">
-      {feedback || (save.path.length <= 1 ? t('Start on 1. Drag through every square.')
-        : next <= content.checkpoints.length ? t('Next checkpoint {number}.', { number: next })
-          : t('All checkpoints reached.'))}{' '}
       {t('{filled} of {total} squares filled.', { filled: save.path.length, total: cells })}
     </p>
     {result && <CelebrationOverlay reader={reader} theme="zip-theme"

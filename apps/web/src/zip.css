@@ -166,7 +166,6 @@
 .zip-wall.is-vertical { width: var(--zip-wall-thickness); transform: translateX(-50%); }
 .zip-wall.is-horizontal { height: var(--zip-wall-thickness); transform: translateY(-50%); }
 
-.zip-hint { margin: 0; min-height: 1.3em; color: var(--muted); font-size: .8rem; text-align: center; }
 .zip-controls { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .zip-controls .secondary { min-height: 40px; }
 .zip-next {
@@ -230,7 +229,6 @@
   .zip-heading { align-items: center; }
   .zip-stats > div { min-width: 64px; padding: 5px 8px; }
   .zip-board { width: min(100%, 48dvh, 460px); }
-  .zip-hint { font-size: .74rem; }
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
@@ -238,7 +236,6 @@
   .zip-play .game-navigation { margin-bottom: 0; }
   .zip-heading h1 { font-size: 1.5rem; }
   .zip-board { width: min(100%, 50dvh, 380px); }
-  .zip-hint { display: none; }
   .zip-stats > div { min-width: 56px; padding: 2px 6px; }
   .zip-stats strong { font-size: .95rem; }
   .zip-controls { gap: 6px; }
@@ -250,4 +247,19 @@
 @media (orientation: portrait) {
   html:has(.zip-play),
   body:has(.zip-play) { overflow: hidden; }
+}
+
+
+/* Compact top-bar share, matching the Minesweeper play header. */
+.zip-play .seed-share.is-compact {
+  flex-direction: column;
+  gap: 0;
+  padding: 3px 6px;
+  font-size: .68rem;
+  line-height: 1.05;
+}
+.zip-play .seed-share.is-compact .seed-share-label {
+  font-size: .6rem;
+  font-weight: 700;
+  letter-spacing: .02em;
 }

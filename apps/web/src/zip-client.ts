@@ -1,21 +1,61 @@
 import {
-  zipGeneratorVersion, zipLevelFromContent, type ZipLevel,
+  quickZip, zipGeneratorVersion, zipLevelFromContent, type ZipLevel,
 } from '../../../packages/game-zip/src/contracts.js'
-import { generateZipPuzzle, type ZipTier } from '../../../packages/game-zip/src/rules.js'
-import { randomId } from './random.js'
+import { zipCuratedContent, zipCuratedSeeds } from '../../../packages/game-zip/src/generation.js'
+import { parseZipContent, type ZipTier } from '../../../packages/game-zip/src/rules.js'
+import { lookupSeedRating, type SeedPoolEntry } from './seed-pool.js'
 
 /**
- * Hybrid fallback for an unavailable approved pool. Generate and rate on this
- * device until a board of the requested tier appears. The pool is always
- * preferred because it is instant, approved and shared; this path covers
- * offline play, an empty pool, and devices willing to wait a few seconds.
+ * A small top-tier pool repeats visibly. Keep the pool below this size on the
+ * local fallback path; once it reaches the minimum, the pool is both faster
+ * and varied enough to prefer.
+ */
+export function zipPoolMinimum(tier: ZipTier) {
+  return tier === 'Extreme' || tier === 'Genius' ? 4 : 2
+}
+
+const lastCurated = new Map<ZipTier, string>()
+
+/**
+ * Cold/offline fallback. The shared pool is the normal source of new boards and
+ * is pre-graded on the server; this path only renders an approved board that is
+ * bundled with the client. It never solves or grades anything on the device.
  */
 export function clientZipForTier(tier: ZipTier, version = zipGeneratorVersion): ZipLevel | undefined {
-  const deadline = Date.now() + 5000
-  for (let attempt = 0; attempt < 160 && Date.now() < deadline; attempt += 1) {
-    const seed = randomId()
-    const puzzle = generateZipPuzzle(seed, version)
-    if (puzzle.rating.tier === tier) return zipLevelFromContent(seed, puzzle.content, tier, version)
+  const seeds = zipCuratedSeeds[tier]
+  if (!seeds.length) return undefined
+  const previous = lastCurated.get(tier)
+  const choices = seeds.length > 1 && previous !== undefined
+    ? seeds.filter(seed => seed !== previous) : seeds
+  const seed = choices[Math.floor(Math.random() * choices.length)] ?? seeds[0]!
+  const approved = zipCuratedContent[seed]
+  if (!approved) return undefined
+  lastCurated.set(tier, seed)
+  return zipLevelFromContent(seed, approved, tier, version)
+}
+
+/**
+ * Build a Quick Play level from an approved pool seed. The board content is
+ * stored in the seed pool, so the client only validates and renders it. If a
+ * stale cache names a removed seed, fall back to an approved bundled board;
+ * the device never runs the generator.
+ */
+export async function poolZipLevel(entry: SeedPoolEntry, tier: ZipTier,
+  version = zipGeneratorVersion): Promise<ZipLevel> {
+  let content = entry.content
+  if (content === undefined) {
+    const rating = await lookupSeedRating('zip', entry.seed, version).catch(() => undefined)
+    content = rating?.content
   }
-  return undefined
+  if (content !== undefined) {
+    try {
+      return zipLevelFromContent(entry.seed, parseZipContent(content), tier, version)
+    } catch { /* A malformed stored board falls back to an approved board. */ }
+  }
+  // Content storage can be disabled per game. In that mode the approved seed
+  // is rebuilt on this device; top tiers are slower, which is the trade-off.
+  try { return quickZip(entry.seed, tier, version) } catch { /* use a bundled board */ }
+  const local = clientZipForTier(tier, version)
+  if (local) return local
+  throw new Error('zip_pool_content_missing')
 }
