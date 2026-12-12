@@ -19,6 +19,7 @@ import { registerProgress } from './progress.js'
 import { migrate } from './migrate.js'
 import { runPuzzleJobs } from './worker.js'
 import { configureSeedPoolRegistry, drawChallengeSeed, runSeedPools } from './seed-pools.js'
+import { runLegacyNonogramBoardMigration } from './nonogram-boards.js'
 import { registerSeedPoolRoutes } from './seed-pool-routes.js'
 import type { GameRegistry } from '../../../packages/game-sdk/src/game.js'
 
@@ -106,10 +107,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const jobs = runPuzzleJobs(stop.signal)
     const backups = runBackups(stop.signal)
     const pools = runSeedPools(gameRegistry, stop.signal)
-    try { await Promise.all([jobs, backups, pools]) }
+    const boards = runLegacyNonogramBoardMigration()
+    try { await Promise.all([jobs, backups, pools, boards]) }
     finally {
       stop.abort()
-      await Promise.allSettled([jobs, backups, pools, app.close()])
+      await Promise.allSettled([jobs, backups, pools, boards, app.close()])
     }
   } finally {
     await pool.end()

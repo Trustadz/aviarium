@@ -8,11 +8,11 @@ Scope: Classic monochrome Nonograms. Color Quick Play uses the separate Color ge
 
 | Difficulty | Success | Sizes chosen | Avg ms | p50 score | p90 score | Level spread | Tier-4 | Advanced cells | Stalled sweeps |
 |---|---:|---|---:|---:|---:|---|---:|---:|---:|
-| Easy | 100/100 | 5×5 (100) | 1.1 | 5.7 | 10.4 | {"1":100} | 0 | 0 | 0 |
-| Medium | 100/100 | 10×10 (100) | 6.0 | 28.1 | 35.9 | {"2":100} | 0 | 0 | 0 |
-| Hard | 100/100 | 10×10 (48), 15×15 (52) | 9.6 | 54.3 | 59.4 | {"3":100} | 0 | 0 | 0 |
-| Extreme | 100/100 | 15×15 (100) | 14.9 | 66.1 | 71.4 | {"4":100} | 4 | 4 | 0 |
-| Genius | 100/100 | 15×15 (100) | 54.0 | 85.2 | 88.6 | {"5":100} | 100 | 100 | 0 |
+| Easy | 100/100 | 5×5 (100) | 1.3 | 5.7 | 10.4 | {"1":100} | 0 | 0 | 0 |
+| Medium | 100/100 | 10×10 (100) | 6.7 | 28.1 | 35.9 | {"2":100} | 0 | 0 | 0 |
+| Hard | 100/100 | 10×10 (48), 15×15 (52) | 10.1 | 54.3 | 59.4 | {"3":100} | 0 | 0 | 0 |
+| Extreme | 100/100 | 15×15 (100) | 15.9 | 66.1 | 71.4 | {"4":100} | 4 | 4 | 0 |
+| Genius | 100/100 | 15×15 (100) | 56.1 | 85.2 | 88.6 | {"5":100} | 100 | 100 | 0 |
 
 ## Metric medians by difficulty (game path)
 
@@ -28,12 +28,12 @@ Scope: Classic monochrome Nonograms. Color Quick Play uses the separate Color ge
 
 | Target | Size | Success | Avg evaluations | Avg ms | Tier-4 share | Advanced-cell share | p50 score | p90 score |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Easy | 5×5 | 60/60 | 1.8 | 0.6 | 0/60 | 0/60 | 6.0 | 9.8 |
+| Easy | 5×5 | 60/60 | 1.8 | 0.5 | 0/60 | 0/60 | 6.0 | 9.8 |
 | Medium | 10×10 | 60/60 | 3.8 | 4.3 | 0/60 | 0/60 | 27.7 | 35.2 |
 | Hard | 10×10 | 60/60 | 2.4 | 5.0 | 0/60 | 0/60 | 52.1 | 58.8 |
-| Hard | 15×15 | 60/60 | 4.2 | 17.6 | 0/60 | 0/60 | 54.8 | 59.3 |
-| Extreme | 15×15 | 60/60 | 1.7 | 13.6 | 5/60 | 5/60 | 66.2 | 72.1 |
-| Genius | 15×15 | 60/60 | 6.3 | 55.0 | 60/60 | 60/60 | 84.6 | 88.7 |
+| Hard | 15×15 | 60/60 | 4.2 | 17.7 | 0/60 | 0/60 | 54.8 | 59.3 |
+| Extreme | 15×15 | 60/60 | 1.7 | 13.8 | 5/60 | 5/60 | 66.2 | 72.1 |
+| Genius | 15×15 | 60/60 | 6.3 | 54.5 | 60/60 | 60/60 | 84.6 | 88.7 |
 
 ## Re-classification of the legacy v1 library
 
@@ -154,7 +154,7 @@ First Genius picture:
 
 | Grid | Avg grade ms | p90 grade ms |
 |---|---:|---:|
-| 5×5 | 0.4 | 1.0 |
+| 5×5 | 0.5 | 1.0 |
 | 10×10 | 1.7 | 2.0 |
 | 15×15 | 3.8 | 5.0 |
 
@@ -163,5 +163,5 @@ First Genius picture:
 - Scores are not rounded before classification.
 - `difficultyLevel = max(baseDifficulty, maxTechniqueTier)` when the technique floor is enabled.
 - Tier 5 (bounded contradiction) is disabled; `requiresMultiLineReasoning` is false in every accepted puzzle.
-- Legacy v1 boards keep their old labels and boards; the table shows what the new grader measures.
+- Legacy v1 Classic levels keep their seed/save labels, but the server startup migration re-grades completed results onto the measured tier boards. This table shows what the new grader measures.
 - Generation uses deterministic operation budgets. No wall-clock value influences acceptance.

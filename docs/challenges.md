@@ -196,6 +196,9 @@ settings.
   (for example Nonograms with Easy/Medium and Nonograms with Hard/Extreme, or
   Sudoku Classic with all difficulties and Sudoku Mini with Easy/Medium). Sudoku's **Variation** field is a dropdown so Killer Sudoku and
   later variants can join it. The same game is still used at most once per day.
+  The Nonogram grid-size choice is gone; a Nonogram selection is a difficulty
+  pick. Active Nonogram selections are cleared when the update is applied, so
+  add Nonograms again after updating.
   Added selections are shown as compact rows with their settings and a Remove
   action only;
 - reset time as 24-hour hour/minute selects;

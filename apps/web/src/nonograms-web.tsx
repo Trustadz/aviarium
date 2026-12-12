@@ -119,13 +119,11 @@ function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, p
   }
   const timer = Boolean(preferences.nonogramTimer ?? true)
   const hints = Boolean(preferences.nonogramHints ?? true)
-  const summary = [
-    ...(colorEnabled ? [t(variation === 'color' ? 'Color' : 'Classic')] : []),
-    t(options.difficulty),
-    ...(variation === 'color' ? [options.size + ' × ' + options.size] : []),
-    t('Hints') + ' ' + (hints ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()),
-    t('Timer') + ' ' + (timer ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()),
-  ].join(' · ')
+  // Variation, difficulty and size already have their own controls; the
+  // Options summary only describes the presentation switches.
+  const summary = t('Hints') + ' ' +
+    (hints ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()) + ' · ' +
+    t('Timer') + ' ' + (timer ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase())
   return <QuickPlayCard primary={[
     ...(colorEnabled ? [{ key: 'variation', label: t('Variation'), value: variation,
       choices: [{ value: 'classic', label: t('Classic') },

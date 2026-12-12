@@ -124,12 +124,18 @@ reported explicitly; no lower-difficulty board is returned as the request.
 - Seed codes accept versions 1 and 2. A v1 code regenerates the frozen Classic
   or Color board; new Classic codes carry a tier. The seed editor shows v1
   boards the legacy difficulty/size fields and v2 boards the five Classic tiers.
-- Leaderboards keep the five new Classic tier boards, the nine frozen Classic
-  size/difficulty boards and the nine Color size/difficulty boards. A level's
-  generator version and content decide the board.
+- Leaderboards keep the five Classic tier boards and the nine Color
+  size/difficulty boards. A startup background task re-grades old Classic
+  results with the current rules and moves them from the retired
+  `quick:<size>:<difficulty>` boards to `quick:<tier>`. Old v1 Classic levels
+  completed after the update are re-graded for the same reason; Color keeps its
+  own boards.
 - Daily challenge settings expose one Classic Difficulty group (five values) and
   keep the hints and timer rules. Color is a beta Quick Play variation and is
-  not offered as a daily challenge.
+  not offered as a daily challenge. Migration 030 clears active Nonogram
+  challenge selections because their old grid-size choice was removed; an
+  admin re-adds Nonograms with a difficulty. Prepared slots for the current
+  occurrence stay playable until it closes.
 - The seed pool is not enabled for Nonograms: its fill loop generates with
   default options, so it cannot target all five tiers. Challenges are generated
   on demand with a single tier-targeted call.

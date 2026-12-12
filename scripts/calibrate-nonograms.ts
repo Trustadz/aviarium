@@ -223,7 +223,7 @@ lines.push('', '## Notes', '')
 lines.push('- Scores are not rounded before classification.')
 lines.push('- `difficultyLevel = max(baseDifficulty, maxTechniqueTier)` when the technique floor is enabled.')
 lines.push('- Tier 5 (bounded contradiction) is disabled; `requiresMultiLineReasoning` is false in every accepted puzzle.')
-lines.push('- Legacy v1 boards keep their old labels and boards; the table shows what the new grader measures.')
+lines.push('- Legacy v1 Classic levels keep their seed/save labels, but the server startup migration re-grades completed results onto the measured tier boards. This table shows what the new grader measures.')
 lines.push('- Generation uses deterministic operation budgets. No wall-clock value influences acceptance.')
 const markdown = lines.join('\n') + '\n'
 writeFileSync('docs/nonogram-difficulty-calibration.md', markdown)

@@ -259,14 +259,14 @@ test('v2 quick descriptors are deterministic and meet the requested tier', async
   }
 })
 
-test('leaderboard keys separate tier boards from frozen legacy boards', () => {
+test('leaderboard keys migrate old Classic results into measured tiers', () => {
   const puzzle = fromPicture(['..#..', '..#..', '#####', '..#..', '..#..'])
-  assert.deepEqual(nonogramBoardKey({ id: 'x', revision: 1, source: 'Generated', difficulty: 'Medium', content: puzzle }),
-    { key: 'quick:medium', kind: 'quick', meta: { difficulty: 'Medium' } })
-  assert.deepEqual(nonogramBoardKey({ id: 'x', revision: 1, source: 'Generated', difficulty: 'Medium', content: puzzle, generatorVersion: 1 }),
-    { key: 'quick:5:Medium', kind: 'quick', meta: { size: 5, difficulty: 'Medium' } })
+  assert.deepEqual(nonogramBoardKey({ id: 'x', revision: 1, source: 'Generated', difficulty: 'Medium',
+    content: puzzle, generatorVersion: 2 }), { key: 'quick:medium', kind: 'quick', meta: { difficulty: 'Medium' } })
+  assert.deepEqual(nonogramBoardKey({ id: 'x', revision: 1, source: 'Generated', difficulty: 'Hard',
+    content: puzzle, generatorVersion: 1 }), { key: 'quick:easy', kind: 'quick', meta: { difficulty: 'Easy' } })
   assert.deepEqual(parseNonogramBoard('quick:genius'), { key: 'quick:genius', kind: 'quick', meta: { difficulty: 'Genius' } })
-  assert.deepEqual(parseNonogramBoard('quick:10:Hard'), { key: 'quick:10:Hard', kind: 'quick', meta: { size: 10, difficulty: 'Hard' } })
+  assert.equal(parseNonogramBoard('quick:10:Hard'), undefined)
   assert.equal(parseNonogramBoard('quick:7:Hard'), undefined)
   assert.equal(parseNonogramBoard('quick:10:Extreme'), undefined)
 })

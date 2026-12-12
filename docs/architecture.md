@@ -122,9 +122,9 @@ an origin.
 - **Leaderboards record every completed sync.** A verified completion writes its
   result in the same transaction as its completion record. Boards group results
   by the game's settings: Sudoku Quick Play by difficulty, Nonograms random
-  boards by measured difficulty tier for Classic (legacy Classic size boards
-  and Color size/difficulty boards stay readable), and pack levels by level
-  revision.
+  boards by measured difficulty tier for Classic (old Classic results are
+  re-graded into tiers on update; Color size/difficulty boards remain), and
+  pack levels by level revision.
   The exact starting grid or clue set is hashed for a 30-day per-puzzle
   cooldown by default; a repeat inside that window is stored as `cooldown` and
   hidden, while a different puzzle posts immediately. A game can opt out when
@@ -323,8 +323,8 @@ its Quick Play variation and pack follow the account beta preference. Classic
 Quick Play uses five measured difficulty tiers. Daily challenges remain Classic.
 Every completed game with a leaderboard declaration posts a result; Sudoku
 groups its boards by difficulty, Nonograms groups Classic generated boards by
-measured difficulty tier (legacy Classic size boards and Color boards remain
-readable) or by level revision, 2048 groups completed runs on one Classic score
+measured difficulty tier (old Classic results are migrated into tiers; Color
+boards remain) or by level revision, 2048 groups completed runs on one Classic score
 board, records the exact seed for "play this board", and opts out of the 30-day
 cooldown so every run posts; Zip groups by measured tier, and Minesweeper groups
 winning runs by the Easy, Medium, Hard, Extreme, or Genius calculated difficulty

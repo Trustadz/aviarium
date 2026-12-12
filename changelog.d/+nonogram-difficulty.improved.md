@@ -7,4 +7,8 @@ controls. A deterministic solver grades each Classic board by the logical
 techniques and dependency depth it actually needs, and the generator only
 accepts a board whose measured level matches the request. Daily challenge
 settings use the same five Classic levels, and old seeds still produce their
-original Classic and Color boards.
+original Classic and Color boards. On update, the server re-grades old Classic
+leaderboard results into the five measured tier boards and retires the old
+5 × 5/10 × 10/15 × 15 Classic boards. Active Nonogram daily-challenge selections
+are cleared because the grid-size choice is gone; add Nonograms again with a
+difficulty.
