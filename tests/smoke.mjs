@@ -420,9 +420,16 @@ async function practiceGameGuides(browser, token) {
     await page.getByText('You filled every square and finished on the last number.').waitFor()
     await resetZip.tap()
     await page.getByText('The line starts on 1.').waitFor()
+    // Resetting retracts the line to square 1. The path line is only drawn
+    // while it spans more than one square, so waiting for it to disappear means
+    // the reset has settled. The step below is then a normal forward move, not
+    // one that interrupts the retraction mid-animation.
+    const resetSettled = await zipBoard.locator('.zip-line').waitFor({ state: 'detached', timeout: 2000 })
+      .then(() => true, () => false)
+    assert.ok(resetSettled, 'the reset animation settles on square 1')
     const tipPositions = await zipBoard.evaluate(board => new Promise(resolve => {
       const tip = board.querySelector('.zip-line-head')
-      const positions = [Number(tip.getAttribute('cx'))]
+      const positions = []
       const observer = new MutationObserver(() => {
         const x = Number(tip.getAttribute('cx'))
         positions.push(x)
