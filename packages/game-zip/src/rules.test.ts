@@ -144,6 +144,9 @@ test('the save schema uses the largest playable board', () => {
   assert.doesNotThrow(() => zipSaveSchema.parse(save))
   assert.throws(() => zipSaveSchema.parse({ ...save, path: Array(226).fill(0) }))
   assert.throws(() => zipSaveSchema.parse({ ...save, undos: -1 }))
+  assert.throws(() => zipSaveSchema.parse({ ...save, hints: -1 }))
+  const { hints: _hints, ...legacy } = save
+  assert.equal(zipSaveSchema.parse(legacy).hints, 0)
 })
 
 test('the exact solver finds the solution and reports an impossible board', () => {

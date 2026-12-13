@@ -83,6 +83,8 @@ export const zipSaveSchema = z.object({
   path: z.array(z.number().int().min(0).max(zipMaxCells - 1)).max(zipMaxCells),
   /** Steps reversed by undo, dragging back, or reset. Informational only. */
   undos: z.number().int().min(0).max(1_000_000),
+  /** Hints used. Older saves default to none. */
+  hints: z.number().int().min(0).max(1_000_000).default(0),
 })
 export type ZipSave = z.infer<typeof zipSaveSchema>
 
@@ -98,6 +100,7 @@ export function createZipAttempt(level: ZipLevel, playOptions?: PlayOptions): Zi
     completed: false,
     path: [content.checkpoints[0]!],
     undos: 0,
+    hints: 0,
     ...(playOptions ? { playOptions } : {}),
   }
 }

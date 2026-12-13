@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, RotateCcw, Trophy, Undo2, WandSparkles } from 'lucide-react'
+import { ArrowLeft, Lightbulb, RotateCcw, Trophy, Undo2, WandSparkles } from 'lucide-react'
 import { zipGeneratorVersion, type ZipLevel, type ZipSave } from '../../../packages/game-zip/src/contracts.js'
 import {
-  parseZipContent, zipCellCount, zipNextCheckpoint, zipPlayableSet, zipShapeName, zipShapeTitles,
+  parseZipContent, zipCellCount, zipPlayableSet, zipShapeName, zipShapeTitles,
   zipStep, zipTiers, type ZipTier,
 } from '../../../packages/game-zip/src/rules.js'
 import { zipCountSolutions } from '../../../packages/game-zip/src/graph.js'
@@ -19,6 +19,7 @@ import { clientZipForTier, poolZipLevel, zipPoolMinimum } from './zip-client.js'
 interface ZipResult {
   elapsedMs: number
   undos: number
+  hints: number
 }
 
 export default function Zip({ session, level, persist, leave, finish, launch, leaderboard, bestMs,
@@ -29,22 +30,30 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
   const playable = useMemo(() => zipPlayableSet(content), [content])
   const [save, setSave] = useState<ZipSave>(() => {
     const data = session.data as ZipSave
-    if (data.path.length) return data
-    return { ...data, path: [content.checkpoints[0]!] }
+    // Saves written before hints existed have no field.
+    const hints = typeof data.hints === 'number' ? data.hints : 0
+    if (data.path.length) return { ...data, hints }
+    return { ...data, path: [content.checkpoints[0]!], hints }
   })
   const [clockMs, setClockMs] = useState(save.elapsedMs)
   const [problem, setProblem] = useState('')
   const [result, setResult] = useState<ZipResult>()
+  const [hintReadyAt, setHintReadyAt] = useState(0)
+  const [now, setNow] = useState(() => Date.now())
+  const hintCharging = hintReadyAt > now
+  const hintProgress = hintCharging
+    ? Math.min(1, Math.max(0, 1 - (hintReadyAt - now) / 7000)) : 1
   const boardRef = useRef<HTMLDivElement>(null)
   const saveRef = useRef(save)
   const persistRef = useRef(persist)
   persistRef.current = persist
   const started = useRef(Date.now())
   const writeVersion = useRef(0)
+  const solutionRef = useRef<number[] | undefined>(undefined)
+  const hintLock = useRef(0)
   saveRef.current = save
 
   const canPlayAgain = Boolean(launch) && !challenge && !replay
-  const next = zipNextCheckpoint(content, save.path)
   const complete = save.completed
 
   function takeElapsed() {
@@ -73,6 +82,17 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
   useEffect(() => {
     boardRef.current?.focus()
   }, [])
+
+  useEffect(() => {
+    if (hintReadyAt <= Date.now()) return
+    const tick = () => {
+      const value = Date.now()
+      setNow(value)
+      if (value >= hintReadyAt) window.clearInterval(timer)
+    }
+    const timer = window.setInterval(tick, 100)
+    return () => window.clearInterval(timer)
+  }, [hintReadyAt])
 
   useEffect(() => {
     if (save.completed) return
@@ -151,7 +171,7 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
     }
     void commit(nextSave)
     if (completed) {
-      setResult({ elapsedMs, undos: nextSave.undos })
+      setResult({ elapsedMs, undos: nextSave.undos, hints: nextSave.hints })
     }
   }
 
@@ -172,17 +192,53 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
     boardRef.current?.focus()
   }
 
+  function solutionPath() {
+    if (solutionRef.current) return solutionRef.current
+    const solved = zipCountSolutions(content, 1, 2_000_000)
+    solutionRef.current = solved.solutions[0]
+    return solutionRef.current
+  }
+
   function autoSolve() {
     const current = saveRef.current
     if (current.completed) return
-    const solved = zipCountSolutions(content, 1, 2_000_000)
-    const solution = solved.solutions[0]
+    const solution = solutionPath()
     if (!solution) {
       console.warn('[zip] auto_solve_failed', { level: level.id })
       return
     }
     const elapsedMs = takeElapsed()
     void commit({ ...current, path: solution, elapsedMs, completed: false, completedAt: undefined })
+    boardRef.current?.focus()
+  }
+
+  function hint() {
+    const current = saveRef.current
+    if (current.completed || Date.now() < hintLock.current) return
+    const solution = solutionPath()
+    if (!solution) return
+    let prefix = 0
+    while (prefix < current.path.length && prefix < solution.length &&
+      current.path[prefix] === solution[prefix]) prefix += 1
+    if (prefix >= solution.length) return
+    const hints = (current.hints ?? 0) + 1
+    const elapsedMs = takeElapsed()
+    hintLock.current = Date.now() + 7000
+    setHintReadyAt(hintLock.current)
+    setNow(Date.now())
+
+    if (prefix < current.path.length) {
+      // The line left the correct flow: return to the last correct cell.
+      const path = solution.slice(0, Math.max(1, prefix))
+      void commit({ ...current, path, elapsedMs, hints, completed: false, completedAt: undefined })
+      boardRef.current?.focus()
+      return
+    }
+    const path = [...current.path, solution[prefix]]
+    const completed = path.length === solution.length
+    void commit({ ...current, path, elapsedMs, hints, completed,
+      completedAt: completed ? Date.now() : undefined })
+    if (completed) setResult({ elapsedMs, undos: current.undos, hints })
     boardRef.current?.focus()
   }
 
@@ -244,7 +300,7 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
           : t(zipShapeTitles[zipShapeName(content)] as Message)}</p></div>
       <div className="zip-stats">
         <div><span>{t('Time')}</span><strong>{displayTime(clockMs)}</strong></div>
-        <div><span>{t('Squares')}</span><strong>{save.path.length}/{cells}</strong></div>
+        <div><span>{t('Hints')}</span><strong>{save.hints}</strong></div>
       </div>
     </div>
     <div className="zip-board-wrap">
@@ -254,7 +310,7 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
       {problem && <p className="error" role="alert">{t('Save failed. {detail}', { detail: knownMessage(t, problem) })}</p>}
       {finished && <section className="panel zip-finished" role="status">
         <h2>{t('Path complete!')}</h2>
-        <p>{displayTime(save.elapsedMs)} · {t('{count, plural, one {# undo} other {# undos}}', { count: save.undos })}</p>
+        <p>{displayTime(save.elapsedMs)} · {t('{count, plural, one {# undo} other {# undos}}', { count: save.undos })} · {t('{count, plural, one {# hint} other {# hints}}', { count: save.hints })}</p>
         <div className="button-bar">
           {canPlayAgain && <button className="primary" onClick={playAgain}>{t('Play again')}</button>}
           <button className="secondary" onClick={finish ?? leave}>{t(challenge ? 'Back to challenges' : 'Back to menu')}</button>
@@ -269,11 +325,12 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
       <button type="button" className="secondary" onClick={reset} disabled={complete}>
         <RotateCcw size={17} aria-hidden="true"/> {t('Reset')}
       </button>
-      <span className="zip-next">
-        {next <= content.checkpoints.length
-          ? t('Next {number}', { number: next })
-          : t('Complete')}
-      </span>
+      <button type="button" className={'secondary zip-hint' + (hintCharging ? ' is-charging' : '')}
+        onClick={hint} disabled={complete || hintCharging}>
+        {hintCharging && <span className="zip-hint-fill"
+          style={{ width: `${Math.round(hintProgress * 100)}%` }} aria-hidden="true"/>}
+        <Lightbulb size={17} aria-hidden="true"/> <span className="zip-hint-label">{t('Hint')}</span>
+      </button>
     </div>
     <p className="visually-hidden" aria-live="polite">
       {t('{filled} of {total} squares filled.', { filled: save.path.length, total: cells })}
@@ -284,7 +341,7 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
         elapsedMs: result.elapsedMs,
         bestMs,
         stats: [
-          { label: t('Squares'), value: String(cells) },
+          { label: t('Hints'), value: String(result.hints) },
           { label: t('Undos'), value: String(result.undos) },
         ],
         saveNote: problem ? t('Save failed. {detail}', { detail: knownMessage(t, problem) }) : t('Saved'),

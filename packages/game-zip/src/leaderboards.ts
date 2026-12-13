@@ -1,10 +1,7 @@
 import type { GameLevel } from '../../game-sdk/src/index.js'
 import type { LeaderboardBoardKey } from '../../game-sdk/src/leaderboards.js'
 import { formatSeedCode } from '../../game-sdk/src/seed-code.js'
-import {
-  zipCellCount, zipShapeName, zipShapeTitles, zipTiers, zipPuzzleContent,
-  type ZipContent, type ZipTier,
-} from './rules.js'
+import { zipTiers, zipPuzzleContent, type ZipContent, type ZipTier } from './rules.js'
 import { zipGeneratorVersion } from './random.js'
 import { zipId, type ZipLevel } from './contracts.js'
 
@@ -73,18 +70,7 @@ export function zipSeedCode(level: BoardLevel & { seed?: string | null; generato
   })
 }
 
-export function zipResultAids(level: ZipLevel, undos: number) {
-  const content = level.content
-  return {
-    difficulty: tierOf(level as BoardLevel),
-    shape: zipShapeName(content),
-    shapeTitle: zipShapeTitles[zipShapeName(content)],
-    size: content.width,
-    width: content.width,
-    height: content.height,
-    cells: zipCellCount(content),
-    checkpoints: content.checkpoints.length,
-    walls: content.walls.length,
-    undos,
-  }
+/** The only leaderboard annotation for Zip is whether hints were used. */
+export function zipResultAids(hints: number) {
+  return { hints }
 }
