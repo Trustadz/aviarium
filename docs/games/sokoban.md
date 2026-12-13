@@ -28,18 +28,22 @@ walks into it and the square beyond is free. Boxes are never pulled.
   with the Undo/Reset row centered below it; the play surface disables browser
   panning and zoom so a swipe over a control is delivered instead of being
   cancelled by the browser. A swipe submits one movement regardless of gesture
-  length. The play surface has no idle or in-play
+  length. The board and the surrounding play surface both track the gesture on
+  the document, so a swipe that starts on the board and leaves it, or starts
+  over a control, still completes; neither relies on pointer capture. The play
+  surface has no idle or in-play
   feedback line; the board, animation and result screens carry the feedback.
 - The play surface fits from phone portrait through ultrawide desktop without
   page scrolling. The visible board is at most 10 squares wide including its
   wall columns, leaving at most 8 playable squares per row. Reader mode is
   grayscale with shape and border cues.
 - The Galah walk cycle uses the supplied 24-pose sprite sheet: four directions,
-  with the 690 ms contact/pass phase timing from the supplied preview, shared by
-  the grid slide, and an idle breath every 333 ms. Movement uses a continuous
-  ease-in-out slide with no mid-push hold; the Galah reaches the egg before the
-  egg starts its contact-push slide, so the egg is pushed from the board instead
-  of floating ahead of the bird. Nests settle when filled. The current Penpot
+  with a 350 ms contact-push slide (165 ms for a walk and 135 ms for a blocked
+  push) from the supplied preview, and an idle breath every 333 ms. Movement
+  uses a continuous ease-in-out slide with no mid-push hold; the Galah reaches
+  the egg before the egg starts its contact-push slide, so the egg is pushed
+  from the board instead of floating ahead of the bird. Nests settle when
+  filled. The current Penpot
   Galah colors are applied by theme: the light-mode beak is darker and the
   dark-mode feet are lighter. Interior walls use the blocked-push hedge clump from the How-to-play
   frame: isolated walls keep a full leafy edge, while walls touching the outer
@@ -47,7 +51,7 @@ walks into it and the square beyond is free. Boxes are never pulled.
   inside their cells and above the wall layer.
   The Library card art and card body share `#ecddd3` in light mode and
   `#594047` in dark mode. Motion is disabled by `prefers-reduced-motion`.
-- When the last egg lands, the board finishes the 690 ms movement and egg/nest
+- When the last egg lands, the board finishes the 350 ms movement and egg/nest
   settle, then waits 300 ms before the result overlay opens.
 
 ## Rules and saves

@@ -109,6 +109,11 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
   }
 
   useEffect(() => {
+    // Gestures that start outside the board are tracked on the document, so a
+    // swipe over the controls still completes. The board tracks its own
+    // gestures the same way. Neither path depends on pointer capture, which
+    // some iOS versions drop when it is set on a parent of the pointerdown
+    // target.
     const handleSwipe = (event: PointerEvent) => {
       const start = gesture.current
       if (!start || start.id !== event.pointerId || start.onBoard || start.handled || saveRef.current.completed) return
@@ -350,7 +355,7 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
             </div>
             <div className="sokoban-actions">
               <button type="button" className="secondary" onClick={undo} disabled={!save.history.length || complete}>
-                <Undo2 size={17} aria-hidden="true"/> {t('Undo')}
+                <Undo2 size={17} aria-hidden="true"/> {t('Undo move')}
               </button>
               <button type="button" className="secondary" onClick={reset} disabled={complete}>
                 <RotateCcw size={17} aria-hidden="true"/> {t('Reset')}

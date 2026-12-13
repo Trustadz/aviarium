@@ -1,4 +1,4 @@
-import { useId, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
+import { useEffect, useId, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type Ref } from 'react'
 import {
   sokobanBoard, sokobanColumn, sokobanDirections, sokobanRow, sokobanStep,
   type SokobanBoxSprite, type SokobanContent, type SokobanDirection, type SokobanState,
@@ -30,7 +30,11 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
   const t = useT()
   const helpId = useId()
   const localRef = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ id: number; x: number; y: number } | undefined>(undefined)
+  const drag = useRef<{ id: number; x: number; y: number; handled?: true } | undefined>(undefined)
+  const moveRef = useRef(onMove)
+  const disabledRef = useRef(disabled)
+  moveRef.current = onMove
+  disabledRef.current = disabled
   const board = sokobanBoard(content)
   const mergedRef = (node: HTMLDivElement | null) => {
     localRef.current = node
@@ -52,6 +56,36 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
     { row: sokobanRow(state.player, content.width) + 1, column: sokobanColumn(state.player, content.width) + 1,
       eggs: eggSummary, nests: nestSummary })
 
+  useEffect(() => {
+    // Track a board gesture on the document after it starts, so a swipe that
+    // leaves the board still completes. Pointer capture is not used because
+    // some iOS versions drop it when it is set on a parent of the
+    // pointerdown target.
+    const handleMove = (event: PointerEvent) => {
+      const start = drag.current
+      if (!start || start.id !== event.pointerId || start.handled || disabledRef.current) return
+      const direction = swipeDirection(event.clientX - start.x, event.clientY - start.y)
+      if (!direction) return
+      start.handled = true
+      moveRef.current(direction)
+    }
+    const finish = (event: PointerEvent) => {
+      handleMove(event)
+      if (drag.current?.id === event.pointerId) drag.current = undefined
+    }
+    const cancel = (event: PointerEvent) => {
+      if (drag.current?.id === event.pointerId) drag.current = undefined
+    }
+    document.addEventListener('pointermove', handleMove, true)
+    document.addEventListener('pointerup', finish, true)
+    document.addEventListener('pointercancel', cancel, true)
+    return () => {
+      document.removeEventListener('pointermove', handleMove, true)
+      document.removeEventListener('pointerup', finish, true)
+      document.removeEventListener('pointercancel', cancel, true)
+    }
+  }, [])
+
   function handleKey(event: KeyboardEvent<HTMLDivElement>) {
     if (disabled) return
     const direction = keyDirection(event.key)
@@ -65,31 +99,11 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
     else onReset?.()
   }
 
-  function pointerDown(event: PointerEvent<HTMLDivElement>) {
+  function pointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (disabled || !event.isPrimary || event.button !== 0) return
     event.preventDefault()
     event.currentTarget.focus()
-    event.currentTarget.setPointerCapture(event.pointerId)
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
-  }
-
-  function handleSwipe(event: PointerEvent<HTMLDivElement>) {
-    const start = drag.current
-    if (!start || start.id !== event.pointerId || disabled) return
-    const direction = swipeDirection(event.clientX - start.x, event.clientY - start.y)
-    if (!direction) return
-    drag.current = undefined
-    onMove(direction)
-  }
-
-  function pointerUp(event: PointerEvent<HTMLDivElement>) {
-    handleSwipe(event)
-    pointerCancel(event)
-  }
-
-  function pointerCancel(event: PointerEvent<HTMLDivElement>) {
-    if (drag.current?.id !== event.pointerId) return
-    drag.current = undefined
   }
 
   return <div ref={mergedRef} className={'sokoban-board sk-theme' + (className ? ' ' + className : '')}
@@ -98,8 +112,7 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
       '--sk-ratio': content.width / content.height,
       '--sk-nest-delay': `${SOKOBAN_MOTION_MS - 140}ms`,
       aspectRatio: content.width + ' / ' + content.height } as CSSProperties}
-    onKeyDown={handleKey} onPointerDown={pointerDown} onPointerMove={handleSwipe} onPointerUp={pointerUp}
-    onPointerCancel={pointerCancel} onLostPointerCapture={pointerCancel}>
+    onKeyDown={handleKey} onPointerDown={pointerDown}>
     <SokobanTerrain content={content}/>
     <div className="sk-grid" aria-hidden="true">
       {cells.map(cell => <div key={cell} className={board.walls.has(cell) ? 'sk-cell is-wall' : 'sk-cell is-floor'}>

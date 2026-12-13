@@ -101,7 +101,7 @@ try {
   assert.ok(Math.abs(centered.actions - centered.play) < 2, 'the undo/reset row is centered on a phone')
 
   await press(['left', 'down'])
-  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await page.getByRole('button', { name: 'Undo move', exact: true }).click()
   await page.getByRole('button', { name: 'Reset', exact: true }).click()
 
   await startSeed(solveCode)
@@ -163,6 +163,20 @@ try {
   assert.match(await liveMoves.innerText(), /\b1 moves?,/, 'one swipe sends one move without clicking Reset')
   await resetButton.click()
   assert.match(await liveMoves.innerText(), /\b0 moves,/, 'a new tap works immediately after swiping')
+
+  // A touch swipe that starts on the board and leaves it still sends one move.
+  const edgeBoard = await page.locator('.sokoban-board').boundingBox()
+  const edgeX = edgeBoard.x + edgeBoard.width / 2
+  const edgeY = edgeBoard.y + edgeBoard.height - 6
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: edgeX, y: edgeY }] })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: edgeX, y: edgeY + 24 }] })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: edgeX, y: edgeY + 70 }] })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await page.waitForTimeout(120)
+  assert.match(await liveMoves.innerText(), /\b1 moves?,/,
+    'a swipe that leaves the board still moves once without pointer capture')
+  await resetButton.click()
+  assert.match(await liveMoves.innerText(), /\b0 moves,/)
   await touch.detach()
   await page.waitForTimeout(400)
   await page.mouse.move(resetBox.x + resetBox.width / 2, resetBox.y + resetBox.height / 2)
@@ -210,8 +224,20 @@ try {
   assert.equal(await blockedGalah.getAttribute('style'), before, 'a blocked push keeps the same logical cell')
   assert.match(await page.locator('.guide-feedback').nth(1).innerText(), /hedge stops the egg/)
   await page.getByRole('button', { name: 'Move right' }).nth(2).click()
-  await page.getByRole('button', { name: 'Undo' }).nth(2).click()
+  await page.getByRole('button', { name: 'Undo move' }).nth(2).click()
   assert.match(await page.locator('.guide-feedback').nth(2).innerText(), /Undo puts the egg back/)
+
+  // A guide practice board keeps its own swipe handling.
+  await page.goto(origin + '/games/sokoban/how-to', { waitUntil: 'networkidle' })
+  const practice = page.locator('.guide-sokoban').first()
+  const practiceBox = await practice.boundingBox()
+  await page.mouse.move(practiceBox.x + practiceBox.width / 2, practiceBox.y + practiceBox.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(practiceBox.x + practiceBox.width / 2 + 70, practiceBox.y + practiceBox.height / 2,
+    { steps: 4 })
+  await page.mouse.up()
+  assert.match(await page.locator('.guide-feedback').nth(0).innerText(), /egg is in its nest/,
+    'a swipe on a guide practice board moves')
 
   assert.deepEqual(errors, [])
   console.log('Passed Sokoban phone controls, seed replay, result and guide.')
