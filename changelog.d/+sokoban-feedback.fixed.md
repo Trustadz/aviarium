@@ -1,0 +1,1 @@
+**Sokoban swipe and Dutch undo fixes.** Swipes are now tracked across the whole play surface, so a swipe still responds when it starts on the board and leaves it or starts over a control. The Dutch undo button is shorter (**Zet terug**) so it fits on phones.

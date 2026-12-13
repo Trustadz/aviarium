@@ -155,7 +155,7 @@ function SokobanPractice({ mode }: { mode: Mode }) {
               : <ArrowRight size={18} aria-hidden="true"/>}
       </button>)}
       <button type="button" onClick={undo} disabled={!history.length || done}>
-        <Undo2 size={17} aria-hidden="true"/> {t('Undo')}
+        <Undo2 size={17} aria-hidden="true"/> {t('Undo move')}
       </button>
       <button type="button" onClick={reset}>
         <RotateCcw size={17} aria-hidden="true"/> {t('Reset')}
