@@ -469,6 +469,18 @@ async function practiceGameGuides(browser, token) {
       height: Number(getComputedStyle(element).getPropertyValue('--zip-rows')),
     }))
     assert.ok(ratedSize.width <= 8 && ratedSize.height <= 10, 'Zip board exceeds the mobile cap')
+    const hintButton = page.getByRole('button', { name: 'Hint', exact: true })
+    await hintButton.click()
+    await page.waitForTimeout(150)
+    assert.equal(await ratedBoard.locator('.zip-cell.is-path').count(), 2,
+      'a hint advances exactly one cell on the correct flow')
+    assert.match((await page.locator('.zip-stats').innerText()).replace(/\s+/g, ' '), /hints 1/i)
+    assert.equal(await hintButton.isDisabled(), true,
+      'a used hint cools down before another hint')
+    assert.equal(await hintButton.locator('.zip-hint-fill').count(), 1,
+      'the cooldown is shown as a fill inside the hint button')
+    assert.equal(await hintButton.evaluate(element => element.classList.contains('is-charging')), true,
+      'a used hint uses the active button colour')
 
     const dragSeed = 'smoke-v8-0'
     const dragPuzzle = generateZipPuzzle(dragSeed)
@@ -484,12 +496,34 @@ async function practiceGameGuides(browser, token) {
     const zipCdp = await context.newCDPSession(page)
     const zipTouch = async (type, point) => zipCdp.send('Input.dispatchTouchEvent', { type,
       touchPoints: point ? [{ x: point.x, y: point.y }] : [] })
-    const dragStats = async () => (await page.locator('.zip-stats').innerText()).replace(/\s+/g, ' ')
+    const dragPathLength = () => page.locator('.zip-cell.is-path').count()
+    const dragStart = dragPuzzle.solution[0]
+    const dragWidth = dragPuzzle.content.width
+    const dragHeight = dragPuzzle.content.height
+    const startRow = zipRow(dragStart, dragWidth)
+    const startColumn = zipColumn(dragStart, dragWidth)
+    const wrong = [[startRow - 1, startColumn], [startRow + 1, startColumn],
+      [startRow, startColumn - 1], [startRow, startColumn + 1]]
+      .filter(([r, c]) => r >= 0 && r < dragHeight && c >= 0 && c < dragWidth)
+      .map(([r, c]) => r * dragWidth + c)
+      .find(cell => cell !== dragPuzzle.solution[1] && !dragPuzzle.content.checkpoints.includes(cell) &&
+        dragPuzzle.content.cells?.includes(cell))
+    assert.ok(wrong !== undefined, 'the hint test needs a wrong neighbour')
+    await zipTouch('touchStart', cellPoint(dragStart))
+    await zipTouch('touchMove', cellPoint(wrong))
+    await zipTouch('touchEnd')
+    await page.waitForTimeout(150)
+    assert.equal(await dragPathLength(), 2)
+    await page.getByRole('button', { name: 'Hint', exact: true }).click()
+    await page.waitForTimeout(150)
+    assert.equal(await dragPathLength(), 1, 'a hint rewinds an off-flow line to the last correct cell')
+    assert.match((await page.locator('.zip-stats').innerText()).replace(/\s+/g, ' '), /hints 1/i)
+
     await zipTouch('touchStart', cellPoint(dragPuzzle.solution[0]))
     for (const cell of dragPuzzle.solution.slice(1, 6)) await zipTouch('touchMove', cellPoint(cell))
     await zipTouch('touchEnd')
     await page.waitForTimeout(150)
-    assert.match(await dragStats(), new RegExp('6/' + dragPuzzle.content.cells.length))
+    assert.equal(await dragPathLength(), 6)
     const dragHead = dragPuzzle.solution[5]
     const jumpIndex = dragPuzzle.solution.slice(1, 5).findIndex(cell =>
       zipRow(cell, dragPuzzle.content.width) !== zipRow(dragHead, dragPuzzle.content.width) &&
@@ -499,18 +533,18 @@ async function practiceGameGuides(browser, token) {
     await zipTouch('touchMove', cellPoint(dragPuzzle.solution[jumpIndex]))
     await zipTouch('touchEnd')
     await page.waitForTimeout(150)
-    assert.match(await dragStats(), new RegExp('6/' + dragPuzzle.content.cells.length),
+    assert.equal(await dragPathLength(), 6,
       'a sideways drag must not truncate the line')
     await zipTouch('touchStart', cellPoint(dragPuzzle.solution[jumpIndex]))
     await zipTouch('touchEnd')
     await page.waitForTimeout(150)
-    assert.match(await dragStats(), new RegExp((jumpIndex + 1) + '/' + dragPuzzle.content.cells.length),
+    assert.equal(await dragPathLength(), jumpIndex + 1,
       'a released tap must truncate to the earlier point')
     await zipTouch('touchStart', cellPoint(dragPuzzle.solution[jumpIndex]))
     await zipTouch('touchMove', cellPoint(dragPuzzle.solution[jumpIndex - 1]))
     await zipTouch('touchEnd')
     await page.waitForTimeout(150)
-    assert.match(await dragStats(), new RegExp(jumpIndex + '/' + dragPuzzle.content.cells.length),
+    assert.equal(await dragPathLength(), jumpIndex,
       'dragging back over the exact route must erase one square')
 
     await page.getByRole('button', { name: 'Reset', exact: true }).click()

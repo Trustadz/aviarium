@@ -176,7 +176,7 @@ export const zipGame: GameDefinition<ZipLevel, ZipSave, Record<string, never>, R
         value: save.elapsedMs,
         unit: 'ms',
         lowerIsBetter: true,
-        aids: zipResultAids(level, save.undos),
+        aids: zipResultAids(save.hints),
         rulesVersion: zipLeaderboardRulesVersion,
         puzzleContent: zipPuzzleKey(level),
         seedCode: zipSeedCode(level),

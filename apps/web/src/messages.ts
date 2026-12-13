@@ -116,6 +116,7 @@ export const dutch = {
   "Could not prepare this seed.": "Deze seed kon niet worden voorbereid.",
   "Options": "Opties",
   "Hints": "Hints",
+  "# hints": "# hints",
   "Remove conflicting notes": "Conflicterende notities verwijderen",
   "Start puzzle": "Puzzel starten",
   "Timer": "Timer",

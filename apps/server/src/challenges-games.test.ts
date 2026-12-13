@@ -165,10 +165,8 @@ test('Zip challenge generation matches the requested measured tier and records a
   assert.equal(result.value, 9000)
   assert.equal(result.unit, 'ms')
   assert.equal(result.lowerIsBetter, true)
-  const aids = result.aids as { difficulty?: string; shape?: string; cells?: number; undos?: number }
-  assert.equal(aids.difficulty, 'Medium')
-  assert.equal(aids.cells, content.cells?.length)
-  assert.equal(aids.undos, 1)
+  const aids = result.aids as { hints?: number }
+  assert.equal(aids.hints, 0)
 })
 
 test('a rated challenge reserves an unplayed approved pool seed', async () => {

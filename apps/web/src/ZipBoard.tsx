@@ -70,6 +70,7 @@ function wallStyle(wall: string, content: ZipContent): CSSProperties | undefined
 }
 
 function ZipPath({ path, width, height }: { path: readonly number[]; width: number; height: number }) {
+  const [displayPath, setDisplayPath] = useState(path)
   const [length, setLength] = useState(Math.max(0, path.length - 1))
   const drawn = useRef(length)
   const previous = useRef({ path, width, height })
@@ -79,40 +80,54 @@ function ZipPath({ path, width, height }: { path: readonly number[]; width: numb
     const target = Math.max(0, path.length - 1)
     const before = previous.current
     previous.current = { path, width, height }
-    const extendsPath = before.width === width && before.height === height && before.path.length > 0 &&
+    const sameBoard = before.width === width && before.height === height
+    // The new path can extend the old one, or it can be a prefix of the old
+    // one after undo/reset/backtracking/hint rewinding. Both directions animate.
+    const forward = sameBoard && before.path.length < path.length &&
       before.path.every((cell, index) => cell === path[index])
+    const backward = sameBoard && path.length < before.path.length &&
+      path.every((cell, index) => cell === before.path[index])
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const from = drawn.current
+    // If a forward step follows an unfinished backward animation, start the
+    // new segment at the end of the previous path instead of jumping to it.
+    const beforeEnd = Math.max(0, before.path.length - 1)
+    const startFrom = forward ? Math.min(from, beforeEnd) : from
     function show(value: number) {
       drawn.current = value
       setLength(value)
     }
-    // Resuming, undoing, and changing boards display the real path immediately.
-    if (!extendsPath || from >= target || motion.matches || svg.current?.closest('.reader')) {
+    const immediate = !forward && !backward || motion.matches || svg.current?.closest('.reader') ||
+      startFrom === target || (forward && startFrom >= target) || (backward && from < target)
+    if (immediate) {
+      setDisplayPath(path)
       show(target)
       return
     }
-    // Several cells can arrive in one pointer event. Let the tip catch up in
-    // one short animation, following every corner in the accepted path.
-    const duration = Math.min(130, (target - from) * 85 + 15)
+    // Draw forward on the accepted path; retract backward over the old route so
+    // the removed cells remain visible until the tip reaches the new end.
+    setDisplayPath(forward ? path : before.path)
+    const distance = Math.abs(target - startFrom)
+    const duration = Math.min(180, distance * 85 + 15)
     const start = performance.now()
     let frame = requestAnimationFrame(advance)
     function advance(now: number) {
       const progress = motion.matches ? 1 : Math.min(1, Math.max(0, (now - start) / duration))
-      show(progress === 1 ? target : from + progress * (target - from))
+      show(progress === 1 ? target : startFrom + progress * (target - startFrom))
       if (progress < 1) frame = requestAnimationFrame(advance)
+      else if (backward) setDisplayPath(path)
     }
     return () => cancelAnimationFrame(frame)
   }, [path, width, height])
 
-  const distance = Math.min(length, Math.max(0, path.length - 1))
+  const distance = Math.min(length, Math.max(0, displayPath.length - 1))
   const last = Math.floor(distance)
   const fraction = distance - last
-  const head = path[last]
-  const next = path[last + 1] ?? head
+  const head = displayPath[last]
+  const next = displayPath[last + 1] ?? head
   const x = (cell: number) => zipColumn(cell, width) + .5
   const y = (cell: number) => zipRow(cell, width) + .5
-  const points = path.slice(0, last + 1).map(cell => `${x(cell)},${y(cell)}`)
+  const points = displayPath.slice(0, last + 1).map(cell => `${x(cell)},${y(cell)}`)
   const tip = head === undefined || next === undefined ? undefined : {
     x: x(head) + fraction * (x(next) - x(head)), y: y(head) + fraction * (y(next) - y(head)),
   }
@@ -160,7 +175,11 @@ export function ZipBoard({ content, path, onCell, onDragCell, onTapCell, onDirec
       const siblings = Array.from(wrap.children).filter(element => element !== board)
       const reserved = siblings.reduce((total, element) => total + element.getBoundingClientRect().height, 0) + gap * siblings.length
       const availableHeight = Math.max(0, wrapRect.height - reserved - 1)
-      const availableWidth = Math.min(wrapRect.width, 560, availableHeight * content.width / content.height)
+      // Keep a tall board from filling a whole desktop viewport. Mobile keeps
+      // the full fitted height; desktop caps it to a compact board.
+      const desktop = window.matchMedia('(min-width: 900px)').matches
+      const fitHeight = desktop ? Math.min(availableHeight, 520) : availableHeight
+      const availableWidth = Math.min(wrapRect.width, 560, fitHeight * content.width / content.height)
       const next = Math.max(0, Math.floor(availableWidth))
       setFitWidth(previous => previous === next ? previous : next)
     }

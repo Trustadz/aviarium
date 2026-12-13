@@ -81,11 +81,10 @@ test('a completed proof produces a lower-is-better time result on its measured b
   assert.equal(result.unit, 'ms')
   assert.equal(result.lowerIsBetter, true)
   assert.equal(result.rulesVersion, 2)
-  const aids = result.aids as { difficulty?: string; shape?: string; cells?: number; undos?: number }
-  assert.equal(aids.difficulty, level.difficulty)
-  assert.equal(aids.shape, level.content.shape)
-  assert.equal(aids.cells, level.content.cells?.length)
-  assert.equal(aids.undos, 0)
+  const aids = result.aids as { hints?: number }
+  assert.equal(aids.hints, 0)
+  const hinted = zipGame.leaderboard!.result(level, { ...save, hints: 2 }, {})
+  assert.equal((hinted.aids as { hints?: number }).hints, 2)
   assert.equal(zipBoardKey(level).key, 'quick:' + level.difficulty!.toLowerCase())
   const parsed = parseSeedCode(result.seedCode!, 'zip', 8)
   assert.equal(parsed.ok, true)

@@ -10,8 +10,8 @@ import { generateZipPuzzle } from '../../../packages/game-zip/src/generation.js'
 import { assessZipContent } from '../../../packages/game-zip/src/difficulty.js'
 import { zipBoardKey } from '../../../packages/game-zip/src/leaderboards.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
-import type { LeaderboardStanding } from '../../../packages/game-sdk/src/leaderboards.js'
 import { knownMessage, useT, type Translate } from './i18n.js'
+import { zipResultTags } from './zip-leaderboard-tags.js'
 import type { Message } from './messages.js'
 import type { GameMenuContext, WebGame } from './game-web.js'
 import { QuickPlayCard } from './QuickPlay.js'
@@ -106,27 +106,6 @@ function title(t: Translate, level: GameLevel) {
   return knownMessage(t, level.title)
 }
 
-function tags(t: Translate, row: LeaderboardStanding) {
-  const aids = row.aids as { checkpoints?: number; walls?: number; undos?: number; shapeTitle?: string;
-    width?: number; height?: number } | null | undefined
-  return [
-    ...(aids?.shapeTitle ? [{ label: t(aids.shapeTitle as Message), tone: 'muted' as const }] : []),
-    ...(typeof aids?.width === 'number' && typeof aids.height === 'number'
-      ? [{ label: aids.width + ' × ' + aids.height, tone: 'muted' as const }] : []),
-    ...(typeof aids?.checkpoints === 'number'
-      ? [{ label: t('{count, plural, one {# checkpoint} other {# checkpoints}}', { count: aids.checkpoints }), tone: 'muted' as const }]
-      : []),
-    ...(typeof aids?.walls === 'number'
-      ? [{ label: t('{count, plural, one {# wall} other {# walls}}', { count: aids.walls }), tone: 'muted' as const }]
-      : []),
-    ...(aids?.undos === 0
-      ? [{ label: t('No undos'), tone: 'praise' as const }]
-      : typeof aids?.undos === 'number'
-        ? [{ label: t('{count, plural, one {# undo} other {# undos}}', { count: aids.undos }), tone: 'muted' as const }]
-        : []),
-  ]
-}
-
 export const zipWeb: Omit<WebGame, 'url'> = {
   ...zip,
   description: 'Draw one unbroken line through every square and every number in order.',
@@ -190,6 +169,6 @@ export const zipWeb: Omit<WebGame, 'url'> = {
   history: true,
   leaderboards: {
     boardHref: level => '/games/zip/leaderboards/board/' + encodeURIComponent(zipBoardKey(level as ZipLevel).key),
-    tags,
+    tags: zipResultTags,
   },
 }
