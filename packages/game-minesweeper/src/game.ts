@@ -114,6 +114,7 @@ export const minesweeperGame: GameDefinition<MinesweeperLevel, MinesweeperSave,
   contractVersion: gameContractVersion,
   id: minesweeperId,
   meta: minesweeper,
+  scoring: { label: 'Time', format: 'time', lowerIsBetter: true },
   preferences: z.object({ favoriteMinesweeper: z.boolean() }),
   play: {
     save: {

@@ -1,7 +1,9 @@
 import type { PublishedLevel } from '../../../packages/sudoku/src/contracts.js'
 import { useCallback, useState } from 'react'
 import type { PackEntry, ProgressionRules } from '../../../packages/game-sdk/src/packs.js'
+import type { GameResultSubmission } from '../../../packages/game-sdk/src/game.js'
 import { sudoku } from '../../../packages/sudoku/src/metadata.js'
+import { sudokuGame } from '../../../packages/sudoku/src/game.js'
 import { defaults } from '../../../packages/sudoku/src/contracts.js'
 import { packDraftSchema, packRuleset, sameSudokuLevel, type GradedPack, type PackDraftData, type PackRules, type PublishedPack } from '../../../packages/sudoku/src/packs.js'
 import { api } from './api.js'
@@ -9,6 +11,7 @@ import type { LevelReview, StudioEditorProps, StudioGame, StudioTrialProps } fro
 import PackStudio, { type PackStudioProps } from './PackStudio.js'
 import Player, { createSave } from './Player.js'
 import { sudokuPackPresentation } from './SudokuMenu.js'
+import { ResultSheet } from './ResultSheet.js'
 import { randomId } from './random.js'
 import { SudokuLevelEditor, type StudioCheck } from './SudokuLevelEditor.js'
 import { sudokuRuleGroups } from './sudoku-studio-rules.js'
@@ -32,13 +35,19 @@ function SudokuEditor({ level, rules, update, trial, onCheck }: StudioEditorProp
 
 function SudokuTrial({ level, pack, profile, reader, leave }: StudioTrialProps) {
   const [attempt, reset] = useState(0)
+  const [result, setResult] = useState<GameResultSubmission>()
   const [id] = useState(() => randomId())
   const gameLevel = level as PublishedLevel
   const gamePack = pack as PublishedPack
   const session = { id, revision: 0, data: createSave(gameLevel, gamePack), profile,
     updated: Date.now(), archived: false, dirty: false }
-  return <Player key={attempt} level={gameLevel} pack={gamePack} session={session} trial testMode
-    preferences={defaults} reader={reader} persist={async () => {}} leave={leave} reset={() => reset(value => value + 1)}/>
+  return <>
+    <Player key={attempt} level={gameLevel} pack={gamePack} session={session} trial testMode
+      preferences={defaults} reader={reader} persist={async () => {}} leave={leave} reset={() => reset(value => value + 1)}
+      reportResult={setResult}/>
+    {result && <ResultSheet result={result} scoring={sudokuGame.scoring} reader={reader} theme="sudoku-theme"
+      context="trial" handlers={{ onBackToEditor: leave }}/>}
+  </>
 }
 
 const checkKey = (entry: PackEntry, rules: ProgressionRules) =>

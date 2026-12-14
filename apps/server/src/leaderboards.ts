@@ -6,8 +6,8 @@ import {
   leaderboardTopLimit,
   type LeaderboardBoardInfo, type LeaderboardBoardKey, type LeaderboardCooldown, type LeaderboardPackStanding,
   type LeaderboardPackSummary, type LeaderboardPlayerResult, type LeaderboardPlayerSummary, type LeaderboardRecord,
-  type LeaderboardRecords, type LeaderboardRemovalNotice, type LeaderboardStanding, type LeaderboardSummary,
-  type LeaderboardValueUnit,
+  type LeaderboardRecords, type LeaderboardRemovalNotice, type LeaderboardResultContext, type LeaderboardStanding,
+  type LeaderboardSummary, type LeaderboardValueUnit,
 } from '../../../packages/game-sdk/src/leaderboards.js'
 import type { ChallengeResult } from '../../../packages/game-sdk/src/challenges.js'
 import type { PackRevision, ProgressionRules } from '../../../packages/game-sdk/src/packs.js'
@@ -443,6 +443,84 @@ export function registerLeaderboards(app: FastifyInstance, serverGames: Readonly
     const result = new Map<string, LeaderboardStanding[]>(keys.map(key => [key, []]))
     for (const row of rows) result.get(row.board_key)!.push(standing(row, user.id))
     return Object.fromEntries(result)
+  })
+
+  app.get('/api/leaderboards/games/:game/result-context', async request => {
+    const game = gameFor((request.params as { game: string }).game, serverGames)
+    const user = await requireUser(request)
+    const query = z.object({
+      board: z.string().min(1).max(512),
+      value: z.coerce.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER),
+      unit: z.enum(['ms', 'score']),
+      direction: z.enum(['lower', 'higher']),
+    }).parse(request.query)
+    const parsed = game.leaderboards!.parseBoard(query.board)
+    if (!parsed) {
+      const slotId = query.board.startsWith('challenge:') ? z.uuid().safeParse(query.board.slice('challenge:'.length)) : undefined
+      const slot = slotId?.success ? await pool.query('SELECT 1 FROM challenge_slots WHERE id=$1 AND game_id=$2',
+        [slotId.data, game.id]) : undefined
+      if (!slot?.rowCount) throw new HttpError(404, 'leaderboard_board_not_found')
+    }
+    const value = Math.round(query.value)
+    const rankValue = query.direction === 'lower' ? value : -value
+    const params = [game.id, query.board, user.id, value, query.unit, rankValue]
+    const { rows: [bestRow] } = await pool.query<SummaryRow & { owner_id: string }>(`WITH best AS (
+      SELECT DISTINCT ON (owner_id) board_key, owner_id, score_value, value_unit, completed_at, recorded_at, id,
+        level_id, level_revision, seed_code, aids, rank_value
+      FROM leaderboard_results
+      WHERE game_id=$1 AND board_key=$2 AND status='active'
+      ORDER BY owner_id, rank_value, completed_at, id
+    ), ranked AS (
+      SELECT *, rank() OVER (ORDER BY rank_value)::int AS rank, count(*) OVER ()::int AS total
+      FROM best
+    )
+    SELECT ranked.*, COALESCE(u.display_name,u.name) AS name,
+      COALESCE(u.custom_avatar,u.pocket_avatar) AS avatar
+    FROM ranked JOIN users u ON u.id=ranked.owner_id
+    WHERE ranked.owner_id=$3`, params.slice(0, 3))
+    const { rows } = await pool.query<SummaryRow & { owner_id: string; position: number }>(`WITH best AS (
+      SELECT DISTINCT ON (owner_id) owner_id, score_value, value_unit, completed_at, recorded_at, id,
+        level_id, level_revision, seed_code, aids, rank_value
+      FROM leaderboard_results
+      WHERE game_id=$1 AND board_key=$2 AND status='active'
+      ORDER BY owner_id, rank_value, completed_at, id
+    ), simulated AS (
+      SELECT owner_id, score_value, value_unit, completed_at, recorded_at, id, level_id, level_revision,
+        seed_code, aids, rank_value
+      FROM best WHERE owner_id <> $3
+      UNION ALL
+      SELECT $3::uuid, $4::bigint, $5::text, now(), now(), NULL::uuid, NULL::text, NULL::integer,
+        NULL::text, NULL::jsonb, $6::bigint
+    ), ranked AS (
+      SELECT *, rank() OVER (ORDER BY rank_value)::int AS rank,
+        row_number() OVER (ORDER BY rank_value, completed_at, id)::int AS position,
+        count(*) OVER ()::int AS total
+      FROM simulated
+    ), center AS (
+      SELECT greatest(1, least(position - 1, total - 2)) AS first_position
+      FROM ranked WHERE owner_id=$3
+    )
+    SELECT ranked.*, COALESCE(u.display_name,u.name) AS name,
+      COALESCE(u.custom_avatar,u.pocket_avatar) AS avatar
+    FROM ranked JOIN users u ON u.id=ranked.owner_id
+    CROSS JOIN center
+    WHERE ranked.position BETWEEN center.first_position AND center.first_position + 2
+    ORDER BY ranked.position`, params)
+    const standing = (row: SummaryRow & { owner_id: string }): LeaderboardStanding => ({
+      rank: row.rank, name: row.name, value: Number(row.score_value), unit: row.value_unit as LeaderboardValueUnit,
+      completedAt: iso(row.completed_at), recordedAt: iso(row.recorded_at), you: row.owner_id === user.id,
+      avatarUrl: row.avatar ? '/api/users/' + row.owner_id + '/avatar' : undefined,
+      seedCode: row.seed_code ?? undefined, aids: row.aids,
+    })
+    const around = rows.map(standing)
+    const current = around.find(row => row.you)
+    if (!current) throw new HttpError(500, 'server_error')
+    const result: LeaderboardResultContext = {
+      best: bestRow ? { ...standing(bestRow), you: true } : null,
+      current,
+      around,
+    }
+    return result
   })
 
   app.get('/api/leaderboards/games/:game/boards/:key', async request => {

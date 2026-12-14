@@ -303,7 +303,7 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
   tier.
 - Prepare a Zip daily challenge and confirm it consumes one never-played seed
   from the selected tier and never reuses that seed for another challenge.
-- Complete a board, confirm the result card, posted time, new-best behavior,
-  and the leaderboard row.
+- Complete a board, confirm the shared Aviarium result sheet, posted time,
+  new-best behavior, and the leaderboard comparison row.
 - Check the Nonograms theme in light, dark, and reader mode to confirm it is
   unchanged by the Zip theme additions.

@@ -54,7 +54,7 @@ export {
 export type {
   LeaderboardBoardInfo, LeaderboardBoardKey, LeaderboardBoardKind, LeaderboardCooldown, LeaderboardPackStanding,
   LeaderboardPackSummary, LeaderboardPlayerResult, LeaderboardPlayerSummary, LeaderboardRecord, LeaderboardRemovalNotice, LeaderboardResultStatus, LeaderboardStanding,
-  LeaderboardSummary, LeaderboardValueUnit,
+  LeaderboardResultContext, LeaderboardSummary, LeaderboardValueUnit,
 } from './leaderboards.js'
 
 export { challengeChoiceEnabled, emptyChallengeStandings } from './challenges.js'
@@ -72,5 +72,6 @@ export {
 } from './game.js'
 export type {
   GameBoardResult, GameDefinition, GameGeneration, GameLeaderboard, GameOptionField, GameOptionGroup, GamePacks,
-  GamePlay, GameRegistry, GameResult, GameRuleValues, GeneratedContent, RegisteredGame, SaveContext, StoredLevel,
+  GamePlay, GameRegistry, GameResult, GameResultFormat, GameResultMetric, GameResultSubmission, GameRuleValues,
+  GameScoring, GeneratedContent, RegisteredGame, SaveContext, StoredLevel,
 } from './game.js'

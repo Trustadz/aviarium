@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, CalendarDays, Clock3, Eye, Play, RotateCcw, Trophy } from 'lucide-react'
 import { useIntl } from 'react-intl'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
@@ -6,7 +6,6 @@ import type { LeaderboardStanding } from '../../../packages/game-sdk/src/leaderb
 import { formatLeaderboardValue } from '../../../packages/game-sdk/src/leaderboards.js'
 import { api, errorMessage } from './api.js'
 import { Avatar } from './Avatar.js'
-import { resultGroups, resultRows } from './standings.js'
 import { findGame } from './registry.js'
 import { knownMessage, useT } from './i18n.js'
 import dancingParrot from './art/dancing-parrot.webp'
@@ -339,49 +338,5 @@ export function ChallengeBoard({ occurrenceId, gameId, accountId, online, back }
   </section>
 }
 
-export function ChallengeStandingsPanel({ occurrenceId, gameId, accountId, online }: {
-  occurrenceId: string; gameId: string; accountId?: string; online: boolean
-}) {
-  const t = useT()
-  const [data, setData] = useState<ChallengeBoardViewData>()
-  const [problem, setProblem] = useState('')
-  const [attempts, setAttempts] = useState(0)
-  useEffect(() => {
-    if (!online) return
-    let current = true
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const load = (attempt: number) => {
-      void api<ChallengeBoardViewData>('/challenges/' + encodeURIComponent(occurrenceId) + '/slots/' + encodeURIComponent(gameId) + '/board',
-        undefined, accountId).then(value => {
-        if (!current) return
-        setData(value)
-        if (!value.you && attempt < 4) timer = setTimeout(() => load(attempt + 1), 900 * (attempt + 1))
-        else setAttempts(attempt)
-      }, error => { if (current) { setProblem(errorMessage(error)); setAttempts(commentAttempt(attempt)) } })
-    }
-    load(0)
-    return () => { current = false; if (timer) clearTimeout(timer) }
-  }, [accountId, gameId, occurrenceId, online])
-  if (!online) return <p className="challenge-panel-note">{t('Standings will appear when you’re online.')}</p>
-  if (problem) return <p className="challenge-panel-note" role="alert">{t('Standings unavailable.')}</p>
-  if (!data) return <p className="challenge-panel-note" role="status">{t('Posting your result…')}</p>
-  const rows = resultRows(data.top, data.you, data.total)
-  const groups = resultGroups(data.top, data.you, data.total)
-  return <section className="challenge-panel" aria-label={t('Challenge standings')}>
-    <div className="challenge-panel-head"><span className="eyebrow">{t('Challenge standings')}</span><span className="muted">{t('{count, plural, one {# player} other {# players}}', { count: data.total })}</span></div>
-    <ol className="challenge-mini">{groups.map((group, index) => <Fragment key={index}>
-      {index > 0 && <li className="challenge-gap" aria-hidden="true">…</li>}
-      {group.map(row => <li key={row.rank + ':' + row.name} data-you={row.you || undefined}>
-        <span className="challenge-rank">{row.rank}</span><Avatar name={row.name} url={row.avatarUrl}/><span className="challenge-name">{row.name}{row.you && <span className="badge you-badge">{t('You')}</span>}</span>
-        <strong>{formatLeaderboardValue(row.value, row.unit)}</strong>
-      </li>)}
-    </Fragment>)}</ol>
-    {!rows.length && <p className="challenge-panel-note">
-      {data.you ? t('You’re first — no other results yet.')
-        : attempts < 4 ? t('Syncing your result…') : t('No posted results yet.')}</p>}
-    {!data.you && attempts < 4 && <p className="challenge-panel-note" role="status">{t('Syncing your result…')}</p>}
-    {!data.you && attempts >= 4 && <p className="challenge-panel-note">{t('This run did not post to the leaderboard.')}</p>}
-  </section>
-}
 
 function commentAttempt(attempt: number) { return attempt + 1 }

@@ -7,7 +7,6 @@ import {
 } from '../../../packages/game-zip/src/rules.js'
 import { zipCountSolutions } from '../../../packages/game-zip/src/graph.js'
 import { errorMessage } from './api.js'
-import { CelebrationOverlay, type CelebrationAction } from './CelebrationOverlay.js'
 import type { GamePlayerProps } from './game-web.js'
 import { knownMessage, useT } from './i18n.js'
 import type { Message } from './messages.js'
@@ -16,14 +15,8 @@ import { ZipBoard } from './ZipBoard.js'
 import { pickPoolSeed, reportSeedPlayed } from './seed-pool.js'
 import { clientZipForTier, poolZipLevel, zipPoolMinimum } from './zip-client.js'
 
-interface ZipResult {
-  elapsedMs: number
-  undos: number
-  hints: number
-}
-
-export default function Zip({ session, level, persist, leave, finish, launch, leaderboard, bestMs,
-  challenge, standingsPanel, replay, reader, sync, seedShare, testMode = false }: GamePlayerProps) {
+export default function Zip({ session, level, persist, leave, launch, leaderboard, bestMs,
+  challenge, replay, seedShare, testMode = false, reportResult }: GamePlayerProps) {
   const t = useT()
   const content = useMemo(() => parseZipContent((level as ZipLevel).content), [level])
   const cells = zipCellCount(content)
@@ -37,7 +30,7 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
   })
   const [clockMs, setClockMs] = useState(save.elapsedMs)
   const [problem, setProblem] = useState('')
-  const [result, setResult] = useState<ZipResult>()
+  const reported = useRef(false)
   const [hintReadyAt, setHintReadyAt] = useState(0)
   const [now, setNow] = useState(() => Date.now())
   const hintCharging = hintReadyAt > now
@@ -171,7 +164,6 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
     }
     void commit(nextSave)
     if (completed) {
-      setResult({ elapsedMs, undos: nextSave.undos, hints: nextSave.hints })
     }
   }
 
@@ -238,20 +230,14 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
     const completed = path.length === solution.length
     void commit({ ...current, path, elapsedMs, hints, completed,
       completedAt: completed ? Date.now() : undefined })
-    if (completed) setResult({ elapsedMs, undos: current.undos, hints })
     boardRef.current?.focus()
   }
 
-  async function viewLeaderboard() {
-    await sync?.().catch(() => undefined)
-    leaderboard?.open()
-  }
-
-  async function playAgain() {
+  function playAgain() {
     if (!launch) return
     const tier = zipTiers.includes((level as ZipLevel).difficulty as ZipTier)
       ? (level as ZipLevel).difficulty as ZipTier : 'Medium'
-    try {
+    return (async () => {
       const seed = await pickPoolSeed('zip', tier, zipGeneratorVersion, zipPoolMinimum(tier))
       if (seed) {
         void reportSeedPlayed('zip', seed.seed, zipGeneratorVersion, tier, 'pregen')
@@ -261,23 +247,24 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
       const local = clientZipForTier(tier)
       if (!local) throw new Error(t("We couldn't prepare a puzzle. Try again."))
       await launch(local)
-    } catch (error) {
-      setProblem(errorMessage(error))
-    }
+    })()
   }
 
-  const actions: CelebrationAction[] = [
-    ...(canPlayAgain
-      ? [{ kind: 'primary' as const, label: t('Play again'), onClick: playAgain }]
-      : [{ kind: 'primary' as const, label: t(challenge ? 'Back to challenges' : 'Back to menu'), onClick: finish ?? leave }]),
-    ...(canPlayAgain
-      ? [{ kind: 'secondary' as const, label: t(challenge ? 'Back to challenges' : 'Back to menu'), onClick: finish ?? leave }]
-      : []),
-    ...(leaderboard ? [{ kind: 'secondary' as const, label: t('View leaderboard'), onClick: () => { void viewLeaderboard() } }] : []),
-    { kind: 'secondary' as const, label: t('View board'), onClick: () => setResult(undefined) },
-  ]
-
-  const finished = save.completed && !result
+  useEffect(() => {
+    if (!save.completed || reported.current) return
+    reported.current = true
+    reportResult({
+      title: t('Path complete!'),
+      primary: save.elapsedMs,
+      metrics: [
+        { label: t('Hints'), value: save.hints ?? 0 },
+        { label: t('Undos'), value: save.undos },
+      ],
+      celebrate: bestMs === undefined || save.elapsedMs < bestMs,
+      ranked: true,
+      newGame: canPlayAgain ? playAgain : undefined,
+    })
+  }, [save.completed, save.elapsedMs, save.hints, save.undos, bestMs, canPlayAgain, reportResult])
 
   return <section className="play-page zip-play" aria-labelledby="zip-title">
     <div className="game-navigation">
@@ -308,15 +295,7 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
         onTapCell={tapCell} onDirection={moveDirection} onUndo={undo} onReset={reset} label={t('Zip board')}
         disabled={complete}/>
       {problem && <p className="error" role="alert">{t('Save failed. {detail}', { detail: knownMessage(t, problem) })}</p>}
-      {finished && <section className="panel zip-finished" role="status">
-        <h2>{t('Path complete!')}</h2>
-        <p>{displayTime(save.elapsedMs)} · {t('{count, plural, one {# undo} other {# undos}}', { count: save.undos })} · {t('{count, plural, one {# hint} other {# hints}}', { count: save.hints })}</p>
-        <div className="button-bar">
-          {canPlayAgain && <button className="primary" onClick={playAgain}>{t('Play again')}</button>}
-          <button className="secondary" onClick={finish ?? leave}>{t(challenge ? 'Back to challenges' : 'Back to menu')}</button>
-          {leaderboard && <button className="secondary" onClick={() => { void viewLeaderboard() }}>{t('View leaderboard')}</button>}
-        </div>
-      </section>}
+
     </div>
     <div className="zip-controls">
       <button type="button" className="secondary" onClick={undo} disabled={save.path.length <= 1 || complete}>
@@ -335,18 +314,6 @@ export default function Zip({ session, level, persist, leave, finish, launch, le
     <p className="visually-hidden" aria-live="polite">
       {t('{filled} of {total} squares filled.', { filled: save.path.length, total: cells })}
     </p>
-    {result && <CelebrationOverlay reader={reader} theme="zip-theme"
-      heading={t('Path complete!')}
-      result={{
-        elapsedMs: result.elapsedMs,
-        bestMs,
-        stats: [
-          { label: t('Hints'), value: String(result.hints) },
-          { label: t('Undos'), value: String(result.undos) },
-        ],
-        saveNote: problem ? t('Save failed. {detail}', { detail: knownMessage(t, problem) }) : t('Saved'),
-      }}
-      actions={actions} celebrate={bestMs === undefined || result.elapsedMs < bestMs}
-      onClose={() => setResult(undefined)}>{standingsPanel}</CelebrationOverlay>}
+
   </section>
 }

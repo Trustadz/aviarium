@@ -47,20 +47,3 @@ export function CompactStandings({ rows }: { rows: readonly LeaderboardStanding[
     </li>)}
   </ol>
 }
-
-export function ResultStandingsPanel({ game, level, accountId, online, syncResult }: {
-  game: string; level: GameLevel; accountId?: string; online: boolean; syncResult: () => Promise<unknown>
-}) {
-  const t = useT()
-  const key = puzzleBoardKey(game, level)
-  const { windows, failed } = useBoardWindows(game, key ?? '', accountId, online, syncResult)
-  if (!key || !accountId) return null
-  if (!online) return <p className="challenge-panel-note">{t('Standings will appear when you’re online.')}</p>
-  if (failed) return <p className="challenge-panel-note" role="status">{t('Standings unavailable.')}</p>
-  if (!windows) return <p className="challenge-panel-note" role="status">{t('Posting your result…')}</p>
-  const rows = windows[key] ?? []
-  return <section className="challenge-panel" aria-label={t('Leaderboard standings')}>
-    <div className="challenge-panel-head"><span className="eyebrow">{t(level.pack ? 'This puzzle’s standings' : 'Standings')}</span></div>
-    {rows.length ? <CompactStandings rows={rows}/> : <p className="challenge-panel-note">{t('No posted results yet.')}</p>}
-  </section>
-}

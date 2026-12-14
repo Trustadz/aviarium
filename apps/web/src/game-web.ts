@@ -3,6 +3,7 @@ import type { GameLevel, GameMetadata } from '../../../packages/game-sdk/src/ind
 import type { LeaderboardStanding } from '../../../packages/game-sdk/src/leaderboards.js'
 import type { PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { GameAttempt, PlayOptions } from '../../../packages/game-sdk/src/progress.js'
+import type { GameResultSubmission } from '../../../packages/game-sdk/src/game.js'
 import type { GameGuide } from './GameGuide.js'
 import type { PackPresentation } from './GamePacks.js'
 import type { Translate } from './i18n.js'
@@ -14,8 +15,6 @@ export interface GamePlayerProps {
   /** Present only for a daily-challenge claim. */
   challenge?: { occurrenceId: string; slotId: string; game: string; attemptId: string; endsAt: string
     rules?: Record<string, string | number | boolean | null> }
-  /** Optional compact standings block rendered inside the after-game overlay. */
-  standingsPanel?: ReactNode
   /** Present when a closed challenge seed is being replayed outside the daily board. */
   replay?: { label: string; backLabel?: string }
   level: GameLevel
@@ -27,6 +26,10 @@ export interface GamePlayerProps {
   /** Highest completed score for this game, when the game is score-based. */
   bestScore?: number
   testMode?: boolean
+  /** Submit the run's data to Aviarium's result sheet. The game never renders the sheet. */
+  reportResult: (result: GameResultSubmission) => void
+  /** Ask Aviarium to play the shared celebration while play is paused; resolves when play can continue. */
+  celebrateMilestone?: (label?: string) => Promise<void>
   persist: (data: GameAttempt) => Promise<void>
   /** Start a new attempt at a newly generated level, such as "Play again". */
   launch?: (level: GameLevel) => Promise<void> | void

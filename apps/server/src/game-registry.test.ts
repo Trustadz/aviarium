@@ -29,6 +29,7 @@ const fixture: GameDefinition<GameLevel, FixtureSave, Record<string, never>, { d
     id: 'fixture', title: 'Fixture', description: 'A test-only game.', tags: ['Test'],
     eReader: false, input: ['keyboard'],
   },
+  scoring: { label: 'Time', format: 'time', lowerIsBetter: true },
   play: {
     save: {
       schema: saveSchema,
@@ -75,6 +76,8 @@ test('registry validation rejects duplicate ids and malformed definitions', () =
   assert.throws(() => createGameRegistry([sudokuGame, sudokuGame]), /duplicate game id/)
   assert.throws(() => createGameRegistry([{ ...fixture, contractVersion: 99 } as unknown as typeof fixture]),
     /unsupported contract version/)
+  assert.throws(() => createGameRegistry([{ ...fixture, scoring: undefined } as unknown as typeof fixture]),
+    /no primary scoring model/)
 })
 
 test('the server adapter preserves the leaderboard cooldown default and opt-out', () => {

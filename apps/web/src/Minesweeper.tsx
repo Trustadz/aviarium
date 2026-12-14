@@ -5,7 +5,7 @@ import {
   quickMinesweeper, quickPlayVersion,
 } from '../../../packages/game-minesweeper/src/contracts.js'
 import {
-  applyMinesweeperMove, areaOf, clearedSafeCells, encodeMove, minesweeperTerminal,
+  applyMinesweeperMove, areaOf, encodeMove, minesweeperTerminal,
   sortedCells,
 } from '../../../packages/game-minesweeper/src/rules.js'
 import type { MinesweeperState } from '../../../packages/game-minesweeper/src/rules.js'
@@ -14,7 +14,6 @@ import type {
 } from '../../../packages/game-minesweeper/src/types.js'
 import { autoSolveMinesweeper } from '../../../packages/game-minesweeper/src/difficulty.js'
 import { errorMessage } from './api.js'
-import { CelebrationOverlay, type CelebrationAction } from './CelebrationOverlay.js'
 import type { GamePlayerProps } from './game-web.js'
 import { knownMessage, useT } from './i18n.js'
 import type { Message } from './messages.js'
@@ -24,14 +23,6 @@ import { randomId } from './random.js'
 import { displayTime } from './SudokuMenu.js'
 import './minesweeper.css'
 
-interface Result {
-  kind: 'won' | 'lost'
-  elapsedMs: number
-  cleared: number
-  flags: number
-  moves: number
-}
-
 function stateOf(save: MinesweeperSave): MinesweeperState {
   return {
     mines: new Set(save.mines), revealed: new Set(save.revealed), flags: new Set(save.flags),
@@ -39,17 +30,9 @@ function stateOf(save: MinesweeperSave): MinesweeperState {
   }
 }
 
-function resultOf(save: MinesweeperSave): Result | undefined {
-  if (!save.won && save.lives !== 0) return undefined
-  return {
-    kind: save.won ? 'won' : 'lost', elapsedMs: save.elapsedMs,
-    cleared: clearedSafeCells({ mines: new Set(save.mines), revealed: new Set(save.revealed) }),
-    flags: save.flags.length, moves: save.moves.length,
-  }
-}
 
-export default function Minesweeper({ session, level, persist, leave, finish, launch, leaderboard,
-  challenge, standingsPanel, replay, reader, sync, seedShare, reset, testMode }: GamePlayerProps) {
+export default function Minesweeper({ session, level, persist, leave, launch,
+  challenge, replay, seedShare, reset, testMode, reportResult }: GamePlayerProps) {
   const t = useT()
   const gameLevel = level as MinesweeperLevel
   const content = gameLevel.content as MinesweeperContent
@@ -59,8 +42,7 @@ export default function Minesweeper({ session, level, persist, leave, finish, la
     initial.current = parsed.success ? parsed.data : createMinesweeperAttempt(gameLevel)
   }
   const [save, setSave] = useState<MinesweeperSave>(initial.current)
-  const [result, setResult] = useState<Result | undefined>(() => resultOf(initial.current!))
-  const [viewBoard, setViewBoard] = useState(false)
+  const reported = useRef(false)
   const [cursor, setCursor] = useState(0)
   const [flagMode, setFlagMode] = useState(false)
   const [fitSize, setFitSize] = useState(30)
@@ -80,7 +62,6 @@ export default function Minesweeper({ session, level, persist, leave, finish, la
   const pausedRef = useRef(paused)
   pausedRef.current = paused
   const writeVersion = useRef(0)
-  const resultTimer = useRef<number | undefined>(undefined)
 
   const terminal = minesweeperTerminal({ won: save.won, exploded: save.exploded }) || save.lives === 0
   const terminalRef = useRef(terminal)
@@ -264,7 +245,6 @@ export default function Minesweeper({ session, level, persist, leave, finish, la
   }, [])
 
   useEffect(() => () => {
-    if (resultTimer.current) window.clearTimeout(resultTimer.current)
     if (!terminalRef.current) checkpoint()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -316,17 +296,6 @@ export default function Minesweeper({ session, level, persist, leave, finish, la
         : t('Row {row}, column {column}', { row: Math.floor(cell / content.width) + 1, column: cell % content.width + 1 }))
     void commit(next)
     setLastAction({ cell, nonce: Date.now() })
-    const finishKind = nextState.won ? 'won' : nextState.exploded !== null ? 'lost' : undefined
-    if (finishKind) {
-      if (resultTimer.current) window.clearTimeout(resultTimer.current)
-      resultTimer.current = window.setTimeout(() => {
-        resultTimer.current = undefined
-        setResult({
-          kind: finishKind, elapsedMs, cleared: clearedSafeCells(nextState),
-          flags: nextState.flags.size, moves: next.moves.length,
-        })
-      }, finishKind === 'lost' ? 320 : 220)
-    }
   }
 
   function primary(cell: number) {
@@ -375,10 +344,25 @@ export default function Minesweeper({ session, level, persist, leave, finish, la
     }
   }
 
-  async function viewLeaderboard() {
-    await sync?.().catch(() => undefined)
-    leaderboard?.open()
+  function playAgain() {
+    if (!launch) return
+    return launch(quickMinesweeper(randomId(), save.difficulty, quickPlayVersion))
   }
+
+  useEffect(() => {
+    if (!terminal || reported.current) return
+    const timer = window.setTimeout(() => {
+      reported.current = true
+      reportResult({
+        title: save.won ? t('Board cleared!') : t('Mine hit!'),
+        primary: save.elapsedMs,
+        celebrate: save.won,
+        ranked: save.won,
+        newGame: canPlayAgain ? playAgain : undefined,
+      })
+    }, save.won ? 220 : 320)
+    return () => window.clearTimeout(timer)
+  }, [terminal, save.won, save.elapsedMs, save.flags.length, save.moves.length, canPlayAgain, reportResult])
 
   function autoSolve() {
     const current = saveRef.current
@@ -403,41 +387,12 @@ export default function Minesweeper({ session, level, persist, leave, finish, la
     }
     void commit(next)
     setLastAction({ cell: solved.state.firstClick ?? 0, nonce: Date.now() })
-    setResult({
-      kind: 'won', elapsedMs, cleared: clearedSafeCells(solved.state),
-      flags: solved.state.flags.size, moves: next.moves.length,
-    })
-  }
-
-  function playAgain() {
-    if (!launch) return
-    void Promise.resolve(launch(quickMinesweeper(randomId(), save.difficulty, quickPlayVersion)))
-      .catch((error: unknown) => setProblem(errorMessage(error)))
   }
 
   function backLabel() {
     return replay?.backLabel ?? t(challenge ? 'Back to challenges' : 'Back')
   }
 
-  function leaveResult(label: string, onClick: () => void, kind: 'primary' | 'secondary' = 'secondary'): CelebrationAction {
-    return { kind, label, onClick }
-  }
-
-  const actions: CelebrationAction[] = result ? [
-    ...(canPlayAgain
-      ? [leaveResult(t(result.kind === 'won' ? 'Play again' : 'Try again'), playAgain, 'primary')]
-      : [leaveResult(t(challenge ? 'Back to challenges' : replay ? 'Back to challenge' : 'Back to menu'), finish ?? leave, 'primary')]),
-    ...(canPlayAgain
-      ? [leaveResult(t(challenge ? 'Back to challenges' : replay ? 'Back to challenge' : 'Back to menu'), finish ?? leave)]
-      : []),
-    ...(leaderboard ? [leaveResult(t('View leaderboard'), () => { void viewLeaderboard() })] : []),
-    { kind: 'text' as const, label: t('Back to board'), onClick: () => { setResult(undefined); setViewBoard(true) } },
-  ] : []
-
-  const saveNote = problem
-    ? t('Save failed. {detail}', { detail: knownMessage(t, problem) })
-    : t('Saved')
-  const won = result?.kind === 'won'
 
   return <section className="play-page minesweeper-play" aria-labelledby="minesweeper-title">
     <div className="game-navigation">
@@ -495,33 +450,7 @@ export default function Minesweeper({ session, level, persist, leave, finish, la
     </div>
     {problem && <p className="error" role="alert">{t('Save failed. {detail}', { detail: knownMessage(t, problem) })}</p>}
     <p className="visually-hidden" aria-live="polite">{announcement}</p>
-    {!result && terminal && !viewBoard && <section className="panel minesweeper-finished" role="status">
-      <h2>{save.won ? t('Board cleared!') : t('Mine hit!')}</h2>
-      <p>{save.won
-        ? t('Cleared in {time}.', { time: displayTime(save.elapsedMs) })
-        : t('You cleared {cleared} of {safe} safe squares.', {
-          cleared: clearedSafeCells({ mines: new Set(save.mines), revealed: new Set(save.revealed) }),
-          safe: content.width * content.height - content.mineCount,
-        })}</p>
-      <div className="button-bar">
-        {canPlayAgain && <button className="primary" onClick={playAgain}>{t(save.won ? 'Play again' : 'Try again')}</button>}
-        <button className="secondary" onClick={finish ?? leave}>{t(challenge ? 'Back to challenges' : 'Back to menu')}</button>
-        {leaderboard && save.won && <button className="secondary" onClick={() => { void viewLeaderboard() }}>{t('View leaderboard')}</button>}
-      </div>
-    </section>}
-    {result && <CelebrationOverlay reader={reader}
-      heading={won ? t('Board cleared!') : t('Mine hit!')}
-      result={{
-        primary: { label: t('Time'), value: displayTime(result.elapsedMs) },
-        description: won ? undefined : t('You cleared {cleared} of {safe} safe squares.', {
-          cleared: result.cleared, safe: content.width * content.height - content.mineCount,
-        }),
-        stats: [{ label: t('Difficulty'), value: difficultyLabel }],
-        saveNote,
-      }}
-      actions={actions} celebrate={won}
-      onClose={() => setResult(undefined)}>
-      {won ? standingsPanel : undefined}
-    </CelebrationOverlay>}
+
+
   </section>
 }

@@ -136,6 +136,23 @@ an origin.
   resumable, it is absent from Continue and History, and it never posts a
   leaderboard result. A daily challenge closes the attempt without ranking it.
   A win is the completed attempt and carries the result.
+- **Aviarium owns the result sheet.** Every game declares a primary scoring
+  model and submits data-only results; no game renders its own completion
+  overlay, success panel, metrics, actions, or celebration. The shared sheet
+  shows only the primary measure while a platform-chosen celebration runs, or
+  during a short quiet hold when there is none, expands when that animation
+  reaches its handoff point (`finishedAtMs`) or the hold ends, and then shows the
+  title, up to four secondary metrics, and the ranked comparison. Games may also
+  submit a fresh-run recipe for the platform-owned New game action. Back to menu,
+  To pack, Show Challenges, and Leaderboard are platform labels and navigation.
+  X removes the modal layer and leaves the finished game visible with its own
+  Back and Share usable while the compact score stays docked; the compact sheet
+  reopens it. See [the result sheet](result-sheet.md).
+  The after-game comparison pins the player's real best and places the current
+  run as if it were that best among other players' bests; the current run is
+  not a new official record. A mid-run milestone uses the shared celebration
+  backdrop without the sheet. A read-only finished-puzzle review does not open
+  the end screen.
 - **Leaderboards record every completed sync and declared milestones.** A
   verified completion writes its primary result in the same transaction as its
   completion record. A game can also declare extra results that become eligible
@@ -333,9 +350,9 @@ not opt into the pool.
 ## Game contract
 
 The shared game contract is documented in [game contract](game-contract.md). A
-game supplies its level/attempt codecs, generation, pack materialization and
-result interpretation; the platform owns routing, packs, leaderboards, saves and
-daily challenges. The Sudoku, Nonograms, 2048, Zip, Minesweeper, and Sokoban `GameDefinition` adapters, the
+game supplies its level/attempt codecs, generation, pack materialization, its
+primary scoring model and data-only result submission; the platform owns
+routing, packs, leaderboards, saves, daily challenges and the result sheet. The Sudoku, Nonograms, 2048, Zip, Minesweeper, and Sokoban `GameDefinition` adapters, the
 runtime registry and a fake-game fixture are in place. The server compatibility map is
 built from the definitions and injected into the platform registrations. Daily
 challenges now derive their registry from the same definitions, so a new game

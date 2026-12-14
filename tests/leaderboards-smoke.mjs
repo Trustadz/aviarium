@@ -381,6 +381,20 @@ try {
   assert.equal(last[2].you, true)
   assert.equal(last[2].value, 400_000)
 
+  // The result sheet compares the current run with the best result of every
+  // other player while keeping the viewer's real best as a separate row.
+  const comparison = await request('/api/leaderboards/games/sudoku/result-context?' + new URLSearchParams({
+    board: fixedKey, value: '300000', unit: 'ms', direction: 'lower',
+  }), { headers: neighbors[22] })
+  assert.equal(comparison.best.rank, 23, 'the pinned row is the viewer’s real best')
+  assert.equal(comparison.best.value, 23_000)
+  assert.equal(comparison.current.rank, 26, 'the current run is placed as if it were that best')
+  assert.equal(comparison.current.value, 300_000)
+  assert.deepEqual(comparison.around.map(row => row.name),
+    ['Test Player Two', 'Window player 22', 'Window player 25'],
+    'the context shows the run with its immediate neighbours')
+  assert.equal(comparison.around[1].you, true)
+  console.log('result-context comparison passed')
 } finally {
   if (browser) await browser.close()
   await db.end()

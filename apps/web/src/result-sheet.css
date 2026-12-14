@@ -1,0 +1,332 @@
+/* Aviarium's shared result sheet. Games never position or style this surface. */
+.result-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  overflow-x: hidden;
+  isolation: isolate;
+  color: var(--text);
+  touch-action: pan-y pinch-zoom;
+}
+
+.result-sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(22, 20, 38, .46);
+}
+
+.result-sheet-glow {
+  position: absolute;
+  z-index: 6;
+  left: -12%;
+  right: -12%;
+  bottom: -40%;
+  height: 82%;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 100%, rgba(242, 204, 143, .34), rgba(242, 204, 143, .08) 38%, transparent 68%);
+}
+
+.result-sheet-stage:focus { outline: none; }
+.result-sheet-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: clamp(58px, 9vh, 94px) clamp(14px, 4vw, 34px) max(18px, env(safe-area-inset-bottom));
+  overflow-x: hidden;
+  overflow-y: auto;
+  pointer-events: none;
+}
+
+.result-sheet-frame {
+  position: relative;
+  width: min(440px, 100%);
+  min-width: 0;
+  pointer-events: auto;
+}
+
+.result-sheet-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  max-height: min(92dvh, 760px);
+  padding: 18px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  box-shadow: 0 34px 100px #0006;
+  overscroll-behavior: contain;
+}
+
+.result-sheet-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  border-radius: 24px 24px 0 0;
+  background: var(--celebration-accent, linear-gradient(90deg, #7fbf5f, #f4d35e, #5a9bb5));
+}
+
+.result-sheet-close {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+}
+.result-sheet-close:hover { background: var(--tint); }
+
+.result-sheet-title {
+  margin: 2px 48px 12px 0;
+  font-size: clamp(1.7rem, 5vw, 2.35rem);
+  line-height: 1.05;
+}
+
+.result-primary {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  flex: 0 0 auto;
+  padding: 12px 16px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--tint);
+}
+.result-primary > span {
+  align-self: center;
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.result-primary strong {
+  font-size: clamp(2.7rem, 9vw, 4.5rem);
+  line-height: .95;
+  letter-spacing: -.07em;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-sheet-details {
+  display: grid;
+  grid-template-rows: 0fr;
+  flex: 0 0 auto;
+  opacity: 0;
+  transition: grid-template-rows .42s cubic-bezier(.2,.8,.2,1), opacity .25s ease;
+}
+.result-sheet-details[data-open=true] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.result-sheet-details-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
+}
+.result-sheet-details[data-open=true] .result-sheet-details-inner {
+  padding-top: 12px;
+}
+
+.result-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.result-metrics > div {
+  display: grid;
+  gap: 2px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+}
+.result-metrics dt {
+  color: var(--muted);
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.result-metrics dd {
+  margin: 0;
+  font-size: .98rem;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-sheet-actions {
+  display: grid;
+  gap: 8px;
+  padding-top: 2px;
+}
+.result-sheet-primary { width: 100%; }
+.result-sheet-secondary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+.result-sheet-error { margin: 0; color: var(--error-text); font-size: .88rem; }
+
+.result-sheet-open {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Shared after-game leaderboard section. */
+.result-leaderboard {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.result-leaderboard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.result-leaderboard-head .eyebrow { color: var(--muted); }
+.result-leaderboard-label {
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.result-leaderboard-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.result-leaderboard-row {
+  display: grid;
+  grid-template-columns: 1.85rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 4px 6px;
+  border-radius: 9px;
+}
+.result-leaderboard-row[data-you=true] { background: var(--tint); }
+.result-leaderboard-rank {
+  color: var(--muted);
+  font-size: .82rem;
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.result-leaderboard-player {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.result-leaderboard-player .avatar { flex: 0 0 auto; }
+.result-leaderboard-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: .88rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.result-leaderboard-value {
+  font-size: .88rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.result-leaderboard-tag {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  color: var(--muted);
+  background: var(--surface);
+  font-size: .62rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.result-leaderboard-gap {
+  display: grid;
+  place-items: center;
+  height: 14px;
+  color: var(--muted);
+  font-size: .8rem;
+}
+.result-leaderboard-note { margin: 0; color: var(--muted); font-size: .82rem; }
+
+@media (max-width: 600px) {
+  .result-sheet-stage { padding: 58px 0 0; }
+  .result-sheet-frame { width: 100%; }
+  .result-sheet-card {
+    max-height: calc(100dvh - 58px);
+    padding: 20px 18px max(22px, env(safe-area-inset-bottom));
+    border-radius: 24px 24px 0 0;
+    border-bottom: 0;
+  }
+  .result-sheet-card::before { border-radius: 24px 24px 0 0; }
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .result-sheet-stage { padding: 48px 12px 10px; }
+  .result-sheet-card { max-height: calc(100dvh - 58px); padding: 16px 18px; }
+  .result-sheet-title { font-size: 1.8rem; margin-bottom: 8px; }
+  .result-primary strong { font-size: 2.4rem; }
+  .result-metrics { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result-sheet-details { transition: none; }
+}
+
+/* A mid-run milestone uses the same artwork and timing without a result card. */
+.milestone-celebration:focus { outline: none; }
+.milestone-stage { pointer-events: none; }
+.milestone-frame { height: 0; }
+
+
+/* Folding the sheet clears the modal layer so the finished game and its header are usable again. */
+.result-sheet-overlay[data-phase=folded] { pointer-events: none; }
+.result-sheet-overlay[data-phase=folded] .result-sheet-scrim,
+.result-sheet-overlay[data-phase=folded] .result-sheet-glow,
+.result-sheet-overlay[data-phase=folded] .celebration-flock,
+.result-sheet-overlay[data-phase=folded] .celebration-burst,
+.result-sheet-overlay[data-phase=folded] .celebration-sparkle,
+.result-sheet-overlay[data-phase=folded] .celebration-flash { display: none; }
+.result-sheet-overlay[data-phase=folded] .result-sheet-stage { pointer-events: none; }
+.result-sheet-overlay[data-phase=folded] .result-sheet-frame { pointer-events: auto; }

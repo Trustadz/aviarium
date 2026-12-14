@@ -8,7 +8,9 @@
  *
  * The important ownership split is:
  * - the game returns a GameResult (how the attempt was scored);
- * - the platform assigns the board (general level/quick board or challenge slot).
+ * - the platform assigns the board (general level/quick board or challenge slot);
+ * - the game submits data for the platform-owned result sheet.
+ * - the platform renders, animates and navigates the end screen.
  * That makes a challenge result leaking onto a general board structurally
  * impossible instead of a review rule.
  */
@@ -176,6 +178,45 @@ export interface GamePacks<Level extends GameLevel, Rules extends GameRuleValues
   sameContent?(entry: PackEntry, rules: Rules, prior: PackEntry, priorRules: Rules): boolean
 }
 
+/** How Aviarium formats a result-sheet measurement. Times are, as elsewhere, milliseconds. */
+export type GameResultFormat = 'time' | 'number'
+
+/** The game's primary measurement, declared once for the result sheet. */
+export interface GameScoring {
+  /** Localization key for the measure's name, such as "Time" or "Score". */
+  label: string
+  format: GameResultFormat
+  /** The direction of "better" for the primary measure. */
+  lowerIsBetter: boolean
+}
+
+/** One optional secondary measurement on a result sheet. */
+export interface GameResultMetric {
+  /** Localized metric name supplied by the game. */
+  label: string
+  value: number
+  /** Defaults to number. */
+  format?: GameResultFormat
+}
+
+/**
+ * The data-only result a game submits when a run has ended. Aviarium owns the
+ * result sheet, its animation, its leaderboard comparison and its actions.
+ * A game supplies at most four metrics; Aviarium ignores anything beyond four.
+ */
+export interface GameResultSubmission {
+  /** Optional game-authored title. Aviarium uses "Run complete" when omitted. */
+  title?: string
+  primary: number
+  metrics?: readonly GameResultMetric[]
+  /** Whether this ending calls for the platform's celebration animation. */
+  celebrate: boolean
+  /** Whether this ending may be compared with the leaderboard board it belongs to. */
+  ranked: boolean
+  /** Launch a fresh board using the current game's mode and settings. */
+  newGame?: () => void | Promise<void>
+}
+
 /** One already-validated attempt result. Board identity is not here. */
 export interface GameResult {
   value: number
@@ -229,6 +270,8 @@ export interface GameDefinition<
   contractVersion: typeof gameContractVersion
   id: string
   meta: GameMetadata
+  /** The game's declared main measurement for every result sheet. */
+  scoring: GameScoring
   play: GamePlay<Level, Attempt, Rules>
   /** Optional: a game with no generator can still ship packs and saves. */
   generation?: GameGeneration<Options, Level>
@@ -294,6 +337,9 @@ export function validateGameRegistry(games: readonly RegisteredGame[]): void {
     ids.add(definition.id)
     if (!definition.play?.save?.schema || !definition.play.save.create || !definition.play.save.validate)
       throw new Error('game_contract_invalid: ' + definition.id + ' has no save contract')
+    if (!definition.scoring?.label || !['time', 'number'].includes(definition.scoring.format) ||
+        typeof definition.scoring.lowerIsBetter !== 'boolean')
+      throw new Error('game_contract_invalid: ' + definition.id + ' has no primary scoring model')
     if (!definition.packs?.schemas)
       throw new Error('game_contract_invalid: ' + definition.id + ' has no pack schemas')
     for (const builtIn of definition.packs.builtIn) {
