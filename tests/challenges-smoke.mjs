@@ -120,6 +120,9 @@ try {
     const settings = await request('/api/admin/challenges/settings', { headers: headers1, now: clock.day })
     assert.equal(settings.enabled, true)
     assert.equal(settings.gameLimit, 2)
+    const zipRegistration = settings.registeredGames.find(game => game.id === 'zip')
+    assert.ok(zipRegistration)
+    assert.deepEqual(zipRegistration.optionGroups.map(group => group.key), ['tier', 'zipHints', 'zipTimer'])
 
     const saved = await request('/api/admin/challenges/settings', { method: 'PATCH', headers: headers1,
       now: clock.day, body: {

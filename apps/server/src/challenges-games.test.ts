@@ -148,17 +148,21 @@ test('2048 challenge generation uses the score result', async () => {
 
 test('Zip challenge generation matches the requested measured tier and records a time result', async () => {
   const game = challengeGamesFromRegistry(createGameRegistry([zipGame])).find(item => item.id === 'zip')!
-  assert.equal(game.optionGroups.length, 1)
-  assert.deepEqual(game.optionGroups.map(group => group.key), ['tier'])
+  assert.equal(game.optionGroups.length, 3)
+  assert.deepEqual(game.optionGroups.map(group => group.key), ['tier', 'zipHints', 'zipTimer'])
   const recipe = {
     seriesId: 'daily', occurrenceId: '00000000-0000-4000-8000-000000000000', periodKey: '2026-11-24',
     game: 'zip', seed,
-    selection: { groups: { tier: 'Medium' }, options: { tier: 'Medium' }, rules: {} },
+    selection: {
+      groups: { tier: 'Medium', zipHints: 'off', zipTimer: 'off' },
+      options: { tier: 'Medium' }, rules: { zipHints: false, zipTimer: false },
+    },
   }
   const first = await game.generate(recipe)
   const second = await game.generate(recipe)
   assert.deepEqual(first.content, second.content)
   assert.equal(first.difficulty, 'Medium')
+  assert.deepEqual(first.rules, { zipHints: false, zipTimer: false })
   const content = first.content as ZipContent
   const solved = zipCountSolutions(content, 1, 1_500_000).solutions[0]!
   assert.equal(zipPathIssue(content, solved, true), undefined)

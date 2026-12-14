@@ -7,8 +7,8 @@ import type { PackDocument, PackRevision } from '../../game-sdk/src/packs.js'
 import { upgradePackDocument } from '../../game-sdk/src/packs.js'
 import { zip } from './metadata.js'
 import {
-  createZipAttempt, quickDescriptor, quickZip, validateZipAttempt, zipId, zipLevelFromContent,
-  zipPackLevel, zipPacks, zipSaveSchema, type ZipEntry, type ZipLevel, type ZipSave,
+  createZipAttempt, quickDescriptor, quickZip, validateZipAttempt, zipDefaultRules, zipId, zipLevelFromContent,
+  zipPackLevel, zipPacks, zipRulesSchema, zipSaveSchema, type ZipEntry, type ZipLevel, type ZipRules, type ZipSave,
 } from './contracts.js'
 import {
   parseZipContent, zipGeneratorVersion, zipPathIssue, zipRulesVersion, zipTiers, type ZipContent,
@@ -21,7 +21,6 @@ import {
   zipSeedCode,
 } from './leaderboards.js'
 
-const noRules = z.object({})
 const emptyOptions = z.object({})
 
 interface ZipGeneratedContent extends GeneratedContent {
@@ -80,24 +79,33 @@ const tierGroup = {
   key: 'tier',
   label: 'Difficulty',
   kind: 'generation' as const,
-  mode: 'single' as const,
   choices: zipTiers.map(tier => ({ id: tier, label: tier, value: tier })),
   defaultEnabled: [...zipTiers],
 }
 
-export const zipGame: GameDefinition<ZipLevel, ZipSave, Record<string, never>, Record<string, never>> = {
+const settingGroup = (key: string, label: string, on: boolean) => ({
+  key, label, kind: 'rule' as const,
+  choices: [{ id: 'on', label: 'On', value: true }, { id: 'off', label: 'Off', value: false }],
+  defaultEnabled: [on ? 'on' : 'off'],
+})
+const challengeSettingGroups = [
+  settingGroup('zipHints', 'Enable hints', true),
+  settingGroup('zipTimer', 'Show timer', true),
+]
+
+export const zipGame: GameDefinition<ZipLevel, ZipSave, ZipRules, Record<string, never>> = {
   contractVersion: gameContractVersion,
   id: zipId,
   meta: zip,
   scoring: { label: 'Time', format: 'time', lowerIsBetter: true },
-  preferences: z.object({ favoriteZip: z.boolean() }),
+  preferences: z.object({ favoriteZip: z.boolean(), zipHints: z.boolean(), zipTimer: z.boolean() }),
   play: {
     save: {
       schema: zipSaveSchema,
       create: (level, context) => createZipAttempt(level, context.playOptions),
       validate: (attempt, level) => validateZipAttempt(attempt, level),
     },
-    rules: { schema: noRules, defaults: {} },
+    rules: { schema: zipRulesSchema, defaults: zipDefaultRules },
   },
   generation: {
     version: zipGeneratorVersion,
@@ -186,8 +194,8 @@ export const zipGame: GameDefinition<ZipLevel, ZipSave, Record<string, never>, R
   },
   challenge: {
     options: {},
-    rules: {},
-    optionGroups: [tierGroup],
+    rules: zipDefaultRules,
+    optionGroups: [tierGroup, ...challengeSettingGroups],
   },
 }
 

@@ -4,7 +4,8 @@ import { createGameRegistry } from '../../../apps/server/src/game-registry.js'
 import { challengeGameFromDefinition } from '../../../apps/server/src/challenges/definition.js'
 import { parseSeedCode } from '../../game-sdk/src/seed-code.js'
 import {
-  createZipAttempt, quickDescriptor, quickZip, validateZipAttempt, zipLevelFromContent, zipSaveSchema,
+  createZipAttempt, quickDescriptor, quickZip, validateZipAttempt, zipChallengePreferences, zipDefaultRules,
+  zipLevelFromContent, zipSaveSchema,
 } from './contracts.js'
 import { zipGame } from './game.js'
 import { zipBoardKey, zipQuickBoards } from './leaderboards.js'
@@ -43,6 +44,28 @@ test('the Zip definition exposes a proof-generating rated game', () => {
   assert.equal(zipGame.challenge?.optionGroups?.[0]?.key, 'tier')
 })
 
+test('Zip exposes hints and timer preferences and challenge combinations', () => {
+  assert.equal(zipGame.preferences!.safeParse({ favoriteZip: false, zipHints: false, zipTimer: false }).success, true)
+  assert.equal(zipGame.preferences!.safeParse({ favoriteZip: false }).success, false)
+  const groups = zipGame.challenge?.optionGroups ?? []
+  assert.deepEqual(groups.map(group => group.key), ['tier', 'zipHints', 'zipTimer'])
+  const tier = groups.find(group => group.key === 'tier')!
+  assert.equal(tier.mode, undefined, 'difficulty is a checkmark group rather than a dropdown')
+  assert.deepEqual(tier.defaultEnabled, ['Easy', 'Medium', 'Hard', 'Extreme', 'Genius'])
+  const hints = groups.find(group => group.key === 'zipHints')!
+  assert.equal(hints.kind, 'rule')
+  assert.deepEqual(hints.choices.map(choice => choice.id), ['on', 'off'])
+  assert.deepEqual(hints.defaultEnabled, ['on'])
+  const timer = groups.find(group => group.key === 'zipTimer')!
+  assert.equal(timer.kind, 'rule')
+  assert.deepEqual(timer.choices.map(choice => choice.id), ['on', 'off'])
+  assert.deepEqual(timer.defaultEnabled, ['on'])
+  assert.deepEqual(zipChallengePreferences({ zipHints: false, zipTimer: false }),
+    { zipHints: false, zipTimer: false })
+  assert.deepEqual(zipChallengePreferences({ zipHints: 'off', zipTimer: null }), {})
+  assert.deepEqual(zipGame.play.rules.schema.parse({}), { zipHints: true, zipTimer: true })
+})
+
 test('the registry sees Zip as challenge-capable', () => {
   const registry = createGameRegistry([zipGame])
   assert.equal(registry.get('zip')?.definition.meta.title, 'Zip')
@@ -76,14 +99,14 @@ test('uniqueness is mandatory: a multi-solution board is rejected', async () => 
 
 test('a completed proof produces a lower-is-better time result on its measured board', () => {
   const { level, save } = completedAttempt('result')
-  const result = zipGame.leaderboard!.result(level, save, {})
+  const result = zipGame.leaderboard!.result(level, save, zipDefaultRules)
   assert.equal(result.value, 77_000)
   assert.equal(result.unit, 'ms')
   assert.equal(result.lowerIsBetter, true)
   assert.equal(result.rulesVersion, 2)
   const aids = result.aids as { hints?: number }
   assert.equal(aids.hints, 0)
-  const hinted = zipGame.leaderboard!.result(level, { ...save, hints: 2 }, {})
+  const hinted = zipGame.leaderboard!.result(level, { ...save, hints: 2 }, zipDefaultRules)
   assert.equal((hinted.aids as { hints?: number }).hints, 2)
   assert.equal(zipBoardKey(level).key, 'quick:' + level.difficulty!.toLowerCase())
   const parsed = parseSeedCode(result.seedCode!, 'zip', 8)

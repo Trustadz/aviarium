@@ -41,6 +41,10 @@ for any new game are in [rules for adding a game](../new-game-rules.md).
 - The timer starts when the board opens and stops on completion. Time away
   from the play screen is not counted. The result primary value is the active
   time.
+- Quick Play exposes **Hints** and **Show timer** switches. Hints off hides the
+  Hint control, and Show timer off hides the clock; the active time still
+  records and ranks. The choices are saved with the attempt. A daily challenge
+  can set either option and its rules override the player's account choice.
 - There is no move limit, lives, or score. The leaderboard ranks
   completed boards by lowest time on the board's measured difficulty.
 - A new Quick Play board uses a seed from the pre-generated pool for the
@@ -245,10 +249,13 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
 - Zip declares `generation` and `leaderboard`, so the platform derives it as
   challenge-capable. Since Zip left beta it is also available for production
   daily-challenge selection; an existing stored rotation changes only when an
-  admin selects it. The challenge option group is `tier` with the five
-  choices. The challenge **picks an approved seed that no player has played**
-  from the pool for the selected tier; it does not generate and rate candidates
-  on the spot. The
+  admin selects it. The challenge option groups are `tier` with the five
+  difficulty choices and the boolean `zipHints` and `zipTimer` rule groups.
+  Admins enable one or more difficulties with checkmarks and combine them with
+  hints and timer settings; the player's account preferences do not override
+  the chosen challenge rules. The challenge **picks an approved seed that no
+  player has played** from the pool for the selected tier; it does not generate
+  and rate candidates on the spot. The
   pool reservation is atomic and marks the seed challenge-used. If the tier has
   no never-played seed left, preparation fails and Admin should fill the pool. A
   Hard challenge therefore means exactly the same tier as a Hard Quick Play

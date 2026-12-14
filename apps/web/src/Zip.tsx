@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Lightbulb, RotateCcw, Trophy, Undo2, WandSparkles } from 'lucide-react'
-import { zipGeneratorVersion, type ZipLevel, type ZipSave } from '../../../packages/game-zip/src/contracts.js'
+import {
+  zipChallengePreferences, zipGeneratorVersion, type ZipLevel, type ZipSave,
+} from '../../../packages/game-zip/src/contracts.js'
 import {
   parseZipContent, zipCellCount, zipPlayableSet, zipShapeName, zipShapeTitles,
   zipStep, zipTiers, type ZipTier,
@@ -15,9 +17,12 @@ import { ZipBoard } from './ZipBoard.js'
 import { pickPoolSeed, reportSeedPlayed } from './seed-pool.js'
 import { clientZipForTier, poolZipLevel, zipPoolMinimum } from './zip-client.js'
 
-export default function Zip({ session, level, persist, leave, launch, leaderboard, bestMs,
-  challenge, replay, seedShare, testMode = false, reportResult }: GamePlayerProps) {
+export default function Zip({ session, level, preferences: profilePreferences, reader, persist, leave, launch,
+  leaderboard, bestMs, challenge, replay, seedShare, testMode = false, reportResult }: GamePlayerProps) {
   const t = useT()
+  const preferences = { ...profilePreferences, ...zipChallengePreferences(challenge?.rules) }
+  const showHints = preferences.zipHints !== false
+  const showTimer = preferences.zipTimer !== false && !reader
   const content = useMemo(() => parseZipContent((level as ZipLevel).content), [level])
   const cells = zipCellCount(content)
   const playable = useMemo(() => zipPlayableSet(content), [content])
@@ -108,12 +113,13 @@ export default function Zip({ session, level, persist, leave, launch, leaderboar
       setClockMs(save.elapsedMs)
       return
     }
+    if (!showTimer) return
     const tick = () => setClockMs(Math.min(365 * 86_400_000,
       saveRef.current.elapsedMs + Math.max(0, Date.now() - started.current)))
     tick()
     const timer = window.setInterval(tick, 500)
     return () => window.clearInterval(timer)
-  }, [save.completed, save.elapsedMs])
+  }, [save.completed, save.elapsedMs, showTimer])
 
   function moveDirection(direction: 'up' | 'down' | 'left' | 'right') {
     const current = saveRef.current
@@ -257,14 +263,14 @@ export default function Zip({ session, level, persist, leave, launch, leaderboar
       title: t('Path complete!'),
       primary: save.elapsedMs,
       metrics: [
-        { label: t('Hints'), value: save.hints ?? 0 },
+        ...(showHints ? [{ label: t('Hints'), value: save.hints ?? 0 }] : []),
         { label: t('Undos'), value: save.undos },
       ],
       celebrate: bestMs === undefined || save.elapsedMs < bestMs,
       ranked: true,
       newGame: canPlayAgain ? playAgain : undefined,
     })
-  }, [save.completed, save.elapsedMs, save.hints, save.undos, bestMs, canPlayAgain, reportResult])
+  }, [save.completed, save.elapsedMs, save.hints, save.undos, bestMs, canPlayAgain, reportResult, showHints])
 
   return <section className="play-page zip-play" aria-labelledby="zip-title">
     <div className="game-navigation">
@@ -285,10 +291,10 @@ export default function Zip({ session, level, persist, leave, launch, leaderboar
         <p className="muted zip-level-tier">{zipTiers.includes((level as ZipLevel).difficulty as ZipTier)
           ? t((level as ZipLevel).difficulty as ZipTier)
           : t(zipShapeTitles[zipShapeName(content)] as Message)}</p></div>
-      <div className="zip-stats">
-        <div><span>{t('Time')}</span><strong>{displayTime(clockMs)}</strong></div>
-        <div><span>{t('Hints')}</span><strong>{save.hints}</strong></div>
-      </div>
+      {(showTimer || showHints) && <div className="zip-stats">
+        {showTimer && <div><span>{t('Time')}</span><strong>{displayTime(clockMs)}</strong></div>}
+        {showHints && <div><span>{t('Hints')}</span><strong>{save.hints}</strong></div>}
+      </div>}
     </div>
     <div className="zip-board-wrap">
       <ZipBoard boardRef={boardRef} content={content} path={save.path} onCell={step} onDragCell={dragCell}
@@ -304,12 +310,12 @@ export default function Zip({ session, level, persist, leave, launch, leaderboar
       <button type="button" className="secondary" onClick={reset} disabled={complete}>
         <RotateCcw size={17} aria-hidden="true"/> {t('Reset')}
       </button>
-      <button type="button" className={'secondary zip-hint' + (hintCharging ? ' is-charging' : '')}
+      {showHints && <button type="button" className={'secondary zip-hint' + (hintCharging ? ' is-charging' : '')}
         onClick={hint} disabled={complete || hintCharging}>
         {hintCharging && <span className="zip-hint-fill"
           style={{ width: `${Math.round(hintProgress * 100)}%` }} aria-hidden="true"/>}
         <Lightbulb size={17} aria-hidden="true"/> <span className="zip-hint-label">{t('Hint')}</span>
-      </button>
+      </button>}
     </div>
     <p className="visually-hidden" aria-live="polite">
       {t('{filled} of {total} squares filled.', { filled: save.path.length, total: cells })}

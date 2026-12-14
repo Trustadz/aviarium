@@ -18,6 +18,12 @@ export const zipId = 'zip'
 export const zipSaveFormat = 2
 export const zipLevelRevision = 1
 export const zipSeedCodeSchema = z.string().trim().min(1).max(200).regex(/^[A-Za-z0-9._~-]+$/)
+export const zipRulesSchema = z.object({
+  zipHints: z.boolean().default(true),
+  zipTimer: z.boolean().default(true),
+})
+export type ZipRules = z.infer<typeof zipRulesSchema>
+export const zipDefaultRules: ZipRules = { zipHints: true, zipTimer: true }
 
 export { zipGeneratorVersion, zipRulesVersion, zipTierSchema }
 export type { ZipContent, ZipTier }
@@ -87,6 +93,16 @@ export const zipSaveSchema = z.object({
   hints: z.number().int().min(0).max(1_000_000).default(0),
 })
 export type ZipSave = z.infer<typeof zipSaveSchema>
+
+/** Challenge rules override the player's own presentation preferences. */
+export function zipChallengePreferences(rules: Record<string, unknown> | undefined) {
+  const result: { zipHints?: boolean; zipTimer?: boolean } = {}
+  for (const key of ['zipHints', 'zipTimer'] as const) {
+    const value = rules?.[key]
+    if (typeof value === 'boolean') result[key] = value
+  }
+  return result
+}
 
 export function createZipAttempt(level: ZipLevel, playOptions?: PlayOptions): ZipSave {
   const content = parseZipContent(level.content)
