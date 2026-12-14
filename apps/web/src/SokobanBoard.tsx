@@ -115,14 +115,19 @@ export function SokobanBoard({ content, state, onMove, onUndo, onReset, label, c
     onKeyDown={handleKey} onPointerDown={pointerDown}>
     <SokobanTerrain content={content}/>
     <div className="sk-grid" aria-hidden="true">
-      {cells.map(cell => <div key={cell} className={board.walls.has(cell) ? 'sk-cell is-wall' : 'sk-cell is-floor'}>
-        {board.targets.has(cell) && <span className={'sk-nest' +
-          (rewindFrom === cell ? ' is-rewinding' : !motion?.reverse && motion?.pushedTo === cell ? ' is-filling' : '')}>
-          <NestArt/>
-        </span>}
-      </div>)}
+      {cells.map(cell => <div key={cell} className={board.walls.has(cell) ? 'sk-cell is-wall' : 'sk-cell is-floor'}/>)}
     </div>
     <div className="sk-entities" aria-hidden="true">
+      {[...board.targets].flatMap(cell => {
+        const style = { '--sk-x': sokobanColumn(cell, content.width),
+          '--sk-y': sokobanRow(cell, content.width) } as CSSProperties
+        const settle = rewindFrom === cell ? ' is-rewinding'
+          : !motion?.reverse && motion?.pushedTo === cell ? ' is-filling' : ''
+        return (['back', 'front'] as const).map(layer =>
+          <span key={`${cell}-${layer}`} className={`sk-entity sk-nest sk-nest-${layer}${settle}`} style={style}>
+            <NestArt layer={layer}/>
+          </span>)
+      })}
       {sprites.map(sprite => <SokobanSprite key={sprite.id} kind="egg"
         column={sokobanColumn(sprite.cell, content.width)} row={sokobanRow(sprite.cell, content.width)}
         home={board.targets.has(sprite.cell)} pushed={motion?.pushedTo === sprite.cell} motion={motion}>
