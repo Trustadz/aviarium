@@ -146,14 +146,17 @@ an origin.
   hidden, while a different puzzle posts immediately. A game can opt out when
   its result is a score that varies between runs of the same start; 2048 does,
   so every completed run posts, and migration 029 promotes the 2048 rows that
-  the old rule had hidden. Standings show the best active result per player,
+  the old rule had hidden. Migration 030 reset Zip boards for the new
+  difficulty engine, and migration 035 clears all pre-stable Zip submissions
+  when Zip leaves beta; completions and saves stay. Standings show the best
+  active result per player,
   equal times share a rank, and history remains for moderation. Quick
   Play results keep the exact level and seed code so another player can open
   the same board. Admins remove a result with a reason; the next
   active time appears, the completion and cooldown stay, and the owner
   acknowledges a once-only notice. There is no opt-in and no per-seed board.
   Each game declares its boards and result interpretation through the shared
-  leaderboard registration point; Sudoku, Nonograms, 2048, and Minesweeper implement it. New tables
+  leaderboard registration point; Sudoku, Nonograms, 2048, Zip, and Minesweeper implement it. New tables
   only: no historical completions are backfilled, and suppressed results never
   remove the completion.
   The web leaderboard keeps the player in view: the leaderboard catalog and game hub lead
@@ -264,11 +267,12 @@ challenge UI. Challenge-capable games are derived from the shared `GameRegistry`
 and its `challenge.optionGroups` drive the admin and scheduler. Sudoku and
 Nonograms also expose gameplay rule groups: both expose hints and the timer, and
 Sudoku adds note and mistake aids. 2048 and Zip contribute their generation
-tiers. Sudoku, Nonograms, 2048, and Zip are challenge-capable, as is the beta
-Minesweeper in test mode; X can be 1 or 2, and each enabled game contributes at
-most one slot. In production, the beta games Zip and Minesweeper are withheld
-from daily-challenge selection and scheduling. A beta game is not inserted into
-an existing rotation until an admin selects it. Other pack-rule variants remain
+tiers. Sudoku, Nonograms, 2048, and Zip are challenge-capable in production, as
+are the beta Minesweeper and Sokoban in test mode; X can be 1 or 2, and each
+enabled game contributes at most one slot. In production, the beta games
+Minesweeper and Sokoban are withheld from daily-challenge selection and
+scheduling. A newly available game is not inserted into an existing rotation
+until an admin selects it. Other pack-rule variants remain
 a future option-group extension.
 
 Occurrence boundaries use an instance-wide IANA timezone from
@@ -344,8 +348,8 @@ player/studio/presentation, pack presentation labels and Quick Play extras.
 
 ## Current scope
 
-The platform ships Sudoku, Nonograms, 2048, and the beta games Zip,
-Minesweeper, and Sokoban, player accounts and roles, draft review and
+The platform ships Sudoku, Nonograms, 2048, Zip, and the beta games
+Minesweeper and Sokoban, player accounts and roles, draft review and
 publishing, local and server progress, completion history, leaderboards, and
 scheduled PostgreSQL backups. It also ships chaptered Sudoku and Nonograms
 packs and seeded Quick Play. Nonograms includes a built-in Color pixel-art pack
@@ -362,9 +366,9 @@ tier. Results can be times (lower is better) or scores (higher is better); the
 shared leaderboard and challenge UI label the unit. Daily challenges use the
 platform-owned scheduling and ranking model described above; Sudoku and
 Nonograms are in the default rotation, 2048 and Zip are challenge-capable and
-can be added through the normal game-selection settings, the beta Minesweeper
-and Sokoban are included in test mode, X is configured by an admin (1–2), and
-the feature is disabled until enabled.
+available for production selection through the normal game-selection settings,
+the beta Minesweeper and Sokoban are included in test mode, X is configured by
+an admin (1–2), and the feature is disabled until enabled.
 Zip, Minesweeper, and Sokoban are Quick Play-only games: they have no packs or
 Studio. Zip uses five measured difficulty tiers, varies square, rectangle,
 diamond, octagon and L boards, verifies a generated solution proof, and draws

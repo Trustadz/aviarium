@@ -11,6 +11,8 @@ import { quickNonogram } from '../dist/packages/nonograms/src/contracts.js'
 import { solveByDeduction } from '../dist/packages/nonograms/src/puzzles.js'
 import { applyMove, noMoves } from '../dist/packages/game-2048/src/rules.js'
 import { createRandom } from '../dist/packages/game-2048/src/random.js'
+import { generateZipPuzzle } from '../dist/packages/game-zip/src/generation.js'
+import { createZipAttempt, zipGeneratorVersion } from '../dist/packages/game-zip/src/contracts.js'
 
 process.on('unhandledRejection', error => { console.error(error); process.exit(1) })
 
@@ -204,6 +206,24 @@ assert.equal((await db.query('SELECT status FROM leaderboard_results WHERE id=$1
 assert.equal((await db.query("SELECT status FROM leaderboard_results WHERE game_id='sudoku' AND status='cooldown' LIMIT 1"))
   .rows[0]?.status, 'cooldown')
 console.log('2048 suppressed result migration passed')
+// Leaving beta clears every Zip leaderboard submission but keeps completions.
+const zipSeed = 'leaderboard-zip-' + randomUUID()
+const zipLevel = await request('/api/games/zip/quick-play', { method: 'POST', headers: playerHeaders,
+  body: { seed: zipSeed, version: zipGeneratorVersion } })
+const zipPuzzle = generateZipPuzzle(zipSeed)
+await request('/api/progress', { method: 'POST', headers: playerHeaders, body: {
+  sessionId: randomUUID(), mutationId: randomUUID(), baseRevision: 0, archived: false,
+  data: { ...createZipAttempt(zipLevel), path: zipPuzzle.solution, elapsedMs: 45_000,
+    completed: true, completedAt: Date.now() },
+  quickPlay: { seed: zipSeed, version: zipGeneratorVersion },
+} })
+assert.ok((await db.query("SELECT 1 FROM leaderboard_results WHERE game_id='zip'")).rowCount > 0)
+await db.query(readFileSync('apps/server/migrations/035-reset-zip-leaderboards-on-stable.sql', 'utf8'))
+assert.equal((await db.query("SELECT count(*)::int AS count FROM leaderboard_results WHERE game_id='zip'"))
+  .rows[0].count, 0)
+assert.equal((await db.query(`SELECT count(*)::int AS count FROM completions WHERE owner_id=$1 AND level_id=$2`,
+  [player.id, zipLevel.id])).rows[0].count, 1, 'the Zip completion is kept')
+console.log('Zip stable leaderboard reset migration passed')
 
 // Admin removal drops the best result, reveals the remaining time, and creates one notice for its owner.
 const victim = adminResults.find(result => result.playerName === 'Test Player' &&

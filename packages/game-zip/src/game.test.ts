@@ -29,10 +29,10 @@ function completedAttempt(seed: string) {
   }
 }
 
-test('the Zip definition exposes a proof-generating rated beta game', () => {
+test('the Zip definition exposes a proof-generating rated game', () => {
   assert.equal(zipGame.id, 'zip')
   assert.equal(zipGame.meta.title, 'Zip')
-  assert.equal(zipGame.meta.beta, true)
+  assert.equal(zipGame.meta.beta, undefined)
   assert.ok(zipGame.generation)
   assert.ok(zipGame.generation?.rate)
   assert.deepEqual(zipGame.generation?.ratingTiers, zipTiers)
@@ -122,7 +122,7 @@ test('a forged completion is rejected by the same path validator', () => {
     /zip_path_incomplete/)
 })
 
-test('old beta levels are not re-shared across the generator version', () => {
+test('pre-stable levels are not re-shared across the generator version', () => {
   assert.equal(quickDescriptor.safeParse({ seed: 'old-level', version: 5 }).success, false)
   assert.equal(quickDescriptor.safeParse({ seed: 'old-level', version: 8 }).success, true)
   const oldLevel = { ...quickZip('old-level'), generatorVersion: 5 }

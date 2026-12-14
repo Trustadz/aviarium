@@ -23,7 +23,9 @@ interface FeaturedSlide {
 // New announcements go first. IDs identify announcements, independently of the game.
 const featuredSlides: readonly FeaturedSlide[] = [
   {
-    id: 'zip-beta', game: 'zip', label: 'New in Aviarium',
+    // A new announcement ID re-shows Zip's hero after promotion even when the
+    // beta announcement was dismissed on this device.
+    id: 'zip-launch', game: 'zip', label: 'New in Aviarium',
     description: 'Connect the numbers in order and fill every square.',
   },
   {

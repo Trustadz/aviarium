@@ -1,10 +1,10 @@
 # Zip
 
-Status: beta. Zip is marked `beta: true` in its shared metadata while the first
-release is tested. The game uses the beta-game metadata and account preference
-from the beta games platform work. This document records the product and design
-decisions for Zip. Platform-wide rules for any new game are in
-[rules for adding a game](../new-game-rules.md).
+Status: stable. Zip left beta after the measured difficulty engine and hints
+shipped. Its shared metadata no longer marks the game beta, so it is always in
+the library and is available for production daily-challenge selection. This
+document records the product and design decisions for Zip. Platform-wide rules
+for any new game are in [rules for adding a game](../new-game-rules.md).
 
 ## Identity
 
@@ -15,9 +15,9 @@ decisions for Zip. Platform-wide rules for any new game are in
 - Tags: Logic, Paths.
 - Input: keyboard, pointer, touch. E-reader: supported.
 - Zip is a Quick Play-only library game: library card, game menu, Continue,
-  History, leaderboards, daily challenges, the interactive guide, offline
-  install, and pre-generated seed pools. It has no authored levels, no packs,
-  no Studio, and no hero slide.
+  History, leaderboards, daily challenges, the interactive guide, the library
+  hero slide, offline install, and pre-generated seed pools. It has no authored
+  levels, no packs, and no Studio.
 
 ## Player-facing rules
 
@@ -41,7 +41,7 @@ decisions for Zip. Platform-wide rules for any new game are in
 - The timer starts when the board opens and stops on completion. Time away
   from the play screen is not counted. The result primary value is the active
   time.
-- There is no move limit, lives, hint system, or score. The leaderboard ranks
+- There is no move limit, lives, or score. The leaderboard ranks
   completed boards by lowest time on the board's measured difficulty.
 - A new Quick Play board uses a seed from the pre-generated pool for the
   selected difficulty. **Play a seed** reopens a shared board. The level stores
@@ -185,11 +185,11 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
 - The seed code carries the game, generator version, and seed only. The board
   settings are derived from the seed, so there is no shape/size dropdown to
   desync the shared board.
-- The current generator is version 7 and caps generated boards at 8 × 10.
-  Version 5 and 6 stored levels remain playable and are normalized for
-  checkpoint spacing; version 5 and 6 seed codes are not offered for sharing.
-  Two-checkpoint boards are rare. Older seeds and levels are not supported
-  while Zip is beta.
+- The current generator is version 8 and caps generated boards at 8 × 10.
+  Stored levels from earlier generator versions remain playable and are
+  normalized for checkpoint spacing; their seed codes are not offered for
+  sharing. Two-checkpoint boards are rare. Earlier seeds and levels are not
+  part of the stable compatibility promise.
 
 ## Generation and verification
 
@@ -207,10 +207,9 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
 - The generator keeps the hidden route as a **proof**. The server's
   `generation.verify` checks that proof with the same path validator used for
   saves. Authored content without a proof falls back to a bounded solver.
-- The generator version is 7, the ruleset is 2, and the save format is 2. The
-  bump covers checkpoint spacing, rare two-checkpoint boards and hint-aware
-  scoring. Version 5 and 6 stored levels remain playable; their seed codes are
-  not re-shared.
+- The generator version is 8, the ruleset is 2, and the save format is 2.
+  Stored levels from earlier generator versions remain playable; their seed
+  codes are not re-shared.
 - Seed codes use the platform-owned `AVS1` format with an empty board payload.
 
 ## Saves and server validation
@@ -244,7 +243,9 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
 - The result seed code is the platform `AVS1` code, so a leaderboard seed chip
   opens the same board through **Play a seed**.
 - Zip declares `generation` and `leaderboard`, so the platform derives it as
-  challenge-capable. The challenge option group is `tier` with the five
+  challenge-capable. Since Zip left beta it is also available for production
+  daily-challenge selection; an existing stored rotation changes only when an
+  admin selects it. The challenge option group is `tier` with the five
   choices. The challenge **picks an approved seed that no player has played**
   from the pool for the selected tier; it does not generate and rate candidates
   on the spot. The
@@ -252,6 +253,9 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
   no never-played seed left, preparation fails and Admin should fill the pool. A
   Hard challenge therefore means exactly the same tier as a Hard Quick Play
   board.
+- Leaving beta clears every Zip leaderboard submission posted during the beta
+  period through migration 035, including challenge results. Completions, saves
+  and published levels remain in history.
 
 ## UX and accessibility
 
@@ -266,10 +270,10 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
 
 ## Compatibility and non-goals
 
-- No packs, Studio editor, authored levels, or hero slide in this release.
-  Empty pack schemas are supplied only because the shared contract requires
-  them.
-- No hints, lives, daily puzzle countdown, sound, or haptics.
+- No packs, Studio editor, or authored levels. Empty pack schemas are supplied
+  only because the shared contract requires them. The library hero announces
+  Zip through a featured slide; it is not an authored pack or Studio surface.
+- No lives, daily puzzle countdown, sound, or haptics.
 - No walls placed by the player and no hand-authored levels. Future versions
   can add authored packs and a Studio once the game has a level editor and a
   verification flow that can consume a stored solution proof.

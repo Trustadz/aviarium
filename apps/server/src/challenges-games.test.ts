@@ -24,7 +24,7 @@ const nonogramRecipe = {
 }
 
 test('the challenge registry is derived from the game registry', () => {
-  assert.deepEqual(challengeGames.map(game => game.id), ['sudoku', 'nonograms', '2048'])
+  assert.deepEqual(challengeGames.map(game => game.id), ['sudoku', 'nonograms', '2048', 'zip'])
   for (const game of challengeGames) {
     for (const group of game.optionGroups) {
       assert.ok(group.choices.length > 0)
@@ -137,7 +137,7 @@ test('2048 challenge generation uses the score result', async () => {
 })
 
 test('Zip challenge generation matches the requested measured tier and records a time result', async () => {
-  const game = challengeGamesFromRegistry(createGameRegistry([zipGame]), true).find(item => item.id === 'zip')!
+  const game = challengeGamesFromRegistry(createGameRegistry([zipGame])).find(item => item.id === 'zip')!
   assert.equal(game.optionGroups.length, 1)
   assert.deepEqual(game.optionGroups.map(group => group.key), ['tier'])
   const recipe = {

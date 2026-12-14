@@ -24,8 +24,8 @@ export type { ZipContent, ZipTier }
 
 export const quickDescriptor = z.object({
   seed: zipSeedCodeSchema,
-  // Beta levels are not given cross-version compatibility: a save from an old
-  // generator stays on the device instead of replaying a different board.
+  // A save from a different generator version stays on the device instead of
+  // replaying a different board.
   version: z.literal(zipGeneratorVersion),
 })
 export type QuickDescriptor = z.infer<typeof quickDescriptor>
