@@ -6,7 +6,7 @@ import { createTwenty48Attempt, quickTwenty48 } from '../../../packages/game-204
 import { twenty48Game } from '../../../packages/game-2048/src/game.js'
 import type { User } from './auth.js'
 import { serverGameFromDefinition } from './server-game-adapter.js'
-import { recordLeaderboardResult } from './leaderboards.js'
+import { recordExtraLeaderboardResults, recordLeaderboardResult } from './leaderboards.js'
 
 const user = { id: '00000000-0000-4000-8000-000000000001' } as User
 const level = quickTwenty48('cooldown-test', 1)
@@ -60,4 +60,30 @@ test('a game with the default cooldown posts when there is no recent repeat', as
   await recordLeaderboardResult(db, user, game, level, mutation, saved)
   assert.equal(calls.length, 2)
   assert.equal(insertedStatus(calls), 'active')
+})
+
+test('2048 records its time result before the run is completed', async () => {
+  const goalLevel = quickTwenty48('time-goal-test', 1)
+  const data = { ...createTwenty48Attempt(goalLevel), elapsedMs: 10_000, reached2048At: 4_000 }
+  const goalMutation = { ...mutation, data } as AttemptMutation
+  const goalSaved = { ...saved, data }
+  const { db, calls } = fakeDb(true)
+  await recordExtraLeaderboardResults(db, user, serverGameFromDefinition(twenty48Game), goalLevel, goalMutation, goalSaved)
+  assert.equal(calls.length, 1, 'the time board has no cooldown lookup')
+  const insert = calls[0]!
+  assert.match(insert.sql, /INSERT INTO leaderboard_results/)
+  assert.equal(insert.params[3], 'quick:classic:time')
+  assert.equal(insert.params[15], 4_000)
+  assert.equal(insert.params[16], 'ms')
+  assert.equal(insert.params[17], true)
+  assert.deepEqual(JSON.parse(String(insert.params[5])),
+    { difficulty: 'Classic', size: 4, label: 'Time to 2048' })
+  assert.equal(insert.params[22], 'active')
+})
+
+test('2048 does not post a time result before the milestone', async () => {
+  const { db, calls } = fakeDb(true)
+  await recordExtraLeaderboardResults(db, user, serverGameFromDefinition(twenty48Game), level,
+    { ...mutation, data: { ...attempt, elapsedMs: 10_000 } } as AttemptMutation, saved)
+  assert.equal(calls.length, 0)
 })

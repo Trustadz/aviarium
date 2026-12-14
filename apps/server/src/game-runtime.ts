@@ -28,6 +28,9 @@ export interface GameLeaderboards {
   boardKey(level: LevelRecord): LeaderboardBoardKey
   parseBoard(key: string): LeaderboardBoardKey | undefined
   record(level: LevelRecord, save: GameAttempt, packTitle?: string, rules?: ProgressionRules): LeaderboardRecord
+  /** Additional results that may be recorded before the attempt completes. */
+  extraRecords?(level: LevelRecord, save: GameAttempt, packTitle?: string,
+    rules?: ProgressionRules): readonly LeaderboardRecord[]
 }
 
 export interface ServerGame {

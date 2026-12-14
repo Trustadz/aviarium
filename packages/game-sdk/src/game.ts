@@ -176,7 +176,7 @@ export interface GamePacks<Level extends GameLevel, Rules extends GameRuleValues
   sameContent?(entry: PackEntry, rules: Rules, prior: PackEntry, priorRules: Rules): boolean
 }
 
-/** One completed, already-validated attempt. Board identity is not here. */
+/** One already-validated attempt result. Board identity is not here. */
 export interface GameResult {
   value: number
   unit: LeaderboardValueUnit
@@ -186,6 +186,14 @@ export interface GameResult {
   /** Exact starting puzzle for the cooldown. Default: hash of the level content. */
   puzzleContent: string
   seedCode?: string
+}
+
+/**
+ * An additional result for a board the game selects itself, such as a milestone
+ * time. Primary results still use the platform-owned board assignment.
+ */
+export interface GameBoardResult extends GameResult {
+  board: LeaderboardBoardKey
 }
 
 export interface GameLeaderboard<Level extends GameLevel, Attempt extends GameAttempt, Rules extends GameRuleValues> {
@@ -201,7 +209,15 @@ export interface GameLeaderboard<Level extends GameLevel, Attempt extends GameAt
   board?(level: Level): LeaderboardBoardKey
   /** Required only if old board-key strings must remain parseable. */
   parseBoard?(key: string): LeaderboardBoardKey | undefined
+  /** The primary result, recorded when the attempt completes. */
   result(level: Level, attempt: Attempt, rules: Rules): GameResult
+  /**
+   * Additional results that may become eligible before the attempt completes,
+   * such as a time to a milestone. The platform evaluates these for every
+   * accepted attempt and stores each result at most once per save and board.
+   * The primary result still records only when the attempt completes.
+   */
+  extraResults?(level: Level, attempt: Attempt, rules: Rules): readonly GameBoardResult[]
 }
 
 export interface GameDefinition<

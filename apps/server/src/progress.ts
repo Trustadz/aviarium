@@ -8,7 +8,7 @@ import { chapterProgress, effectiveChapterRules, packProgress, packProgressPath,
 import type { LevelRecord, ServerGame } from './game-runtime.js'
 import { accountRoleSchema, digest, HttpError, requireUser, userFields, withLegacyEditorGames, type User } from './auth.js'
 import { pool, transaction } from './config.js'
-import { recordChallengeResult, recordLeaderboardResult } from './leaderboards.js'
+import { recordChallengeResult, recordExtraLeaderboardResults, recordLeaderboardResult } from './leaderboards.js'
 import type { ChallengeResultContext } from './leaderboards.js'
 import { requestNow } from './challenges/now.js'
 import type { OccurrenceRow, SlotRow } from './challenges/store.js'
@@ -104,6 +104,17 @@ async function handleChallengeMutation(db: PoolClient, user: User, game: ServerG
       await closeChallengeAttempt(db, attempt, now)
       return finish('closed', false)
     }
+    if (game.leaderboards?.extraRecords) {
+      let valid = true
+      try {
+        game.validateAttempt(mutation.data, level, slot.rules as ProgressionRules)
+      } catch {
+        valid = false
+      }
+      if (valid)
+        await recordExtraLeaderboardResults(db, user, game, level, mutation, saved, undefined,
+          slot.rules as ProgressionRules)
+    }
     return finish('started', false)
   }
 
@@ -121,6 +132,8 @@ async function handleChallengeMutation(db: PoolClient, user: User, game: ServerG
     return finish('closed', false)
   }
 
+  await recordExtraLeaderboardResults(db, user, game, level, mutation, saved, undefined,
+    slot.rules as ProgressionRules)
   const adapter = challengeGames.find(item => item.id === slot.game_id)
   if (!adapter) throw new HttpError(409, 'challenge_game_unsupported')
   // The game's active elapsed time is the only time that counts. The server
@@ -260,6 +273,7 @@ export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<
         [existing ? null : mutation.sessionId, user.id, mutation.data, existing?.id, mutation.archived, updatedAt])).rows[0]
         if (!saved) throw new HttpError(409, 'session_id_conflict')
       }
+      await recordExtraLeaderboardResults(db, user, game, level, mutation, saved, activePack, packRules)
       if (isResumable(saved)) {
         const expired = await db.query<SavedAttempt>(`UPDATE saves SET archived=true,revision=revision+1
           WHERE id IN (SELECT id FROM saves WHERE owner_id=$1 AND NOT archived AND data->>'completed' = 'false'

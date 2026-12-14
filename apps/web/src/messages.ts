@@ -1076,6 +1076,7 @@ export const dutch = {
   "Back to board": "Terug naar het bord",
   "Back to menu": "Terug naar menu",
   "2048 reached in {time}": "2048 bereikt in {time}",
+  "Time to 2048": "Tijd tot 2048",
   "Score {score}. Highest tile {tile}. {moves} moves.": "Punten {score}. Hoogste tegel {tile}. {moves} zetten.",
   "You reached 2048!": "Je hebt 2048 bereikt!",
   "Congratulations! Your time was {time}. Now let’s see what score you can reach!": "Gefeliciteerd! Je tijd was {time}. Kijk nu hoe hoog je score kan worden!",

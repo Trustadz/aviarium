@@ -61,7 +61,12 @@ platform supplies everything around it.
   - optional Quick Play boards;
   - optional board key/parse overrides;
   - `result(level, attempt, rules)` returning `value`, `unit`, `aids`,
-    `rulesVersion`, `puzzleContent` and an optional seed code.
+    `rulesVersion`, `puzzleContent` and an optional seed code;
+  - optional `extraResults(level, attempt, rules)` for additional boards whose
+    results can be recorded before completion. Each returned `GameBoardResult`
+    names its own board and uses the same value fields as `result`. The platform
+    records each result once per save and board and still writes the primary
+    result only when the attempt completes.
 - `preferences` (optional) — the game's preference schema.
 - `challenge` (optional) — daily defaults and future option groups. Supplying
   `generation` and a `leaderboard` is what makes the game eligible for the

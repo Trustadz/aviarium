@@ -95,10 +95,14 @@ export function EggArt() {
   </svg>
 }
 
-export function NestArt() {
+export function NestArt({ layer }: { layer: 'back' | 'front' }) {
   return <svg className="sk-nest-art" viewBox="0 0 56 56" aria-hidden="true" focusable="false">
-    <ellipse className="sk-nest-shadow" cx="28" cy="34" rx="19" ry="11"/>
-    <ellipse className="sk-nest-rim" cx="28" cy="31.7" rx="14.4" ry="6.3"/>
-    <path className="sk-nest-twigs" d="M13.5 35.6q14.5 10 29 0"/>
+    {layer === 'back' ? <>
+      <ellipse className="sk-nest-shadow" cx="28" cy="34" rx="19" ry="11"/>
+      <ellipse className="sk-nest-rim" cx="28" cy="31.7" rx="14.4" ry="6.3"/>
+    </> : <>
+      <path className="sk-nest-shadow" d="M9 34 13.6 31.7A14.4 6.3 0 0 0 42.4 31.7L47 34A19 11 0 0 1 9 34Z"/>
+      <path className="sk-nest-twigs" d="M13.5 35.6q14.5 10 29 0"/>
+    </>}
   </svg>
 }
