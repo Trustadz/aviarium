@@ -475,6 +475,11 @@ async function practiceGameGuides(browser, token) {
     // path rules, but this checks the pre-generated seed list and real player.
     await page.goto(origin + '/games/zip')
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).waitFor()
+    const zipOptionsToggle = page.locator('.quick-play-options-toggle')
+    await zipOptionsToggle.tap()
+    assert.equal(await page.getByRole('switch', { name: 'Hints', exact: true }).isChecked(), true)
+    assert.equal(await page.getByRole('switch', { name: 'Show timer', exact: true }).isChecked(), true)
+    await zipOptionsToggle.tap()
     await page.getByRole('combobox', { name: 'Difficulty', exact: true }).click()
     assert.deepEqual(await page.locator('.brand-select-option').allTextContents(),
       ['Easy', 'Medium', 'Hard', 'Extreme', 'Genius'])
@@ -588,6 +593,32 @@ async function practiceGameGuides(browser, token) {
     await page.getByRole('button', { name: 'Share seed', exact: true }).waitFor()
     await page.getByRole('button', { name: 'Back', exact: true }).click()
     await page.getByRole('heading', { name: 'Zip', exact: true }).waitFor()
+
+    // Quick Play options hide the hint control and clock while the attempt keeps its active time.
+    await zipOptionsToggle.tap()
+    const zipHintsOff = page.waitForResponse(response =>
+      response.url().endsWith('/api/preferences') && response.request().method() === 'PATCH')
+    await page.getByRole('switch', { name: 'Hints', exact: true }).uncheck()
+    await zipHintsOff
+    const zipTimerOff = page.waitForResponse(response =>
+      response.url().endsWith('/api/preferences') && response.request().method() === 'PATCH')
+    await page.getByRole('switch', { name: 'Show timer', exact: true }).uncheck()
+    await zipTimerOff
+    await page.getByRole('button', { name: 'Start puzzle', exact: true }).tap()
+    await page.getByRole('group', { name: 'Zip board', exact: true }).waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Hint', exact: true }).count(), 0)
+    assert.equal(await page.locator('.zip-stats').count(), 0)
+    await page.getByRole('button', { name: 'Back', exact: true }).tap()
+    await page.getByRole('heading', { name: 'Zip', exact: true }).waitFor()
+    await zipOptionsToggle.tap()
+    const zipHintsOn = page.waitForResponse(response =>
+      response.url().endsWith('/api/preferences') && response.request().method() === 'PATCH')
+    await page.getByRole('switch', { name: 'Hints', exact: true }).check()
+    await zipHintsOn
+    const zipTimerOn = page.waitForResponse(response =>
+      response.url().endsWith('/api/preferences') && response.request().method() === 'PATCH')
+    await page.getByRole('switch', { name: 'Show timer', exact: true }).check()
+    await zipTimerOn
 
     await open('minesweeper')
     const practice = page.getByRole('grid', { name: 'Minesweeper practice board' })

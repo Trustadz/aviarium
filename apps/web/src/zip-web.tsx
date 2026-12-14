@@ -41,11 +41,17 @@ function savedTier(profile: string): ZipTier {
   return 'Medium'
 }
 
-function ZipMenu({ canPlay, online, profile, launch, perform }: GameMenuContext) {
+function ZipMenu({ canPlay, online, profile, preferences, updatePreferences, launch, perform }: GameMenuContext) {
   const t = useT()
   const [tier, setTier] = useState<ZipTier>(() => savedTier(profile))
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
+  const hints = Boolean(preferences.zipHints ?? true)
+  const timer = Boolean(preferences.zipTimer ?? true)
+  const playOptions = { zipHints: hints, zipTimer: timer }
+  const summary = t('Hints') + ' ' +
+    (hints ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase()) + ' · ' +
+    t('Timer') + ' ' + (timer ? t('On').toLocaleLowerCase() : t('Off').toLocaleLowerCase())
   function choose(next: ZipTier) {
     setTier(next)
     try { localStorage.setItem(tierKey(profile), next) } catch { /* The current selection stays usable. */ }
@@ -67,6 +73,12 @@ function ZipMenu({ canPlay, online, profile, launch, perform }: GameMenuContext)
       disabled: busy,
       onChange: value => choose(value as ZipTier),
     }}
+    options={[
+      { key: 'hints', label: t('Hints'), checked: hints,
+        onChange: (checked: boolean) => updatePreferences({ zipHints: checked }) },
+      { key: 'timer', label: t('Show timer'), checked: timer,
+        onChange: (checked: boolean) => updatePreferences({ zipTimer: checked }) },
+    ]} summary={summary}
     onSubmit={() => {
       if (!canPlay || busy) return
       setBusy(true); setProblem('')
@@ -75,7 +87,7 @@ function ZipMenu({ canPlay, online, profile, launch, perform }: GameMenuContext)
           const pooled = await pickPoolSeed('zip', tier, zipGeneratorVersion, zipPoolMinimum(tier))
           if (pooled) {
             void reportSeedPlayed('zip', pooled.seed, zipGeneratorVersion, tier, 'pregen')
-            await launch(await poolZipLevel(pooled, tier, zipGeneratorVersion))
+            await launch(await poolZipLevel(pooled, tier, zipGeneratorVersion), { playOptions })
             return
           }
           // No approved pool was reachable: rate a fresh board on this device.
@@ -87,7 +99,7 @@ function ZipMenu({ canPlay, online, profile, launch, perform }: GameMenuContext)
             throw new Error(t("We couldn't prepare a puzzle. Try again."))
           }
           void reportSeedPlayed('zip', local.seed, zipGeneratorVersion, tier, 'played')
-          await launch(local)
+          await launch(local, { playOptions })
         } catch (error) {
           setProblem(error instanceof Error ? error.message : t('Could not prepare a puzzle.'))
         } finally { setBusy(false) }
@@ -132,7 +144,10 @@ export const zipWeb: Omit<WebGame, 'url'> = {
   ],
   Player: lazy(() => import('./Zip.js')),
   menu: context => <ZipMenu {...context}/>,
-  playOptions: [],
+  playOptions: [
+    { key: 'zipHints', label: 'Hints', default: true },
+    { key: 'zipTimer', label: 'Show timer', default: true },
+  ],
   seed: {
     generate: async seed => quickZip(seed),
     summary: t => t('Shared seed'),

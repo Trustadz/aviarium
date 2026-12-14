@@ -288,11 +288,12 @@ a seed replay. A game supplies its normal generation, attempt validation and
 result interpretation; it does not implement scheduling, boards, attempts or
 challenge UI. Challenge-capable games are derived from the shared `GameRegistry`: a
 `GameDefinition` with `generation` and `leaderboard` is automatically eligible,
-and its `challenge.optionGroups` drive the admin and scheduler. Sudoku and
-Nonograms also expose gameplay rule groups: both expose hints and the timer, and
-Sudoku adds note and mistake aids. 2048 and Zip contribute their generation
-tiers. Sudoku, Nonograms, 2048, and Zip are challenge-capable in production, as
-are the beta Minesweeper and Sokoban in test mode; X can be 1 or 2, and each
+and its `challenge.optionGroups` drive the admin and scheduler. Sudoku,
+Nonograms, and Zip also expose gameplay rule groups: all three expose hints and
+the timer, and Sudoku adds note and mistake aids. 2048 and Zip contribute their
+generation tiers. Sudoku, Nonograms, 2048, and Zip are challenge-capable in
+production, as are the beta Minesweeper and Sokoban in test mode; X can be 1 or 2,
+and each
 enabled game contributes at most one slot. In production, the beta games
 Minesweeper and Sokoban are withheld from daily-challenge selection and
 scheduling. A newly available game is not inserted into an existing rotation

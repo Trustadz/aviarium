@@ -68,6 +68,20 @@ test('Nonogram daily challenges can disable hints', () => {
   assert.equal(slate[0]!.rules.nonogramHints, false)
 })
 
+test('Zip daily challenges can combine a difficulty with hints and timer options', () => {
+  const selection: ChallengeGameSelection[] = [{
+    game: 'zip', options: { tier: ['Medium'], zipHints: ['off'], zipTimer: ['off'] },
+  }]
+  const slate = selectSlate({ ...series, game_limit: 1, game_selections: selection },
+    { ...occurrence, settings: { gameLimit: 1, gameSelections: selection } }, challengeGames)
+  assert.equal(slate.length, 1)
+  assert.equal(slate[0]!.game.id, 'zip')
+  assert.equal(slate[0]!.groups.tier, 'Medium')
+  assert.equal(slate[0]!.options.tier, 'Medium')
+  assert.equal(slate[0]!.rules.zipHints, false)
+  assert.equal(slate[0]!.rules.zipTimer, false)
+})
+
 test('a Mini Sudoku selection generates a 6 × 6 slot', () => {
   const mini: ChallengeGameSelection[] = [
     { game: 'sudoku', options: { size: ['6'], difficulty: ['Easy', 'Medium'], autoNotes: ['off'] } },
