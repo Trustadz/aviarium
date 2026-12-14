@@ -31,6 +31,10 @@ platform supplies everything around it.
 `packages/game-sdk/src/game.ts` defines the contract. A `GameDefinition` has:
 
 - `id` and `meta` — title, description, tags, e-reader/input metadata.
+- `scoring` — the primary result measure's localization key, `time` or
+  `number` format, and `lowerIsBetter` direction. This is the one main scoring
+  model the result sheet uses; leaderboard registration remains separate and
+  can have more than one board.
 - `play` — the save codec:
   - `save.schema`, `save.create(level, context)`, `save.validate(attempt, level, context)`;
   - `rules.schema` and `rules.defaults` for the level's effective rules.
@@ -61,7 +65,12 @@ platform supplies everything around it.
   - optional Quick Play boards;
   - optional board key/parse overrides;
   - `result(level, attempt, rules)` returning `value`, `unit`, `aids`,
-    `rulesVersion`, `puzzleContent` and an optional seed code.
+    `rulesVersion`, `puzzleContent` and an optional seed code;
+  - optional `extraResults(level, attempt, rules)` for additional boards whose
+    results can be recorded before completion. Each returned `GameBoardResult`
+    names its own board and uses the same value fields as `result`. The platform
+    records each result once per save and board and still writes the primary
+    result only when the attempt completes.
 - `preferences` (optional) — the game's preference schema.
 - `challenge` (optional) — daily defaults and future option groups. Supplying
   `generation` and a `leaderboard` is what makes the game eligible for the
@@ -70,7 +79,9 @@ platform supplies everything around it.
 The browser additionally supplies a `Player`, an optional level `Studio`
 component, a preview and presentation metadata; those are the gameplay/editor
 surface, not platform plumbing. A Quick Play-only game omits `Studio` and is
-hidden from authoring.
+hidden from authoring. The player submits a data-only result to Aviarium's
+[result sheet](result-sheet.md); it does not render the sheet, success panels,
+metrics, actions or celebration.
 
 ## Game menu UX contract
 
@@ -153,8 +164,8 @@ unsupported-version, wrong-game and invalid-option codes fail closed.
   history and replay.
 - Admin settings, localized messages and API error envelopes.
 
-A game must not add its own pack table, leaderboard table, route for resume, or
-challenge scheduler. It must not return a board key from a result; it returns a
+A game must not add its own pack table, leaderboard table, route for resume,
+result screen, or challenge scheduler. It must not return a board key from a result; it returns a
 `GameResult`, and the platform assigns `level:`/`quick:` or
 `challenge:<slotId>`.
 
@@ -167,7 +178,7 @@ const registry = createGameRegistry([sudokuGame, nonogramsGame])
 ```
 
 `validateGameRegistry` fails startup for duplicate ids, a contract version
-mismatch, a missing save contract, or a built-in pack whose game id does not
+mismatch, a missing save contract, a missing primary scoring model, or a built-in pack whose game id does not
 match. `challengeCapable()` returns games with both a `generation` declaration
 and a leaderboard result, because daily challenges need a comparable result.
 

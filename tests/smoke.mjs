@@ -6,8 +6,10 @@ import { chromium } from 'playwright'
 import { generateQuickPuzzle, quickPlayVersion } from '../dist/packages/sudoku/src/quick-play.js'
 import { quickPlayId } from '../dist/packages/sudoku/src/seed-code.js'
 import { formatSeedCode as formatGameSeedCode } from '../dist/packages/game-sdk/src/seed-code.js'
-import { generateZipPuzzle, zipColumn, zipRow } from '../dist/packages/game-zip/src/rules.js'
+import { zipColumn, zipRow } from '../dist/packages/game-zip/src/rules.js'
+import { generateZipPuzzle } from '../dist/packages/game-zip/src/generation.js'
 import { createZipAttempt, zipGeneratorVersion, zipLevelId } from '../dist/packages/game-zip/src/contracts.js'
+import { createMinesweeperAttempt, levelId as minesweeperLevelId, quickMinesweeper } from '../dist/packages/game-minesweeper/src/contracts.js'
 import { validate } from '../dist/packages/sudoku/src/solver.js'
 import { rules } from '../dist/packages/sudoku/src/rules.js'
 import { createNonogramAttempt, nonogramLevels } from '../dist/packages/nonograms/src/contracts.js'
@@ -72,10 +74,21 @@ async function syncPastRejectedSaves(browser, token) {
     ...zipMutation, sessionId: crypto.randomUUID(), mutationId: crypto.randomUUID(),
     data: { ...zipData, level: zipLevelId(zipSeed, 3) },
   }
-  const oldZip = await pushZip(missingZip, 410)
-  assert.equal(oldZip.code, 'level_version_retired', 'a missing beta board with an unsupported older generator is retired')
+  const oldZip = await pushZip(missingZip, 422)
+  assert.equal(oldZip.code, 'level_version_unavailable', 'a stable game keeps an unsupported board for retry')
   const futureZip = await pushZip({ ...missingZip, quickPlay: { seed: zipSeed, version: zipGeneratorVersion + 1 } }, 422)
   assert.equal(futureZip.code, 'level_version_unavailable', 'an older server does not retire a board from a newer generator')
+
+  const minesweeperSeed = crypto.randomUUID()
+  const minesweeperData = createMinesweeperAttempt(quickMinesweeper(minesweeperSeed, 'easy'))
+  const oldBeta = {
+    sessionId: crypto.randomUUID(), mutationId: crypto.randomUUID(), baseRevision: 0, archived: true,
+    data: { ...minesweeperData, level: minesweeperLevelId(minesweeperSeed, 'easy', 2) },
+    quickPlay: { seed: minesweeperSeed, version: 2, difficulty: 'easy' },
+  }
+  const oldBetaResult = await request('/api/progress', { method: 'POST', headers, body: oldBeta, expected: 410 })
+  assert.equal(oldBetaResult.code, 'level_version_retired',
+    'a missing beta board with an unsupported older generator is retired')
 
   const now = Date.now()
   const queued = await Promise.all([missing, available].map(async (puzzle, index) => {
@@ -92,8 +105,8 @@ async function syncPastRejectedSaves(browser, token) {
   }))
   const retiredId = crypto.randomUUID()
   const retiredBeta = {
-    id: missingZip.sessionId, profile: user.id, revision: 0, data: missingZip.data,
-    archived: true, updated: now - 6, dirty: false, sent: { ...missingZip, updatedAt: now - 6 },
+    id: oldBeta.sessionId, profile: user.id, revision: 0, data: oldBeta.data,
+    archived: true, updated: now - 6, dirty: false, sent: { ...oldBeta, updatedAt: now - 6 },
   }
   const retired = {
     ...queued[0], id: retiredId, updated: now - 5,
@@ -295,7 +308,8 @@ async function continue2048AfterSync(browser, token) {
   }
 }
 async function practiceGameGuides(browser, token) {
-  const context = await browser.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true })
+  const context = await browser.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true,
+    serviceWorkers: 'block' })
   try {
     await context.addCookies([{ name: 'aviarium', value: token, url: origin }])
     const page = await context.newPage()
@@ -418,9 +432,16 @@ async function practiceGameGuides(browser, token) {
     await page.getByText('You filled every square and finished on the last number.').waitFor()
     await resetZip.tap()
     await page.getByText('The line starts on 1.').waitFor()
+    // Resetting retracts the line to square 1. The path line is only drawn
+    // while it spans more than one square, so waiting for it to disappear means
+    // the reset has settled. The step below is then a normal forward move, not
+    // one that interrupts the retraction mid-animation.
+    const resetSettled = await zipBoard.locator('.zip-line').waitFor({ state: 'detached', timeout: 2000 })
+      .then(() => true, () => false)
+    assert.ok(resetSettled, 'the reset animation settles on square 1')
     const tipPositions = await zipBoard.evaluate(board => new Promise(resolve => {
       const tip = board.querySelector('.zip-line-head')
-      const positions = [Number(tip.getAttribute('cx'))]
+      const positions = []
       const observer = new MutationObserver(() => {
         const x = Number(tip.getAttribute('cx'))
         positions.push(x)
@@ -461,16 +482,28 @@ async function practiceGameGuides(browser, token) {
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
     const ratedBoard = page.getByRole('group', { name: 'Zip board', exact: true })
     await ratedBoard.waitFor()
-    assert.match(await page.locator('.zip-level-tier').innerText(), /^Easy · /)
+    assert.match(await page.locator('.zip-level-tier').innerText(), /^Easy$/)
     const ratedSize = await ratedBoard.evaluate(element => ({
       width: Number(getComputedStyle(element).getPropertyValue('--zip-columns')),
       height: Number(getComputedStyle(element).getPropertyValue('--zip-rows')),
     }))
     assert.ok(ratedSize.width <= 8 && ratedSize.height <= 10, 'Zip board exceeds the mobile cap')
+    const hintButton = page.getByRole('button', { name: 'Hint', exact: true })
+    await hintButton.click()
+    await page.waitForTimeout(150)
+    assert.equal(await ratedBoard.locator('.zip-cell.is-path').count(), 2,
+      'a hint advances exactly one cell on the correct flow')
+    assert.match((await page.locator('.zip-stats').innerText()).replace(/\s+/g, ' '), /hints 1/i)
+    assert.equal(await hintButton.isDisabled(), true,
+      'a used hint cools down before another hint')
+    assert.equal(await hintButton.locator('.zip-hint-fill').count(), 1,
+      'the cooldown is shown as a fill inside the hint button')
+    assert.equal(await hintButton.evaluate(element => element.classList.contains('is-charging')), true,
+      'a used hint uses the active button colour')
 
-    const dragSeed = 'smoke-v7-0'
+    const dragSeed = 'smoke-v8-0'
     const dragPuzzle = generateZipPuzzle(dragSeed)
-    const dragCode = formatGameSeedCode({ game: 'zip', version: 7, seed: dragSeed, board: {}, options: {} })
+    const dragCode = formatGameSeedCode({ game: 'zip', version: zipGeneratorVersion, seed: dragSeed, board: {}, options: {} })
     await page.goto(origin + '/games/zip/seed?code=' + encodeURIComponent(dragCode))
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
     await page.getByRole('group', { name: 'Zip board', exact: true }).waitFor()
@@ -482,12 +515,34 @@ async function practiceGameGuides(browser, token) {
     const zipCdp = await context.newCDPSession(page)
     const zipTouch = async (type, point) => zipCdp.send('Input.dispatchTouchEvent', { type,
       touchPoints: point ? [{ x: point.x, y: point.y }] : [] })
-    const dragStats = async () => (await page.locator('.zip-stats').innerText()).replace(/\s+/g, ' ')
+    const dragPathLength = () => page.locator('.zip-cell.is-path').count()
+    const dragStart = dragPuzzle.solution[0]
+    const dragWidth = dragPuzzle.content.width
+    const dragHeight = dragPuzzle.content.height
+    const startRow = zipRow(dragStart, dragWidth)
+    const startColumn = zipColumn(dragStart, dragWidth)
+    const wrong = [[startRow - 1, startColumn], [startRow + 1, startColumn],
+      [startRow, startColumn - 1], [startRow, startColumn + 1]]
+      .filter(([r, c]) => r >= 0 && r < dragHeight && c >= 0 && c < dragWidth)
+      .map(([r, c]) => r * dragWidth + c)
+      .find(cell => cell !== dragPuzzle.solution[1] && !dragPuzzle.content.checkpoints.includes(cell) &&
+        dragPuzzle.content.cells?.includes(cell))
+    assert.ok(wrong !== undefined, 'the hint test needs a wrong neighbour')
+    await zipTouch('touchStart', cellPoint(dragStart))
+    await zipTouch('touchMove', cellPoint(wrong))
+    await zipTouch('touchEnd')
+    await page.waitForTimeout(150)
+    assert.equal(await dragPathLength(), 2)
+    await page.getByRole('button', { name: 'Hint', exact: true }).click()
+    await page.waitForTimeout(150)
+    assert.equal(await dragPathLength(), 1, 'a hint rewinds an off-flow line to the last correct cell')
+    assert.match((await page.locator('.zip-stats').innerText()).replace(/\s+/g, ' '), /hints 1/i)
+
     await zipTouch('touchStart', cellPoint(dragPuzzle.solution[0]))
     for (const cell of dragPuzzle.solution.slice(1, 6)) await zipTouch('touchMove', cellPoint(cell))
     await zipTouch('touchEnd')
     await page.waitForTimeout(150)
-    assert.match(await dragStats(), new RegExp('6/' + dragPuzzle.content.cells.length))
+    assert.equal(await dragPathLength(), 6)
     const dragHead = dragPuzzle.solution[5]
     const jumpIndex = dragPuzzle.solution.slice(1, 5).findIndex(cell =>
       zipRow(cell, dragPuzzle.content.width) !== zipRow(dragHead, dragPuzzle.content.width) &&
@@ -497,18 +552,18 @@ async function practiceGameGuides(browser, token) {
     await zipTouch('touchMove', cellPoint(dragPuzzle.solution[jumpIndex]))
     await zipTouch('touchEnd')
     await page.waitForTimeout(150)
-    assert.match(await dragStats(), new RegExp('6/' + dragPuzzle.content.cells.length),
+    assert.equal(await dragPathLength(), 6,
       'a sideways drag must not truncate the line')
     await zipTouch('touchStart', cellPoint(dragPuzzle.solution[jumpIndex]))
     await zipTouch('touchEnd')
     await page.waitForTimeout(150)
-    assert.match(await dragStats(), new RegExp((jumpIndex + 1) + '/' + dragPuzzle.content.cells.length),
+    assert.equal(await dragPathLength(), jumpIndex + 1,
       'a released tap must truncate to the earlier point')
     await zipTouch('touchStart', cellPoint(dragPuzzle.solution[jumpIndex]))
     await zipTouch('touchMove', cellPoint(dragPuzzle.solution[jumpIndex - 1]))
     await zipTouch('touchEnd')
     await page.waitForTimeout(150)
-    assert.match(await dragStats(), new RegExp(jumpIndex + '/' + dragPuzzle.content.cells.length),
+    assert.equal(await dragPathLength(), jumpIndex,
       'dragging back over the exact route must erase one square')
 
     await page.getByRole('button', { name: 'Reset', exact: true }).click()
@@ -516,11 +571,23 @@ async function practiceGameGuides(browser, token) {
     await zipTouch('touchStart', cellPoint(dragPuzzle.solution[0]))
     for (const cell of dragPuzzle.solution.slice(1)) await zipTouch('touchMove', cellPoint(cell))
     await zipTouch('touchEnd')
-    await page.getByRole('button', { name: 'View board', exact: true }).waitFor()
+    const zipResult = page.locator('.result-sheet-overlay')
+    await zipResult.waitFor()
+    await zipResult.locator('.result-sheet-details[data-open="true"]').waitFor({ timeout: 6000 })
+    await zipResult.getByRole('button', { name: 'New game', exact: true }).waitFor()
+    await zipResult.getByRole('button', { name: 'Back to menu', exact: true }).waitFor()
+    await zipResult.getByRole('button', { name: 'Leaderboard', exact: true }).waitFor()
     assert.equal(await page.getByRole('button', { name: 'Copy seed', exact: true }).count(), 0)
-    await page.getByRole('button', { name: 'View board', exact: true }).click()
+    await zipResult.getByRole('button', { name: 'Hide result details' }).click()
+    await page.locator('.result-sheet-overlay[data-phase="folded"]').waitFor()
+    assert.equal(await page.locator('.result-sheet-scrim').evaluate(element => getComputedStyle(element).display), 'none')
+    assert.equal(await page.evaluate(() => document.querySelector('main')?.hasAttribute('aria-hidden')), false,
+      'folding releases the game from the modal backdrop')
     await page.getByRole('group', { name: 'Zip board', exact: true }).waitFor()
-    assert.equal(await page.getByRole('button', { name: 'Copy seed', exact: true }).count(), 0)
+    assert.equal(await page.getByRole('button', { name: 'Show result details' }).count(), 1)
+    await page.getByRole('button', { name: 'Share seed', exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await page.getByRole('heading', { name: 'Zip', exact: true }).waitFor()
 
     await open('minesweeper')
     const practice = page.getByRole('grid', { name: 'Minesweeper practice board' })
@@ -589,35 +656,44 @@ async function practiceGameGuides(browser, token) {
     const loseAt = saved.mines.find(cell => !saved.flags.includes(cell))
     assert.ok(loseAt !== undefined, 'a hidden mine is available')
     await page.getByRole('grid', { name: 'Minesweeper board' }).locator('.ms-cell').nth(loseAt).tap()
+    const lossSheet = page.locator('.result-sheet-overlay')
+    await lossSheet.waitFor()
+    assert.equal(await lossSheet.locator('.result-sheet-details').getAttribute('data-open'), 'false',
+      'a result without a celebration still starts from the compact score')
+    assert.equal(await lossSheet.locator('.result-metrics').count(), 0,
+      'Minesweeper does not add flags or moves as extra metrics')
     await page.getByRole('heading', { name: 'Mine hit!' }).waitFor()
     await page.getByRole('button', { name: 'Back to menu', exact: true }).tap()
-    await page.waitForTimeout(400)
+    await page.getByRole('heading', { name: 'Minesweeper', exact: true }).waitFor()
+    // The menu is a same-document route change; give it a beat before a full
+    // document navigation so a late route update cannot win the race.
+    await page.waitForTimeout(500)
 
-    const tallSeed = 'smoke-v7-1'
+    const tallSeed = 'z3.tall-9'
     const tallPuzzle = generateZipPuzzle(tallSeed)
     assert.equal(tallPuzzle.content.width, 4)
     assert.equal(tallPuzzle.content.height, 10)
-    const tallCode = formatGameSeedCode({ game: 'zip', version: 7, seed: tallSeed, board: {}, options: {} })
-    await page.goto(origin + '/games/zip/seed?code=' + encodeURIComponent(tallCode), { waitUntil: 'domcontentloaded' })
-    await page.getByRole('heading', { name: 'Play a seed', exact: true }).waitFor()
-    await page.getByRole('button', { name: 'Start puzzle', exact: true }).waitFor({ timeout: 15000 })
+    const tallCode = formatGameSeedCode({ game: 'zip', version: zipGeneratorVersion, seed: tallSeed, board: {}, options: {} })
+    const tallUrl = origin + '/games/zip/seed?code=' + encodeURIComponent(tallCode)
+    await page.goto(tallUrl)
+    if (!page.url().includes('/games/zip/seed')) {
+      await page.waitForTimeout(250)
+      await page.goto(tallUrl)
+    }
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
     const tallBoard = page.getByRole('group', { name: 'Zip board', exact: true })
     await tallBoard.waitFor()
     await page.waitForTimeout(150)
     const tallFit = await tallBoard.evaluate(element => {
       const wrap = element.parentElement
-      const hint = wrap?.querySelector('.zip-hint')
       const boardRect = element.getBoundingClientRect()
       const wrapRect = wrap?.getBoundingClientRect()
-      const hintRect = hint?.getBoundingClientRect()
       return { board: { width: boardRect.width, height: boardRect.height, bottom: boardRect.bottom },
-        wrap: wrapRect ? { width: wrapRect.width, height: wrapRect.height, bottom: wrapRect.bottom } : undefined,
-        hint: hintRect ? { height: hintRect.height } : undefined }
+        wrap: wrapRect ? { width: wrapRect.width, height: wrapRect.height, bottom: wrapRect.bottom } : undefined }
     })
-    assert.ok(tallFit.wrap && tallFit.hint)
+    assert.ok(tallFit.wrap)
     assert.ok(tallFit.board.width < tallFit.wrap.width - 20, 'a portrait board must not scale to the full width')
-    assert.ok(tallFit.board.bottom <= tallFit.wrap.bottom - tallFit.hint.height + 1, 'Zip board must fit above its hint')
+    assert.ok(tallFit.board.bottom <= tallFit.wrap.bottom + 1, 'Zip board must fit inside its wrap')
   } finally {
     await context.close()
   }
@@ -648,7 +724,7 @@ if (adminToken && playerToken) {
   await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: { role: 'unknown' }, expected: 400 })
   const editor = await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: editorPatch(true) })
   assert.equal(editor.role, 'editor')
-  assert.deepEqual(editor.editorGames, ['sudoku', 'nonograms', '2048', 'zip', 'minesweeper'])
+  assert.deepEqual(editor.editorGames, ['sudoku', 'nonograms', '2048', 'zip', 'minesweeper', 'sokoban'])
   await request('/api/drafts', { headers: playerHeaders })
   await request('/api/games/nonograms/pack-drafts', { headers: playerHeaders })
   await request('/api/admin/users', { headers: playerHeaders, expected: 403 })
@@ -898,6 +974,11 @@ try {
     assert.ok(card.bottom - card.playBottom < 30, 'Play sits at the card’s bottom edge')
   }
   const featured = page.getByRole('region', { name: 'Featured', exact: true })
+  // Dismissing the old beta announcement must not hide the stable Zip hero.
+  await page.evaluate(() => localStorage.setItem('aviarium:dismissed-featured-slides', JSON.stringify(['zip-beta'])))
+  await page.reload()
+  await page.getByRole('heading', { name: 'Game library' }).waitFor()
+  await featured.getByRole('heading', { name: 'Zip' }).waitFor()
   const dailyDot = featured.getByRole('button', { name: 'Show Daily challenges' })
   await dailyDot.waitFor()
   if (await dailyDot.getAttribute('aria-pressed') !== 'true') await dailyDot.tap()
@@ -923,19 +1004,19 @@ try {
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await session.detach()
   await featured.getByRole('heading', { name: 'Nonograms' }).waitFor()
-  await featured.locator('.hero-cover img').evaluate(image => image.decode())
+  await featured.locator('.hero-slide[data-active] .hero-cover img').evaluate(image => image.decode())
   const featuredMinHeight = await featured.evaluate(slider => getComputedStyle(slider).minHeight)
   await featured.press('ArrowLeft')
   await featured.getByRole('heading', { name: 'Daily challenges' }).waitFor()
   await featured.getByRole('button', { name: 'Dismiss featured slide: Daily challenges' }).tap()
   await featured.getByRole('heading', { name: 'Nonograms' }).waitFor()
   assert.equal(await featured.getByRole('button', { name: 'Show Daily challenges' }).count(), 0)
-  assert.equal(await featured.locator('.hero-dots').count(), 0)
+  assert.equal(await featured.getByRole('button', { name: 'Show Zip' }).count(), 1)
   await featured.getByRole('button', { name: 'Explore Nonograms' }).tap()
   await page.waitForURL('**/games/nonograms')
   await page.getByRole('button', { name: 'Library' }).tap()
   await featured.getByRole('button', { name: 'Dismiss featured slide: Nonograms' }).tap()
-  await featured.waitFor({ state: 'detached' })
+  await featured.getByRole('heading', { name: 'Zip' }).waitFor()
 
   const layoutToggle = page.getByRole('button', { name: /^Library layout:/ })
   const catalog = page.locator('[data-library-layout]')
@@ -948,11 +1029,11 @@ try {
   const tiles = catalog.locator('.game-list')
   assert.equal(await tiles.evaluate(list => getComputedStyle(list).gridTemplateColumns.split(' ').length), 4)
   const tileIcons = tiles.locator('.game-app-icon img')
-  assert.equal(await tileIcons.count(), 3)
+  assert.equal(await tileIcons.count(), 4)
   await tileIcons.evaluateAll(images => Promise.all(images.map(image => image.decode())))
   assert.ok(await tileIcons.evaluateAll(images => images.every(image =>
     image.clientWidth >= 64 && image.clientWidth <= 90 && image.clientWidth === image.clientHeight)))
-  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku'])
+  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku', 'Zip'])
   assert.equal(await tiles.locator('.game-app-beta').count(), 0)
   const lightIconSources = await tileIcons.evaluateAll(images => images.map(image => image.currentSrc))
   await openSettings(page, 'Device settings')
@@ -980,12 +1061,13 @@ try {
   await page.reload()
   await page.getByRole('heading', { name: 'Game library' }).waitFor()
   assert.equal(await catalog.getAttribute('data-library-layout'), 'icons')
-  await until(async () => (await tiles.locator('.game-app-tile-title').allTextContents()).includes('Zip') &&
-    (await tiles.locator('.game-app-tile-title').allTextContents()).includes('Minesweeper'),
-    'beta games shown after enabling them')
+  await until(async () => {
+    const titles = await tiles.locator('.game-app-tile-title').allTextContents()
+    return titles.includes('Zip') && titles.includes('Minesweeper') && titles.includes('Sokoban')
+  }, 'beta games shown after enabling them')
   assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(),
-    ['2048', 'Minesweeper', 'Nonograms', 'Sudoku', 'Zip'])
-  assert.equal(await tiles.locator('.game-app-icon img').count(), 5)
+    ['2048', 'Minesweeper', 'Nonograms', 'Sokoban', 'Sudoku', 'Zip'])
+  assert.equal(await tiles.locator('.game-app-icon img').count(), 6)
   assert.equal(await tiles.locator('.game-app-beta').count(), 2)
   const zipCardArt = tiles.locator('.game-card-image.zip-theme img')
   for (const layout of ['rows', 'columns']) {
@@ -999,7 +1081,7 @@ try {
   }
   await layoutToggle.tap()
   assert.equal(await catalog.getAttribute('data-library-layout'), 'icons')
-  const zipFeature = featured.locator('.hero-cover img')
+  const zipFeature = featured.locator('.hero-slide[data-active] .hero-cover img')
   const wideArt = await zipFeature.evaluate(async image => { await image.decode(); return image.currentSrc })
   assert.equal(await featured.evaluate(slider => getComputedStyle(slider).minHeight), featuredMinHeight)
   await featured.getByRole('button', { name: 'Explore Zip', exact: true }).tap()
@@ -1025,6 +1107,9 @@ try {
   assert.ok(tabletHeroTitle.height < tabletHeroTitle.font * 1.5, 'the tablet hero title stays on one line')
   await page.setViewportSize({ width: 390, height: 844 })
   await betaFeatured.getByRole('button', { name: 'Dismiss featured slide: Minesweeper' }).tap()
+  await betaFeatured.getByRole('heading', { name: 'Sokoban', exact: true }).waitFor()
+  await betaFeatured.locator('.hero-slide[data-active] .hero-art-light img').evaluate(image => image.decode())
+  await betaFeatured.getByRole('button', { name: 'Dismiss featured slide: Sokoban' }).tap()
   await betaFeatured.waitFor({ state: 'detached' })
   await openSettings(page, 'Account settings')
   await until(() => betaSwitch.isChecked(), 'beta preference restored after reload')
@@ -1034,9 +1119,9 @@ try {
   await disabledPreference
   await page.getByRole('button', { name: 'Close' }).click()
   await until(async () => !(await tiles.locator('.game-app-tile-title').allTextContents()).includes('Minesweeper') &&
-    !(await tiles.locator('.game-app-tile-title').allTextContents()).includes('Zip'),
+    !(await tiles.locator('.game-app-tile-title').allTextContents()).includes('Sokoban'),
     'beta games hidden after disabling them')
-  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku'])
+  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku', 'Zip'])
   await betaFeatured.waitFor({ state: 'detached' })
   await tiles.getByRole('link', { name: 'Sudoku' }).tap()
   const menu = page.locator('.game-menu-page')
@@ -1044,7 +1129,7 @@ try {
   await menu.getByRole('button', { name: 'Add Sudoku to favorites' }).tap()
   await menu.getByRole('button', { name: 'Remove Sudoku from favorites', pressed: true }).waitFor()
   await page.getByRole('button', { name: 'Library' }).tap()
-  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['Sudoku', '2048', 'Nonograms'])
+  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['Sudoku', '2048', 'Nonograms', 'Zip'])
   await page.reload()
   await tiles.getByRole('link', { name: 'Sudoku' }).waitFor()
   assert.equal(await catalog.getAttribute('data-library-layout'), 'icons')
@@ -1523,10 +1608,10 @@ try {
   for (const [index, given] of firstGrid.entries()) {
     if (!given) await cells.nth(index).press(String(firstSolution[index]))
   }
-  const resultStanding = packPage.getByRole('dialog').getByRole('list', { name: 'Leaderboard standings' }).locator('[data-you=true]')
+  const resultStanding = packPage.getByRole('dialog').getByRole('list', { name: 'Leaderboard standings' }).locator('[data-you=true]').first()
   await resultStanding.waitFor()
   assert.equal(await resultStanding.locator('.you-badge').count(), 0)
-  await packPage.getByRole('button', { name: 'Back to roadmap', exact: true }).click()
+  await packPage.getByRole('button', { name: 'To pack', exact: true }).click()
   await current.getByRole('heading', { name: 'Eucalyptus Grove' }).waitFor()
   assert.equal(await current.getByRole('button', { name: 'Play Eucalyptus Grove', exact: true }).isEnabled(), true)
   assert.equal(await packPage.getByRole('button', { name: 'Replay Garden Perch', exact: true }).isEnabled(), true)
@@ -1875,31 +1960,25 @@ try {
   await nonogramPage.setViewportSize({ width: 390, height: 844 })
   const target = solveByDeduction(egg.content).cells
   for (const [index, mark] of target.entries()) if (mark === 1) await squares.nth(index).tap()
-  await nonogramPage.locator('.celebration-overlay').waitFor()
-  const celebrationBox = await nonogramPage.locator('.celebration-overlay').boundingBox()
-  assert.ok(celebrationBox && celebrationBox.width === 390 && celebrationBox.height === 844,
-    'completion celebration fills the viewport')
+  const resultSheet = nonogramPage.locator('.result-sheet-overlay')
+  await resultSheet.waitFor()
+  const sheetBox = await resultSheet.boundingBox()
+  assert.ok(sheetBox && sheetBox.width === 390 && sheetBox.height === 844,
+    'the result sheet fills the viewport')
   assert.equal(await nonogramPage.evaluate(() => document.querySelector('main')?.getAttribute('aria-hidden')), 'true',
-    'completion celebration hides the game from assistive technology')
-  await nonogramPage.getByRole('heading', { name: 'Puzzle solved' }).waitFor()
-  const scrim = nonogramPage.locator('.celebration-scrim')
-  const card = nonogramPage.locator('.celebration-results-card')
+    'the result sheet hides the game from assistive technology')
+  const scrim = resultSheet.locator('.result-sheet-scrim')
   assert.equal(await scrim.evaluate(element => getComputedStyle(element).opacity), '1')
-  if (await nonogramPage.locator('.celebration-flock').count()) {
-    assert.notEqual(await card.evaluate(element => getComputedStyle(element).filter), 'none',
-      'results card starts dimmed at the beginning of the budgie flyby')
-    await until(() => card.evaluate(element => getComputedStyle(element).filter === 'brightness(1)'), 'results card at full brightness')
-  } else {
-    assert.equal(await card.evaluate(element => getComputedStyle(element).filter), 'none',
-      'the perch is visible as the cockatiel glides in')
-  }
+  assert.equal(await resultSheet.locator('.result-sheet-details').getAttribute('data-open'), 'false',
+    'only the primary result shows while the celebration runs')
+  assert.equal(await resultSheet.locator('.result-sheet-details[data-open="true"]').count(), 0)
   assert.equal(await nonogramPage.locator('.celebration-flock, .celebration-cockatiel').count(), 1,
-    'results card is revealed while a parrot celebration is active')
-  await nonogramPage.locator('.celebration-overlay[data-phase="results"]').waitFor({ timeout: 5000 })
-  assert.equal(await scrim.evaluate(element => getComputedStyle(element).opacity), '1',
-    'the game stays dimmed under the results card')
+    'the platform celebration runs behind the compact result')
+  await resultSheet.locator('.result-sheet-details[data-open="true"]').waitFor({ timeout: 6000 })
+  await nonogramPage.getByRole('heading', { name: /Puzzle solved/ }).waitFor()
+  assert.equal(await scrim.evaluate(element => getComputedStyle(element).opacity), '1')
   await nonogramPage.setViewportSize({ width: 812, height: 375 })
-  await nonogramPage.getByRole('button', { name: 'Back to roadmap' }).tap()
+  await resultSheet.getByRole('button', { name: 'To pack', exact: true }).tap()
   await nonogramPage.locator('#stop-1 .pack-mini-standings [data-you=true]').waitFor()
   assert.equal(await nonogramPage.locator('#stop-1 h2').innerText(), '1. Cockatoo Egg')
   await roadmapReturnFits(nonogramPage, 'Cockatoo Egg', 'Nest Hollow')
@@ -2029,8 +2108,8 @@ try {
     await author.getByRole('button', { name: 'Test play', exact: true }).waitFor()
     await author.getByRole('button', { name: 'Test play', exact: true }).click()
     await author.locator('.nonogram-play .nonogram-cell').nth(12).click()
-    await author.getByRole('heading', { name: 'Puzzle solved' }).waitFor()
-    await author.getByRole('button', { name: 'Back to editor', exact: true }).first().click()
+    await author.getByRole('heading', { name: 'Puzzle solved!' }).waitFor()
+    await author.getByRole('dialog').getByRole('button', { name: 'Back to editor', exact: true }).click()
     await author.getByRole('button', { name: 'Publish pack', exact: true }).click()
     await author.getByRole('button', { name: 'Publish to catalog', exact: true }).click()
     await until(async () => (await request(nonogramApi + '/packs', { headers: playbackHeaders }))

@@ -7,5 +7,4 @@ export const zip = {
   tags: ['Logic', 'Paths'],
   eReader: true,
   input: ['keyboard', 'pointer', 'touch'],
-  beta: true,
 } as const satisfies GameMetadata

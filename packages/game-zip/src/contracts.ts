@@ -8,10 +8,10 @@ import {
 } from '../../game-sdk/src/progress.js'
 import { GameRuleError } from '../../game-sdk/src/game.js'
 import {
-  generateZipContent, generateZipPuzzle, parseZipContent, zipCellCount, zipContentSchema, zipMaxCells,
-  zipPathIssue, zipRulesVersion, zipShapeName, zipShapeTitles, zipTierSchema,
-  type ZipContent, type ZipTier,
+  parseZipContent, zipCellCount, zipContentSchema, zipMaxCells, zipPathIssue, zipRulesVersion,
+  zipShapeName, zipShapeTitles, zipTierSchema, type ZipContent, type ZipTier,
 } from './rules.js'
+import { generateZipContent, generateZipPuzzle } from './generation.js'
 import { seedHash, zipGeneratorVersion } from './random.js'
 
 export const zipId = 'zip'
@@ -24,9 +24,9 @@ export type { ZipContent, ZipTier }
 
 export const quickDescriptor = z.object({
   seed: zipSeedCodeSchema,
-  // Older beta levels stay completable; their seed codes are not re-shared
-  // because the generator has moved on.
-  version: z.union([z.literal(5), z.literal(6), z.literal(zipGeneratorVersion)]),
+  // A save from a different generator version stays on the device instead of
+  // replaying a different board.
+  version: z.literal(zipGeneratorVersion),
 })
 export type QuickDescriptor = z.infer<typeof quickDescriptor>
 
@@ -57,7 +57,7 @@ export function zipLevelFromContent(seed: string, content: ZipContent, difficult
     id: zipLevelId(seed, version),
     revision: zipLevelRevision,
     ruleset: zipRulesVersion,
-    title: (difficulty ? difficulty + ' · ' : '') + shape,
+    title: difficulty ?? shape,
     source: 'Generated',
     seed,
     generatorVersion: version,
@@ -83,6 +83,8 @@ export const zipSaveSchema = z.object({
   path: z.array(z.number().int().min(0).max(zipMaxCells - 1)).max(zipMaxCells),
   /** Steps reversed by undo, dragging back, or reset. Informational only. */
   undos: z.number().int().min(0).max(1_000_000),
+  /** Hints used. Older saves default to none. */
+  hints: z.number().int().min(0).max(1_000_000).default(0),
 })
 export type ZipSave = z.infer<typeof zipSaveSchema>
 
@@ -98,6 +100,7 @@ export function createZipAttempt(level: ZipLevel, playOptions?: PlayOptions): Zi
     completed: false,
     path: [content.checkpoints[0]!],
     undos: 0,
+    hints: 0,
     ...(playOptions ? { playOptions } : {}),
   }
 }

@@ -8,7 +8,9 @@
  *
  * The important ownership split is:
  * - the game returns a GameResult (how the attempt was scored);
- * - the platform assigns the board (general level/quick board or challenge slot).
+ * - the platform assigns the board (general level/quick board or challenge slot);
+ * - the game submits data for the platform-owned result sheet.
+ * - the platform renders, animates and navigates the end screen.
  * That makes a challenge result leaking onto a general board structurally
  * impossible instead of a review rule.
  */
@@ -100,6 +102,29 @@ export interface GameGeneration<Options, Level extends GameLevel> {
    * so the pool's one seed column can rate every tier. The nonce is unique.
    */
   seedForTier?: (tier: string, nonce: string) => string
+  /**
+   * Build a seed that already grades into the requested tier for a cold
+   * challenge pool. This runs once while preparing a challenge, so it must be
+   * cheap; unlike `seedForTier`, it is not used to fill the pool.
+   */
+  challengeSeedForTier?: (tier: string, nonce: string) => string
+  /**
+   * Approved seeds to insert into the seed pool on its first run. They keep a
+   * cold pool varied instead of pinning Quick Play to one generated board.
+   * The pool rates each seed and checks the declared tier before storing it.
+   */
+  bootstrapSeeds?: readonly { tier: string; seed: string }[]
+  /**
+   * Minimum unplayed approved seeds to keep for each of this game's rating
+   * tiers. The platform default is 250 per difficulty.
+   */
+  poolTarget?: number
+  /**
+   * Whether approved boards are stored alongside their seeds. Storing content
+   * makes starts and offline play instant; turning it off saves space but asks
+   * the client to rebuild the board from the seed. Defaults to true.
+   */
+  storeContent?: boolean
 }
 
 /** A game-owned difficulty rating for one generated board. */
@@ -108,6 +133,12 @@ export interface GenerationRating {
   /** Game-owned numeric score; lower is easier. */
   score: number
   metrics?: unknown
+  /**
+   * False when the game could not complete the grade within its own budget.
+   * The seed pool and challenge loops skip unconfirmed ratings instead of
+   * treating a provisional tier as an approved board.
+   */
+  confirmed?: boolean
 }
 
 export interface SaveContext<Rules extends GameRuleValues> {
@@ -147,7 +178,46 @@ export interface GamePacks<Level extends GameLevel, Rules extends GameRuleValues
   sameContent?(entry: PackEntry, rules: Rules, prior: PackEntry, priorRules: Rules): boolean
 }
 
-/** One completed, already-validated attempt. Board identity is not here. */
+/** How Aviarium formats a result-sheet measurement. Times are, as elsewhere, milliseconds. */
+export type GameResultFormat = 'time' | 'number'
+
+/** The game's primary measurement, declared once for the result sheet. */
+export interface GameScoring {
+  /** Localization key for the measure's name, such as "Time" or "Score". */
+  label: string
+  format: GameResultFormat
+  /** The direction of "better" for the primary measure. */
+  lowerIsBetter: boolean
+}
+
+/** One optional secondary measurement on a result sheet. */
+export interface GameResultMetric {
+  /** Localized metric name supplied by the game. */
+  label: string
+  value: number
+  /** Defaults to number. */
+  format?: GameResultFormat
+}
+
+/**
+ * The data-only result a game submits when a run has ended. Aviarium owns the
+ * result sheet, its animation, its leaderboard comparison and its actions.
+ * A game supplies at most four metrics; Aviarium ignores anything beyond four.
+ */
+export interface GameResultSubmission {
+  /** Optional game-authored title. Aviarium uses "Run complete" when omitted. */
+  title?: string
+  primary: number
+  metrics?: readonly GameResultMetric[]
+  /** Whether this ending calls for the platform's celebration animation. */
+  celebrate: boolean
+  /** Whether this ending may be compared with the leaderboard board it belongs to. */
+  ranked: boolean
+  /** Launch a fresh board using the current game's mode and settings. */
+  newGame?: () => void | Promise<void>
+}
+
+/** One already-validated attempt result. Board identity is not here. */
 export interface GameResult {
   value: number
   unit: LeaderboardValueUnit
@@ -157,6 +227,14 @@ export interface GameResult {
   /** Exact starting puzzle for the cooldown. Default: hash of the level content. */
   puzzleContent: string
   seedCode?: string
+}
+
+/**
+ * An additional result for a board the game selects itself, such as a milestone
+ * time. Primary results still use the platform-owned board assignment.
+ */
+export interface GameBoardResult extends GameResult {
+  board: LeaderboardBoardKey
 }
 
 export interface GameLeaderboard<Level extends GameLevel, Attempt extends GameAttempt, Rules extends GameRuleValues> {
@@ -172,7 +250,15 @@ export interface GameLeaderboard<Level extends GameLevel, Attempt extends GameAt
   board?(level: Level): LeaderboardBoardKey
   /** Required only if old board-key strings must remain parseable. */
   parseBoard?(key: string): LeaderboardBoardKey | undefined
+  /** The primary result, recorded when the attempt completes. */
   result(level: Level, attempt: Attempt, rules: Rules): GameResult
+  /**
+   * Additional results that may become eligible before the attempt completes,
+   * such as a time to a milestone. The platform evaluates these for every
+   * accepted attempt and stores each result at most once per save and board.
+   * The primary result still records only when the attempt completes.
+   */
+  extraResults?(level: Level, attempt: Attempt, rules: Rules): readonly GameBoardResult[]
 }
 
 export interface GameDefinition<
@@ -184,6 +270,8 @@ export interface GameDefinition<
   contractVersion: typeof gameContractVersion
   id: string
   meta: GameMetadata
+  /** The game's declared main measurement for every result sheet. */
+  scoring: GameScoring
   play: GamePlay<Level, Attempt, Rules>
   /** Optional: a game with no generator can still ship packs and saves. */
   generation?: GameGeneration<Options, Level>
@@ -249,6 +337,9 @@ export function validateGameRegistry(games: readonly RegisteredGame[]): void {
     ids.add(definition.id)
     if (!definition.play?.save?.schema || !definition.play.save.create || !definition.play.save.validate)
       throw new Error('game_contract_invalid: ' + definition.id + ' has no save contract')
+    if (!definition.scoring?.label || !['time', 'number'].includes(definition.scoring.format) ||
+        typeof definition.scoring.lowerIsBetter !== 'boolean')
+      throw new Error('game_contract_invalid: ' + definition.id + ' has no primary scoring model')
     if (!definition.packs?.schemas)
       throw new Error('game_contract_invalid: ' + definition.id + ' has no pack schemas')
     for (const builtIn of definition.packs.builtIn) {

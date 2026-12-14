@@ -77,6 +77,7 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Nonogram
   contractVersion: gameContractVersion,
   id: nonograms.id,
   meta: nonograms,
+  scoring: { label: 'Time', format: 'time', lowerIsBetter: true },
   preferences: z.object({ favoriteNonograms: z.boolean(), nonogramTimer: z.boolean(), nonogramHints: z.boolean() }),
   play: {
     save: {

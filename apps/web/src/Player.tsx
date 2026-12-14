@@ -1,12 +1,14 @@
 import { hintCooldownMs, hintCooldownRemaining, resetSudokuInput, type Preferences, type PublishedLevel, type SudokuSave } from '../../../packages/sudoku/src/contracts.js'
 import { errorMessage } from './api.js'
-import { levelTitle, packChapterTitle, packTitle } from './sudoku-copy.js'
+import { levelTitle } from './sudoku-copy.js'
 import { knownMessage, useT } from './i18n.js'
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { ArrowLeft, Eraser, Heart, Lightbulb, Pause, Pencil, Play, Redo2, RotateCcw, Settings2, Timer, Undo2, WandSparkles } from 'lucide-react'
 import { bit, candidateMasks, conflicts, rulesFor, sudokuSize, type Board } from '../../../packages/sudoku/src/rules.js'
 import { logicalHint, type LogicalStep } from '../../../packages/sudoku/src/logic.js'
 import type { PublishedPack } from '../../../packages/sudoku/src/packs.js'
+import type { Difficulty, GameLevel } from '../../../packages/game-sdk/src/index.js'
+import type { GameResultSubmission } from '../../../packages/game-sdk/src/game.js'
 import { effectiveChapterRules, packStopAt, packTheme } from '../../../packages/game-sdk/src/packs.js'
 import { createSave } from '../../../packages/sudoku/src/save.js'
 export { createSave } from '../../../packages/sudoku/src/save.js'
@@ -14,8 +16,7 @@ import { validate } from '../../../packages/sudoku/src/solver.js'
 import { Grid } from './Grid.js'
 import { sudokuCompletionWave } from './sudoku-completion.js'
 import { HintDrawer, type Hint } from './HintDrawer.js'
-import { displayTime } from './SudokuMenu.js'
-import { CelebrationOverlay, type CelebrationAction } from './CelebrationOverlay.js'
+import { createQuickPlayLevel } from './quick-play.js'
 import type { LocalSession } from './storage.js'
 
 export { createQuickPlayLevel } from './quick-play.js'
@@ -25,12 +26,13 @@ export { createQuickPlayLevel } from './quick-play.js'
 interface Props {
   session: LocalSession<SudokuSave>; level: PublishedLevel; preferences: Preferences; reader: boolean; pack?: PublishedPack
   persist: (data: SudokuSave) => Promise<void>; leave: () => void; finish?: () => void; reset: () => void; openSettings?: () => void
+  launch?: (level: GameLevel) => Promise<void> | void
+  reportResult: (result: GameResultSubmission) => void
   seedShare?: ReactNode; trial?: boolean
   leaderboard?: { open: () => void }
   bestMs?: number; testMode?: boolean
   challenge?: { occurrenceId: string; slotId: string; game: string; attemptId: string; endsAt: string
     rules?: Record<string, string | number | boolean | null> }
-  standingsPanel?: ReactNode
   replay?: { label: string; backLabel?: string }
 }
 function digitUsedUp(entries: readonly number[], digit: number) {
@@ -46,7 +48,7 @@ function challengePreferences(rules: Record<string, string | number | boolean | 
   return result
 }
 
-export default function Player({ session, level, preferences: profilePreferences, reader, pack, persist, leave, finish, reset, openSettings, seedShare, trial = false, bestMs, testMode = false, leaderboard, challenge, standingsPanel, replay }: Props) {
+export default function Player({ session, level, preferences: profilePreferences, reader, pack, persist, leave, finish, reset, openSettings, seedShare, launch, reportResult, trial = false, bestMs, testMode = false, leaderboard, challenge, replay }: Props) {
   const t = useT()
   const challengeMode = Boolean(challenge)
   const preferences = { ...profilePreferences, ...challengePreferences(challenge?.rules) }
@@ -81,7 +83,7 @@ export default function Player({ session, level, preferences: profilePreferences
   const [lostLife, setLostLife] = useState<number>()
   const [problem, setProblem] = useState('')
   const [display, setDisplay] = useState(data.elapsedMs)
-  const [celebration, setCelebration] = useState<number>()
+  const reported = useRef(false)
   const [completionWave, setCompletionWave] = useState<NonNullable<ReturnType<typeof sudokuCompletionWave>> & { id: number }>()
   const completionWaveId = useRef(0)
   useEffect(() => {
@@ -140,7 +142,6 @@ export default function Player({ session, level, preferences: profilePreferences
         const wave = sudokuCompletionWave(before, after, diagonal, completedNow)
         setCompletionWave(wave && { ...wave, id: ++completionWaveId.current })
       }
-      if (completedNow) setCelebration(elapsedMs)
     }
     return commit({ ...next, elapsedMs })
   }
@@ -327,23 +328,32 @@ export default function Player({ session, level, preferences: profilePreferences
   }
   const seconds = Math.floor(display / 1000)
   const packArt = chapter?.background ?? chapter?.cover
-  const packTitleText = pack ? packTitle(t, pack) : ''
-  const chapterTitleText = pack && chapter ? packChapterTitle(t, pack as PublishedPack, chapter) : ''
-  const packName = chapterTitleText && chapterTitleText !== packTitleText
-    ? packTitleText + ' · ' + chapterTitleText : packTitleText
-  const celebrationStats = celebration !== undefined ? [
-    { label: t('Difficulty'), value: t(level.difficulty) },
-    ...(pack && packLocation ? [{ label: t('Pack'), value: packName + ' · ' +
-      t('Stop {stop} of {total}', { stop: packLocation.chapterStop, total: chapter?.puzzles.length ?? 0 }) }] : []),
-    ...(data.lives !== undefined && lifeLimit ? [{ label: t('Lives left'), value: data.lives + ' / ' + lifeLimit }] : []),
-    ...(showHints ? [{ label: t('Hints used'), value: hintsUsed === 0 ? t('None') : String(hintsUsed) }] : []),
-  ] : []
-  const celebrationActions: CelebrationAction[] = celebration !== undefined ? [
-    { kind: 'primary', label: trial ? t('Back to editor') : replay?.backLabel ?? t(challengeMode ? 'Back to challenges' : pack ? 'Back to roadmap' : 'Choose another puzzle'), onClick: finish ?? leave },
-    ...(trial || challengeMode ? [] : [{ kind: 'secondary' as const, label: t('Play again'), onClick: reset }]),
-    ...(leaderboard ? [{ kind: 'secondary' as const, label: t('View leaderboard'), onClick: leaderboard.open }] : []),
-    { kind: 'text', label: t('View solved puzzle'), onClick: () => setCelebration(undefined) },
-  ] : []
+  async function startNewGame() {
+    if (!launch) return
+    const difficulty = (level.difficulty ?? 'Medium') as Difficulty
+    const size = level.ruleset === 3 ? 6 : undefined
+    await launch(await createQuickPlayLevel(difficulty, undefined, undefined, size))
+  }
+
+  useEffect(() => {
+    if (!finished || reported.current) return
+    if (data.completed && completionWave) return
+    reported.current = true
+    reportResult({
+      title: gameOver ? (challengeMode ? t('Challenge failed') : t('Out of lives'))
+        : challengeMode ? t('Daily challenge completed') : t('Puzzle solved!'),
+      primary: data.elapsedMs,
+      metrics: [
+        ...(showHints ? [{ label: t('Hints used'), value: hintsUsed }] : []),
+        ...(lifeLimit ? [{ label: t('Lives left'), value: data.lives ?? 0 }] : []),
+      ].slice(0, 4),
+      celebrate: data.completed,
+      ranked: data.completed,
+      newGame: launch && !pack && !challengeMode && !replay && !trial ? startNewGame : undefined,
+    })
+  }, [finished, data.completed, data.elapsedMs, data.lives, completionWave, hintsUsed, showHints,
+    lifeLimit, gameOver, challengeMode, pack, replay, trial, launch, reportResult])
+
   return <div className={pack ? `play-page pack-play pack-${chapter?.theme ?? packTheme(pack)}` : 'play-page'}>
     {packArt && <img className="pack-play-art" alt="" src={packArt}/>}
     <div className="game-navigation">
@@ -364,7 +374,7 @@ export default function Player({ session, level, preferences: profilePreferences
         {showTimer && <span className="clock"><Timer size={17}/>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>}
       </div></div>
     {replay && <p className="notice replay-notice" role="status">{replay.label}</p>}
-    <div className="play-layout">
+    <div className="play-layout" data-finished={finished || undefined}>
       <div className="board-wrap">
         {paused ? <div className="pause-panel"><h2>{t("Game paused")}</h2><button className="primary" onClick={() => { started.current = Date.now(); setPaused(false) }}><Play size={18}/>{" "}{t("Resume game")}</button></div>
           : <Grid entries={data.board.entries} notes={data.board.notes} givens={givens} selected={selected} select={selectCell}
@@ -373,21 +383,8 @@ export default function Player({ session, level, preferences: profilePreferences
             highlightedDigit={lockedDigit || data.board.entries[selected]} heldDigit={lockedDigit} hintCells={hintCells}
             errors={preferences.mistakes ? conflicts(data.board.entries, diagonal) : undefined} diagonal={diagonal} disabled={finished}/>}
       </div>
-      <div className="play-controls">
-        {finished ? <section className="panel success">
-          <h2>{gameOver ? (challengeMode ? t('Challenge failed') : t('Out of lives')) : challengeMode ? t('Daily challenge completed') : t('Puzzle solved')}</h2>
-          {gameOver
-            ? <p>{t("Start a fresh attempt to try this stop again.")}</p>
-            : <div className="leaderboard-result">
-              <strong>{displayTime(data.elapsedMs)}</strong>
-              <span>{t(trial ? 'Test complete' : 'Saved')}</span>
-            </div>}
-          <button className="primary" onClick={gameOver ? (challengeMode ? leave : reset) : finish ?? leave}>{gameOver ? (challengeMode ? t('Back to challenges') : t('Retry puzzle')) : challengeMode ? t('Back to challenges') : pack ? t("Back to roadmap") : t("Choose another puzzle")}</button>
-          {!gameOver && <div className="button-bar">
-            {leaderboard && <button className="secondary" onClick={leaderboard.open}>{t('View leaderboard')}</button>}
-          </div>}
-        </section>
-          : <><div className="number-pad" data-size={size} aria-label={t("Digits")}>{Array.from({ length: size }, (_, index) => {
+      {!finished && <div className="play-controls">
+          <div className="number-pad" data-size={size} aria-label={t("Digits")}>{Array.from({ length: size }, (_, index) => {
             const digit = index + 1
             return <button key={digit} disabled={paused || (!note && digitUsedUp(data.board.entries, digit))}
               aria-pressed={lockedDigit === digit} onPointerDown={event => startPress(event, digit)}
@@ -415,7 +412,6 @@ export default function Player({ session, level, preferences: profilePreferences
           {lostLife !== undefined && <p role="status" className="error">
             {t('Wrong digit. {count, plural, one {# life} other {# lives}} left.', { count: lostLife })}
           </p>}
-          </>}
         {!finished && <div className="play-footer">
           {showHints && <button type="button" className="hint-trigger" disabled={paused || (!visibleHint && hintCoolingDown)}
             aria-haspopup="dialog" aria-controls={visibleHint ? 'sudoku-hint' : undefined}
@@ -444,13 +440,8 @@ export default function Player({ session, level, preferences: profilePreferences
             onApply={() => { if (visibleHint.stage) applyEliminations(visibleHint.step) }}/>}
         </div>}
         <p role="alert" className="error">{problem && t('Save failed. {detail}', { detail: knownMessage(t, problem) })}</p>
-      </div>
+      </div>}
     </div>
-    {celebration !== undefined && !completionWave?.solved && <CelebrationOverlay reader={reader}
-      result={{ elapsedMs: celebration, bestMs: trial ? undefined : bestMs, stats: celebrationStats,
-        saveNote: trial ? t('Test complete') : problem ? t('Save failed. {detail}', { detail: knownMessage(t, problem) }) : undefined,
-        saveError: Boolean(problem) && !trial }}
-      actions={celebrationActions} heading={challengeMode ? t('Daily challenge completed') : undefined}
-      onClose={() => setCelebration(undefined)}>{standingsPanel}</CelebrationOverlay>}
+
   </div>
 }

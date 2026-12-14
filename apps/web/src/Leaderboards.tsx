@@ -48,16 +48,20 @@ async function copyText(text: string) {
 }
 
 export function leaderboardBoardTitle(t: Translate, board: LeaderboardBoardInfo, game?: WebGame) {
+  const label = board.label ? knownMessage(t, board.label) : ''
+  let title: string
   if (board.kind === 'quick') {
-    const title = game ? knownMessage(t, game.title) : board.game
+    const gameTitle = game ? knownMessage(t, game.title) : board.game
     const difficulty = board.difficulty ? t(board.difficulty as Message) : ''
-    const label = board.size
-      ? t('{difficulty} {size} × {size} {game}', { difficulty, size: board.size, game: title })
-      : t('{difficulty} {game}', { difficulty, game: title })
-    return board.color ? t('Color') + ' · ' + label : label
+    const boardTitle = board.size
+      ? t('{difficulty} {size} × {size} {game}', { difficulty, size: board.size, game: gameTitle })
+      : t('{difficulty} {game}', { difficulty, game: gameTitle })
+    title = board.color ? t('Color') + ' · ' + boardTitle : boardTitle
+  } else {
+    const level = board.levelTitle ? knownMessage(t, board.levelTitle) : t('Puzzle')
+    title = board.packTitle ? t('{pack} · {level}', { pack: knownMessage(t, board.packTitle), level }) : level
   }
-  const level = board.levelTitle ? knownMessage(t, board.levelTitle) : t('Puzzle')
-  return board.packTitle ? t('{pack} · {level}', { pack: knownMessage(t, board.packTitle), level }) : level
+  return label ? label + ' · ' + title : title
 }
 
 function relativeDate(t: Translate, intl: IntlShape, iso: string) {
@@ -228,7 +232,8 @@ function QuickCard({ entry, game, link }: { entry: LeaderboardSummary; game: Web
   const sizeTitle = entry.board.size
     ? t('{size} × {size}', { size: entry.board.size })
     : entry.board.difficulty ? t(entry.board.difficulty as Message) : leaderboardBoardTitle(t, entry.board, game)
-  const title = entry.board.color ? t('Color') + ' · ' + sizeTitle : sizeTitle
+  const title = entry.board.label ? knownMessage(t, entry.board.label)
+    : entry.board.color ? t('Color') + ' · ' + sizeTitle : sizeTitle
   return <a className="leaderboard-card panel leaderboard-quick-card" href={href} onClick={event => link(event, href)}>
     <div className="leaderboard-card-head"><h3>{title}</h3>
       {entry.board.size && entry.board.difficulty &&

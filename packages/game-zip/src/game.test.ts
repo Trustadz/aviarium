@@ -8,11 +8,14 @@ import {
 } from './contracts.js'
 import { zipGame } from './game.js'
 import { zipBoardKey, zipQuickBoards } from './leaderboards.js'
-import { generateZipPuzzle, zipPathIssue, zipSolve, zipTiers, type ZipContent } from './rules.js'
+import { zipPathIssue, zipTiers, type ZipContent } from './rules.js'
+import { generateZipPuzzle } from './generation.js'
+import { assessZipContent } from './difficulty.js'
+import { zipCountSolutions } from './graph.js'
 
 function completedAttempt(seed: string) {
   const puzzle = generateZipPuzzle(seed)
-  const level = zipLevelFromContent(seed, puzzle.content, puzzle.rating.tier)
+  const level = zipLevelFromContent(seed, puzzle.content, assessZipContent(puzzle.content).tier)
   return {
     level,
     puzzle,
@@ -26,10 +29,10 @@ function completedAttempt(seed: string) {
   }
 }
 
-test('the Zip definition exposes a proof-generating rated beta game', () => {
+test('the Zip definition exposes a proof-generating rated game', () => {
   assert.equal(zipGame.id, 'zip')
   assert.equal(zipGame.meta.title, 'Zip')
-  assert.equal(zipGame.meta.beta, true)
+  assert.equal(zipGame.meta.beta, undefined)
   assert.ok(zipGame.generation)
   assert.ok(zipGame.generation?.rate)
   assert.deepEqual(zipGame.generation?.ratingTiers, zipTiers)
@@ -47,7 +50,7 @@ test('the registry sees Zip as challenge-capable', () => {
   assert.ok(challengeGameFromDefinition(zipGame))
 })
 
-test('the generator returns a verified proof and a rating', async () => {
+test('the generator returns a verified unique proof and a confirmed rating', async () => {
   const generated = await zipGame.generation!.generate('proof-check', {})
   assert.ok(generated)
   const proof = (generated as { solution?: number[] }).solution
@@ -57,9 +60,17 @@ test('the generator returns a verified proof and a rating', async () => {
   await assert.doesNotReject(() => Promise.resolve(zipGame.generation!.verify!(generated, {})))
   const rating = await zipGame.generation!.rate!(generated, {})
   assert.ok((zipTiers as readonly string[]).includes(rating.tier))
-  const blocked: ZipContent = { width: 6, height: 6, cells: Array.from({ length: 36 }, (_, i) => i),
-    checkpoints: [0, 35], walls: ['0-1', '0-6'] }
-  const noProof = { ruleset: 2, title: 'Blocked', content: blocked, generatorVersion: 5 }
+  assert.equal(rating.confirmed, true)
+})
+
+test('uniqueness is mandatory: a multi-solution board is rejected', async () => {
+  const open: ZipContent = { width: 4, height: 4, checkpoints: [0, 14], walls: [] }
+  const solved = zipCountSolutions(open, 2, 100_000)
+  assert.equal(solved.solutions.length, 2)
+  await assert.rejects(() => Promise.resolve(zipGame.generation!.verify!(
+    { ruleset: 2, title: 'Open', content: open, generatorVersion: 8 }, {})), /zip_level_non_unique/)
+  const blocked: ZipContent = { width: 6, height: 6, checkpoints: [0, 35], walls: ['0-1', '0-6'] }
+  const noProof = { ruleset: 2, title: 'Blocked', content: blocked, generatorVersion: 8 }
   await assert.rejects(() => Promise.resolve(zipGame.generation!.verify!(noProof, {})), /zip_level_unsolved/)
 })
 
@@ -70,13 +81,12 @@ test('a completed proof produces a lower-is-better time result on its measured b
   assert.equal(result.unit, 'ms')
   assert.equal(result.lowerIsBetter, true)
   assert.equal(result.rulesVersion, 2)
-  const aids = result.aids as { difficulty?: string; shape?: string; cells?: number; undos?: number }
-  assert.equal(aids.difficulty, level.difficulty)
-  assert.equal(aids.shape, level.content.shape)
-  assert.equal(aids.cells, level.content.cells?.length)
-  assert.equal(aids.undos, 0)
+  const aids = result.aids as { hints?: number }
+  assert.equal(aids.hints, 0)
+  const hinted = zipGame.leaderboard!.result(level, { ...save, hints: 2 }, {})
+  assert.equal((hinted.aids as { hints?: number }).hints, 2)
   assert.equal(zipBoardKey(level).key, 'quick:' + level.difficulty!.toLowerCase())
-  const parsed = parseSeedCode(result.seedCode!, 'zip', 7)
+  const parsed = parseSeedCode(result.seedCode!, 'zip', 8)
   assert.equal(parsed.ok, true)
   if (parsed.ok) {
     assert.equal(parsed.value.seed, level.seed)
@@ -84,19 +94,10 @@ test('a completed proof produces a lower-is-better time result on its measured b
   }
 })
 
-test('shape and size no longer decide the board key', () => {
-  const first = completedAttempt('shape-one')
-  const second = completedAttempt('shape-two')
-  assert.equal(zipBoardKey(first.level).kind, 'quick')
-  assert.equal(zipBoardKey(second.level).kind, 'quick')
-  assert.ok(zipTiers.includes(first.level.difficulty!))
-  assert.ok(zipTiers.includes(second.level.difficulty!))
-})
-
 test('the generated board and descriptor round-trip through the seed flow', () => {
   const level = quickZip('round-trip', 'Hard' as const)
   const descriptor = zipGame.generation!.describe!(level) as { quickPlay: Record<string, unknown> }
-  assert.deepEqual(descriptor.quickPlay, { seed: 'round-trip', version: 7 })
+  assert.deepEqual(descriptor.quickPlay, { seed: 'round-trip', version: 8 })
   const again = quickZip(descriptor.quickPlay.seed as string, 'Hard')
   assert.equal(again.id, level.id)
   assert.deepEqual(again.content, level.content)
@@ -114,16 +115,16 @@ test('the save schema and level share the same ruleset and format', () => {
 
 test('a forged completion is rejected by the same path validator', () => {
   const level = quickZip('forged')
-  const solution = zipSolve(level.content, 1, 400_000).solutions[0]!
+  const solution = zipCountSolutions(level.content, 1, 1_500_000).solutions[0]!
   assert.equal(zipPathIssue(level.content, solution, true), undefined)
   assert.doesNotThrow(() => validateZipAttempt({ ...createZipAttempt(level), path: solution, completed: true }, level))
   assert.throws(() => validateZipAttempt({ ...createZipAttempt(level), path: solution.slice(0, -1), completed: true }, level),
     /zip_path_incomplete/)
 })
 
-test('version 5 beta levels stay completable but are not re-shared', () => {
-  assert.equal(quickDescriptor.safeParse({ seed: 'old-level', version: 5 }).success, true)
-  assert.equal(quickDescriptor.safeParse({ seed: 'old-level', version: 7 }).success, true)
+test('pre-stable levels are not re-shared across the generator version', () => {
+  assert.equal(quickDescriptor.safeParse({ seed: 'old-level', version: 5 }).success, false)
+  assert.equal(quickDescriptor.safeParse({ seed: 'old-level', version: 8 }).success, true)
   const oldLevel = { ...quickZip('old-level'), generatorVersion: 5 }
   assert.equal(zipGame.generation!.describe!(oldLevel), undefined)
 })

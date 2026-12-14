@@ -11,30 +11,35 @@ import { createRoot } from 'react-dom/client'
 import { ArrowLeft, BookOpen, CalendarDays, CircleHelp, Download, History, KeyRound, LogIn, LogOut,
   Package, Pencil, Trophy, Users, WifiOff } from 'lucide-react'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
+import type { GameResultSubmission } from '../../../packages/game-sdk/src/game.js'
 import type { LeaderboardRemovalNotice } from '../../../packages/game-sdk/src/leaderboards.js'
 import { chapterProgress, packProgress, packStopAt, packTheme, upgradePackRevision, type PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { GameAttempt, PlayOptions } from '../../../packages/game-sdk/src/progress.js'
 import { api, ApiError, errorMessage, json, type SessionAccount, type TestRole } from './api.js'
-import { ResultStandingsPanel } from './ResultStandingsPanel.js'
 import { AccountMenu, ProfileForm } from './AccountSettings.js'
 import { ContinueGames, type ContinueGame } from './ContinueGames.js'
 import { LibraryHero } from './LibraryHero.js'
 import { GameCatalog } from './GameCatalog.js'
 import { GameHistory } from './GameHistory.js'
 import { GameLeaderboards, LeaderboardBoardView, LeaderboardCatalog, LeaderboardNotice, LeaderboardPackView } from './Leaderboards.js'
-import { ChallengesPage, ChallengeBoard, ChallengeStandingsPanel, formatChallengeDate, type ChallengeDayView, type ChallengeSlotView, type ChallengeReplayView } from './Challenges.js'
+import { ChallengesPage, ChallengeBoard, formatChallengeDate, type ChallengeDayView, type ChallengeSlotView, type ChallengeReplayView } from './Challenges.js'
 import type { WebGame } from './game-web.js'
 import { GameHeading, GameMenu, GameMenuLinks, type GameMenuItem } from './GameMenu.js'
 import { GameGuide } from './GameGuide.js'
 import { SeedScreen, SeedShare } from './SeedScreen.js'
 import { seedCode } from './seed.js'
-import { CelebrationOverlay, type CelebrationVariant } from './CelebrationOverlay.js'
+import { CelebrationPreview } from './CelebrationPreview.js'
+import type { CelebrationVariant } from './celebrations.js'
+import { ResultSheet, type ResultSheetPhase } from './ResultSheet.js'
+import { ResultLeaderboard } from './ResultLeaderboard.js'
+import { MilestoneCelebration } from './MilestoneCelebration.js'
 import { registerOffline, useGameDownloads } from './offline.js'
+import { setSeedPoolAccount } from './seed-pool.js'
 import { randomId } from './random.js'
 import { findGame, games } from './registry.js'
 import { useSession } from './session.js'
 import { PackCatalog, PackChapters, PackRoadmap, PacksPrimary, chapterPath, packApi, packExportUrl, packPath } from './GamePacks.js'
-import { packLevels } from './game-definitions.js'
+import { gameDefinition, packLevels } from './game-definitions.js'
 import { canGoBack, navigationLayer, pushLayer, replaceLayer, seedHistory, type ScreenRef } from './navigation.js'
 import { cacheLevels, db, deleteSavedGame, isResumable, levelKey, listSessions, packCompletionEvents, localProfile, saveLocal,
   sync, syncPreferences, updatePreferences, writeAttempt, type LocalSession, type MutationExtras, type ProfilePreferences } from './storage.js'
@@ -183,6 +188,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const t = useT()
   const intl = useIntl()
   const accountId = account?.id
+  setSeedPoolAccount(accountId)
   const profile = accountId ?? localProfile
   const packIndexKey = 'aviarium:pack-index:' + profile
   const [path, setPath] = useState(location.pathname.replace(/\/$/, '') || '/')
@@ -215,6 +221,11 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const [category, setCategory] = useState('All games')
   const [dialog, showDialog] = useState<'display' | 'game' | 'account'>()
   const [celebrationPreview, setCelebrationPreview] = useState<CelebrationVariant>()
+  const [resultSheet, setResultSheet] = useState<{ sessionId: string; result: GameResultSubmission }>()
+  const [milestone, setMilestone] = useState<{ label?: string; resolve: () => void }>()
+  const activeRef = useRef(active)
+  activeRef.current = active
+  const resultPhaseRef = useRef<ResultSheetPhase | undefined>(undefined)
   const [changingRole, setChangingRole] = useState(false)
   const [notice, setNotice] = useState('')
   const [networkNotice, setNetworkNotice] = useState('')
@@ -299,6 +310,16 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   }, [])
   useEffect(() => {
     const locationChanged = () => {
+      const current = activeRef.current
+      if (current && resultPhaseRef.current === 'folded') {
+        const menu = current.game.url
+        setActive(undefined)
+        showDialog(undefined)
+        setPath(menu)
+        if ((location.pathname.replace(/\/$/, '') || '/') !== menu) pushLayer(menu)
+        window.scrollTo(0, 0)
+        return
+      }
       setActive(undefined)
       showDialog(undefined)
       setPath(location.pathname.replace(/\/$/, '') || '/')
@@ -432,8 +453,8 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       if (data.completed && attempt.challenge) {
         setChallengeRefresh(value => value + 1)
         // A challenge closes at a fixed time, so post the verified completion
-        // now instead of waiting for navigation. This also lets the after-game
-        // standings and View leaderboard show the result immediately.
+        // now instead of waiting for navigation. This also lets the result sheet
+        // and its Leaderboard action show the result immediately.
         await sync(profile, mutationExtras).catch(() => undefined)
       }
     })
@@ -785,6 +806,22 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   }
   const activeRemoval = removalNotices[0]
   const playing = playingNow
+  const playingSessionId = playing?.session.id
+  const reportResult = useCallback((result: GameResultSubmission) => {
+    if (!playingSessionId) return
+    setResultSheet(current => current?.sessionId === playingSessionId ? current : { sessionId: playingSessionId, result })
+  }, [playingSessionId])
+  const celebrateMilestone = useCallback((label?: string) => {
+    if (!playingSessionId || prefersReducedMotion()) return Promise.resolve()
+    return new Promise<void>(resolve => setMilestone({ label, resolve }))
+  }, [playingSessionId])
+  useEffect(() => {
+    setResultSheet(undefined)
+    setMilestone(undefined)
+    resultPhaseRef.current = undefined
+  }, [playingSessionId])
+  const result = playing && resultSheet?.sessionId === playing.session.id ? resultSheet.result : undefined
+  const scoring = playing ? gameDefinition(playing.game.id)?.scoring : undefined
   const inPackRoutes = Boolean(openGame?.packs && path.startsWith(openGame.url + '/packs/'))
   // Gameplay is the only immersive game mode. Pack browsing and selection use
   // the app shell so their navigation matches the game menu, history, guide,
@@ -899,23 +936,20 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       : inLeaderboards ? <LeaderboardCatalog games={games.filter(game => showBetaGames || !game.beta ||
         sessions.some(session => session.data.game === game.id))} sessions={sessions} accountId={account?.id} online={online} link={link}/>
       : playing ? <playing.game.Player key={playing.session.id} session={playing.session} level={playing.level} pack={playing.pack}
-        preferences={{ ...prefs, ...playing.session.data.playOptions }} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode} compact={playing.game.id === 'minesweeper'}/> : undefined}
+        preferences={{ ...prefs, ...playing.session.data.playOptions }} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode} compact={playing.game.id === 'minesweeper' || playing.game.id === 'zip'}/> : undefined}
         bestMs={playing.challenge ? undefined : Number.isFinite(bestMs) ? bestMs : undefined}
         bestScore={playing.challenge ? undefined : bestScore || undefined}
-        testMode={Boolean(account?.testRole)} persist={playing.review ? () => Promise.resolve() : data => record(playing, data)}
-        launch={playing.challenge || playing.replay ? undefined : level => perform(async () => {
+        testMode={Boolean(account?.testRole)} reportResult={playing.review ? () => undefined : reportResult} celebrateMilestone={playing.review ? undefined : celebrateMilestone} persist={playing.review ? () => Promise.resolve() : data => record(playing, data)}
+        launch={playing.challenge || playing.replay ? undefined : async level => {
           await saves.current.catch(() => undefined)
-          try { await refreshLocal() } finally { await open(playing.game, level) }
-        })}
+          try { await refreshLocal() } finally {
+            await open(playing.game, level, undefined, playing.pack, { playOptions: playing.session.data.playOptions })
+          }
+        }}
         sync={syncSavedProgress}
         challenge={playing.challenge ? { occurrenceId: playing.challenge.occurrenceId, slotId: playing.challenge.slotId,
           game: playing.challenge.game, attemptId: playing.challenge.attemptId, endsAt: playing.challenge.endsAt,
           rules: playing.challenge.rules } : undefined}
-        standingsPanel={playing.challenge ? <ChallengeStandingsPanel occurrenceId={playing.challenge.occurrenceId}
-          gameId={playing.challenge.game} accountId={account?.id} online={online}/>
-          : playing.game.leaderboards && !playing.replay ? <ResultStandingsPanel game={playing.game.id} level={playing.level}
-            accountId={accountId} online={online}
-            syncResult={syncSavedProgress}/> : undefined}
         replay={playing.replay}
         leaderboard={playing.challenge
           ? { open: () => viewLeaderboard('/challenges/' + playing.challenge!.occurrenceId + '/' + playing.challenge!.game) }
@@ -923,7 +957,10 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         leave={() => perform(async () => {
           await saves.current.catch(() => undefined)
           try { await refreshLocal() }
-          finally { back(playing.parent) }
+          finally {
+            if (resultPhaseRef.current === 'folded') go(playing.game.url)
+            else back(playing.parent)
+          }
         })}
         finish={playing.challenge || playing.replay ? undefined : () => perform(async () => {
           await saves.current.catch(() => undefined)
@@ -956,7 +993,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         revision={leaderboardPack.revision} accountId={account?.id} online={online}
         back={() => back(openGame.url + '/leaderboards')} link={link}/>
       : openGame?.guide && path === openGame.url + '/how-to' ? <GameGuide game={openGame.title} menuUrl={openGame.url}
-        sections={openGame.guide} cardArt={openGame.cardArt} wideArt={openGame.wideArt}
+        sections={openGame.guide} cardArt={openGame.cardArt} wideArt={openGame.wideArt} intro={openGame.guideIntro}
         leave={event => backLink(event, openGame.url)}/>
       : openGame?.history && path === openGame.url + '/history' ? <GameHistory game={openGame} sessions={sessions} levels={savedLevels} packs={packs}
         leave={() => back(openGame.url)} replay={level => perform(() => open(openGame, level))} canPlay={canPlay(openGame)}/>
@@ -1119,11 +1156,63 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         </>}
       </section>
     </div>}
-    {celebrationPreview && <CelebrationOverlay preview reader={reader} variant={celebrationPreview}
-      result={{ elapsedMs: 0, stats: [{ label: t('Test environment'), value: t('Preview') }] }}
-      actions={[{ label: t('Close'), onClick: () => setCelebrationPreview(undefined) }]}
+    {celebrationPreview && <CelebrationPreview reader={reader} variant={celebrationPreview}
       onClose={() => setCelebrationPreview(undefined)}/>}
+    {playing && result && scoring && <ResultSheet key={playing.session.id} result={result} scoring={scoring}
+      reader={reader} theme={playing.game.theme}
+      onPhaseChange={phase => { resultPhaseRef.current = phase }}
+      context={playing.challenge ? 'challenge' : playing.replay ? 'replay' : playing.pack ? 'pack' : 'quick'}
+      handlers={{
+        onNewGame: result.newGame,
+        onToPack: playing.pack ? async () => {
+          await saves.current.catch(() => undefined)
+          await refreshLocal().catch(() => undefined)
+          await finishGame(playing)
+        } : undefined,
+        onShowChallenges: playing.challenge ? async () => {
+          await saves.current.catch(() => undefined)
+          await refreshLocal().catch(() => undefined)
+          go('/challenges')
+        } : undefined,
+        onBackToMenu: async () => {
+          await saves.current.catch(() => undefined)
+          await refreshLocal().catch(() => undefined)
+          go(playing.game.url)
+        },
+        onLeaderboard: result.ranked && !playing.replay && playing.game.leaderboards
+          ? () => viewLeaderboard(playing.challenge
+            ? '/challenges/' + playing.challenge.occurrenceId + '/' + playing.challenge.game
+            : playing.game.leaderboards!.boardHref(playing.level))
+          : undefined,
+      }}
+      leaderboard={result.ranked && !playing.replay && playing.game.leaderboards && resultBoardKey(playing.game.id, playing)
+        ? <ResultLeaderboard game={playing.game.id} board={resultBoardKey(playing.game.id, playing)!} value={result.primary}
+          unit={scoring.format === 'time' ? 'ms' : 'score'}
+          direction={scoring.lowerIsBetter ? 'lower' : 'higher'}
+          accountId={accountId} online={online} syncResult={syncSavedProgress}/>
+        : undefined}/>
+    }
+    {milestone && <MilestoneCelebration reader={reader} label={milestone.label} onFinished={() => {
+      const finished = milestone.resolve
+      setMilestone(undefined)
+      finished()
+    }}/>}
   </div>
+}
+
+
+function resultBoardKey(gameId: string, playing: { level: GameLevel; challenge?: { slotId: string } }) {
+  if (playing.challenge) return 'challenge:' + playing.challenge.slotId
+  const definition = gameDefinition(gameId)
+  if (!definition?.leaderboard) return undefined
+  const board = definition.leaderboard.board?.(playing.level as never) ?? {
+    key: 'level:' + playing.level.id + ':' + playing.level.revision,
+  }
+  return board.key
+}
+
+function prefersReducedMotion() {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 createRoot(document.getElementById('root')!).render(<Application/>)

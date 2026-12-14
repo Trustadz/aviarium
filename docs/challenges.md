@@ -43,7 +43,8 @@ scheduling even when it declares generation and a leaderboard. A stored
 selection for a game that later becomes beta is ignored by the production
 scheduler. `TEST_ENVIRONMENT=true` includes beta games so they can be selected
 and exercised there; remove the beta flag before enabling the game in
-production.
+production. Removing the flag makes the game available for production
+selection; a stored rotation changes only when an admin adds a selection.
 
 ## Entities
 
@@ -129,16 +130,15 @@ production.
 - Standings show the best active result per account (one result per account in a
   challenge), tie ranks, avatars for the top three and the viewer, and the
   viewer's own row when it falls outside the visible list. The after-game
-  modal separates the top three from the viewer neighbourhood with a dashed
-  divider, so a jump from rank 3 to rank 7 is not mistaken for consecutive
-  ranks. The current player is highlighted in every leaderboard table and mini
-  list.
+  result sheet pins the viewer's real best row and places the current run as
+  if it were their best among other players' bests; it marks the current row
+  with **This run** and leaves the official standings unchanged. The current
+  player is highlighted in every leaderboard table and mini list.
 - A completed slot's preview image opens the saved attempt as a read-only
-  finished puzzle: the final board, elapsed time and result, with **Back to
-  challenges** and **View leaderboard**. It never writes or re-posts the
-  attempt, and it uses a save synced from another device when the local copy is
-  missing. Slots the player did not complete keep their non-interactive
-  preview.
+  final board with **Back**. It is a review, not a new end screen, so it does
+  not open the result sheet. It never writes or re-posts the attempt, and it
+  uses a save synced from another device when the local copy is missing. Slots
+  the player did not complete keep their non-interactive preview.
 - The challenge summary/hub returns a **replay descriptor** for past slots:
   `{ game, seed, options, rules, generatorVersion }`. **Play this game** launches
   a normal Quick Play/generated game, not a new challenge attempt. Its result
@@ -249,8 +249,8 @@ count), games-in-rotation admin controls,
 English/Dutch, mobile and offline/error states. Starting a run no longer shows a
 confirmation alert or one-attempt/timed-run copy; the server still enforces one
 attempt. Challenge rows have no separate leaderboard button: the top-three
-**and N more** link opens the leaderboard, and the after-game modal keeps a
-**View leaderboard** action. There is no **Play the other challenge** button.
+**and N more** link opens the leaderboard, and the after-game result sheet keeps
+a **Leaderboard** action. There is no **Play the other challenge** button.
 Every leaderboard view highlights the current player.
 
 Challenge results for time-based games use the active elapsed time from the

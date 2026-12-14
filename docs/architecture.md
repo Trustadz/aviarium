@@ -16,8 +16,9 @@ an origin.
 | Sudoku play | [Player.tsx](../apps/web/src/Player.tsx), [Grid.tsx](../apps/web/src/Grid.tsx), [rules.ts](../packages/sudoku/src/rules.ts), [contracts.ts](../packages/sudoku/src/contracts.ts) | Keep the client, server verification, and persisted saves aligned. Exercise touch and keyboard play for input changes. |
 | Nonograms play | [Nonograms.tsx](../apps/web/src/Nonograms.tsx), [puzzles.ts](../packages/nonograms/src/puzzles.ts), [contracts.ts](../packages/nonograms/src/contracts.ts), [colors.test.ts](../packages/nonograms/src/colors.test.ts) | Keep clue validation, saved marks, Classic and Color save formats, and seeded Quick Play aligned across the browser and server. |
 | 2048 play | [Twenty48.tsx](../apps/web/src/Twenty48.tsx), [rules.ts](../packages/game-2048/src/rules.ts), [contracts.ts](../packages/game-2048/src/contracts.ts) | Keep seed reproduction, move replay, score verification, and the 2048 milestone aligned across the browser and server. |
-| Zip play | [Zip.tsx](../apps/web/src/Zip.tsx), [ZipBoard.tsx](../apps/web/src/ZipBoard.tsx), [rules.ts](../packages/game-zip/src/rules.ts), [game.ts](../packages/game-zip/src/game.ts) | Keep the measured difficulty tier, varied masked boards, pre-generated seed pool, exact-route drag rule, proof path, checkpoint order, walls, save validation, and time result aligned across the browser and server. |
+| Zip play | [Zip.tsx](../apps/web/src/Zip.tsx), [ZipBoard.tsx](../apps/web/src/ZipBoard.tsx), [rules.ts](../packages/game-zip/src/rules.ts), [difficulty.ts](../packages/game-zip/src/difficulty.ts), [generation.ts](../packages/game-zip/src/generation.ts), [game.ts](../packages/game-zip/src/game.ts) | Keep the mandatory unique-solution rule, the human-reasoning difficulty score, varied masked boards, targeted pre-generated seed pool, exact-route drag rule, proof path, checkpoint order, walls, save validation, and time result aligned across the browser and server. |
 | Minesweeper play | [Minesweeper.tsx](../apps/web/src/Minesweeper.tsx), [rules.ts](../packages/game-minesweeper/src/rules.ts), [contracts.ts](../packages/game-minesweeper/src/contracts.ts), [difficulty.ts](../packages/game-minesweeper/src/difficulty.ts) | Keep seed reproduction, first-click relocation, calculated difficulty and rating, pre-generated seed pool, save replay validation, and time results aligned across the browser and server. |
+| Sokoban play | [Sokoban.tsx](../apps/web/src/Sokoban.tsx), [SokobanBoard.tsx](../apps/web/src/SokobanBoard.tsx), [board.ts](../packages/game-sokoban/src/board.ts), [generator.ts](../packages/game-sokoban/src/generator.ts) | Keep the classic push-only rules, deterministic five-tier generator, legal-forward-solution proof, save replay, and active-time result aligned across the browser and server. |
 | Local and synced progress | [storage.ts](../apps/web/src/storage.ts), [progress.ts](../apps/server/src/progress.ts) | Check account isolation, reconnect and retry, concurrent edits, and old saves. |
 | Leaderboards | [leaderboards.ts](../apps/server/src/leaderboards.ts), [Leaderboards.tsx](../apps/web/src/Leaderboards.tsx), [leaderboards.ts](../packages/game-sdk/src/leaderboards.ts) | Check board grouping, the per-exact-puzzle cooldown, tie ranks, moderation notices, and that a completion still syncs when its result is suppressed. |
 | Catalog and creation | [PackStudio.tsx](../apps/web/src/PackStudio.tsx), [SudokuStudio.tsx](../apps/web/src/SudokuStudio.tsx), [NonogramsStudio.tsx](../apps/web/src/NonogramsStudio.tsx), [packs.ts](../apps/server/src/packs.ts) | Preserve draft ownership, offline edits, publication revisions, visibility, and the ability to resume a prior revision. |
@@ -56,14 +57,15 @@ an origin.
   level, and the completion screen's roadmap or choose-another action is a
   separate forward action. Studio pack editing and test play keep their
   existing layers. Keep this rule when adding screens under a game or Studio.
-- **Game play fits the viewport.** The Sudoku, Nonograms, 2048, Zip, and Minesweeper play screens fill
+- **Game play fits the viewport.** The Sudoku, Nonograms, 2048, Zip, Minesweeper, and Sokoban play screens fill
   the dynamic viewport and size their boards from the space left by the header
   and controls, so the board, inputs, tools, and result actions stay visible
   without page scrolling from phone portrait through ultrawide desktop. Short
   viewports compact the heading and controls, Nonograms derive their cell
   size from both available dimensions, 2048 sizes its square board from the
-  shorter viewport dimension, Zip fits its square-bounded masked board without
-  page scrolling, and Minesweeper scales its board to the available space. On
+  shorter viewport dimension, Zip fits its square-bounded masked board, and
+  Sokoban sizes its rectangular board from both available dimensions without
+  page scrolling. Minesweeper scales its board to the available space. On
   narrow screens, Minesweeper keeps fingertip-sized cells, lets the player drag
   the board, and adds a Fit-board toggle and a tappable overview/minimap so the
   page never scrolls. Menus, catalogs, and long lists may still scroll because
@@ -74,6 +76,21 @@ an origin.
   size. Solving the puzzle ripples through the whole board before the result
   dialog. Progress saves immediately, and the ripples are skipped in e-reader
   mode and when the device requests reduced motion.
+- **Zip difficulty is proved and measured, not chosen.** Every generated or
+  newly published Zip board must have exactly one solution. An exact solver
+  counts solutions and distinguishes unsolved, non-unique and unverified
+  content. A second, human-like solver reasons about connections across the
+  whole board, never the known solution, and records deduction tier, proof
+  depth, dependency waves and misleading alternatives. Nine weighted metrics
+  produce a score and a level, with an advanced-deduction override. Grading
+  canonicalises rotations and reflections and caches by rating version.
+  Generation targets a tier with a deterministic generate, uniqueness-repair
+  and measure loop, and only RATED boards enter the pool. The shipped labels
+  remain Easy, Medium, Hard, Extreme and Genius. Migration 030 clears every old
+  Zip leaderboard submission and the retired seed ratings because they refer to
+  boards and tiers from the previous engine; saves, completions and published
+  levels stay. Published non-unique pack revisions and existing saves are
+  grandfathered rather than rewritten.
 - **Shared game contracts with game-specific logic.** The renderer-neutral SDK
   defines common types. Each game owns its codecs, rules, and generation. A
   stable ruleset, save format, and generator version let the browser and
@@ -119,27 +136,52 @@ an origin.
   resumable, it is absent from Continue and History, and it never posts a
   leaderboard result. A daily challenge closes the attempt without ranking it.
   A win is the completed attempt and carries the result.
-- **Leaderboards record every completed sync.** A verified completion writes its
-  result in the same transaction as its completion record. Boards group results
-  by the game's settings: Sudoku Quick Play by difficulty, Nonograms random
-  boards by measured difficulty tier for Classic (old Classic results are
-  re-graded into tiers on update; Color size/difficulty boards remain), and
-  pack levels by level revision.
+- **Aviarium owns the result sheet.** Every game declares a primary scoring
+  model and submits data-only results; no game renders its own completion
+  overlay, success panel, metrics, actions, or celebration. The shared sheet
+  shows only the primary measure while a platform-chosen celebration runs, or
+  during a short quiet hold when there is none, expands when that animation
+  reaches its handoff point (`finishedAtMs`) or the hold ends, and then shows the
+  title, up to four secondary metrics, and the ranked comparison. Games may also
+  submit a fresh-run recipe for the platform-owned New game action. Back to menu,
+  To pack, Show Challenges, and Leaderboard are platform labels and navigation.
+  X removes the modal layer and leaves the finished game visible with its own
+  Back and Share usable while the compact score stays docked; the compact sheet
+  reopens it. See [the result sheet](result-sheet.md).
+  The after-game comparison pins the player's real best and places the current
+  run as if it were that best among other players' bests; the current run is
+  not a new official record. A mid-run milestone uses the shared celebration
+  backdrop without the sheet. A read-only finished-puzzle review does not open
+  the end screen.
+- **Leaderboards record every completed sync and declared milestones.** A
+  verified completion writes its primary result in the same transaction as its
+  completion record. A game can also declare extra results that become eligible
+  before completion; 2048 uses that for the active time to its first 2048 tile.
+  The score board still waits for completion, so one run can contribute a time
+  row early and a score row later, and each save and board stores at most one
+  row. Boards group results by the game's settings: Sudoku Quick Play by
+  difficulty, Nonograms Classic random boards by measured difficulty tier (old
+  Classic results are re-graded into tiers on update; Color size/difficulty
+  boards remain), and pack levels by level revision.
   The exact starting grid or clue set is hashed for a 30-day per-puzzle
   cooldown by default; a repeat inside that window is stored as `cooldown` and
   hidden, while a different puzzle posts immediately. A game can opt out when
   its result is a score that varies between runs of the same start; 2048 does,
   so every completed run posts, and migration 029 promotes the 2048 rows that
-  the old rule had hidden. Standings show the best active result per player,
+  the old rule had hidden. Migration 030 reset Zip boards for the new
+  difficulty engine, and migration 035 clears all pre-stable Zip submissions
+  when Zip leaves beta; completions and saves stay. Standings show the best
+  active result per player,
   equal times share a rank, and history remains for moderation. Quick
   Play results keep the exact level and seed code so another player can open
   the same board. Admins remove a result with a reason; the next
   active time appears, the completion and cooldown stay, and the owner
   acknowledges a once-only notice. There is no opt-in and no per-seed board.
   Each game declares its boards and result interpretation through the shared
-  leaderboard registration point; Sudoku, Nonograms, 2048, and Minesweeper implement it. New tables
-  only: no historical completions are backfilled, and suppressed results never
-  remove the completion.
+  leaderboard registration point; Sudoku, Nonograms, 2048, Zip, and Minesweeper
+  implement it. Migration 034 backfills the 2048 time board from existing saves
+  that recorded the milestone, including unfinished runs; other historical
+  completions are not backfilled. Suppressed results never remove the completion.
   The web leaderboard keeps the player in view: the leaderboard catalog and game hub lead
   with the signed-in player's latest active posting (`recorded_at`, not their
   best) and best current rank (lowest rank, then more players, then recency),
@@ -172,9 +214,11 @@ an origin.
   ownership in the server operation. Write requests must match the configured
   origin. Local-only play and loopback test sessions have distinct behavior.
 - **PostgreSQL coordinates durable work.** The puzzle worker claims jobs
-  with a lease and runs expensive solving in a bounded worker thread.
-  Validation results refer to a draft revision. A publish request must
-  still verify the current revision. Backups also run inside the app process.
+  with a lease and runs expensive solving in a bounded worker thread. The
+  seed pool's generation and grading loop runs in its own worker thread,
+  so a long fill never blocks HTTP request handling. Validation results
+  refer to a draft revision. A publish request must still verify the
+  current revision. Backups run inside the app process.
 - **Schema upgrades travel with the app.** Startup applies the sorted SQL
   files in [migrations](../apps/server/migrations/) in a transaction under an
   advisory lock. The ledger records filenames. Add a new numbered file for a
@@ -247,11 +291,12 @@ challenge UI. Challenge-capable games are derived from the shared `GameRegistry`
 and its `challenge.optionGroups` drive the admin and scheduler. Sudoku and
 Nonograms also expose gameplay rule groups: both expose hints and the timer, and
 Sudoku adds note and mistake aids. 2048 and Zip contribute their generation
-tiers. Sudoku, Nonograms, 2048, and Zip are challenge-capable, as is the beta
-Minesweeper in test mode; X can be 1 or 2, and each enabled game contributes at
-most one slot. In production, the beta games Zip and Minesweeper are withheld
-from daily-challenge selection and scheduling. A beta game is not inserted into
-an existing rotation until an admin selects it. Other pack-rule variants remain
+tiers. Sudoku, Nonograms, 2048, and Zip are challenge-capable in production, as
+are the beta Minesweeper and Sokoban in test mode; X can be 1 or 2, and each
+enabled game contributes at most one slot. In production, the beta games
+Minesweeper and Sokoban are withheld from daily-challenge selection and
+scheduling. A newly available game is not inserted into an existing rotation
+until an admin selects it. Other pack-rule variants remain
 a future option-group extension.
 
 Occurrence boundaries use an instance-wide IANA timezone from
@@ -272,34 +317,48 @@ product rules are documented in [daily challenges](challenges.md).
 ## Rated seed pools
 
 Games that expose `generation.rate` and `generation.ratingTiers` opt into the
-generic rated seed pool. The platform stores rated seeds in
-`game_seed_ratings` and per-game pool settings in `game_seed_pool_settings`;
-the background worker fills target counts per tier on the configured cron
-schedule. Admin can change the schedule and targets, and request a fill. Clients
-download compact seed lists per tier and pick a seed locally, so the board is
-still generated in the browser; when the pool is unavailable, the client rates
-and searches for the requested tier locally with a time budget (five seconds
-for Zip, 900 ms for Minesweeper). Seed plays are reported for usage counts and
-to rate pasted seeds on demand. Daily challenges reserve an approved seed that
-no player has played from the pool for the selected tier; the platform marks it
-challenge-used and the worker tops the never-played daily reserve back up. If
-the reserve cannot supply a tier, challenge generation falls back to the
-normal generate-and-rate loop. A game must not add its own seed table,
-scheduler or pool route; expose the rating hooks and reuse this module.
+generic rated seed pool. The platform stores the approved catalog in
+`game_seed_ratings`, per-game settings in `game_seed_pool_settings` and each
+account's plays in `game_seed_plays`. A play never consumes a board globally:
+the board is hidden only from the player who played it, so different players can
+receive the same board. The worker maintains the shared catalog at
+`target + max(played by one account)` for every tier, which keeps every player at
+or above the configured unplayed reserve. The target is one number per game
+(250 per difficulty by default), not a separate admin field per tier.
 
-Games whose board also depends on a generation option can declare two optional
+Approved boards are stored with their seed when the game's `store_content`
+setting is on. Storing content is the default and is exposed as a per-game admin
+switch; with it off the catalog keeps only seeds and ratings and the client
+rebuilds the board from the seed. Clients download the seed list per tier and,
+when content is stored, the finished boards too. The cache is scoped per account,
+played boards are removed locally, and the client tops up when connectivity
+returns, the cache ages, or the tier is drawn down. Offline play uses the cached
+approved boards; a cold cache falls back to the bundled curated boards. Seed
+plays are reported per account for history and for on-demand rating of pasted
+seeds. Daily challenges reserve a challenge-unused approved seed for the
+selected tier; the platform marks it challenge-used and the worker tops that
+reserve back up. If the reserve cannot supply a tier, challenge generation falls
+back to the normal generate-and-rate loop. A game must not add its own seed
+table, scheduler or pool route; expose the rating hooks and reuse this module.
+
+Games whose board also depends on a generation option can declare optional
 hooks. `generation.seedForTier(tier, nonce)` returns a seed that carries the
 tier, so the one seed column can rate every tier. `generation.ratingTierKey`
 names the challenge option group that selects the tier (default `tier`). Zip
 pioneered the pool; Minesweeper reuses it with tier-prefixed seeds and its
-`difficulty` option group. Sudoku and Nonograms are unchanged.
+`difficulty` option group. Zip also opts into stored board content because
+reconstructing a Genius board from its seed requires the uniqueness repair;
+Minesweeper is cheap to rebuild. Sudoku and Nonograms are unchanged. Sokoban's
+difficulty also changes generated content, but its compact deterministic
+generator stays under the two-second budget, so it generates locally and does
+not opt into the pool.
 
 ## Game contract
 
 The shared game contract is documented in [game contract](game-contract.md). A
-game supplies its level/attempt codecs, generation, pack materialization and
-result interpretation; the platform owns routing, packs, leaderboards, saves and
-daily challenges. The Sudoku, Nonograms, 2048, and Minesweeper `GameDefinition` adapters, the
+game supplies its level/attempt codecs, generation, pack materialization, its
+primary scoring model and data-only result submission; the platform owns
+routing, packs, leaderboards, saves, daily challenges and the result sheet. The Sudoku, Nonograms, 2048, Zip, Minesweeper, and Sokoban `GameDefinition` adapters, the
 runtime registry and a fake-game fixture are in place. The server compatibility map is
 built from the definitions and injected into the platform registrations. Daily
 challenges now derive their registry from the same definitions, so a new game
@@ -313,36 +372,38 @@ player/studio/presentation, pack presentation labels and Quick Play extras.
 
 ## Current scope
 
-The platform ships Sudoku, Nonograms, 2048, and the beta games Zip and
-Minesweeper, player accounts and roles, draft review and publishing, local and
-server progress, completion history, leaderboards, and scheduled PostgreSQL
-backups. It also ships chaptered Sudoku and Nonograms packs and seeded Quick
-Play. Nonograms includes a built-in Color pixel-art pack and Color Quick Play;
-Color and Classic results use separate leaderboard boards, and Color is beta so
-its Quick Play variation and pack follow the account beta preference. Classic
-Quick Play uses five measured difficulty tiers. Daily challenges remain Classic.
-Every completed game with a leaderboard declaration posts a result; Sudoku
-groups its boards by difficulty, Nonograms groups Classic generated boards by
-measured difficulty tier (old Classic results are migrated into tiers; Color
-boards remain) or by level revision, 2048 groups completed runs on one Classic score
-board, records the exact seed for "play this board", and opts out of the 30-day
-cooldown so every run posts; Zip groups by measured tier, and Minesweeper groups
-winning runs by the Easy, Medium, Hard, Extreme, or Genius calculated difficulty
-state. Results can be times (lower is better) or scores (higher is better); the
+The platform ships Sudoku, Nonograms, 2048, Zip, and the beta games
+Minesweeper and Sokoban, player accounts and roles, draft review and
+publishing, local and server progress, completion history, leaderboards, and
+scheduled PostgreSQL backups. It also ships chaptered Sudoku and Nonograms
+packs and seeded Quick Play. Nonograms includes a built-in Color pixel-art pack
+and Color Quick Play; Color and Classic results use separate leaderboard
+boards, and Color is beta so its Quick Play variation and pack follow the
+account beta preference. Classic Quick Play uses five measured difficulty
+tiers. Daily challenges remain Classic. Every completed game with a leaderboard
+declaration posts a result; Sudoku groups its boards by difficulty, Nonograms
+groups Classic generated boards by measured difficulty tier (old Classic results
+are migrated into tiers; Color boards remain) or by level revision, 2048 groups
+runs on its Classic score and Time to 2048 boards, records the exact seed for
+"play this board", and opts out of the 30-day cooldown so every run and
+milestone posts; Zip groups by measured tier,
+Minesweeper groups winning runs by the Easy, Medium, Hard, Extreme, or Genius
+calculated difficulty state, and Sokoban groups completed runs by its generated
+tier. Results can be times (lower is better) or scores (higher is better); the
 shared leaderboard and challenge UI label the unit. Daily challenges use the
 platform-owned scheduling and ranking model described above; Sudoku and
 Nonograms are in the default rotation, 2048 and Zip are challenge-capable and
-can be added through the normal game-selection settings, the beta Minesweeper
-is included in test mode, X is configured by an admin (1–2), and the feature is
-disabled until enabled.
-Zip and Minesweeper are Quick Play-only games: they have no packs or Studio,
-use five measured/calculated difficulty tiers, and draw from a pre-generated
-rated seed pool. Zip varies square, rectangle, diamond, octagon and L boards
-and verifies a generated solution proof. Minesweeper uses a first-click-safe
-seeded generator, verifies moves and snapshots, and ranks completed runs by time
-on five tier boards. Both pre-generate approved boards and keep a never-played
-daily reserve; Minesweeper's tier is encoded in its seed because its board also
-depends on the selected preset.
+available for production selection through the normal game-selection settings,
+the beta Minesweeper and Sokoban are included in test mode, X is configured by
+an admin (1–2), and the feature is disabled until enabled.
+Zip, Minesweeper, and Sokoban are Quick Play-only games: they have no packs or
+Studio. Zip uses five measured difficulty tiers, varies square, rectangle,
+diamond, octagon and L boards, verifies a generated solution proof, and draws
+from a pre-generated rated seed pool. Minesweeper uses a first-click-safe seeded
+generator, verifies moves and snapshots, and ranks completed runs by time on
+five tier boards. Sokoban uses classic push-only rules, five generated
+difficulty tiers, a deterministic reverse-chain generator with a legal
+forward-solution proof, undo/reset, and active-time tier boards.
 
 ## Localization
 

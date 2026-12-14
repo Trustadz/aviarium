@@ -166,21 +166,21 @@
 .zip-wall.is-vertical { width: var(--zip-wall-thickness); transform: translateX(-50%); }
 .zip-wall.is-horizontal { height: var(--zip-wall-thickness); transform: translateY(-50%); }
 
-.zip-hint { margin: 0; min-height: 1.3em; color: var(--muted); font-size: .8rem; text-align: center; }
 .zip-controls { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .zip-controls .secondary { min-height: 40px; }
-.zip-next {
-  display: inline-flex;
-  align-items: center;
-  min-height: 34px;
-  padding: 4px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+.zip-hint { position: relative; overflow: hidden; }
+.zip-hint:disabled { opacity: 1; }
+.zip-hint.is-charging { background: var(--tint); color: var(--text); }
+.zip-hint-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 0;
+  width: 0;
   background: var(--surface);
-  color: var(--text);
-  font-size: .8rem;
-  font-weight: 750;
+  transition: width .1s linear;
+  pointer-events: none;
 }
+.zip-hint > svg, .zip-hint > .zip-hint-label { position: relative; z-index: 1; }
 .zip-finished { width: min(100%, 430px); text-align: center; }
 .zip-finished h2 { font-size: 1.3rem; }
 .zip-finished .button-bar { justify-content: center; }
@@ -230,7 +230,6 @@
   .zip-heading { align-items: center; }
   .zip-stats > div { min-width: 64px; padding: 5px 8px; }
   .zip-board { width: min(100%, 48dvh, 460px); }
-  .zip-hint { font-size: .74rem; }
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
@@ -238,16 +237,32 @@
   .zip-play .game-navigation { margin-bottom: 0; }
   .zip-heading h1 { font-size: 1.5rem; }
   .zip-board { width: min(100%, 50dvh, 380px); }
-  .zip-hint { display: none; }
   .zip-stats > div { min-width: 56px; padding: 2px 6px; }
   .zip-stats strong { font-size: .95rem; }
   .zip-controls { gap: 6px; }
   .zip-controls .secondary { min-height: 32px; padding-block: 2px; }
 }
 
-/* The Zip play surface fits itself to the visible game area. Lock the page in
-   portrait so a tall board can never pull the player into a page scroll. */
-@media (orientation: portrait) {
-  html:has(.zip-play),
-  body:has(.zip-play) { overflow: hidden; }
+/* The Zip play surface fits itself to the visible game area. Lock the page so
+   a tall board can never pull the player into a page scroll on any viewport. */
+html:has(.zip-play),
+body:has(.zip-play) { overflow: hidden; }
+
+@media (min-width: 900px) {
+  .game-frame > .play-page.zip-play { max-width: 820px; margin-inline: auto; }
+}
+
+
+/* Compact top-bar share, matching the Minesweeper play header. */
+.zip-play .seed-share.is-compact {
+  flex-direction: column;
+  gap: 0;
+  padding: 3px 6px;
+  font-size: .68rem;
+  line-height: 1.05;
+}
+.zip-play .seed-share.is-compact .seed-share-label {
+  font-size: .6rem;
+  font-weight: 700;
+  letter-spacing: .02em;
 }

@@ -32,6 +32,7 @@ export const fixtureGame: GameDefinition<GameLevel, FixtureSave, Record<string, 
     id: 'fixture', title: 'Fixture', description: 'A test-only game.', tags: ['Test'],
     eReader: false, input: ['keyboard'],
   },
+  scoring: { label: 'Time', format: 'time', lowerIsBetter: true },
   play: {
     save: {
       schema: saveSchema,

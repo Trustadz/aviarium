@@ -113,6 +113,7 @@ export const sudokuGame: GameDefinition<PublishedLevel, SudokuSave, PackRules, Q
   contractVersion: gameContractVersion,
   id: sudoku.id,
   meta: sudoku,
+  scoring: { label: 'Time', format: 'time', lowerIsBetter: true },
   preferences: preferenceSchema,
   play: {
     save: {

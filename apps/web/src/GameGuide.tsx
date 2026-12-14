@@ -6,8 +6,9 @@ import './game-guide.css'
 
 export type GuideSection = { title: Message; paragraphs: readonly Message[]; Example?: ComponentType }
 
-export function GameGuide({ game, menuUrl, sections, cardArt, wideArt, leave }: {
+export function GameGuide({ game, menuUrl, sections, cardArt, wideArt, intro, leave }: {
   game: string; menuUrl: string; sections: readonly GuideSection[]
+  intro?: Message
   cardArt?: string; wideArt?: string
   leave: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
@@ -20,6 +21,7 @@ export function GameGuide({ game, menuUrl, sections, cardArt, wideArt, leave }: 
     <a className="text-button back" href={menuUrl} onClick={leave}><ArrowLeft size={17}/> {t('Back')}</a>
     <header className="game-guide-header" data-artwork={!!artwork}>
       <h1 id="game-guide-title" ref={heading} tabIndex={-1}>{t('How to play {game}', { game })}</h1>
+      {intro && <p className="game-guide-intro">{t(intro)}</p>}
       {artwork && <div className="game-guide-art" data-wide={!!wideArt}>
         <img src={artwork} alt="" decoding="async"/>
       </div>}

@@ -1,4 +1,5 @@
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { Worker } from 'node:worker_threads'
 import Fastify from 'fastify'
 import cookie from '@fastify/cookie'
 import staticFiles from '@fastify/static'
@@ -18,7 +19,7 @@ import { registerPacks } from './packs.js'
 import { registerProgress } from './progress.js'
 import { migrate } from './migrate.js'
 import { runPuzzleJobs } from './worker.js'
-import { configureSeedPoolRegistry, drawChallengeSeed, runSeedPools } from './seed-pools.js'
+import { configureSeedPoolRegistry, drawChallengeSeed } from './seed-pools.js'
 import { runLegacyNonogramBoardMigration } from './nonogram-boards.js'
 import { registerSeedPoolRoutes } from './seed-pool-routes.js'
 import type { GameRegistry } from '../../../packages/game-sdk/src/game.js'
@@ -106,12 +107,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     await app.listen({ host: listenHost, port: Number(process.env.PORT || 4173) })
     const jobs = runPuzzleJobs(stop.signal)
     const backups = runBackups(stop.signal)
-    const pools = runSeedPools(gameRegistry, stop.signal)
     const boards = runLegacyNonogramBoardMigration()
-    try { await Promise.all([jobs, backups, pools, boards]) }
+    const seedPools = new Worker(new URL('./seed-pool-worker.js', import.meta.url), {
+      resourceLimits: { maxOldGenerationSizeMb: 256 },
+    })
+    seedPools.on('error', error => console.error('Seed pool worker failed', error))
+    try { await Promise.all([jobs, backups, boards]) }
     finally {
       stop.abort()
-      await Promise.allSettled([jobs, backups, pools, boards, app.close()])
+      seedPools.postMessage('stop')
+      await Promise.allSettled([jobs, backups, boards, app.close()])
+      await seedPools.terminate()
     }
   } finally {
     await pool.end()

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowLeft, Lightbulb, RotateCcw, Settings2, Timer, Undo2, WandSparkles } from 'lucide-react'
 import {
-  challengePreferences, hintCooldownMs, hintCooldownRemaining, resetNonogramInput,
+  challengePreferences, hintCooldownMs, hintCooldownRemaining, quickNonogram, resetNonogramInput,
   type NonogramLevel, type NonogramPack, type NonogramSave,
 } from '../../../packages/nonograms/src/contracts.js'
 import {
@@ -12,9 +12,8 @@ import type { PixelColor } from '../../../packages/nonograms/src/colors.js'
 import type { GamePlayerProps } from './game-web.js'
 import { knownMessage, useT } from './i18n.js'
 import { errorMessage } from './api.js'
-import { displayTime } from './SudokuMenu.js'
 import { effectiveChapterRules, packStopAt, packTheme, type PackChapter } from '../../../packages/game-sdk/src/packs.js'
-import { CelebrationOverlay, type CelebrationAction } from './CelebrationOverlay.js'
+import { randomId } from './random.js'
 import { markValue, useNonogramStroke } from './nonogram-stroke.js'
 import {
   HintCooldownBar, NonogramHintDrawer, useHintCooldown, type NonogramHintView,
@@ -22,7 +21,7 @@ import {
 import { colorName } from './nonogram-color.js'
 import './nonograms.css'
 
-export default function Nonograms({ level, pack, session, preferences: profilePreferences, leave, finish, persist, reset, openSettings, seedShare, reader, bestMs, trial = false, testMode = false, leaderboard, challenge, standingsPanel, replay }:
+export default function Nonograms({ level, pack, session, preferences: profilePreferences, leave, finish, persist, reset, openSettings, seedShare, reader, trial = false, testMode = false, leaderboard, challenge, replay, launch, reportResult }:
 GamePlayerProps & { trial?: boolean }) {
   const t = useT()
   const challengeMode = Boolean(challenge)
@@ -33,7 +32,7 @@ GamePlayerProps & { trial?: boolean }) {
   const puzzle = (level as NonogramLevel).content
   const previous = useRef(saved)
   const version = useRef(0)
-  const [celebration, setCelebration] = useState<number>()
+  const reported = useRef(false)
   const persistRef = useRef(persist)
   persistRef.current = persist
   const [display, setDisplay] = useState(saved.elapsedMs)
@@ -100,7 +99,6 @@ GamePlayerProps & { trial?: boolean }) {
     const next: NonogramSave = previous.current.format === 1
       ? { ...common, format: 1, board: board as Cell[], undo: undo as Cell[][] }
       : { ...common, format: 2, board, undo }
-    if (completed && !wasCompleted) setCelebration(next.elapsedMs)
     void commit(next)
   }
 
@@ -188,20 +186,39 @@ GamePlayerProps & { trial?: boolean }) {
   }, [saved.completed, showTimer])
 
   const hintsUsed = saved.hintsUsed ?? 0
-  const celebrationStats = celebration !== undefined ? [
-    { label: t('Grid size'), value: puzzle.rows.length + ' × ' + puzzle.columns.length },
-    ...(isColorPuzzle(puzzle) ? [{ label: t('Colors'), value: String(puzzle.colors.length) }] : []),
-    ...((level as NonogramLevel).difficulty ? [{ label: t('Difficulty'), value: t((level as NonogramLevel).difficulty!) }] : []),
-    ...(pack && packLocation ? [{ label: t('Pack'), value: packName +
-      ' · ' + t('Stop {stop} of {total}', { stop: packLocation.chapterStop, total: chapter?.puzzles.length ?? 0 }) }] : []),
-    ...(showHints ? [{ label: t('Hints used'), value: hintsUsed === 0 ? t('None') : String(hintsUsed) }] : []),
-  ] : []
-  const celebrationActions: CelebrationAction[] = celebration !== undefined ? [
-    { kind: 'primary', label: trial ? t('Back to editor') : replay?.backLabel ?? t(challengeMode ? 'Back to challenges' : pack ? 'Back to roadmap' : 'Choose another puzzle'), onClick: finish ?? leave },
-    ...(trial || challengeMode ? [] : [{ kind: 'secondary' as const, label: t('Play again'), onClick: reset }]),
-    ...(leaderboard ? [{ kind: 'secondary' as const, label: t('View leaderboard'), onClick: leaderboard.open }] : []),
-    { kind: 'text', label: t('View solved puzzle'), onClick: () => setCelebration(undefined) },
-  ] : []
+
+  async function startNewGame() {
+    if (!launch) return
+    const current = level as NonogramLevel
+    const color = isColorPuzzle(puzzle)
+    // v2 Classic boards own their size through the measured tier. Old Classic
+    // and Color levels keep their frozen v1 descriptor.
+    const next = !color && current.generatorVersion !== 1
+      ? await quickNonogram({
+          seed: randomId(), difficulty: current.difficulty ?? 'Medium', version: 2,
+        })
+      : await quickNonogram({
+          seed: randomId(), size: puzzle.rows.length as 5 | 10 | 15,
+          difficulty: (current.difficulty ?? 'Medium') as 'Easy' | 'Medium' | 'Hard',
+          variation: color ? 'color' : 'classic', version: 1,
+        })
+    if (!next) throw new Error(t("We couldn't prepare a puzzle. Try again."))
+    await launch(next)
+  }
+
+  useEffect(() => {
+    if (!saved.completed || reported.current) return
+    reported.current = true
+    reportResult({
+      title: challengeMode ? t('Daily challenge completed') : t('Puzzle solved!'),
+      primary: saved.elapsedMs,
+      metrics: showHints ? [{ label: t('Hints used'), value: hintsUsed }] : [],
+      celebrate: true,
+      ranked: true,
+      newGame: launch && !pack && !challengeMode && !replay && !trial ? startNewGame : undefined,
+    })
+  }, [saved.completed, saved.elapsedMs, hintsUsed, showHints, challengeMode, pack, replay, trial,
+    launch, reportResult])
 
   return <>
     <PuzzleBoard puzzle={puzzle} title={title} pack={pack as NonogramPack | undefined} chapter={chapter} testMode={testMode}
@@ -210,12 +227,7 @@ GamePlayerProps & { trial?: boolean }) {
       hideClueConflicts={packRules?.hideClueConflicts} onMove={onMove} leaderboard={leaderboard} replay={replay}
       showHints={showHints} hint={hint} hintOpen={hintOpen} hintsUsed={hintsUsed} hintCooldownUntil={saved.hintCooldownUntil}
       requestHint={requestHint} dismissHint={dismissHint} advanceHint={advanceHint} applyHint={applyHint} reader={reader}/>
-    {celebration !== undefined && <CelebrationOverlay reader={reader}
-      result={{ elapsedMs: celebration, bestMs: trial ? undefined : bestMs, stats: celebrationStats,
-        saveNote: trial ? t('Test complete') : problem ? t('Save failed. {detail}', { detail: knownMessage(t, problem) }) : undefined,
-        saveError: Boolean(problem) && !trial }}
-      actions={celebrationActions} heading={challengeMode ? t('Daily challenge completed') : undefined}
-      onClose={() => setCelebration(undefined)}>{standingsPanel}</CelebrationOverlay>}
+
   </>
 }
 
@@ -489,15 +501,6 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
         </div>
       </div>
       <div className="play-controls">
-        {solved && <section className="panel success" role="status">
-          <h2>{t(challengeMode ? 'Daily challenge completed' : 'Puzzle solved')}</h2>
-          {!trial && <div className="leaderboard-result">
-            <strong>{displayTime(elapsedMs)}</strong>
-            <span>{t(problem ? 'Save failed' : 'Saved')}</span>
-          </div>}
-          <button className="primary" onClick={finish ?? leave}>{t(trial ? 'Back to editor' : challengeMode ? 'Back to challenges' : pack ? 'Back to roadmap' : 'Choose another puzzle')}</button>
-          {!trial && leaderboard && <button className="secondary" onClick={leaderboard.open}>{t('View leaderboard')}</button>}
-        </section>}
         {showHints && visibleHint && <NonogramHintDrawer hint={visibleHint} open={hintOpen} hintsUsed={hintsUsed}
           cooldownUntil={hintCooldownUntil} onClose={dismissHint} onAdvance={advanceHint} onApply={applyHint}/>}
         {colorPuzzle && <div className="nonogram-palette" role="group" aria-label={t('Color palette')}>

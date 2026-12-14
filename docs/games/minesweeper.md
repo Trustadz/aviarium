@@ -63,7 +63,7 @@ decisions for the game. Platform-wide rules are in
   **Pause** control. It also pauses automatically when the tab is hidden or the
   window loses focus, and it does not resume until the player chooses
   **Resume**. Time while paused is not counted. The shared platform records
-  `elapsedMs`; the game shows it in the header and the result card.
+  `elapsedMs`; the game shows it in the header and the shared result sheet.
 
 ## Difficulty and rating
 
@@ -254,7 +254,7 @@ stored in `challenge_series.game_selections`.
 - The mascot is **Ember**, a coral-and-orange cockatoo with a violet wing and a
   cream face. The Library card art shows Ember peeking around a tilted board;
   the four-column icon shows Ember beside a flag. Ember also appears in the
-  game menu and Library preview. The win and loss/game-over result cards do
+  game menu and Library preview. The win and loss/game-over result sheets do
   not show a mascot. The Ember art is the current visual design and may be
   refined manually without changing the game contract.
 ### The mobile board
@@ -313,12 +313,13 @@ when the board actually overflows.
 - **Keyboard**: arrow keys move a visible focus cursor; Space or Enter reveals;
   F toggles a flag; C chords. The board has a roving tabindex and a labelled
   grid role. State changes are announced through a polite live region.
-- **Result card**: a win shows the time and difficulty, with Play again, Back to
-  menu, View leaderboard, and **Back to board**. The extra rating, flags, board
-  size, and move-count tiles are intentionally absent. A loss shows the time
-  and cleared progress with the same navigation, and offers Back to board so
-  the revealed board can be inspected. It does not add a "not ranked" sentence.
-  A loss never celebrates and never shows the after-game standings panel.
+- **Result sheet**: the shared Aviarium result sheet shows Board cleared! or
+  Mine hit! and the time. It adds no flags, moves, or difficulty metrics. A win
+  offers **New game**, **Back to menu**, and **Leaderboard**. A loss is a game
+  over: it does not celebrate, does not rank, and has no leaderboard action. X
+  closes the dark modal layer and leaves the compact score while the revealed
+  board and header controls can be inspected. The difficulty is not an extra
+  score on the sheet; the leaderboard identifies the board.
 - **Top-bar reset**: Restart is the borderless icon at the far right. It resets
   the whole level, board, flags, and timer. Daily challenges and closed-challenge
   replays remain non-resettable by the platform's attempt rules.
@@ -354,7 +355,7 @@ when the board actually overflows.
 - Reveal a mine, confirm every mine is shown, the loss is not ranked, the run
   is absent from Continue and History, and a daily challenge closes without a
   result.
-- Win a board, confirm the result card, rating, standings, the matching
+- Win a board, confirm the result sheet, rating, standings, the matching
   difficulty board, the "No flags" tag, the seed code, and the exact-board play
   action.
 - Replay the same exact seed inside 30 days and confirm the cooldown behavior.
@@ -371,8 +372,8 @@ when the board actually overflows.
 - Open a shared tier-prefixed seed; confirm the seed screen shows its rating and
   that the server records the play.
 - In test mode, open a game and use **Auto solve**; confirm it wins, posts a
-  result, and the result card shows the rating. Start from a board with a
-  first reveal and a flag as well.
+  result, and the result sheet shows the run. Start from a board with a first
+  reveal and a flag as well.
 - Open How to play from the game menu, reveal the example, flag a cell, and
   reset the example. Check the Dutch copy.
 - Open the game directly while beta games are hidden and confirm it still

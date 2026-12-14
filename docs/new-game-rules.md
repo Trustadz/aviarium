@@ -6,7 +6,8 @@ the owner explicitly approves a platform change. A game that needs a new table,
 a new scheduler, a resume route, or a game-id branch in a shared module is a
 platform change in disguise; stop and design the missing hook instead.
 
-Read [the game contract](game-contract.md) and
+Read [the game contract](game-contract.md),
+[the result sheet](result-sheet.md), and
 [the architecture](architecture.md#application-and-game-registration) first.
 The contract is the interface; this document is the working agreement around
 it.
@@ -53,6 +54,8 @@ it.
 The game supplies:
 
 - `meta` (title, description, tags, e-reader/input metadata);
+- `scoring`: the game's one primary result measure, its format, and its
+  better direction;
 - the save schema, `create`, and `validate`;
 - the rules schema and defaults;
 - optional generation (option schema, defaults, fields, pure `generate`, optional `rate`/`ratingTiers` for a measured difficulty pool, plus optional `seedForTier`/`ratingTierKey` for option-dependent boards);
@@ -65,6 +68,8 @@ The game supplies:
 The platform supplies:
 
 - routing, library/catalog, navigation, the game menu;
+- the result sheet, its shared animation, leaderboard comparison, buttons, and
+  fold/expand behavior;
 - saves, local-first sync, resume, conflict copies, and the save cap;
 - pack tables, revisions, publication, import/export, and progress;
 - leaderboard tables, board keys, cooldowns, moderation, and avatars;
@@ -121,9 +126,15 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
 
 ## 5. Results, scores, and leaderboards
 
-- One completed attempt produces one `GameResult` through
-  `definition.leaderboard.result`. The platform assigns the board key; a game
-  never returns a board key.
+- A completed attempt produces its primary `GameResult` through
+  `definition.leaderboard.result`. The platform assigns that board key. A game
+  can additionally declare `leaderboard.extraResults(...)` for results that
+  become eligible before completion, such as a time to a milestone. Each extra
+  result names its own board through `GameBoardResult.board`. The platform
+  evaluates extra results for every accepted attempt, including challenge
+  attempts, and stores at most one row per save and board. 2048 uses this for
+  its Time to 2048 board while keeping its score as the completed-run primary
+  result.
 - `GameResult.unit` is `'ms'` (lower is better) or `'score'` (higher is better).
   Use `lowerIsBetter: false` for scores. Both units are stored in the same
   `leaderboard_results` table; `rank_value` already handles the direction.
@@ -137,10 +148,11 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   by difficulty/size; level boards use the exact level revision. The exact
   start is stored separately for the cooldown (when enabled) and for "play this
   board".
-- A game gets **one** result row per completed attempt. If a game needs two
-  independent standings from one attempt (for example a time board and a score
-  board), that is a platform capability, not a reason to return two results
-  from one hook. Design the platform extension first.
+- A game normally gets one primary result row per completed attempt. More than
+  one board per run is supported only through `extraResults`; do not return two
+  primary results from `result`. Board metadata may carry an optional `label`
+  message key when two boards share the same settings, as 2048's Score and Time
+  to 2048 boards do.
 - Ranked results are account-scoped. Do not build a guest or device-only
   leaderboard. Personal bests are derived from the player's own attempts or from
   the leaderboard's `you` summary; they are not a second ranking system.
@@ -150,18 +162,31 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
 
 ## 6. Game over and result presentation
 
-- The platform's celebratory result shell is generic: heading, a primary value
-  (time or score), optional best comparison, stats, actions, and an optional
-  standings panel. A score game passes a score primary value; it must not
-  pretend the score is a duration.
-- A game over is not a solved puzzle. Use a "Game over" or "Run complete"
-  heading unless the game actually completed its goal.
-- A new personal best is a celebration-worthy event; a lower score is not. A
-  loss does not need confetti.
-- Reaching a milestone (for example a 2048 tile) can show a result card and
-  continue the run. Do not mark the attempt complete just to show a milestone.
-- The result screen must still work with the reader mode, reduced motion,
-  keyboard focus, and the platform's focus trap.
+Use [the result sheet](result-sheet.md). It is the platform-owned end screen
+for every game. A game submits data; it does not render a completion overlay,
+an inline success panel, metrics, buttons, or an animation.
+
+- Declare the game's main scoring model once in `scoring`. A result submission
+  includes an optional localized title, the raw primary value, zero to four
+  additional numeric metrics, whether celebration is appropriate, and whether
+  the result is ranked. Aviarium supplies the default title, formatting, layout,
+  shared animation, buttons, navigation, and leaderboard.
+- Additional metrics must describe how the run went and remain independent of
+  reaching the goal. Hints used, moves, and undos are good. Cells filled, board
+  size, difficulty, and pack names are not additional performance scores.
+- Submit `newGame` only as a recipe for a fresh board with the same game, mode,
+  difficulty, and settings. Aviarium owns the New game label and chooses whether
+  it is the primary action. Pack and daily-challenge results use To pack and
+  Show Challenges instead.
+- A game over is not a solved puzzle. The game supplies its own title and sets
+  celebration off unless the ending genuinely calls for it.
+- A new personal best can call for celebration; a loss does not. The platform
+  chooses the animation.
+- Reaching a milestone (for example a 2048 tile) is not a completed attempt.
+  Ask Aviarium to play its shared celebration backdrop and continue the run;
+  do not open the result sheet or mark the attempt complete.
+- Do not add game-specific actions, headings, stats, or result CSS. The only
+  supported result data is the result-sheet contract.
 
 ## 7. Daily challenges
 
@@ -189,7 +214,10 @@ per-game challenge route.
   rotation: the rotation is stored in `challenge_series.game_selections`
   (formerly `eligible_games`/`game_options`, kept for compatibility).
 - The daily board writes the challenge result and, for a normal game, a second
-  result on the game's normal board. The platform owns that duality.
+  result on the game's normal board. The platform owns that duality. Extra
+  results declared by the game are evaluated for challenge attempts too, so a
+  2048 daily challenge that reaches its goal can post its milestone time to the
+  normal time board before the daily score result.
 - A score game can be selected for a challenge. The platform uses the same
   result unit; score standings are higher-is-better. The current challenge UI
   must label score boards as scores, not times.
@@ -278,7 +306,8 @@ Before requesting review, a new game must have:
 ## 12. The short version
 
 If you remember one rule, remember this: **the game supplies a pure, versioned
-description of play; the platform supplies everything around it.** A score is
-just another result unit. A game over is just a completed attempt. A daily
-challenge is just another caller of the same generator. A new screen is not a
-reason to add a game-id branch.
+description of play; the platform supplies everything around it, including the
+result sheet.** A score is just another result unit. A game over is just a
+completed attempt. A daily challenge is just another caller of the same
+generator. A new screen is not a reason to add a game-id branch, and a custom
+result screen is not supported.

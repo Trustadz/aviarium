@@ -6,12 +6,28 @@ For a local Compose smoke test, install Chromium or run `npx playwright install 
 
 `npm run test:smoke` tests the signed-out gate, touch and keyboard controls, undo/redo, pause, e-reader, offline reload, and starting random or seeded Quick Play puzzles offline and syncing them on reconnect. Its Nonogram section checks that Color and the Painted Aviary pack stay hidden without the beta preference, enables beta games, then opens the pack, checks the palette and a colored fill, verifies the darkened completed clues and the conflict shake, starts a random Color Quick Play, and verifies that the color play surface fits a phone viewport. Set `AVIARIUM_TEST_PLAYER` or `AVIARIUM_TEST_ADMIN` to a raw session cookie for a test account. Supply both for server permissions and privileged-browser coverage. Set `AVIARIUM_TEST_BACKUPS=1` to also exercise Run now and rolling retention in a smoke subfolder. `AVIARIUM_SCREENSHOTS` can name an existing directory for browser screenshots.
 
-For leaderboards, use two player accounts and an admin on one instance. Complete two different Quick Play seeds of the same difficulty and a pack level, then confirm both difficulty results appear, the seed's **Play this board** action opens the exact grid, and the pack level has its own board. Replay the same exact puzzle inside 30 days and confirm the replay is saved but does not replace the visible time; start a different puzzle and confirm it posts immediately. Remove a player's best result as an admin and confirm the next active time appears, the player sees the reason once across devices, and completion history and the cooldown remain. Run the standalone leaderboard test with `AVIARIUM_TEST_URL`, `AVIARIUM_TEST_ADMIN`, `AVIARIUM_TEST_PLAYER`, `AVIARIUM_TEST_PLAYER2`, and `AVIARIUM_TEST_DATABASE_URL` when debugging outside the combined runner.
+For the result sheet, complete a run and confirm that only the primary
+measurement is visible during the platform celebration, that the sheet expands
+at the animation's handoff, and that X closes the dark modal layer and leaves a
+compact tappable score while the finished game's Back and Share stay usable.
+Reopen from the compact sheet and confirm the buttons for the context: New game
+in random play, To pack on a pack level, Show Challenges in a daily challenge,
+Back to menu, and Leaderboard. Confirm the pinned best row and the current-run
+context (including the gap, current-run marker, and deduplication when the run
+is the best). In a folded sheet, browser or device Back goes to the game menu.
+Check the short compact hold when no celebration is played, offline and
+unavailable leaderboard states, zero to four metrics, a missing title's default,
+reader mode, reduced motion, 200% text, and the 2048 mid-run milestone pause.
+Finished-challenge review should show the final board without opening a result
+sheet. The cockatiel celebration must not allow horizontal panning. No game may
+render its own result panel.
+
+For leaderboards, use two player accounts and an admin on one instance. Complete two different Quick Play seeds of the same difficulty and a pack level, then confirm both difficulty results appear, the seed's **Play this board** action opens the exact grid, and the pack level has its own board. Replay the same exact puzzle inside 30 days and confirm the replay is saved but does not replace the visible time; start a different puzzle and confirm it posts immediately. Remove a player's best result as an admin and confirm the next active time appears, the player sees the reason once across devices, and completion history and the cooldown remain. For 2048, reach the first 2048 and confirm the **Time to 2048** board already has the result while the run is unfinished, the **Score** board waits for game over, both boards appear in the game hub, and a save that reached 2048 before migration 034 gains its time result without changing its score. Run the standalone leaderboard test with `AVIARIUM_TEST_URL`, `AVIARIUM_TEST_ADMIN`, `AVIARIUM_TEST_PLAYER`, `AVIARIUM_TEST_PLAYER2`, and `AVIARIUM_TEST_DATABASE_URL` when debugging outside the combined runner.
 To fill a disposable instance through the real API, run `AVIARIUM_TEST_URL=http://... npm run seed:leaderboards` (optional `AVIARIUM_SEED_USERS`, `AVIARIUM_SEED_PER_BOARD`, `AVIARIUM_SEED_DAYS`, `AVIARIUM_SEED_RANDOM`, and `AVIARIUM_TEST_COOKIE` to seed an existing account). It signs in test users, solves real Sudoku and Nonogram levels, and posts completions with varied posting dates through the test-only `seedRecordedAt` field. The signed-in leaderboard smoke covers the player summary, the top-ten board, the tied-rank rail, quick-board seed and Play, admin filters, and the labelled removal notice.
 Mobile checks cover 390×844, 360×800, 320×568 and 844×390 landscape, plus 200% text: no horizontal overflow, 44px targets, sticky hub/board navigation, the two-up player summary and Quick Play grid, the collapsed board row, the twenty-at-a-time admin table, and long removal reasons that scroll inside the dialog.
 The leaderboard browser checks also cover the raw **All records** view and the pack aggregate card/detail; verify the account menu opens below the upper-right profile and the bottom navigation fits at 393px with an editor account.
 
-Check the app shell and Back behavior in a browser and on a phone. On desktop the app should have a full-height sidebar with the brand, destinations, account, and offline status, and no top header. On a phone it should have a non-sticky header with the brand and account plus the fixed bottom destination bar. Gameplay and the pack roadmap should be full-screen with neither shell. Back from a pack level opened on the roadmap should return to that roadmap; Back from a level opened through Continue, History, or a leaderboard should return to that screen. A directly opened deep link should still return through its seeded canonical parents. Back must never open or resume a level, and a level opened by mistake and left without a move should not appear in Continue or as Resume. The completion screen should still offer **Back to roadmap** (or **Choose another puzzle**) as an explicit progression action. In Studio, Back should move from test play to the pack editor, then to **My packs**, then to Studio (or the game menu it was opened from), and reloading a pack editor should restore it.
+Check the app shell and Back behavior in a browser and on a phone. On desktop the app should have a full-height sidebar with the brand, destinations, account, and offline status, and no top header. On a phone it should have a non-sticky header with the brand and account plus the fixed bottom destination bar. Gameplay and the pack roadmap should be full-screen with neither shell. Back from a pack level opened on the roadmap should return to that roadmap; Back from a level opened through Continue, History, or a leaderboard should return to that screen. A directly opened deep link should still return through its seeded canonical parents. Back must never open or resume a level, and a level opened by mistake and left without a move should not appear in Continue or as Resume. The completion result sheet should still offer **To pack** (or **New game** for Quick Play) as an explicit progression action, with **Back to menu** and **Leaderboard** below it. In Studio, Back should move from test play to the pack editor, then to **My packs**, then to Studio (or the game menu it was opened from), and reloading a pack editor should restore it.
 
 Before a household deployment, verify the real flow against the existing Pocket ID provider. Try sign-in and sign-out and confirm Player, Creator, and Admin permissions. Independently confirm that two accounts see the same level and grade after publishing. Install and play offline on iOS, Android, and the target BOOX device. Restore a backup into a temporary database and check the relevant published level, player save, and completion. Browser storage is device-dependent, so test download, airplane mode, and reopen on the actual devices.
 
@@ -33,7 +49,7 @@ To run the browser suites together, build the app and point the runner at a disp
 AVIARIUM_BROWSER_TEST_DATABASE_URL=postgresql://postgres:password@127.0.0.1:5432/postgres npm run test:browser
 ```
 
-The runner creates and removes separate databases for the OIDC, localization, and signed-in smoke tests. The signed-in run also executes `tests/leaderboards-smoke.mjs` with a second player fixture and the disposable database URL; it covers Sudoku and Nonograms boards, the per-exact-puzzle cooldown, 2048 same-seed replays posting again, the migration that promotes previously suppressed 2048 results, tie ranks, admin removal, the once-only notice, and playing a result's exact grid. The **Verify** workflow runs the same suite on pull requests and pushes to `main`. **Publish container** calls it again when you start a manual release.
+The runner creates and removes separate databases for the OIDC, localization, and signed-in smoke tests. The signed-in run also executes `tests/leaderboards-smoke.mjs` with a second player fixture and the disposable database URL; it covers Sudoku and Nonograms boards, the per-exact-puzzle cooldown, 2048 same-seed replays posting again, the early 2048 time board and its existing-save backfill, the migration that promotes previously suppressed 2048 results, tie ranks, admin removal, the once-only notice, and playing a result's exact grid. The **Verify** workflow runs the same suite on pull requests and pushes to `main`. **Publish container** calls it again when you start a manual release.
 
 The browser suite also upgrades a database containing legacy Sudoku publications, checks ordered pack expansion with ten completed stops, and covers offline Studio autosave and level rule overrides.
 
@@ -95,3 +111,36 @@ daily card leaves Continue, and checks the next day and the nav badge.
 `TEST_ENVIRONMENT=true` also accepts the test-only
 `X-Aviarium-Test-Now: <ISO>` header on challenge and progress requests so
 boundary/late scenarios do not wait for real time. Production ignores it.
+
+## Sokoban
+
+`packages/game-sokoban/src/game.test.ts` and
+`apps/server/src/sokoban-game.test.ts` cover deterministic generation for all
+five tiers, equal boxes/targets, no start-solved boards, legal forward-solution
+replay, save and forged-move validation, completion consistency, result
+statistics, challenge capability and beta rotation exclusion, server
+generated-level resolution. The tier
+rubric is computed from the starting board; a test rates the same board from
+the generator proof and from an exhaustive A* solution and expects the same
+tier and score.
+
+For the browser, start from `/games/sokoban` in a test-mode preview. Check the
+Library hero slide, library card and menu, all five difficulties, keyboard/WASD, the D-pad, one
+swipe = one move anywhere in the play surface including over buttons and a
+swipe that starts on the board and leaves it, undo/reset, a centered D-pad and
+Undo/Reset row at 393 px (the Dutch **Zet terug** label fits), sliding eggs,
+egg-settle and nest-settle motion, four-direction facing and the Galah walk
+cycle stopping with the movement slide, the current Penpot hedge frame, blocked-push hedge-clump walls, theme-specific Galah beak/foot colors, the contact-delayed smooth egg push, the 300 ms post-animation result delay, the shared result sheet
+(time only during the celebration, then Moves/Undos/actions after the
+animation's handoff point with no Pushes or save line), idle breathing,
+continue/resume (the resume title shows only the difficulty), seed replay with
+a changed difficulty, the result overlay and leaderboard row, and the Daily
+Challenge start/completion flow in test mode. Confirm there is no visible
+default or in-play feedback line. Confirm there is no extra alert or
+status message anywhere in play. Confirm no board row has more than eight
+playable squares. Check the light and dark meadow palettes, the card art,
+the guide intro and three lesson cards, reader mode, Dutch copy, reduced
+motion, 200% text for horizontal overflow, and viewport fit at 390×844,
+360×800, 320×568, 844×390, 768×1024 and 1280×800.
+`node --import tsx scripts/sokoban-evidence.ts` prints the difficulty
+calibration and startup evidence.

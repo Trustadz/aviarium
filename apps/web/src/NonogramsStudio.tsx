@@ -1,5 +1,6 @@
 import { BrandSelect } from './BrandSelect.js'
 import { useLayoutEffect, useState, type CSSProperties } from 'react'
+import type { GameResultSubmission } from '../../../packages/game-sdk/src/game.js'
 import {
   createNonogramAttempt, gridSizeSchema, nonogramPacks, nonogramsId, sameNonogramLevel,
   type NonogramEntry, type NonogramLevel, type NonogramRules,
@@ -14,6 +15,8 @@ import { StudioDisclosure } from './StudioDisclosure.js'
 import { useT } from './i18n.js'
 import Nonograms from './Nonograms.js'
 import { nonogramPresentation } from './nonograms-web.js'
+import { nonogramsGame } from '../../../packages/nonograms/src/game.js'
+import { ResultSheet } from './ResultSheet.js'
 import { colorName } from './nonogram-color.js'
 import PackStudio, { type PackStudioProps } from './PackStudio.js'
 
@@ -162,10 +165,16 @@ function Editor({ level, rules, update, trial, onCheck }: StudioEditorProps) {
 }
 
 function Trial({ level, pack, profile, reader, leave }: StudioTrialProps) {
+  const [result, setResult] = useState<GameResultSubmission>()
   const session = { id: level.id, revision: 0, data: createNonogramAttempt(level as NonogramLevel, pack),
     profile, updated: Date.now(), archived: false, dirty: false }
-  return <Nonograms level={level} pack={pack} session={session} trial testMode
-    preferences={{}} reader={reader} persist={async () => {}} leave={leave} reset={leave}/>
+  return <>
+    <Nonograms level={level} pack={pack} session={session} trial testMode
+      preferences={{}} reader={reader} persist={async () => {}} leave={leave} reset={leave}
+      reportResult={setResult}/>
+    {result && <ResultSheet result={result} scoring={nonogramsGame.scoring} reader={reader} theme="nonogram-theme"
+      context="trial" handlers={{ onBackToEditor: leave }}/>}
+  </>
 }
 
 const studioGame: StudioGame = {

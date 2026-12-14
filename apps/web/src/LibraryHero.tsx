@@ -23,7 +23,9 @@ interface FeaturedSlide {
 // New announcements go first. IDs identify announcements, independently of the game.
 const featuredSlides: readonly FeaturedSlide[] = [
   {
-    id: 'zip-beta', game: 'zip', label: 'New in Aviarium',
+    // A new announcement ID re-shows Zip's hero after promotion even when the
+    // beta announcement was dismissed on this device.
+    id: 'zip-launch', game: 'zip', label: 'New in Aviarium',
     description: 'Connect the numbers in order and fill every square.',
   },
   {
@@ -37,6 +39,10 @@ const featuredSlides: readonly FeaturedSlide[] = [
   {
     id: 'nonograms-launch', game: 'nonograms', label: 'New game',
     description: 'Use row and column clues to reveal a picture. Start with the Sulphur-crested Cockatoos pack.',
+  },
+  {
+    id: 'sokoban-redesign', game: 'sokoban', label: 'New in Aviarium',
+    description: 'Plan your pushes.\nMove every box onto a target.',
   },
 ]
 
@@ -279,7 +285,20 @@ function FeaturedCarousel({ packs, reader, open, openChallenges, slides, initial
         <img className="hero-minesweeper-mobile-dark" src={minesweeperHeroMobileDark} alt="" draggable={false}/>
       </div>
         : !game ? <img className="hero-challenge-art" src={challengeArt} alt="" draggable={false}/>
-        : cover ? <div className="hero-cover" aria-hidden="true"><img src={cover} alt="" draggable={false}/></div>
+        : cover ? <div className="hero-cover" aria-hidden="true">
+          {game.darkWideArt
+            ? <>
+              <picture className="hero-art-light">
+                {game.wideArtMobile && <source media="(max-width: 760px)" srcSet={game.wideArtMobile}/>}
+                <img src={cover} alt="" draggable={false}/>
+              </picture>
+              <picture className="hero-art-dark">
+                {game.darkWideArtMobile && <source media="(max-width: 760px)" srcSet={game.darkWideArtMobile}/>}
+                <img src={game.darkWideArt} alt="" draggable={false}/>
+              </picture>
+            </>
+            : <img src={cover} alt="" draggable={false}/>}
+        </div>
         : <div className={'hero-art ' + game.theme} aria-hidden="true">{game.preview(game.sample?.(packs))}</div>}
     </div>
   }

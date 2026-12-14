@@ -5,8 +5,9 @@ import {
   emptyLeaderboardPlayerSummary, emptyLeaderboardSummary, leaderboardCooldownDays, leaderboardResultStatuses,
   leaderboardTopLimit,
   type LeaderboardBoardInfo, type LeaderboardBoardKey, type LeaderboardCooldown, type LeaderboardPackStanding,
-  type LeaderboardPackSummary, type LeaderboardPlayerResult, type LeaderboardPlayerSummary, type LeaderboardRecords,
-  type LeaderboardRemovalNotice, type LeaderboardStanding, type LeaderboardSummary, type LeaderboardValueUnit,
+  type LeaderboardPackSummary, type LeaderboardPlayerResult, type LeaderboardPlayerSummary, type LeaderboardRecord,
+  type LeaderboardRecords, type LeaderboardRemovalNotice, type LeaderboardResultContext, type LeaderboardStanding,
+  type LeaderboardSummary, type LeaderboardValueUnit,
 } from '../../../packages/game-sdk/src/leaderboards.js'
 import type { ChallengeResult } from '../../../packages/game-sdk/src/challenges.js'
 import type { PackRevision, ProgressionRules } from '../../../packages/game-sdk/src/packs.js'
@@ -53,6 +54,7 @@ function boardInfo(game: ServerGame, board: LeaderboardBoardKey, level?: LevelRe
     game: game.id, key: board.key, kind: board.kind,
     difficulty: typeof meta.difficulty === 'string' ? meta.difficulty : undefined,
     size: typeof meta.size === 'number' ? meta.size : undefined,
+    label: typeof meta.label === 'string' ? meta.label : undefined,
     color: meta.color === 1 ? true : undefined,
     levelId: board.levelId, levelRevision: board.levelRevision,
     levelTitle: level?.title, packTitle,
@@ -251,23 +253,14 @@ async function visiblePacks(db: Pool | PoolClient, game: ServerGame) {
     ORDER BY p.owner_id IS NOT NULL,r.data->>'title',p.id`, [game.id])).rows
 }
 
-/**
- * Called inside the existing progress transaction when a completed attempt is
- * accepted. Every completion is stored; a second completion of the same exact
- * puzzle inside the cooldown is stored as `cooldown` and hidden from standings.
- * A game that sets `cooldown: false` posts every completion as `active`.
- */
-export async function recordLeaderboardResult(db: PoolClient, user: User, game: ServerGame, level: LevelRecord,
-  mutation: AttemptMutation, saved: SavedAttempt, pack?: PackRevision, rules?: ProgressionRules) {
-  const leaderboards = game.leaderboards
-  if (!leaderboards) return
-  const record = leaderboards.record(level, mutation.data, pack?.data.title, rules)
+async function writeLeaderboardResult(db: PoolClient, user: User, game: ServerGame, level: LevelRecord,
+  mutation: AttemptMutation, saved: SavedAttempt, record: LeaderboardRecord, now: number) {
+  const leaderboards = game.leaderboards!
   const puzzleKey = digest(game.id + '|' + record.puzzleContent)
   const repeat = leaderboards.cooldown === false ? false : (await db.query(`SELECT 1 FROM leaderboard_results
     WHERE owner_id=$1 AND game_id=$2 AND puzzle_key=$3 AND board_kind <> 'challenge'
-      AND recorded_at > now() - make_interval(days => $4) LIMIT 1`,
-  [user.id, game.id, puzzleKey, leaderboardCooldownDays])).rowCount !== 0
-  const now = Date.now()
+      AND save_id <> $5 AND recorded_at > now() - make_interval(days => $4) LIMIT 1`,
+  [user.id, game.id, puzzleKey, leaderboardCooldownDays, saved.id])).rowCount !== 0
   const reported = Number(mutation.data.completedAt ?? now)
   const completedAt = new Date(Number.isFinite(reported) && reported > 0 ? Math.min(reported, now) : now)
   const recordedAt = testEnvironment && mutation.seedRecordedAt
@@ -283,6 +276,36 @@ export async function recordLeaderboardResult(db: PoolClient, user: User, game: 
     record.value, record.unit, record.lowerIsBetter,
     record.aids === undefined || record.aids === null ? null : JSON.stringify(record.aids),
     record.rulesVersion, completedAt, recordedAt, repeat ? 'cooldown' : 'active'])
+}
+
+/**
+ * Called inside the existing progress transaction when a completed attempt is
+ * accepted. Every completion is stored; a second completion of the same exact
+ * puzzle inside the cooldown is stored as `cooldown` and hidden from standings.
+ * A game that sets `cooldown: false` posts every completion as `active`.
+ */
+export async function recordLeaderboardResult(db: PoolClient, user: User, game: ServerGame, level: LevelRecord,
+  mutation: AttemptMutation, saved: SavedAttempt, pack?: PackRevision, rules?: ProgressionRules) {
+  const leaderboards = game.leaderboards
+  if (!leaderboards) return
+  const record = leaderboards.record(level, mutation.data, pack?.data.title, rules)
+  await writeLeaderboardResult(db, user, game, level, mutation, saved, record, Date.now())
+}
+
+/**
+ * Called for every accepted attempt, including unfinished and challenge
+ * attempts. A game can contribute results that become eligible before its
+ * primary result, such as the time to reach a milestone.
+ */
+export async function recordExtraLeaderboardResults(db: PoolClient, user: User, game: ServerGame, level: LevelRecord,
+  mutation: AttemptMutation, saved: SavedAttempt, pack?: PackRevision, rules?: ProgressionRules) {
+  const leaderboards = game.leaderboards
+  if (!leaderboards?.extraRecords) return
+  const records = leaderboards.extraRecords(level, mutation.data, pack?.data.title, rules)
+  if (!records.length) return
+  const now = Date.now()
+  for (const record of records)
+    await writeLeaderboardResult(db, user, game, level, mutation, saved, record, now)
 }
 
 export interface ChallengeResultContext {
@@ -420,6 +443,84 @@ export function registerLeaderboards(app: FastifyInstance, serverGames: Readonly
     const result = new Map<string, LeaderboardStanding[]>(keys.map(key => [key, []]))
     for (const row of rows) result.get(row.board_key)!.push(standing(row, user.id))
     return Object.fromEntries(result)
+  })
+
+  app.get('/api/leaderboards/games/:game/result-context', async request => {
+    const game = gameFor((request.params as { game: string }).game, serverGames)
+    const user = await requireUser(request)
+    const query = z.object({
+      board: z.string().min(1).max(512),
+      value: z.coerce.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER),
+      unit: z.enum(['ms', 'score']),
+      direction: z.enum(['lower', 'higher']),
+    }).parse(request.query)
+    const parsed = game.leaderboards!.parseBoard(query.board)
+    if (!parsed) {
+      const slotId = query.board.startsWith('challenge:') ? z.uuid().safeParse(query.board.slice('challenge:'.length)) : undefined
+      const slot = slotId?.success ? await pool.query('SELECT 1 FROM challenge_slots WHERE id=$1 AND game_id=$2',
+        [slotId.data, game.id]) : undefined
+      if (!slot?.rowCount) throw new HttpError(404, 'leaderboard_board_not_found')
+    }
+    const value = Math.round(query.value)
+    const rankValue = query.direction === 'lower' ? value : -value
+    const params = [game.id, query.board, user.id, value, query.unit, rankValue]
+    const { rows: [bestRow] } = await pool.query<SummaryRow & { owner_id: string }>(`WITH best AS (
+      SELECT DISTINCT ON (owner_id) board_key, owner_id, score_value, value_unit, completed_at, recorded_at, id,
+        level_id, level_revision, seed_code, aids, rank_value
+      FROM leaderboard_results
+      WHERE game_id=$1 AND board_key=$2 AND status='active'
+      ORDER BY owner_id, rank_value, completed_at, id
+    ), ranked AS (
+      SELECT *, rank() OVER (ORDER BY rank_value)::int AS rank, count(*) OVER ()::int AS total
+      FROM best
+    )
+    SELECT ranked.*, COALESCE(u.display_name,u.name) AS name,
+      COALESCE(u.custom_avatar,u.pocket_avatar) AS avatar
+    FROM ranked JOIN users u ON u.id=ranked.owner_id
+    WHERE ranked.owner_id=$3`, params.slice(0, 3))
+    const { rows } = await pool.query<SummaryRow & { owner_id: string; position: number }>(`WITH best AS (
+      SELECT DISTINCT ON (owner_id) owner_id, score_value, value_unit, completed_at, recorded_at, id,
+        level_id, level_revision, seed_code, aids, rank_value
+      FROM leaderboard_results
+      WHERE game_id=$1 AND board_key=$2 AND status='active'
+      ORDER BY owner_id, rank_value, completed_at, id
+    ), simulated AS (
+      SELECT owner_id, score_value, value_unit, completed_at, recorded_at, id, level_id, level_revision,
+        seed_code, aids, rank_value
+      FROM best WHERE owner_id <> $3
+      UNION ALL
+      SELECT $3::uuid, $4::bigint, $5::text, now(), now(), NULL::uuid, NULL::text, NULL::integer,
+        NULL::text, NULL::jsonb, $6::bigint
+    ), ranked AS (
+      SELECT *, rank() OVER (ORDER BY rank_value)::int AS rank,
+        row_number() OVER (ORDER BY rank_value, completed_at, id)::int AS position,
+        count(*) OVER ()::int AS total
+      FROM simulated
+    ), center AS (
+      SELECT greatest(1, least(position - 1, total - 2)) AS first_position
+      FROM ranked WHERE owner_id=$3
+    )
+    SELECT ranked.*, COALESCE(u.display_name,u.name) AS name,
+      COALESCE(u.custom_avatar,u.pocket_avatar) AS avatar
+    FROM ranked JOIN users u ON u.id=ranked.owner_id
+    CROSS JOIN center
+    WHERE ranked.position BETWEEN center.first_position AND center.first_position + 2
+    ORDER BY ranked.position`, params)
+    const standing = (row: SummaryRow & { owner_id: string }): LeaderboardStanding => ({
+      rank: row.rank, name: row.name, value: Number(row.score_value), unit: row.value_unit as LeaderboardValueUnit,
+      completedAt: iso(row.completed_at), recordedAt: iso(row.recorded_at), you: row.owner_id === user.id,
+      avatarUrl: row.avatar ? '/api/users/' + row.owner_id + '/avatar' : undefined,
+      seedCode: row.seed_code ?? undefined, aids: row.aids,
+    })
+    const around = rows.map(standing)
+    const current = around.find(row => row.you)
+    if (!current) throw new HttpError(500, 'server_error')
+    const result: LeaderboardResultContext = {
+      best: bestRow ? { ...standing(bestRow), you: true } : null,
+      current,
+      around,
+    }
+    return result
   })
 
   app.get('/api/leaderboards/games/:game/boards/:key', async request => {

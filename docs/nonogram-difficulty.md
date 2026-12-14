@@ -132,13 +132,16 @@ reported explicitly; no lower-difficulty board is returned as the request.
   own boards.
 - Daily challenge settings expose one Classic Difficulty group (five values) and
   keep the hints and timer rules. Color is a beta Quick Play variation and is
-  not offered as a daily challenge. Migration 030 clears active Nonogram
+  not offered as a daily challenge. Migration 036 clears active Nonogram
   challenge selections because their old grid-size choice was removed; an
   admin re-adds Nonograms with a difficulty. Prepared slots for the current
   occurrence stay playable until it closes.
-- The seed pool is not enabled for Nonograms: its fill loop generates with
-  default options, so it cannot target all five tiers. Challenges are generated
-  on demand with a single tier-targeted call.
+- The shared rated seed pool is not enabled for Nonograms. Classic Quick Play
+  generates locally on demand in the browser worker, and server challenges use
+  one tier-targeted call. In a 40-run iPhone-sized Chromium benchmark across
+  1×–8× CPU throttling, every tier succeeded; at 8×, Genius stayed around
+  0.9–1.1 s and the other tiers below 0.9 s. The tier-targeted shared pool
+  remains available if real-device timing ever exceeds the 3–4 s budget.
 
 ## Limitations
 
