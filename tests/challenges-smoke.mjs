@@ -104,10 +104,10 @@ try {
   try {
     await db.query(`UPDATE challenge_series SET enabled=true, game_limit=2, reset_minute=0, timezone='UTC',
       game_options=$1::jsonb,
-      game_selections='[{"game":"sudoku","options":{"difficulty":["Medium"]}},{"game":"nonograms","options":{"size":["10"],"difficulty":["Easy","Medium","Hard"]}}]'::jsonb
+      game_selections='[{"game":"sudoku","options":{"difficulty":["Medium"]}},{"game":"nonograms","options":{"difficulty":["Easy","Medium","Hard"]}}]'::jsonb
       WHERE id='daily'`, [JSON.stringify({
         sudoku: { difficulty: ['Medium'] },
-        nonograms: { size: ['10'], difficulty: ['Easy', 'Medium', 'Hard'] },
+        nonograms: { difficulty: ['Easy', 'Medium', 'Hard'] },
       })])
     for (const [role, name, token] of [['admin', 'Challenge Admin', token1], ['user', 'Challenge Player', token2],
       ['user', 'Challenge Finisher', token3], ['user', 'Challenge Returner', token4]]) {
@@ -127,7 +127,7 @@ try {
         gameLimit: 2,
         gameSelections: [
           { game: 'sudoku', options: { difficulty: ['Medium'] } },
-          { game: 'nonograms', options: { size: [10], difficulty: ['Easy', 'Medium', 'Hard'] } },
+          { game: 'nonograms', options: { difficulty: ['Easy', 'Medium', 'Hard'] } },
         ],
       } })
     assert.equal(saved.gameLimit, 2)

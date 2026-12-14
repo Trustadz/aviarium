@@ -193,10 +193,12 @@ settings.
 - repeatable **game selections** in a dedicated **Game content** panel: use
   **Add game selection** to choose a game, its generation choices and its
   game-setting choices, and add the same game again for a different option set
-  (for example Nonograms 5 × 5 with Easy/Medium/Hard and Nonograms 10 × 10 with
-  Easy/Medium, or Sudoku Classic with all difficulties and Sudoku Mini with
-  Easy/Medium). Sudoku's **Variation** field is a dropdown so Killer Sudoku and
+  (for example Nonograms with Easy/Medium and Nonograms with Hard/Extreme, or
+  Sudoku Classic with all difficulties and Sudoku Mini with Easy/Medium). Sudoku's **Variation** field is a dropdown so Killer Sudoku and
   later variants can join it. The same game is still used at most once per day.
+  The Nonogram grid-size choice is gone; a Nonogram selection is a difficulty
+  pick. Active Nonogram selections are cleared when the update is applied, so
+  add Nonograms again after updating.
   Added selections are shown as compact rows with their settings and a Remove
   action only;
 - reset time as 24-hour hour/minute selects;

@@ -41,7 +41,7 @@ export function SeedScreen({ game, initialCode, launch, back }: {
   const [ratingPending, setRatingPending] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const optionsId = useId()
-  const fields = seedBoardFields(game)
+  const fields = seedBoardFields(game, payload?.version)
   const boardChanged = Boolean(payload && !sameSeedBoard(board, payload.board))
   const optionsChanged = Boolean(payload && (game.playOptions ?? []).some(option => options[option.key] !== payload.options[option.key]))
   const currentCode = payload ? formatSeedCode({ ...payload, board, options }) : ''
@@ -88,7 +88,7 @@ export function SeedScreen({ game, initialCode, launch, back }: {
       const played = await seed.played?.(payload.seed, board)
       const rating = played ?? seedRating
       if (rating) setSeedRating(rating)
-      const level = await seed.generate(payload.seed, board)
+      const level = await seed.generate(payload.seed, board, payload.version)
       await launch((rating ? { ...level, difficulty: rating.tier } : level) as GameLevel, { playOptions: options })
     } catch (reason) {
       setProblem(reason instanceof Error ? reason.message : t('Could not prepare this seed.'))

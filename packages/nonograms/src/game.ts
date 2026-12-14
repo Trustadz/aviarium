@@ -1,16 +1,19 @@
 import { z } from 'zod'
-import { GameRuleError, gameContractVersion, type GameDefinition, type StoredLevel } from '../../game-sdk/src/game.js'
+import { GameRuleError, gameContractVersion, type GameDefinition, type GenerationRating, type StoredLevel } from '../../game-sdk/src/game.js'
 import { upgradePackDocument, type PackDocument } from '../../game-sdk/src/packs.js'
 import { nonogramBuiltInPacks } from './built-in-packs.js'
 import {
-  createNonogramAttempt, gridSizeSchema, nonogramLevels, nonogramPacks, nonogramRulesSchema, nonogramsId, nonogramSaveSchema,
-  puzzleContentSchema, quickDescriptor, quickNonogram, quickVariations, sameNonogramLevel, type NonogramEntry, type NonogramLevel, type NonogramPack,
+  createNonogramAttempt, gridSizeSchema, legacyQuickDescriptor, nonogramLevels, nonogramPacks, nonogramRulesSchema,
+  nonogramsId, nonogramSaveSchema, puzzleContentSchema, quickDescriptor, quickDescriptorV2, quickNonogram,
+  quickVariations, sameNonogramLevel, type NonogramEntry, type NonogramLevel, type NonogramPack,
   type NonogramRules, type NonogramSave,
 } from './contracts.js'
 import { nonograms } from './metadata.js'
 import {
-  isColorPuzzle, matchesPuzzle, randomDifficulties, randomSizes, solvePuzzle, type PuzzleContent, type RandomOptions,
+  isColorPuzzle, matchesPuzzle, randomDifficulties, randomSizes, solvePuzzle, type PuzzleContent,
 } from './puzzles.js'
+import { difficultyLabels, type DifficultyLabel } from './difficulty/config.js'
+import { gradePuzzle } from './difficulty/grade.js'
 import {
   nonogramBoardKey, nonogramLeaderboardRulesVersion, nonogramPuzzleContent, nonogramQuickBoards, parseNonogramBoard,
 } from './leaderboards.js'
@@ -25,19 +28,19 @@ const challengeSettingGroups = [
   settingGroup('nonogramHints', 'Enable hints', true),
   settingGroup('nonogramTimer', 'Show timer', true),
 ]
-const sizeGroup = {
-  key: 'size',
-  label: 'Grid size',
-  kind: 'generation' as const,
-  choices: randomSizes.map(size => ({ id: String(size), label: String(size) + ' × ' + String(size), value: size })),
-  defaultEnabled: ['10'],
-}
 const difficultyGroup = {
   key: 'difficulty',
   label: 'Difficulty',
   kind: 'generation' as const,
-  choices: randomDifficulties.map(difficulty => ({ id: difficulty, label: difficulty, value: difficulty })),
-  defaultEnabled: ['Easy', 'Medium', 'Hard'],
+  choices: difficultyLabels.map(difficulty => ({ id: difficulty, label: difficulty, value: difficulty })),
+  defaultEnabled: [...difficultyLabels],
+}
+
+/** Generation options. `size` and `variation` are accepted for legacy v1 descriptors. */
+export interface NonogramGenerationOptions {
+  difficulty: DifficultyLabel
+  size?: (typeof randomSizes)[number]
+  variation?: (typeof quickVariations)[number]
 }
 
 export function verifyNonogramPack(input: unknown, _prior: readonly StoredLevel[] = []): PackDocument {
@@ -70,7 +73,7 @@ export function validateNonogramAttempt(input: unknown, level: StoredLevel) {
 }
 
 /** Nonograms' complete game definition; the platform owns packs, boards and challenges. */
-export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, NonogramRules, RandomOptions> = {
+export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, NonogramRules, NonogramGenerationOptions> = {
   contractVersion: gameContractVersion,
   id: nonograms.id,
   meta: nonograms,
@@ -85,35 +88,46 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Nonogram
     rules: { schema: nonogramRulesSchema, defaults: defaultRules },
   },
   generation: {
-    version: 1,
+    version: 2,
     quickPlay: quickDescriptor,
     describe(level) {
       const variation = isColorPuzzle(level.content) ? 'color' : 'classic'
-      const parsed = quickDescriptor.safeParse({ seed: level.seed, size: level.content.rows.length,
-        difficulty: level.difficulty, variation, version: level.generatorVersion })
+      if (level.generatorVersion === 1) {
+        const parsed = legacyQuickDescriptor.safeParse({
+          seed: level.seed, size: level.content.rows.length, difficulty: level.difficulty, variation, version: 1,
+        })
+        return parsed.success ? { quickPlay: parsed.data } : undefined
+      }
+      const parsed = quickDescriptorV2.safeParse({ seed: level.seed, difficulty: level.difficulty, version: 2 })
       return level.source === 'Generated' && parsed.success ? { quickPlay: parsed.data } : undefined
     },
     options: {
-      schema: z.object({ size: gridSizeSchema, difficulty: z.enum(randomDifficulties), variation: z.enum(quickVariations).default('classic') }),
-      defaults: { size: 10, difficulty: 'Medium', variation: 'classic' },
-      // Variation is a Quick Play control, not a daily-challenge option. Keep
-      // it out of the generation fields so the challenge selector stays Classic.
+      schema: z.object({
+        difficulty: z.enum(difficultyLabels),
+        size: gridSizeSchema.optional(),
+        variation: z.enum(quickVariations).optional(),
+      }),
+      defaults: { difficulty: 'Medium' },
+      // Variation and size are legacy classic/color controls. New classic Quick
+      // Play and daily challenges expose difficulty only.
       fields: [
-        { key: 'difficulty', label: 'Difficulty', choices: randomDifficulties.map(difficulty => ({ value: difficulty, label: difficulty })) },
-        { key: 'size', label: 'Grid size', choices: randomSizes.map(size => ({ value: size, label: size + ' × ' + size })) },
+        { key: 'difficulty', label: 'Difficulty', choices: difficultyLabels.map(difficulty => ({ value: difficulty, label: difficulty })) },
       ],
     },
     generate: async (seed, options) => {
-      const level = await quickNonogram({ ...options, variation: options.variation ?? 'classic', seed, version: 1 })
+      const level = await generateFromOptions(seed, options)
       if (!level) return undefined
-      return { ruleset: 1, title: level.title, difficulty: level.difficulty, content: level.content,
-        rules: {}, generatorVersion: level.generatorVersion ?? 1 }
+      return {
+        ruleset: 1, title: level.title, difficulty: level.difficulty, content: level.content,
+        generatorVersion: level.generatorVersion ?? 2,
+      }
     },
-    materialize: async (seed, options, _content) => {
-      const level = await quickNonogram({ ...options, variation: options.variation ?? 'classic', seed, version: 1 })
+    materialize: async (seed, options) => {
+      const level = await generateFromOptions(seed, options)
       if (!level) throw new GameRuleError('challenge_generation_failed')
       return level
     },
+    rate: (content, options) => rateGenerated(content.content as PuzzleContent | null, options),
   },
   packs: {
     schemas: {
@@ -140,8 +154,46 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Nonogram
     },
   },
   challenge: {
-    options: { size: 10, difficulty: 'Medium', variation: 'classic' },
+    options: { difficulty: 'Medium' },
     rules: defaultRules,
-    optionGroups: [sizeGroup, difficultyGroup, ...challengeSettingGroups],
+    optionGroups: [difficultyGroup, ...challengeSettingGroups],
   },
+}
+
+async function generateFromOptions(seed: string, options: NonogramGenerationOptions) {
+  if (options.variation === 'color') {
+    if (!options.size) return undefined
+    const difficulty = randomDifficulties.find(value => value === options.difficulty)
+    if (!difficulty) return undefined
+    return quickNonogram({ seed, size: options.size, difficulty, variation: 'color', version: 1 })
+  }
+  if (options.size) {
+    // A v1 descriptor from an old client, seed code or saved attempt. Keep the
+    // frozen board and its legacy label.
+    const difficulty = randomDifficulties.find(value => value === options.difficulty)
+    if (!difficulty) return undefined
+    return quickNonogram({ seed, size: options.size, difficulty, variation: 'classic', version: 1 })
+  }
+  return quickNonogram({ seed, difficulty: options.difficulty, version: 2 })
+}
+
+function rateGenerated(content: PuzzleContent | null, options: NonogramGenerationOptions): GenerationRating {
+  if (!content) throw new GameRuleError('puzzle_revision_unavailable')
+  if (isColorPuzzle(content) || options.size) {
+    // Color and old classic boards keep their legacy labels; the measured
+    // report is stored in metrics for calibration where it applies.
+    return {
+      tier: options.difficulty,
+      score: 0,
+      metrics: {
+        legacy: true,
+        color: isColorPuzzle(content),
+        ...(!isColorPuzzle(content) ? { report: gradePuzzle(content) } : {}),
+      },
+    }
+  }
+  const report = gradePuzzle(content)
+  if (report.status !== 'rated' || !report.difficultyLabel)
+    throw new GameRuleError('puzzle_revision_unavailable')
+  return { tier: report.difficultyLabel, score: report.difficultyScore ?? 0, metrics: report }
 }

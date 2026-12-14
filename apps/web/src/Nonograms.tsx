@@ -189,11 +189,19 @@ GamePlayerProps & { trial?: boolean }) {
 
   async function startNewGame() {
     if (!launch) return
-    const next = await quickNonogram({
-      seed: randomId(), size: puzzle.rows.length as 5 | 10 | 15,
-      difficulty: ((level as NonogramLevel).difficulty ?? 'Medium') as 'Easy' | 'Medium' | 'Hard',
-      variation: isColorPuzzle(puzzle) ? 'color' : 'classic', version: 1,
-    })
+    const current = level as NonogramLevel
+    const color = isColorPuzzle(puzzle)
+    // v2 Classic boards own their size through the measured tier. Old Classic
+    // and Color levels keep their frozen v1 descriptor.
+    const next = !color && current.generatorVersion !== 1
+      ? await quickNonogram({
+          seed: randomId(), difficulty: current.difficulty ?? 'Medium', version: 2,
+        })
+      : await quickNonogram({
+          seed: randomId(), size: puzzle.rows.length as 5 | 10 | 15,
+          difficulty: (current.difficulty ?? 'Medium') as 'Easy' | 'Medium' | 'Hard',
+          variation: color ? 'color' : 'classic', version: 1,
+        })
     if (!next) throw new Error(t("We couldn't prepare a puzzle. Try again."))
     await launch(next)
   }
@@ -213,7 +221,8 @@ GamePlayerProps & { trial?: boolean }) {
     launch, reportResult])
 
   return <>
-    <PuzzleBoard puzzle={puzzle} title={title} pack={pack as NonogramPack | undefined} chapter={chapter} testMode={testMode}
+    <PuzzleBoard puzzle={puzzle} title={title} difficulty={(level as NonogramLevel).difficulty}
+      pack={pack as NonogramPack | undefined} chapter={chapter} testMode={testMode}
       leave={exit} finish={finish} reset={reset} resetInput={resetInput} openSettings={openSettings} seedShare={seedShare} committed={saved.board} undo={saved.undo}
       problem={problem} trial={trial} challengeMode={challengeMode} elapsedMs={display} showTimer={showTimer}
       hideClueConflicts={packRules?.hideClueConflicts} onMove={onMove} leaderboard={leaderboard} replay={replay}
@@ -247,9 +256,10 @@ function Clue({ runs, colorPuzzle }: { runs: readonly DisplayRun[]; colorPuzzle:
     : <span key={index} className="nonogram-clue-run">{run.length}</span>)}</>
 }
 
-function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, resetInput, openSettings, seedShare, committed, undo, problem, trial, challengeMode = false, testMode, elapsedMs, showTimer, hideClueConflicts = false, onMove, leaderboard, replay, showHints, hint, hintOpen, hintsUsed, hintCooldownUntil, requestHint, dismissHint, advanceHint, applyHint, reader }: {
+function PuzzleBoard({ puzzle, title, difficulty, pack, chapter, leave, finish, reset, resetInput, openSettings, seedShare, committed, undo, problem, trial, challengeMode = false, testMode, elapsedMs, showTimer, hideClueConflicts = false, onMove, leaderboard, replay, showHints, hint, hintOpen, hintsUsed, hintCooldownUntil, requestHint, dismissHint, advanceHint, applyHint, reader }: {
   puzzle: PuzzleContent
   title: string
+  difficulty?: NonogramLevel['difficulty']
   pack?: NonogramPack
   chapter?: PackChapter
   leave: () => void
@@ -430,7 +440,7 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
         {challengeMode && <div className="eyebrow">{t('Daily challenge')}</div>}
         <h1 id="nonogram-puzzle-title">{title}</h1>
       </div>
-      <div className="play-meta"><span className="badge">{height} × {width}</span>
+      <div className="play-meta"><span className="badge">{difficulty ? t(difficulty) : `${height} × ${width}`}</span>
         {colorPuzzle && <span className="badge">{t('{count, plural, one {# color} other {# colors}}', { count: colorPuzzle.colors.length })}</span>}
         {showTimer && <span className="clock"><Timer size={17}/>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>}
       </div>
@@ -521,10 +531,12 @@ function PuzzleBoard({ puzzle, title, pack, chapter, leave, finish, reset, reset
             <span aria-hidden="true">□</span> {t('Erase')}
           </button>
           <button disabled={solved || !undo.length} onClick={() => onMove(undo[undo.length - 1], undo.slice(0, -1))}><Undo2 size={18}/> {t('Undo')}</button>
-          {showHints && !solved && <NonogramHintButton hint={visibleHint} open={hintOpen}
-            cooldownUntil={hintCooldownUntil} requestHint={requestHint} dismissHint={dismissHint}/>}
+          {showHints && (solved
+            ? <span className="nonogram-hint-placeholder" aria-hidden="true"/>
+            : <NonogramHintButton hint={visibleHint} open={hintOpen}
+                cooldownUntil={hintCooldownUntil} requestHint={requestHint} dismissHint={dismissHint}/>)}
         </div>
-        {!trial && !solved && <div className="play-footer">
+        {!trial && <div className="play-footer" data-solved={solved} aria-hidden={solved || undefined}>
           <button className="text-button" onClick={() => {
             if (confirm(t('Reset the board? Your board clears, the game stays saved, and the timer keeps running.'))) resetInput()
           }}><RotateCcw size={16}/> {t('Reset puzzle')}</button>

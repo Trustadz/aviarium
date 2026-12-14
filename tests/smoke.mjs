@@ -1958,10 +1958,18 @@ try {
   await nonogramPage.setViewportSize({ width: 3840, height: 1600 })
   await gameFits(nonogramPage, 'Nonogram ultrawide 3840x1600', nonogramBoard)
   await nonogramPage.setViewportSize({ width: 390, height: 844 })
+  const beforeComplete = await nonogramPage.locator(nonogramBoard).boundingBox()
   const target = solveByDeduction(egg.content).cells
   for (const [index, mark] of target.entries()) if (mark === 1) await squares.nth(index).tap()
   const resultSheet = nonogramPage.locator('.result-sheet-overlay')
   await resultSheet.waitFor()
+  const afterComplete = await nonogramPage.locator(nonogramBoard).boundingBox()
+  assert.ok(beforeComplete && afterComplete)
+  assert.ok(Math.abs(afterComplete.y - beforeComplete.y) < 1,
+    'the Nonogram board stays put when the puzzle completes')
+  assert.notEqual(await nonogramPage.locator('.nonogram-cell[data-mark="1"]').first()
+    .evaluate(element => getComputedStyle(element).borderRightColor), 'rgba(0, 0, 0, 0)',
+  'the completed Nonogram keeps its grid lines')
   const sheetBox = await resultSheet.boundingBox()
   assert.ok(sheetBox && sheetBox.width === 390 && sheetBox.height === 844,
     'the result sheet fills the viewport')
@@ -1990,10 +1998,13 @@ try {
     Boolean(await caches.match('/__aviarium/last-played', { cacheName: 'aviarium-game-nonograms' }))), 'Nonograms offline download')
   await nonogramContext.setOffline(true)
   await nonogramPage.reload()
-  await chooseBrand(nonogramPage, 'Grid size', '15')
+  await nonogramPage.getByRole('button', { name: /Options/ }).tap()
+  await chooseBrand(nonogramPage, 'Difficulty', 'Extreme')
   await nonogramPage.getByRole('button', { name: 'Start puzzle', exact: true }).tap()
   await squares.first().tap()
   assert.equal(await squares.count(), 225)
+  assert.equal(await nonogramPage.locator('.play-meta .badge').first().innerText(), 'Extreme',
+    'Quick Play shows the measured difficulty by the timer')
   await gameFits(nonogramPage, '15 × 15 Nonogram phone portrait 390x844', nonogramBoard)
   await nonogramPage.setViewportSize({ width: 812, height: 375 })
   await gameFits(nonogramPage, '15 × 15 Nonogram phone landscape 812x375', nonogramBoard)
@@ -2024,7 +2035,8 @@ try {
   const colorPage = await colorContext.newPage()
   await colorPage.goto(origin + '/games/nonograms')
   await colorPage.getByRole('combobox', { name: 'Difficulty' }).waitFor()
-  await colorPage.getByRole('combobox', { name: 'Grid size' }).waitFor()
+  assert.equal(await colorPage.getByRole('combobox', { name: 'Grid size' }).count(), 0,
+    'Classic Quick Play owns the board size through difficulty')
   assert.equal(await colorPage.getByRole('combobox', { name: /Variation/ }).count(), 0,
     'the single Classic variation is not shown while beta games are disabled')
   await colorPage.goto(origin + '/games/nonograms/packs')
@@ -2034,7 +2046,8 @@ try {
   await colorPage.goto(origin + '/games/nonograms')
   await colorPage.getByRole('combobox', { name: /Variation/ }).waitFor()
   await colorPage.getByRole('combobox', { name: 'Difficulty' }).waitFor()
-  await colorPage.getByRole('combobox', { name: 'Grid size' }).waitFor()
+  assert.equal(await colorPage.getByRole('combobox', { name: 'Grid size' }).count(), 0,
+    'Classic Quick Play hides the grid-size control')
   await colorPage.goto(origin + '/games/nonograms/packs')
   await colorPage.getByRole('link', { name: 'Open Painted Aviary pack' }).tap()
   await colorPage.getByRole('button', { name: 'Follow the trail' }).tap()
@@ -2075,6 +2088,7 @@ try {
   const variation = colorPage.getByRole('combobox', { name: /Variation/ })
   await variation.tap()
   await colorPage.getByRole('option', { name: /^Color/ }).tap()
+  await colorPage.getByRole('combobox', { name: 'Grid size' }).waitFor()
   await colorPage.getByRole('button', { name: 'Start puzzle', exact: true }).tap()
   await colorPage.locator('.nonogram-palette .nonogram-color').first().waitFor()
   assert.ok(await colorPage.locator('.nonogram-palette .nonogram-color').count() >= 2,

@@ -8,6 +8,8 @@ import {
   type Cell, type ColorPuzzle, type ColorRun, type Puzzle, type PuzzleContent,
 } from './puzzles.js'
 import { sha256 } from '../../game-sdk/src/sha256.js'
+import { difficultyLabels, type DifficultyLabel, type DifficultyLevel } from './difficulty/config.js'
+import { createRandom, generatePuzzle, tierSizes } from './difficulty/generate.js'
 
 export const nonogramsId = 'nonograms'
 /** A new hint can be requested again after this many milliseconds. */
@@ -92,14 +94,27 @@ export function resetNonogramInput(save: NonogramSave): NonogramSave {
 }
 
 export const quickVariations = ['classic', 'color'] as const
+/** The frozen pre-rating settings shape, still used by old v1 descriptors. */
 export const quickSettingsSchema = z.object({
   size: gridSizeSchema,
   difficulty: z.enum(randomDifficulties),
   variation: z.enum(quickVariations).default('classic'),
 })
-export const quickDescriptor = quickSettingsSchema.extend({ seed: z.uuid(), version: z.literal(1) })
+/**
+ * Version 1 keeps the original classic and color boards byte-identical. Color
+ * Quick Play and color seeds stay on this version because the measured tier
+ * engine only rates monochrome classic puzzles.
+ */
+export const legacyQuickDescriptor = quickSettingsSchema.extend({ seed: z.uuid(), version: z.literal(1) })
+/** Version 2 is a classic, difficulty-owned Quick Play board. */
+export const quickDescriptorV2 = z.object({
+  seed: z.uuid(), difficulty: z.enum(difficultyLabels), version: z.literal(2),
+})
+export const quickDescriptor = z.union([quickDescriptorV2, legacyQuickDescriptor])
 export const nonogramMutation = mutationHeader.extend({ data: nonogramSaveSchema, ...challengeMutationField, quickPlay: quickDescriptor.optional() })
-type QuickDescriptor = z.infer<typeof quickDescriptor>
+export type QuickDescriptor = z.infer<typeof quickDescriptor>
+export type LegacyQuickDescriptor = z.infer<typeof legacyQuickDescriptor>
+export type TierQuickDescriptor = z.infer<typeof quickDescriptorV2>
 
 const pictureSchema = z.array(z.string().regex(/^[.#]+$/).max(largestGridSize)).max(largestGridSize)
 const colorPictureSchema = z.array(z.string().regex(/^[.bgnoprty]+$/).max(largestGridSize)).max(largestGridSize)
@@ -136,7 +151,7 @@ export type NonogramPack = PackRevision<z.infer<typeof nonogramPacks.published>>
 
 export interface NonogramLevel extends GameLevel {
   content: PuzzleContent
-  difficulty?: QuickDescriptor['difficulty']
+  difficulty?: DifficultyLabel
 }
 
 export function nonogramLevels(pack: NonogramPack): NonogramLevel[] {
@@ -175,12 +190,19 @@ export function createNonogramAttempt(level: NonogramLevel, pack?: PackRevision,
 }
 
 export async function quickNonogram(descriptor: QuickDescriptor): Promise<NonogramLevel | undefined> {
-  const { seed, size, difficulty, variation, version } = descriptor
-  // Classic keeps its original seed digest so old seed codes still make
-  // the exact same board and level id. Color gets a separate digest.
+  return descriptor.version === 2
+    ? tierQuickNonogram(descriptor)
+    : legacyQuickNonogram(descriptor)
+}
+
+/** Frozen v1 generation: old classic and color seeds must keep their boards. */
+async function legacyQuickNonogram(descriptor: LegacyQuickDescriptor): Promise<NonogramLevel | undefined> {
+  const { seed, size, difficulty, variation } = descriptor
+  // Classic keeps its original seed digest so old seed codes still make the
+  // exact same board and level id. Color gets a separate digest.
   const key = variation === 'color'
-    ? JSON.stringify([version, seed, size, difficulty, 'color'])
-    : JSON.stringify([version, seed, size, difficulty])
+    ? JSON.stringify([1, seed, size, difficulty, 'color'])
+    : JSON.stringify([1, seed, size, difficulty])
   const bytes = await sha256(new TextEncoder().encode(key))
   let state = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0)
   const random = () => {
@@ -191,9 +213,41 @@ export async function quickNonogram(descriptor: QuickDescriptor): Promise<Nonogr
     ? randomColorPuzzle({ size, difficulty }, random)
     : randomPuzzle({ size, difficulty }, random)
   if (!content) return undefined
-  const id = 'nonograms-quick-' + [...bytes.slice(0, 16)].map(byte => byte.toString(16).padStart(2, '0')).join('')
-  return { game: nonogramsId, id, title: variation === 'color' ? 'Color' : 'Random puzzle', ruleset: 1, revision: 1,
-    source: 'Generated', seed, generatorVersion: version, content, difficulty }
+  return {
+    game: nonogramsId, id: quickId(bytes), title: variation === 'color' ? 'Color' : 'Random puzzle',
+    ruleset: 1, revision: 1, source: 'Generated', seed, generatorVersion: 1, content, difficulty,
+  }
+}
+
+/**
+ * The tier generation path, classic monochrome only. The requested difficulty
+ * is a target: the generator only returns a board whose measured difficulty
+ * equals it. The board size is part of the difficulty profile.
+ */
+async function tierQuickNonogram(descriptor: TierQuickDescriptor): Promise<NonogramLevel | undefined> {
+  const { seed, difficulty } = descriptor
+  const level = (difficultyLabels.indexOf(difficulty) + 1) as DifficultyLevel
+  const key = JSON.stringify([2, seed, difficulty])
+  const bytes = await sha256(new TextEncoder().encode(key))
+  const id = quickId(bytes)
+  const sizes = [...tierSizes[level]]
+  // Hard has two supported sizes; the seed chooses which one is tried first so
+  // both appear in Quick Play. The fallback keeps generation deterministic.
+  if (sizes.length > 1 && bytes[0]! % 2 === 1) sizes.reverse()
+  for (const size of sizes) {
+    const random = createRandom('nonograms|2|' + seed + '|' + difficulty + '|' + size)
+    const generated = generatePuzzle({ width: size, height: size, target: level, random })
+    if (generated.status !== 'generated') continue
+    return {
+      game: nonogramsId, id, title: 'Random puzzle', ruleset: 1, revision: 1,
+      source: 'Generated', seed, generatorVersion: 2, content: generated.content, difficulty,
+    }
+  }
+  return undefined
+}
+
+function quickId(bytes: Uint8Array) {
+  return 'nonograms-quick-' + [...bytes.slice(0, 16)].map(byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
 export type { Cell, ColorPuzzle, ColorRun, PixelColor, Puzzle, PuzzleContent }

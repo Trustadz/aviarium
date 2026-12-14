@@ -3,7 +3,7 @@ import type { GameLevel, GameMetadata } from '../../../packages/game-sdk/src/ind
 import type { LeaderboardStanding } from '../../../packages/game-sdk/src/leaderboards.js'
 import type { PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { GameAttempt, PlayOptions } from '../../../packages/game-sdk/src/progress.js'
-import type { GameResultSubmission } from '../../../packages/game-sdk/src/game.js'
+import type { GameOptionField, GameResultSubmission } from '../../../packages/game-sdk/src/game.js'
 import type { GameGuide } from './GameGuide.js'
 import type { PackPresentation } from './GamePacks.js'
 import type { Translate } from './i18n.js'
@@ -65,7 +65,11 @@ export interface GamePlayOption {
 
 /** Game-owned bridge from a shared seed payload to a playable generated level. */
 export interface GameSeed {
-  generate(seed: string, board: Record<string, unknown>): Promise<GameLevel>
+  /** Seed payload versions this game can still regenerate, oldest first. */
+  versions?: readonly number[]
+  /** Board fields appropriate to a payload version; defaults to generation fields. */
+  fields?(version: number): readonly GameOptionField[]
+  generate(seed: string, board: Record<string, unknown>, version?: number): Promise<GameLevel>
   summary(t: Translate, board: Record<string, unknown>): string
   /** Optional server rating for a shared seed. */
   rating?(seed: string, board: Record<string, unknown>): Promise<{ tier: string } | undefined>

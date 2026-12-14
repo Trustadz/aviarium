@@ -160,8 +160,9 @@ an origin.
   The score board still waits for completion, so one run can contribute a time
   row early and a score row later, and each save and board stores at most one
   row. Boards group results by the game's settings: Sudoku Quick Play by
-  difficulty, Nonograms random boards by size, difficulty and Classic/Color
-  variation, and pack levels by level revision.
+  difficulty, Nonograms Classic random boards by measured difficulty tier (old
+  Classic results are re-graded into tiers on update; Color size/difficulty
+  boards remain), and pack levels by level revision.
   The exact starting grid or clue set is hashed for a 30-day per-puzzle
   cooldown by default; a repeat inside that window is stored as `cooldown` and
   hidden, while a different puzzle posts immediately. A game can opt out when
@@ -268,7 +269,8 @@ A pack may contain one level in one chapter. Nonograms also uses the shared Stud
 
 ## Saves and offline storage
 
-Nonograms stores row and column clues as level content with a versioned mark grid and undo history in each attempt. Its player and Studio accept 5 × 5, 10 × 10 and 15 × 15 boards. A level is either Classic (numeric runs) or Color (runs with a color plus a named palette). Color clues allow different colors to touch and require a gap only between runs of the same color. Save format 1 keeps the original Classic marks; format 2 stores blank and palette-slot marks for a Color level, so old saves and levels keep their meaning. Both variations are verified by line deduction. Packs can override clue conflict highlighting, timer visibility and hint availability per level. Nonogram hints follow the Sudoku pattern: a named line deduction, the squares it forces, then the exact square to fill or cross out. The hint names the actual line situation (a single placement, a full or empty line, an overlap, marks narrowing the line, or an unreachable square), so a line with only one answer never claims an overlap. The Hint control joins the mark tools, and its card sits in the controls flow between the grid and the tools, so it covers neither the board nor the buttons; on a phone the title and timer step aside while it is open. The card stays open while the player marks squares so the explanation can be re-read; it closes on request, reset, or completion. The card fades and rises into place with an ease-out while the board eases between the compact hint layout and the normal layout, except in e-reader and reduced-motion modes. Requesting a hint increments a per-attempt `hintsUsed` count, and each hint stage starts its own eight-second cooldown whose progress bar is drawn across the hint trigger and panel; the cooldown survives reloads. Quick Play boards use a seed, size, difficulty, Classic/Color variation, and generator version. Color difficulty selects a two-, three- or four-color palette; the generator verifies line solvability. The browser generates them offline and the server regenerates them when progress first syncs. Color Quick Play and the built-in Painted Aviary pack are gated by the account's beta preference; Classic is always visible. Both boards use the same full-width grid and omit a separate status rail. Classic dims a completed clue line and shakes a conflicting one in red; Color darkens completed clue boxes and shakes a conflicting line without changing its clue colors.
+Nonograms stores row and column clues as level content with a versioned mark grid and undo history in each attempt. Its player and Studio accept 5 × 5, 10 × 10 and 15 × 15 boards. A level is either Classic (numeric runs) or Color (runs with a color plus a named palette). Color clues allow different colors to touch and require a gap only between runs of the same color. Save format 1 keeps the original Classic marks; format 2 stores blank and palette-slot marks for a Color level, so old saves and levels keep their meaning. Both variations are verified by line deduction. Packs can override clue conflict highlighting, timer visibility and hint availability per level. Nonogram hints follow the Sudoku pattern: a named line deduction, the squares it forces, then the exact square to fill or cross out. The hint names the actual line situation (a single placement, a full or empty line, an overlap, marks narrowing the line, or an unreachable square), so a line with only one answer never claims an overlap. The Hint control joins the mark tools, and its card sits in the controls flow between the grid and the tools, so it covers neither the board nor the buttons; on a phone the title and timer step aside while it is open. The card stays open while the player marks squares so the explanation can be re-read; it closes on request, reset, or completion. The card fades and rises into place with an ease-out while the board eases between the compact hint layout and the normal layout, except in e-reader and reduced-motion modes. Requesting a hint increments a per-attempt `hintsUsed` count, and each hint stage starts its own eight-second cooldown whose progress bar is drawn across the hint trigger and panel; the cooldown survives reloads. Classic Quick Play difficulty owns the board size: Easy is 5 × 5, Medium 10 × 10, Hard 10 × 10 or 15 × 15, and Extreme and Genius 15 × 15. Classic boards use a seed, a measured difficulty tier, and a generator version; the browser generates them in a worker and the server regenerates them when progress first syncs. The pre-rating Classic size/difficulty descriptor and Color Quick Play keep their version-1 boards and labels for compatibility. Color Quick Play and the built-in Painted Aviary pack are gated by the account's beta preference; Classic is always visible. Both boards use the same full-width grid and omit a separate status rail. Classic dims a completed clue line and shakes a conflicting one in red; Color darkens completed clue boxes and shakes a conflicting line without changing its clue colors.
+Nonogram difficulty is measured by a deterministic human-style solver and a versioned weighted score; the [difficulty design](nonogram-difficulty.md) records the technique tiers, formula, generator, and compatibility rules.
 
 The shared attempt identifies game, level ID and revision, ruleset, and save format. It tracks elapsed time and completion. Sudoku supplies the entries, note masks, and bounded undo/redo. Dexie saves the latest local state and pending upload. Server mutations are idempotent by UUID. A stale base revision creates a separate attempt rather than overwriting the server snapshot. Verified completion is stored independently of individual attempts.
 
@@ -377,12 +379,14 @@ scheduled PostgreSQL backups. It also ships chaptered Sudoku and Nonograms
 packs and seeded Quick Play. Nonograms includes a built-in Color pixel-art pack
 and Color Quick Play; Color and Classic results use separate leaderboard
 boards, and Color is beta so its Quick Play variation and pack follow the
-account beta preference. Daily challenges remain Classic. Every completed game
-with a leaderboard declaration posts a result; Sudoku and Nonograms group their
-boards by difficulty, size, or level revision, 2048 groups runs on its Classic
-score and Time to 2048 boards, records the exact seed for "play this board",
-and opts out of the 30-day cooldown so every run and milestone posts; Zip groups
-by measured tier,
+account beta preference. Classic Quick Play uses five measured difficulty
+tiers. Daily challenges remain Classic. Every completed game with a leaderboard
+declaration posts a result; Sudoku groups its boards by difficulty, Nonograms
+groups Classic generated boards by measured difficulty tier (old Classic results
+are migrated into tiers; Color boards remain) or by level revision, 2048 groups
+runs on its Classic score and Time to 2048 boards, records the exact seed for
+"play this board", and opts out of the 30-day cooldown so every run and
+milestone posts; Zip groups by measured tier,
 Minesweeper groups winning runs by the Easy, Medium, Hard, Extreme, or Genius
 calculated difficulty state, and Sokoban groups completed runs by its generated
 tier. Results can be times (lower is better) or scores (higher is better); the

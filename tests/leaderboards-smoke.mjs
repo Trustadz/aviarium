@@ -180,11 +180,11 @@ assert.equal(playerRow.level.id, quickA.id)
 assert.ok(board.top.some(row => !row.you && row.value === 180_000))
 console.log('Quick Play difficulty board passed')
 
-// Nonograms random boards group by size and difficulty.
+// Nonograms Classic random boards group by measured difficulty tier.
 let nonogram
 let nonogramSolved
 for (let attempt = 0; attempt < 20 && !nonogram; attempt++) {
-  const descriptor = { seed: randomUUID(), size: 5, difficulty: 'Easy', version: 1 }
+  const descriptor = { seed: randomUUID(), difficulty: 'Easy', version: 2 }
   nonogram = await quickNonogram(descriptor)
   if (nonogram) nonogramSolved = solveByDeduction(nonogram.content)
 }
@@ -193,12 +193,12 @@ await request('/api/progress', { method: 'POST', headers: playerHeaders, body: {
   sessionId: randomUUID(), mutationId: randomUUID(), baseRevision: 0, archived: false,
   data: { game: 'nonograms', level: nonogram.id, levelRevision: 1, ruleset: 1, format: 1,
     board: nonogramSolved.cells, undo: [], elapsedMs: 90_000, completed: true, completedAt: Date.now() },
-  quickPlay: { seed: nonogram.seed, size: 5, difficulty: 'Easy', version: 1 },
+  quickPlay: { seed: nonogram.seed, difficulty: 'Easy', version: 2 },
 } })
-board = await request(boardUrl('nonograms', 'quick:5:Easy'), { headers: playerHeaders })
+board = await request(boardUrl('nonograms', 'quick:easy'), { headers: playerHeaders })
 playerRow = board.top.find(row => row.you)
 assert.equal(playerRow.value, 90_000)
-assert.equal(board.board.size, 5)
+assert.equal(board.board.size, undefined)
 assert.equal(board.board.difficulty, 'Easy')
 console.log('Nonograms board passed')
 

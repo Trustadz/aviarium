@@ -157,7 +157,8 @@ test('random Color puzzles are deterministic, solvable and use the requested dif
 test('Quick Play descriptors default to Classic and carry Color as a separate board', async () => {
   const seed = '58d5c59d-9c9c-4a35-9b6e-f2e7e0f02f4b'
   const classic = quickDescriptor.parse({ seed, size: 10, difficulty: 'Medium', version: 1 })
-  assert.equal(classic.variation, 'classic')
+  assert.equal(classic.version, 1)
+  if (classic.version === 1) assert.equal(classic.variation, 'classic')
   const color = quickDescriptor.parse({ seed, size: 10, difficulty: 'Medium', variation: 'color', version: 1 })
   const classicLevel = await quickNonogram(classic)
   const colorLevel = await quickNonogram(color)
