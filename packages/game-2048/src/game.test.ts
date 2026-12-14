@@ -38,13 +38,15 @@ test('2048 is not marked beta', () => {
   assert.equal(twenty48Game.meta.beta, undefined)
 })
 
-test('the 2048 definition exposes a save, a generator and a score board', () => {
+test('the 2048 definition exposes a save, a generator and score and time boards', () => {
   assert.equal(twenty48Game.id, '2048')
   assert.equal(twenty48Game.meta.title, '2048')
   assert.ok(twenty48Game.generation)
   assert.ok(twenty48Game.leaderboard)
   assert.equal(twenty48Game.leaderboard.cooldown, false)
-  assert.deepEqual(twenty48QuickBoards.map(board => board.key), ['quick:classic'])
+  assert.deepEqual(twenty48QuickBoards.map(board => board.key), ['quick:classic', 'quick:classic:time'])
+  assert.equal(twenty48Game.leaderboard.parseBoard?.('quick:classic:time')?.key, 'quick:classic:time')
+  assert.equal(twenty48Game.leaderboard.extraResults !== undefined, true)
   assert.equal(twenty48Game.play.save.validate !== undefined, true)
 })
 
@@ -106,6 +108,27 @@ test('a save cannot invent a 2048 milestone', () => {
     reached2048At: 800,
   }
   assert.throws(() => validateTwenty48Attempt(save, level), /twenty48_goal_invalid/)
+})
+
+test('the time result is a lower-is-better time on the Classic time board', () => {
+  const level = quickTwenty48('time-board', 1)
+  const save = { ...createTwenty48Attempt(level), elapsedMs: 10_000, reached2048At: 4_000 }
+  const results = twenty48Game.leaderboard!.extraResults!(level, save, {})
+  assert.equal(results.length, 1)
+  const [result] = results
+  assert.equal(result.board.key, 'quick:classic:time')
+  assert.equal(result.value, 4_000)
+  assert.equal(result.unit, 'ms')
+  assert.equal(result.lowerIsBetter, true)
+  assert.equal(result.seedCode, formatTwenty48SeedCode('time-board', 1))
+  assert.deepEqual(twenty48Game.leaderboard!.extraResults!(level,
+    { ...createTwenty48Attempt(level), elapsedMs: 10_000 }, {}), [])
+})
+
+test('a pack level has no time result on the Classic time board', () => {
+  const level = { ...quickTwenty48('pack-time-board', 1), source: 'Creator' as const }
+  const save = { ...createTwenty48Attempt(level), elapsedMs: 10_000, reached2048At: 4_000 }
+  assert.deepEqual(twenty48Game.leaderboard!.extraResults!(level, save, {}), [])
 })
 
 test('the leaderboard result is a higher-is-better score on the Classic board', () => {

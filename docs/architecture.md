@@ -136,11 +136,15 @@ an origin.
   resumable, it is absent from Continue and History, and it never posts a
   leaderboard result. A daily challenge closes the attempt without ranking it.
   A win is the completed attempt and carries the result.
-- **Leaderboards record every completed sync.** A verified completion writes its
-  result in the same transaction as its completion record. Boards group results
-  by the game's settings: Sudoku Quick Play by difficulty, Nonograms random
-  boards by size, difficulty and Classic/Color variation, and pack levels by
-  level revision.
+- **Leaderboards record every completed sync and declared milestones.** A
+  verified completion writes its primary result in the same transaction as its
+  completion record. A game can also declare extra results that become eligible
+  before completion; 2048 uses that for the active time to its first 2048 tile.
+  The score board still waits for completion, so one run can contribute a time
+  row early and a score row later, and each save and board stores at most one
+  row. Boards group results by the game's settings: Sudoku Quick Play by
+  difficulty, Nonograms random boards by size, difficulty and Classic/Color
+  variation, and pack levels by level revision.
   The exact starting grid or clue set is hashed for a 30-day per-puzzle
   cooldown by default; a repeat inside that window is stored as `cooldown` and
   hidden, while a different puzzle posts immediately. A game can opt out when
@@ -153,9 +157,10 @@ an origin.
   active time appears, the completion and cooldown stay, and the owner
   acknowledges a once-only notice. There is no opt-in and no per-seed board.
   Each game declares its boards and result interpretation through the shared
-  leaderboard registration point; Sudoku, Nonograms, 2048, and Minesweeper implement it. New tables
-  only: no historical completions are backfilled, and suppressed results never
-  remove the completion.
+  leaderboard registration point; Sudoku, Nonograms, 2048, and Minesweeper
+  implement it. Migration 034 backfills the 2048 time board from existing saves
+  that recorded the milestone, including unfinished runs; other historical
+  completions are not backfilled. Suppressed results never remove the completion.
   The web leaderboard keeps the player in view: the leaderboard catalog and game hub lead
   with the signed-in player's latest active posting (`recorded_at`, not their
   best) and best current rank (lowest rank, then more players, then recency),
@@ -353,9 +358,10 @@ and Color Quick Play; Color and Classic results use separate leaderboard
 boards, and Color is beta so its Quick Play variation and pack follow the
 account beta preference. Daily challenges remain Classic. Every completed game
 with a leaderboard declaration posts a result; Sudoku and Nonograms group their
-boards by difficulty, size, or level revision, 2048 groups completed runs on one
-Classic score board, records the exact seed for "play this board", and opts out
-of the 30-day cooldown so every run posts; Zip groups by measured tier,
+boards by difficulty, size, or level revision, 2048 groups runs on its Classic
+score and Time to 2048 boards, records the exact seed for "play this board",
+and opts out of the 30-day cooldown so every run and milestone posts; Zip groups
+by measured tier,
 Minesweeper groups winning runs by the Easy, Medium, Hard, Extreme, or Genius
 calculated difficulty state, and Sokoban groups completed runs by its generated
 tier. Results can be times (lower is better) or scores (higher is better); the

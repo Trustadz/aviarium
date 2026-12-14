@@ -36,6 +36,7 @@ export function serverGameFromDefinition(
 ): ServerGame {
   const boardKey = (level: LevelRecord) =>
     definition.leaderboard?.board?.(level as GameLevel) ?? defaultBoard(level)
+  const extraResults = definition.leaderboard?.extraResults
   const mutationSchema = z.object({
     ...mutationIdentity,
     data: definition.play.save.schema,
@@ -87,6 +88,17 @@ export function serverGameFromDefinition(
           packTitle,
         } as LeaderboardRecord
       },
+      ...(extraResults ? {
+        extraRecords: (level, save, packTitle, rules) => extraResults(level as never, save as never,
+          (rules ?? definition.play.rules.defaults) as never).map(result => ({
+            ...result,
+            boardKey: result.board.key,
+            boardKind: result.board.kind,
+            boardMeta: result.board.meta,
+            levelTitle: level.title,
+            packTitle,
+          }) as LeaderboardRecord),
+      } : {}),
     },
     readMutation: input => mutationSchema.parse(input) as AttemptMutation,
     isRetiredLevel(attempt, quickPlay) {
