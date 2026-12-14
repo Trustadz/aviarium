@@ -56,6 +56,8 @@
 .nonogram-play[data-color-board] .nonogram-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .nonogram-play[data-color-board] .nonogram-tools button { font-size: .78rem; padding-inline: 6px; }
 .nonogram-tools .nonogram-hint { justify-content: center; min-height: 41px; }
+.nonogram-hint-placeholder { visibility: hidden; min-height: 41px; }
+.nonogram-play .play-footer[data-solved=true] { visibility: hidden; }
 
 /* Colored clue boxes. The boxes themselves are the color key and the number. */
 .nonogram-clue-box {
@@ -123,9 +125,8 @@
 .nonogram-row .nonogram-cell:first-of-type { border-left: 1px solid var(--text); }
 .nonogram-row .nonogram-cell:last-of-type { border-right-color: var(--text); }
 .nonogram-row:last-child .nonogram-cell { border-bottom-color: var(--text); }
-.nonogram-board:not([data-solved=true]) .nonogram-row .nonogram-cell:nth-of-type(5n):not(:last-of-type) { border-right: 2px solid var(--border); }
-.nonogram-board:not([data-solved=true]) .nonogram-row:nth-child(5n):not(:last-child) .nonogram-cell { border-bottom: 2px solid var(--border); }
-.nonogram-board[data-solved=true] .nonogram-cell { border-color: transparent; }
+.nonogram-board .nonogram-row .nonogram-cell:nth-of-type(5n):not(:last-of-type) { border-right: 2px solid var(--border); }
+.nonogram-board .nonogram-row:nth-child(5n):not(:last-child) .nonogram-cell { border-bottom: 2px solid var(--border); }
 .nonogram-board .nonogram-cell[data-mark="1"] { background: var(--surface); }
 .nonogram-board .nonogram-cell[data-mark="1"]::after {
   content: ''; position: absolute; inset: 6%; border-radius: 2px;

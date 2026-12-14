@@ -11,4 +11,6 @@ original Classic and Color boards. On update, the server re-grades old Classic
 leaderboard results into the five measured tier boards and retires the old
 5 × 5/10 × 10/15 × 15 Classic boards. Active Nonogram daily-challenge selections
 are cleared because the grid-size choice is gone; add Nonograms again with a
-difficulty.
+difficulty. During play the size badge now shows the difficulty (pack levels
+without a difficulty keep their size), and completing a board no longer moves
+it or removes its grid lines.
