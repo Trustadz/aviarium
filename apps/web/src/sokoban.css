@@ -198,15 +198,6 @@
   grid-template-rows: repeat(var(--sk-rows), minmax(0, 1fr));
 }
 .sk-cell { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: transparent; }
-.sk-nest {
-  overflow: hidden;
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  display: block;
-  pointer-events: none;
-}
-.sk-nest-art { display: block; width: 100%; height: 100%; }
 .sk-nest-shadow { fill: var(--sokoban-nest-shadow); }
 .sk-nest-rim { fill: var(--sokoban-nest); }
 .sk-nest-twigs { fill: none; stroke: var(--sokoban-nest-line); stroke-width: 1.7; stroke-linecap: round; }
@@ -227,7 +218,8 @@
 .sk-entity-egg { z-index: 3; }
 .sk-entity-egg.is-home { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--sokoban-nest-line) 55%, transparent)); }
 .sk-egg-shell { transform-box: view-box; transform-origin: 50% 78.6%; }
-.sk-entity-galah { z-index: 4; }
+.sk-nest-front { z-index: 4; }
+.sk-entity-galah { z-index: 5; }
 
 .sk-egg-shadow { fill: var(--sokoban-egg-shadow); }
 .sk-egg-body { fill: var(--sokoban-egg); }
