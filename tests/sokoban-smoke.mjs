@@ -100,7 +100,9 @@ try {
   assert.ok(Math.abs(centered.dpad - centered.play) < 2, 'the D-pad is centered on a phone')
   assert.ok(Math.abs(centered.actions - centered.play) < 2, 'the undo/reset row is centered on a phone')
 
-  await press(['left', 'down'])
+  // Try every direction so this undo/reset check does not depend on the random
+  // Genius start happening to allow both of two particular moves.
+  await press(['left', 'down', 'right', 'up'])
   await page.getByRole('button', { name: 'Undo move', exact: true }).click()
   await page.getByRole('button', { name: 'Reset', exact: true }).click()
 
