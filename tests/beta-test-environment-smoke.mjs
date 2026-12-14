@@ -43,14 +43,16 @@ try {
   await page.goto(origin, { waitUntil: 'networkidle' })
   await page.getByRole('heading', { name: 'Game library' }).waitFor()
   // The four-column icon layout names each tile, making the beta game easy to
-  // assert without matching card copy.
+  // assert without matching card copy. Zip is stable now; Minesweeper remains
+  // the beta game this test toggles.
   const layoutToggle = page.getByRole('button', { name: /^Library layout:/ })
   await layoutToggle.click()
   await layoutToggle.click()
   assert.equal(await page.locator('.library').getAttribute('data-library-layout'), 'icons')
   const titles = page.locator('.game-list .game-app-tile-title')
-  await page.locator('.game-list .game-app-tile-title', { hasText: 'Zip' }).waitFor()
-  assert.ok((await titles.allTextContents()).includes('Zip'), 'test mode shows the beta Zip tile by default')
+  await page.locator('.game-list .game-app-tile-title', { hasText: 'Minesweeper' }).waitFor()
+  assert.ok((await titles.allTextContents()).includes('Minesweeper'), 'test mode shows the beta Minesweeper tile by default')
+  assert.ok((await titles.allTextContents()).includes('Zip'), 'the promoted Zip tile is always visible')
 
   const betaSwitch = page.getByRole('switch', { name: 'Show beta games' })
   const openAccountSettings = async () => {
@@ -65,13 +67,17 @@ try {
   await betaSwitch.uncheck()
   await disabledPreference
   await page.getByRole('button', { name: 'Close' }).click()
-  await page.locator('.game-list .game-app-tile-title', { hasText: 'Zip' }).waitFor({ state: 'detached' })
+  await page.locator('.game-list .game-app-tile-title', { hasText: 'Minesweeper' }).waitFor({ state: 'detached' })
+  assert.ok((await titles.allTextContents()).includes('Zip'),
+    'the promoted Zip tile stays visible after opting out of beta games')
 
   await page.reload({ waitUntil: 'networkidle' })
   await page.getByRole('heading', { name: 'Game library' }).waitFor()
   await titles.first().waitFor()
-  assert.equal((await titles.allTextContents()).includes('Zip'), false,
+  assert.equal((await titles.allTextContents()).includes('Minesweeper'), false,
     'an explicit opt-out is restored after reload')
+  assert.ok((await titles.allTextContents()).includes('Zip'),
+    'the promoted Zip tile is still visible after reload')
   await openAccountSettings()
   assert.equal(await betaSwitch.isChecked(), false, 'the opt-out is persisted')
 
@@ -80,8 +86,8 @@ try {
   await betaSwitch.check()
   await enabledPreference
   await page.getByRole('button', { name: 'Close' }).click()
-  await page.locator('.game-list .game-app-tile-title', { hasText: 'Zip' }).waitFor()
-  console.log('Passed test-mode beta default, explicit opt-out, and persistence.')
+  await page.locator('.game-list .game-app-tile-title', { hasText: 'Minesweeper' }).waitFor()
+  console.log('Passed test-mode beta default, explicit opt-out, persistence, and stable Zip visibility.')
 } finally {
   await browser?.close()
   if (app.exitCode === null && app.signalCode === null) {

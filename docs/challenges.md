@@ -43,7 +43,8 @@ scheduling even when it declares generation and a leaderboard. A stored
 selection for a game that later becomes beta is ignored by the production
 scheduler. `TEST_ENVIRONMENT=true` includes beta games so they can be selected
 and exercised there; remove the beta flag before enabling the game in
-production.
+production. Removing the flag makes the game available for production
+selection; a stored rotation changes only when an admin adds a selection.
 
 ## Entities
 

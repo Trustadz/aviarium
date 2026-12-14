@@ -9,6 +9,7 @@ import { formatSeedCode as formatGameSeedCode } from '../dist/packages/game-sdk/
 import { zipColumn, zipRow } from '../dist/packages/game-zip/src/rules.js'
 import { generateZipPuzzle } from '../dist/packages/game-zip/src/generation.js'
 import { createZipAttempt, zipGeneratorVersion, zipLevelId } from '../dist/packages/game-zip/src/contracts.js'
+import { createMinesweeperAttempt, levelId as minesweeperLevelId, quickMinesweeper } from '../dist/packages/game-minesweeper/src/contracts.js'
 import { validate } from '../dist/packages/sudoku/src/solver.js'
 import { rules } from '../dist/packages/sudoku/src/rules.js'
 import { createNonogramAttempt, nonogramLevels } from '../dist/packages/nonograms/src/contracts.js'
@@ -73,10 +74,21 @@ async function syncPastRejectedSaves(browser, token) {
     ...zipMutation, sessionId: crypto.randomUUID(), mutationId: crypto.randomUUID(),
     data: { ...zipData, level: zipLevelId(zipSeed, 3) },
   }
-  const oldZip = await pushZip(missingZip, 410)
-  assert.equal(oldZip.code, 'level_version_retired', 'a missing beta board with an unsupported older generator is retired')
+  const oldZip = await pushZip(missingZip, 422)
+  assert.equal(oldZip.code, 'level_version_unavailable', 'a stable game keeps an unsupported board for retry')
   const futureZip = await pushZip({ ...missingZip, quickPlay: { seed: zipSeed, version: zipGeneratorVersion + 1 } }, 422)
   assert.equal(futureZip.code, 'level_version_unavailable', 'an older server does not retire a board from a newer generator')
+
+  const minesweeperSeed = crypto.randomUUID()
+  const minesweeperData = createMinesweeperAttempt(quickMinesweeper(minesweeperSeed, 'easy'))
+  const oldBeta = {
+    sessionId: crypto.randomUUID(), mutationId: crypto.randomUUID(), baseRevision: 0, archived: true,
+    data: { ...minesweeperData, level: minesweeperLevelId(minesweeperSeed, 'easy', 2) },
+    quickPlay: { seed: minesweeperSeed, version: 2, difficulty: 'easy' },
+  }
+  const oldBetaResult = await request('/api/progress', { method: 'POST', headers, body: oldBeta, expected: 410 })
+  assert.equal(oldBetaResult.code, 'level_version_retired',
+    'a missing beta board with an unsupported older generator is retired')
 
   const now = Date.now()
   const queued = await Promise.all([missing, available].map(async (puzzle, index) => {
@@ -93,8 +105,8 @@ async function syncPastRejectedSaves(browser, token) {
   }))
   const retiredId = crypto.randomUUID()
   const retiredBeta = {
-    id: missingZip.sessionId, profile: user.id, revision: 0, data: missingZip.data,
-    archived: true, updated: now - 6, dirty: false, sent: { ...missingZip, updatedAt: now - 6 },
+    id: oldBeta.sessionId, profile: user.id, revision: 0, data: oldBeta.data,
+    archived: true, updated: now - 6, dirty: false, sent: { ...oldBeta, updatedAt: now - 6 },
   }
   const retired = {
     ...queued[0], id: retiredId, updated: now - 5,
@@ -962,6 +974,11 @@ try {
     assert.ok(card.bottom - card.playBottom < 30, 'Play sits at the card’s bottom edge')
   }
   const featured = page.getByRole('region', { name: 'Featured', exact: true })
+  // Dismissing the old beta announcement must not hide the stable Zip hero.
+  await page.evaluate(() => localStorage.setItem('aviarium:dismissed-featured-slides', JSON.stringify(['zip-beta'])))
+  await page.reload()
+  await page.getByRole('heading', { name: 'Game library' }).waitFor()
+  await featured.getByRole('heading', { name: 'Zip' }).waitFor()
   const dailyDot = featured.getByRole('button', { name: 'Show Daily challenges' })
   await dailyDot.waitFor()
   if (await dailyDot.getAttribute('aria-pressed') !== 'true') await dailyDot.tap()
@@ -987,19 +1004,19 @@ try {
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await session.detach()
   await featured.getByRole('heading', { name: 'Nonograms' }).waitFor()
-  await featured.locator('.hero-cover img').evaluate(image => image.decode())
+  await featured.locator('.hero-slide[data-active] .hero-cover img').evaluate(image => image.decode())
   const featuredMinHeight = await featured.evaluate(slider => getComputedStyle(slider).minHeight)
   await featured.press('ArrowLeft')
   await featured.getByRole('heading', { name: 'Daily challenges' }).waitFor()
   await featured.getByRole('button', { name: 'Dismiss featured slide: Daily challenges' }).tap()
   await featured.getByRole('heading', { name: 'Nonograms' }).waitFor()
   assert.equal(await featured.getByRole('button', { name: 'Show Daily challenges' }).count(), 0)
-  assert.equal(await featured.locator('.hero-dots').count(), 0)
+  assert.equal(await featured.getByRole('button', { name: 'Show Zip' }).count(), 1)
   await featured.getByRole('button', { name: 'Explore Nonograms' }).tap()
   await page.waitForURL('**/games/nonograms')
   await page.getByRole('button', { name: 'Library' }).tap()
   await featured.getByRole('button', { name: 'Dismiss featured slide: Nonograms' }).tap()
-  await featured.waitFor({ state: 'detached' })
+  await featured.getByRole('heading', { name: 'Zip' }).waitFor()
 
   const layoutToggle = page.getByRole('button', { name: /^Library layout:/ })
   const catalog = page.locator('[data-library-layout]')
@@ -1012,11 +1029,11 @@ try {
   const tiles = catalog.locator('.game-list')
   assert.equal(await tiles.evaluate(list => getComputedStyle(list).gridTemplateColumns.split(' ').length), 4)
   const tileIcons = tiles.locator('.game-app-icon img')
-  assert.equal(await tileIcons.count(), 3)
+  assert.equal(await tileIcons.count(), 4)
   await tileIcons.evaluateAll(images => Promise.all(images.map(image => image.decode())))
   assert.ok(await tileIcons.evaluateAll(images => images.every(image =>
     image.clientWidth >= 64 && image.clientWidth <= 90 && image.clientWidth === image.clientHeight)))
-  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku'])
+  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku', 'Zip'])
   assert.equal(await tiles.locator('.game-app-beta').count(), 0)
   const lightIconSources = await tileIcons.evaluateAll(images => images.map(image => image.currentSrc))
   await openSettings(page, 'Device settings')
@@ -1051,7 +1068,7 @@ try {
   assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(),
     ['2048', 'Minesweeper', 'Nonograms', 'Sokoban', 'Sudoku', 'Zip'])
   assert.equal(await tiles.locator('.game-app-icon img').count(), 6)
-  assert.equal(await tiles.locator('.game-app-beta').count(), 3)
+  assert.equal(await tiles.locator('.game-app-beta').count(), 2)
   const zipCardArt = tiles.locator('.game-card-image.zip-theme img')
   for (const layout of ['rows', 'columns']) {
     await layoutToggle.tap()
@@ -1102,9 +1119,9 @@ try {
   await disabledPreference
   await page.getByRole('button', { name: 'Close' }).click()
   await until(async () => !(await tiles.locator('.game-app-tile-title').allTextContents()).includes('Minesweeper') &&
-    !(await tiles.locator('.game-app-tile-title').allTextContents()).includes('Zip'),
+    !(await tiles.locator('.game-app-tile-title').allTextContents()).includes('Sokoban'),
     'beta games hidden after disabling them')
-  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku'])
+  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['2048', 'Nonograms', 'Sudoku', 'Zip'])
   await betaFeatured.waitFor({ state: 'detached' })
   await tiles.getByRole('link', { name: 'Sudoku' }).tap()
   const menu = page.locator('.game-menu-page')
@@ -1112,7 +1129,7 @@ try {
   await menu.getByRole('button', { name: 'Add Sudoku to favorites' }).tap()
   await menu.getByRole('button', { name: 'Remove Sudoku from favorites', pressed: true }).waitFor()
   await page.getByRole('button', { name: 'Library' }).tap()
-  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['Sudoku', '2048', 'Nonograms'])
+  assert.deepEqual(await tiles.locator('.game-app-tile-title').allTextContents(), ['Sudoku', '2048', 'Nonograms', 'Zip'])
   await page.reload()
   await tiles.getByRole('link', { name: 'Sudoku' }).waitFor()
   assert.equal(await catalog.getAttribute('data-library-layout'), 'icons')
