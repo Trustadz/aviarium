@@ -312,7 +312,7 @@ export default function Zip({ session, level, preferences: profilePreferences, r
       </button>
       {showHints && <button type="button" className={'secondary zip-hint' + (hintCharging ? ' is-charging' : '')}
         onClick={hint} disabled={complete || hintCharging}>
-        {hintCharging && <span className="zip-hint-fill"
+        {hintReadyAt > 0 && <span key={hintReadyAt} className="zip-hint-fill"
           style={{ width: `${Math.round(hintProgress * 100)}%` }} aria-hidden="true"/>}
         <Lightbulb size={17} aria-hidden="true"/> <span className="zip-hint-label">{t('Hint')}</span>
       </button>}
