@@ -9,7 +9,6 @@ import {
   quickSokoban, type SokobanLevel, type SokobanSave,
 } from '../../../packages/game-sokoban/src/contracts.js'
 import { errorMessage } from './api.js'
-import { CelebrationOverlay, type CelebrationAction } from './CelebrationOverlay.js'
 import type { GamePlayerProps } from './game-web.js'
 import { knownMessage, useT } from './i18n.js'
 import type { Message } from './messages.js'
@@ -17,13 +16,6 @@ import { displayTime } from './SudokuMenu.js'
 import { randomId } from './random.js'
 import { SokobanBoard, swipeDirection } from './SokobanBoard.js'
 import { SOKOBAN_MOTION_MS, sokobanMotionDuration, type SokobanMotion } from './SokobanArt.js'
-
-interface SokobanResult {
-  elapsedMs: number
-  moves: number
-  pushes: number
-  undos: number
-}
 
 interface GestureStart {
   id: number
@@ -39,8 +31,8 @@ function replayState(board: ReturnType<typeof sokobanBoard>, history: readonly S
   }
 }
 
-export default function Sokoban({ session, level, persist, leave, finish, launch, leaderboard, bestMs,
-  challenge, standingsPanel, replay, reader, sync, seedShare }: GamePlayerProps) {
+export default function Sokoban({ session, level, persist, leave, launch, leaderboard, bestMs,
+  challenge, replay, seedShare, reportResult }: GamePlayerProps) {
   const t = useT()
   const content = useMemo(() => parseSokobanContent((level as SokobanLevel).content), [level])
   const board = useMemo(() => sokobanBoard(content), [content])
@@ -50,8 +42,7 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
   const [facing, setFacing] = useState<SokobanDirection>(() =>
     save.history.length ? save.history[save.history.length - 1] : 'right')
   const [motion, setMotion] = useState<SokobanMotion>()
-  const [result, setResult] = useState<SokobanResult>()
-  const [resultPending, setResultPending] = useState(false)
+  const reported = useRef(false)
   const boardRef = useRef<HTMLDivElement>(null)
   const saveRef = useRef(save)
   const persistRef = useRef(persist)
@@ -215,15 +206,34 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     void commit(next)
     boardRef.current?.focus()
     if (solved) {
-      const pushes = sokobanReplay(board, history).pushes
-      const pending = { elapsedMs, moves: history.length, pushes, undos: next.undos }
-      setResultPending(true)
       resultTimer.current = window.setTimeout(() => {
-        setResultPending(false)
-        setResult(pending)
+        resultTimer.current = undefined
+        reportCompleted(next)
       }, SOKOBAN_MOTION_MS + 300)
     }
   }
+
+  function reportCompleted(final: SokobanSave) {
+    if (reported.current) return
+    reported.current = true
+    reportResult({
+      title: t('Puzzle solved!'),
+      primary: final.elapsedMs,
+      metrics: [
+        { label: t('Moves'), value: final.history.length },
+        { label: t('Undos'), value: final.undos },
+      ],
+      celebrate: bestMs === undefined || final.elapsedMs < bestMs,
+      ranked: true,
+      newGame: canPlayAgain ? playAgain : undefined,
+    })
+  }
+
+  useEffect(() => {
+    if (saveRef.current.completed) reportCompleted(saveRef.current)
+    // A reopened completed result has no final move to wait for.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   moveRef.current = move
 
   function undo() {
@@ -251,8 +261,6 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     if (motionTimer.current !== undefined) window.clearTimeout(motionTimer.current)
     if (resultTimer.current !== undefined) window.clearTimeout(resultTimer.current)
     setMotion(undefined)
-    setResultPending(false)
-    setResult(undefined)
     setFacing('right')
     void commit(next)
     boardRef.current?.focus()
@@ -269,31 +277,11 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
     }
   }
 
-  async function viewLeaderboard() {
-    await sync?.().catch(() => undefined)
-    leaderboard?.open()
-  }
-
   async function playAgain() {
     if (!launch) return
-    try {
-      await launch(quickSokoban(randomId(), difficulty))
-    } catch (error) {
-      setProblem(errorMessage(error))
-    }
+    await launch(quickSokoban(randomId(), difficulty))
   }
 
-  const actions: CelebrationAction[] = [
-    ...(canPlayAgain
-      ? [{ kind: 'primary' as const, label: t('Play again'), onClick: playAgain }]
-      : [{ kind: 'primary' as const, label: t(challenge ? 'Back to challenges' : 'Back to menu'), onClick: finish ?? leave }]),
-    ...(canPlayAgain
-      ? [{ kind: 'secondary' as const, label: t(challenge ? 'Back to challenges' : 'Back to menu'), onClick: finish ?? leave }]
-      : []),
-    ...(leaderboard ? [{ kind: 'secondary' as const, label: t('View leaderboard'), onClick: () => { void viewLeaderboard() } }] : []),
-  ]
-
-  const finished = save.completed && !result && !resultPending
   const mode = challenge ? t('Daily challenge') : t('Quick Play')
 
   return <section className="play-page sokoban-play" aria-labelledby="sokoban-title"
@@ -323,15 +311,7 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
           onUndo={undo} onReset={reset} label={t('Sokoban board')} disabled={complete}
           boxSprites={boxSprites} facing={facing} motion={motion}/>
         {problem && <p className="error" role="alert">{t('Save failed. {detail}', { detail: knownMessage(t, problem) })}</p>}
-        {finished && <section className="panel sokoban-finished" role="status">
-          <h2>{t('Puzzle solved!')}</h2>
-          <p>{displayTime(save.elapsedMs)} · {t('{count, plural, one {# move} other {# moves}}', { count: save.history.length })}</p>
-          <div className="button-bar">
-            {canPlayAgain && <button className="primary" onClick={playAgain}>{t('Play again')}</button>}
-            <button className="secondary" onClick={finish ?? leave}>{t(challenge ? 'Back to challenges' : 'Back to menu')}</button>
-            {leaderboard && <button className="secondary" onClick={() => { void viewLeaderboard() }}>{t('View leaderboard')}</button>}
-          </div>
-        </section>}
+
       </div>
       <aside className="sokoban-panel">
         <h2 className="sokoban-panel-title">{t('Puzzle status')}</h2>
@@ -369,19 +349,7 @@ export default function Sokoban({ session, level, persist, leave, finish, launch
       {t('{home} of {count} eggs in nests.', { home: homes, count: targets })}
       {' '}{t('{moves} moves, {pushes} pushes.', { moves: info.moves, pushes: info.pushes })}
     </p>
-    {result && <CelebrationOverlay reader={reader} theme="sokoban-theme"
-      heading={t('Puzzle solved!')}
-      result={{
-        elapsedMs: result.elapsedMs,
-        bestMs,
-        stats: [
-          { label: t('Moves'), value: String(result.moves) },
-          { label: t('Undos'), value: String(result.undos) },
-        ],
-      }}
-      actions={actions} celebrate={bestMs === undefined || result.elapsedMs < bestMs}
-      staged
-      onClose={() => setResult(undefined)}>{standingsPanel}</CelebrationOverlay>}
+
   </section>
 }
 

@@ -102,6 +102,7 @@ export const sokobanGame: GameDefinition<SokobanLevel, SokobanSave, Record<strin
   contractVersion: gameContractVersion,
   id: sokobanId,
   meta: sokoban,
+  scoring: { label: 'Time', format: 'time', lowerIsBetter: true },
   preferences: z.object({ favoriteSokoban: z.boolean() }),
   play: {
     save: {

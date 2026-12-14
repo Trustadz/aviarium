@@ -559,11 +559,23 @@ async function practiceGameGuides(browser, token) {
     await zipTouch('touchStart', cellPoint(dragPuzzle.solution[0]))
     for (const cell of dragPuzzle.solution.slice(1)) await zipTouch('touchMove', cellPoint(cell))
     await zipTouch('touchEnd')
-    await page.getByRole('button', { name: 'View board', exact: true }).waitFor()
+    const zipResult = page.locator('.result-sheet-overlay')
+    await zipResult.waitFor()
+    await zipResult.locator('.result-sheet-details[data-open="true"]').waitFor({ timeout: 6000 })
+    await zipResult.getByRole('button', { name: 'New game', exact: true }).waitFor()
+    await zipResult.getByRole('button', { name: 'Back to menu', exact: true }).waitFor()
+    await zipResult.getByRole('button', { name: 'Leaderboard', exact: true }).waitFor()
     assert.equal(await page.getByRole('button', { name: 'Copy seed', exact: true }).count(), 0)
-    await page.getByRole('button', { name: 'View board', exact: true }).click()
+    await zipResult.getByRole('button', { name: 'Hide result details' }).click()
+    await page.locator('.result-sheet-overlay[data-phase="folded"]').waitFor()
+    assert.equal(await page.locator('.result-sheet-scrim').evaluate(element => getComputedStyle(element).display), 'none')
+    assert.equal(await page.evaluate(() => document.querySelector('main')?.hasAttribute('aria-hidden')), false,
+      'folding releases the game from the modal backdrop')
     await page.getByRole('group', { name: 'Zip board', exact: true }).waitFor()
-    assert.equal(await page.getByRole('button', { name: 'Copy seed', exact: true }).count(), 0)
+    assert.equal(await page.getByRole('button', { name: 'Show result details' }).count(), 1)
+    await page.getByRole('button', { name: 'Share seed', exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await page.getByRole('heading', { name: 'Zip', exact: true }).waitFor()
 
     await open('minesweeper')
     const practice = page.getByRole('grid', { name: 'Minesweeper practice board' })
@@ -632,6 +644,12 @@ async function practiceGameGuides(browser, token) {
     const loseAt = saved.mines.find(cell => !saved.flags.includes(cell))
     assert.ok(loseAt !== undefined, 'a hidden mine is available')
     await page.getByRole('grid', { name: 'Minesweeper board' }).locator('.ms-cell').nth(loseAt).tap()
+    const lossSheet = page.locator('.result-sheet-overlay')
+    await lossSheet.waitFor()
+    assert.equal(await lossSheet.locator('.result-sheet-details').getAttribute('data-open'), 'false',
+      'a result without a celebration still starts from the compact score')
+    assert.equal(await lossSheet.locator('.result-metrics').count(), 0,
+      'Minesweeper does not add flags or moves as extra metrics')
     await page.getByRole('heading', { name: 'Mine hit!' }).waitFor()
     await page.getByRole('button', { name: 'Back to menu', exact: true }).tap()
     await page.getByRole('heading', { name: 'Minesweeper', exact: true }).waitFor()
@@ -1573,10 +1591,10 @@ try {
   for (const [index, given] of firstGrid.entries()) {
     if (!given) await cells.nth(index).press(String(firstSolution[index]))
   }
-  const resultStanding = packPage.getByRole('dialog').getByRole('list', { name: 'Leaderboard standings' }).locator('[data-you=true]')
+  const resultStanding = packPage.getByRole('dialog').getByRole('list', { name: 'Leaderboard standings' }).locator('[data-you=true]').first()
   await resultStanding.waitFor()
   assert.equal(await resultStanding.locator('.you-badge').count(), 0)
-  await packPage.getByRole('button', { name: 'Back to roadmap', exact: true }).click()
+  await packPage.getByRole('button', { name: 'To pack', exact: true }).click()
   await current.getByRole('heading', { name: 'Eucalyptus Grove' }).waitFor()
   assert.equal(await current.getByRole('button', { name: 'Play Eucalyptus Grove', exact: true }).isEnabled(), true)
   assert.equal(await packPage.getByRole('button', { name: 'Replay Garden Perch', exact: true }).isEnabled(), true)
@@ -1925,31 +1943,25 @@ try {
   await nonogramPage.setViewportSize({ width: 390, height: 844 })
   const target = solveByDeduction(egg.content).cells
   for (const [index, mark] of target.entries()) if (mark === 1) await squares.nth(index).tap()
-  await nonogramPage.locator('.celebration-overlay').waitFor()
-  const celebrationBox = await nonogramPage.locator('.celebration-overlay').boundingBox()
-  assert.ok(celebrationBox && celebrationBox.width === 390 && celebrationBox.height === 844,
-    'completion celebration fills the viewport')
+  const resultSheet = nonogramPage.locator('.result-sheet-overlay')
+  await resultSheet.waitFor()
+  const sheetBox = await resultSheet.boundingBox()
+  assert.ok(sheetBox && sheetBox.width === 390 && sheetBox.height === 844,
+    'the result sheet fills the viewport')
   assert.equal(await nonogramPage.evaluate(() => document.querySelector('main')?.getAttribute('aria-hidden')), 'true',
-    'completion celebration hides the game from assistive technology')
-  await nonogramPage.getByRole('heading', { name: 'Puzzle solved' }).waitFor()
-  const scrim = nonogramPage.locator('.celebration-scrim')
-  const card = nonogramPage.locator('.celebration-results-card')
+    'the result sheet hides the game from assistive technology')
+  const scrim = resultSheet.locator('.result-sheet-scrim')
   assert.equal(await scrim.evaluate(element => getComputedStyle(element).opacity), '1')
-  if (await nonogramPage.locator('.celebration-flock').count()) {
-    assert.notEqual(await card.evaluate(element => getComputedStyle(element).filter), 'none',
-      'results card starts dimmed at the beginning of the budgie flyby')
-    await until(() => card.evaluate(element => getComputedStyle(element).filter === 'brightness(1)'), 'results card at full brightness')
-  } else {
-    assert.equal(await card.evaluate(element => getComputedStyle(element).filter), 'none',
-      'the perch is visible as the cockatiel glides in')
-  }
+  assert.equal(await resultSheet.locator('.result-sheet-details').getAttribute('data-open'), 'false',
+    'only the primary result shows while the celebration runs')
+  assert.equal(await resultSheet.locator('.result-sheet-details[data-open="true"]').count(), 0)
   assert.equal(await nonogramPage.locator('.celebration-flock, .celebration-cockatiel').count(), 1,
-    'results card is revealed while a parrot celebration is active')
-  await nonogramPage.locator('.celebration-overlay[data-phase="results"]').waitFor({ timeout: 5000 })
-  assert.equal(await scrim.evaluate(element => getComputedStyle(element).opacity), '1',
-    'the game stays dimmed under the results card')
+    'the platform celebration runs behind the compact result')
+  await resultSheet.locator('.result-sheet-details[data-open="true"]').waitFor({ timeout: 6000 })
+  await nonogramPage.getByRole('heading', { name: /Puzzle solved/ }).waitFor()
+  assert.equal(await scrim.evaluate(element => getComputedStyle(element).opacity), '1')
   await nonogramPage.setViewportSize({ width: 812, height: 375 })
-  await nonogramPage.getByRole('button', { name: 'Back to roadmap' }).tap()
+  await resultSheet.getByRole('button', { name: 'To pack', exact: true }).tap()
   await nonogramPage.locator('#stop-1 .pack-mini-standings [data-you=true]').waitFor()
   assert.equal(await nonogramPage.locator('#stop-1 h2').innerText(), '1. Cockatoo Egg')
   await roadmapReturnFits(nonogramPage, 'Cockatoo Egg', 'Nest Hollow')
@@ -2075,8 +2087,8 @@ try {
     await author.getByRole('button', { name: 'Test play', exact: true }).waitFor()
     await author.getByRole('button', { name: 'Test play', exact: true }).click()
     await author.locator('.nonogram-play .nonogram-cell').nth(12).click()
-    await author.getByRole('heading', { name: 'Puzzle solved' }).waitFor()
-    await author.getByRole('button', { name: 'Back to editor', exact: true }).first().click()
+    await author.getByRole('heading', { name: 'Puzzle solved!' }).waitFor()
+    await author.getByRole('dialog').getByRole('button', { name: 'Back to editor', exact: true }).click()
     await author.getByRole('button', { name: 'Publish pack', exact: true }).click()
     await author.getByRole('button', { name: 'Publish to catalog', exact: true }).click()
     await until(async () => (await request(nonogramApi + '/packs', { headers: playbackHeaders }))

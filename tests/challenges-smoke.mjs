@@ -235,8 +235,9 @@ try {
     // synced from another device can back the review.
     await sudokuSlot.getByRole('button', { name: /View your finished Sudoku puzzle/ }).click()
     await replayPage.waitForURL(/\/challenges\/[^/]+\/sudoku\/finished$/, { timeout: 10000 })
-    await replayPage.locator('.success').waitFor({ timeout: 10000 })
-    assert.match(await replayPage.locator('.success h2').innerText(), /Daily challenge completed/)
+    await replayPage.locator('.play-page').waitFor({ timeout: 10000 })
+    assert.equal(await replayPage.locator('.result-sheet-overlay').count(), 0,
+      'a reviewed finish is the final board, not a new end screen')
     assert.equal(await replayPage.locator('.number-pad').count(), 0, 'the finished puzzle is read-only')
     await replayPage.locator('.game-navigation .back').click()
     await replayPage.waitForURL(new RegExp('/challenges/' + day.occurrence.id + '$'), { timeout: 10000 })
@@ -268,7 +269,7 @@ try {
     const previewButton = deviceSettings.getByRole('button', { name: 'Cockatiel Landing' })
     const preview = page.getByRole('dialog', { name: 'Celebration preview' })
     const cockatiel = preview.locator('.celebration-cockatiel')
-    const card = preview.locator('.celebration-results-card')
+    const card = preview.locator('.result-sheet-card')
     await previewButton.click()
     const motion = await cockatiel.evaluate(async bird => {
       const wing = bird.querySelector('.cockatiel-near-wing')
@@ -312,6 +313,16 @@ try {
     assert.deepEqual(motion.grips, Array(3).fill(motion.grips[0]), 'the toes stay planted through the crest lift')
     assert.equal(await preview.locator('.celebration-flash').isVisible(), false, 'the cockatiel lands without a flash')
     assert.ok(motion.width >= 200, 'the cockatiel has a prominent silhouette on a phone')
+    const stage = preview.locator('.result-sheet-stage')
+    assert.equal(await stage.evaluate(element => getComputedStyle(element).overflowX), 'hidden',
+      'the cockatiel cannot turn the result into a horizontal pan surface')
+    const stageBox = await stage.boundingBox()
+    assert.ok(stageBox)
+    await page.mouse.move(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2)
+    await page.mouse.wheel(500, 0)
+    await page.waitForTimeout(150)
+    assert.equal(await stage.evaluate(element => element.scrollLeft), 0)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     for (const viewport of [{ width: 390, height: 844 }, { width: 812, height: 375 }]) {
       await page.setViewportSize(viewport)
       const birdBox = await cockatiel.boundingBox()
@@ -332,7 +343,7 @@ try {
 
     // Completing a challenge used to navigate to the leaderboard before the
     // completion had been posted, so the board opened without the player's
-    // time. Delay the progress POST and check that View leaderboard still
+    // time. Delay the progress POST and check that Leaderboard still
     // waits for the result and shows the viewer's row.
     const finishContext = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 },
       extraHTTPHeaders: { 'X-Aviarium-Test-Now': clock.day } })
@@ -347,9 +358,10 @@ try {
     await finishSlot.getByRole('button', { name: /Start Sudoku challenge/ }).click()
     await finishPage.waitForURL(/\/challenges\/[^/]+\/sudoku\/play$/, { timeout: 10000 })
     await finishPage.getByRole('button', { name: /Auto solve/ }).click()
-    const viewLeaderboard = finishPage.getByRole('button', { name: 'View leaderboard' })
-    await viewLeaderboard.waitFor({ state: 'visible', timeout: 10000 })
-    await viewLeaderboard.click()
+    await finishPage.getByRole('button', { name: 'Show Challenges', exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+    const leaderboardButton = finishPage.getByRole('button', { name: 'Leaderboard', exact: true })
+    await leaderboardButton.waitFor({ state: 'visible', timeout: 10000 })
+    await leaderboardButton.click()
     await finishPage.waitForURL(/\/challenges\/[^/]+\/sudoku$/, { timeout: 10000 })
     const youRow = finishPage.locator('.challenge-board .leaderboard-table tr[data-you="true"]')
     await youRow.waitFor({ timeout: 5000 })
@@ -361,7 +373,9 @@ try {
     const completedSlot = finishPage.locator('.challenge-completed .challenge-slot').filter({ hasText: 'Sudoku' })
     await completedSlot.getByRole('button', { name: /View your finished Sudoku puzzle/ }).click()
     await finishPage.waitForURL(/\/challenges\/[^/]+\/sudoku\/finished$/, { timeout: 10000 })
-    await finishPage.locator('.success').waitFor({ timeout: 10000 })
+    await finishPage.locator('.play-page').waitFor({ timeout: 10000 })
+    assert.equal(await finishPage.locator('.result-sheet-overlay').count(), 0,
+      'a reviewed finish is the final board, not a new end screen')
     await finishPage.locator('.game-navigation .back').click()
     await finishPage.waitForURL(url => new URL(url).pathname === '/challenges', { timeout: 10000 })
     await finishContext.close()

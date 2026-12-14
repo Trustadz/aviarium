@@ -192,13 +192,13 @@ try {
   assert.equal(await page.getByRole('heading', { name: 'Puzzle solved!' }).count(), 0,
     'the result waits for the final egg animation and the 300 ms beat')
   await page.getByRole('heading', { name: 'Puzzle solved!' }).waitFor({ timeout: 4000 })
-  assert.equal(await page.locator('.celebration-stats').count(), 0, 'only the time shows during the celebration')
-  await page.getByRole('button', { name: 'Back to menu' }).waitFor({ timeout: 6000 })
+  assert.equal(await page.locator('.result-sheet-details[data-open="true"]').count(), 1,
+    'the result sheet expands after the celebration reaches its handoff point')
+  await page.getByRole('button', { name: 'New game' }).waitFor({ timeout: 6000 })
   const resultText = await page.locator('body').innerText()
   assert.match(resultText, /MOVES/)
   assert.match(resultText, /UNDOS/)
   assert.doesNotMatch(resultText, /PUSHES/)
-  assert.equal(await page.locator('.celebration-save').count(), 0)
   await page.getByRole('button', { name: 'Back to menu' }).click()
 
   // The interactive guide teaches a legal push, blocked push and undo.

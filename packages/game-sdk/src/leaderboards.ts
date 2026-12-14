@@ -90,6 +90,18 @@ export interface LeaderboardRecords {
   total: number
 }
 
+/**
+ * The after-game comparison for one run. `best` is the viewer's real best
+ * standing. `current` is this run placed as if it were that best, among every
+ * other player's best. `around` contains up to three neighbouring positions
+ * around that temporary row. The current run is not an extra public record.
+ */
+export interface LeaderboardResultContext {
+  best: LeaderboardStanding | null
+  current: LeaderboardStanding
+  around: LeaderboardStanding[]
+}
+
 export interface LeaderboardPackStanding {
   rank: number | null
   name: string

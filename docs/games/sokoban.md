@@ -71,10 +71,11 @@ walks into it and the square beyond is free. Boxes are never pulled.
   and is not resumable.
 - Result data records `moves`, `pushes`, `walking`, `undos`, difficulty, size
   and targets in `aids`. The leaderboard ranks completed runs by active solve
-  time (`ms`, lower is better). The result card initially shows only the time
-  during the celebration; 0.5 s after the celebration it expands upward to
-  reveal Moves and Undos plus the actions. Pushes stay in the result data but
-  are not shown on the card. The save-status line is not shown.
+  time (`ms`, lower is better). The shared Aviarium result sheet shows only the
+  time during the celebration, then expands at the animation's handoff point to
+  show Moves and Undos plus the platform actions. Pushes stay in the result
+  data but are not shown on the sheet. There is no game-owned result panel or
+  save-status line.
 
 ## Generation
 

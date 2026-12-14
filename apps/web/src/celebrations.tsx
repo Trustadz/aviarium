@@ -1,5 +1,28 @@
 import { useState, type CSSProperties } from 'react'
 
+export type CelebrationVariant = 'budgies' | 'cockatiel'
+
+/**
+ * A celebration is a piece of Aviarium, not a game. `finishedAtMs` is the
+ * handoff point: it is when the animation has done its essential work and the
+ * result sheet may expand. Decorative motion may continue until durationMs.
+ */
+export interface CelebrationAnimation {
+  variant: CelebrationVariant
+  label: 'Budgies' | 'Cockatiel Landing'
+  finishedAtMs: number
+  durationMs: number
+}
+
+export const celebrationAnimations = [
+  { variant: 'budgies', label: 'Budgies', finishedAtMs: 2200, durationMs: 3000 },
+  { variant: 'cockatiel', label: 'Cockatiel Landing', finishedAtMs: 2500, durationMs: 3200 },
+] as const satisfies readonly CelebrationAnimation[]
+
+export function pickCelebration(random = Math.random): CelebrationAnimation {
+  return celebrationAnimations[Math.floor(random() * celebrationAnimations.length)] ?? celebrationAnimations[0]
+}
+
 const budgieColors = {
   green: { body: '#9bac47', shade: '#73883d', face: '#ffe06a', wing: '#f0c950', ink: '#3d4931', cheek: '#788941' },
   blue: { body: '#62a9b5', shade: '#408795', face: '#fff0cc', wing: '#ead8b3', ink: '#294e60', cheek: '#508da4' },

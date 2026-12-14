@@ -60,6 +60,7 @@ export const twenty48Game: GameDefinition<Twenty48Level, Twenty48Save, Record<st
   contractVersion: gameContractVersion,
   id: twenty48Id,
   meta: twenty48,
+  scoring: { label: 'Score', format: 'number', lowerIsBetter: false },
   preferences: z.object({ favorite2048: z.boolean() }),
   play: {
     save: {

@@ -89,6 +89,7 @@ export const zipGame: GameDefinition<ZipLevel, ZipSave, Record<string, never>, R
   contractVersion: gameContractVersion,
   id: zipId,
   meta: zip,
+  scoring: { label: 'Time', format: 'time', lowerIsBetter: true },
   preferences: z.object({ favoriteZip: z.boolean() }),
   play: {
     save: {

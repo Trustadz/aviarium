@@ -541,6 +541,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .game-navigation .back { margin-bottom: 0; }
 .play-heading h1 { font-size: var(--play-title-size, clamp(1.9rem, 4vw, 3rem)); }
 .play-layout { grid-template-columns: minmax(0,var(--board-size)) minmax(210px,1fr); margin-top: 16px; }
+.play-layout[data-finished=true] { grid-template-columns: minmax(0,var(--board-size)); justify-content: center; }
 .board-wrap { width: 100%; }
 .board {
   display: grid; grid-template: repeat(var(--sudoku-size, 9),1fr)/repeat(var(--sudoku-size, 9),1fr);

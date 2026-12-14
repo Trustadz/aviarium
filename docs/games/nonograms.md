@@ -94,9 +94,10 @@ and [the game contract](../game-contract.md).
 - Drag paints multiple squares. Starting on a matching mark clears it. Undo
   reverses one stroke. A keyboard uses arrows to move, Space for the selected
   tool, X for a blank mark, and number keys 1–8 to fill with a palette color.
-- The result card shows the grid size, the number of colors, the pack stop, and
-  the hint count. Color is informational; the leaderboard is still fastest
-  verified completion.
+- The shared Aviarium result sheet shows the time and, when hints are
+  available, Hints used. Grid size, colors, difficulty, and pack stop are not
+  additional result scores; color is informational and the leaderboard is
+  still fastest verified completion.
 - Reader mode and reduced motion follow the shared rules. The color backdrop
   is faint during play so the clues and cells stay dominant. Reduced motion
   skips the shake; the clue descriptions and red Classic clue color still carry

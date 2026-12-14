@@ -1,6 +1,11 @@
 import type { apiMessages } from '../../../packages/game-sdk/src/api-messages.js'
 
 export const dutch = {
+  "To pack": "Naar het pakket",
+  "Show Challenges": "Uitdagingen tonen",
+  "This run": "Deze ronde",
+  "Hide result details": "Resultaatdetails verbergen",
+  "Show result details": "Resultaatdetails tonen",
   "Solved in the starter pack": "Al opgelost in het startpakket",
   "Starter time {time}": "Tijd uit het startpakket {time}",
   "Hide clue conflicts": "Verberg tegenspraak met aanwijzingen",
