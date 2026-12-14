@@ -71,6 +71,6 @@ export {
   GameRuleError, gameContractVersion, validateGameRegistry,
 } from './game.js'
 export type {
-  GameDefinition, GameGeneration, GameLeaderboard, GameOptionField, GameOptionGroup, GamePacks, GamePlay,
-  GameRegistry, GameResult, GameRuleValues, GeneratedContent, RegisteredGame, SaveContext, StoredLevel,
+  GameBoardResult, GameDefinition, GameGeneration, GameLeaderboard, GameOptionField, GameOptionGroup, GamePacks,
+  GamePlay, GameRegistry, GameResult, GameRuleValues, GeneratedContent, RegisteredGame, SaveContext, StoredLevel,
 } from './game.js'

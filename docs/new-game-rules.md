@@ -121,9 +121,15 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
 
 ## 5. Results, scores, and leaderboards
 
-- One completed attempt produces one `GameResult` through
-  `definition.leaderboard.result`. The platform assigns the board key; a game
-  never returns a board key.
+- A completed attempt produces its primary `GameResult` through
+  `definition.leaderboard.result`. The platform assigns that board key. A game
+  can additionally declare `leaderboard.extraResults(...)` for results that
+  become eligible before completion, such as a time to a milestone. Each extra
+  result names its own board through `GameBoardResult.board`. The platform
+  evaluates extra results for every accepted attempt, including challenge
+  attempts, and stores at most one row per save and board. 2048 uses this for
+  its Time to 2048 board while keeping its score as the completed-run primary
+  result.
 - `GameResult.unit` is `'ms'` (lower is better) or `'score'` (higher is better).
   Use `lowerIsBetter: false` for scores. Both units are stored in the same
   `leaderboard_results` table; `rank_value` already handles the direction.
@@ -137,10 +143,11 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   by difficulty/size; level boards use the exact level revision. The exact
   start is stored separately for the cooldown (when enabled) and for "play this
   board".
-- A game gets **one** result row per completed attempt. If a game needs two
-  independent standings from one attempt (for example a time board and a score
-  board), that is a platform capability, not a reason to return two results
-  from one hook. Design the platform extension first.
+- A game normally gets one primary result row per completed attempt. More than
+  one board per run is supported only through `extraResults`; do not return two
+  primary results from `result`. Board metadata may carry an optional `label`
+  message key when two boards share the same settings, as 2048's Score and Time
+  to 2048 boards do.
 - Ranked results are account-scoped. Do not build a guest or device-only
   leaderboard. Personal bests are derived from the player's own attempts or from
   the leaderboard's `you` summary; they are not a second ranking system.
@@ -189,7 +196,10 @@ per-game challenge route.
   rotation: the rotation is stored in `challenge_series.game_selections`
   (formerly `eligible_games`/`game_options`, kept for compatibility).
 - The daily board writes the challenge result and, for a normal game, a second
-  result on the game's normal board. The platform owns that duality.
+  result on the game's normal board. The platform owns that duality. Extra
+  results declared by the game are evaluated for challenge attempts too, so a
+  2048 daily challenge that reaches its goal can post its milestone time to the
+  normal time board before the daily score result.
 - A score game can be selected for a challenge. The platform uses the same
   result unit; score standings are higher-is-better. The current challenge UI
   must label score boards as scores, not times.

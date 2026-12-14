@@ -11,6 +11,7 @@ import { quickNonogram } from '../dist/packages/nonograms/src/contracts.js'
 import { solveByDeduction } from '../dist/packages/nonograms/src/puzzles.js'
 import { applyMove, noMoves } from '../dist/packages/game-2048/src/rules.js'
 import { createRandom } from '../dist/packages/game-2048/src/random.js'
+import { twenty48GoalMoves, twenty48GoalSeed } from './2048-goal-run.mjs'
 
 process.on('unhandledRejection', error => { console.error(error); process.exit(1) })
 
@@ -46,6 +47,29 @@ async function sudokuCompletion(headers, level, elapsedMs, quickPlay, extra = {}
       board: { entries: solved.solution, notes: Array(81).fill(0) }, undo: [], redo: [],
       elapsedMs, completed: true, completedAt: Date.now(), ...extra },
     ...(quickPlay ? { quickPlay } : {}),
+  } })
+}
+
+function twenty48GoalData(level, reached2048At) {
+  assert.equal(level.seed, twenty48GoalSeed, 'the fixture belongs to this level seed')
+  const random = createRandom(twenty48GoalSeed, level.generatorVersion ?? 1)
+  let board = [...level.content.start]
+  let score = 0
+  const moves = []
+  for (const direction of twenty48GoalMoves) {
+    const result = applyMove(board, Number(direction), random)
+    board = result.board
+    score += result.gain
+    moves.push(Number(direction))
+  }
+  return { game: '2048', level: level.id, levelRevision: level.revision, ruleset: level.ruleset, format: 1,
+    board, score, moves, elapsedMs: reached2048At, reached2048At, completed: false }
+}
+
+async function twenty48Goal(headers, level, reached2048At) {
+  await request('/api/progress', { method: 'POST', headers, body: {
+    sessionId: randomUUID(), mutationId: randomUUID(), baseRevision: 0, archived: false,
+    data: twenty48GoalData(level, reached2048At),
   } })
 }
 
@@ -205,6 +229,52 @@ assert.equal((await db.query("SELECT status FROM leaderboard_results WHERE game_
   .rows[0]?.status, 'cooldown')
 console.log('2048 suppressed result migration passed')
 
+// 2048 posts the time to its first 2048 while the run is still open. The score
+// board keeps waiting for the completed run.
+const goalLevel = await request('/api/games/2048/quick-play', { method: 'POST', headers: playerHeaders,
+  body: { seed: twenty48GoalSeed, version: 1 } })
+const scoreBeforeGoal = results2048.filter(result => result.board.key === 'quick:classic' &&
+  result.status === 'active').length
+await twenty48Goal(playerHeaders, goalLevel, 120_000)
+let goalResults = await request('/api/admin/leaderboards/results?game=2048', { headers: adminHeaders })
+let timeRows = goalResults.filter(result => result.board.key === 'quick:classic:time')
+assert.equal(timeRows.length, 1)
+assert.equal(timeRows[0].status, 'active')
+assert.equal(timeRows[0].value, 120_000)
+assert.equal(timeRows[0].unit, 'ms')
+assert.equal(timeRows[0].board.label, 'Time to 2048')
+assert.equal(goalResults.filter(result => result.board.key === 'quick:classic' &&
+  result.status === 'active').length, scoreBeforeGoal, 'the score board waits for completion')
+
+const goalLevel2 = await request('/api/games/2048/quick-play', { method: 'POST', headers: player2Headers,
+  body: { seed: twenty48GoalSeed, version: 1 } })
+await twenty48Goal(player2Headers, goalLevel2, 90_000)
+board = await request(boardUrl('2048', 'quick:classic:time'), { headers: player2Headers })
+assert.equal(board.board.key, 'quick:classic:time')
+assert.equal(board.board.label, 'Time to 2048')
+assert.equal(board.top[0].name, 'Test Player Two')
+assert.equal(board.top[0].value, 90_000)
+assert.equal(board.top[0].unit, 'ms')
+assert.equal(board.cooldown, null)
+const goalHub = await request('/api/leaderboards/games/2048', { headers: playerHeaders })
+assert.deepEqual(goalHub.quick.map(entry => entry.board.label), ['Score', 'Time to 2048'])
+
+// Existing runs with a recorded milestone join the new board.
+const backfillSave = randomUUID()
+await db.query('INSERT INTO saves(id,owner_id,data,revision,updated_at) VALUES($1,$2,$3,1,now())',
+  [backfillSave, player.id, twenty48GoalData(goalLevel, 100_000)])
+await db.query(readFileSync('apps/server/migrations/034-2048-time-leaderboard.sql', 'utf8'))
+const backfilled = (await db.query(`SELECT board_key,board_meta,score_value,value_unit,lower_is_better,status
+  FROM leaderboard_results WHERE save_id=$1`, [backfillSave])).rows[0]
+assert.ok(backfilled)
+assert.equal(backfilled.board_key, 'quick:classic:time')
+assert.equal(backfilled.board_meta.label, 'Time to 2048')
+assert.equal(Number(backfilled.score_value), 100_000)
+assert.equal(backfilled.value_unit, 'ms')
+assert.equal(backfilled.lower_is_better, true)
+assert.equal(backfilled.status, 'active')
+console.log('2048 time board and backfill passed')
+
 // Admin removal drops the best result, reveals the remaining time, and creates one notice for its owner.
 const victim = adminResults.find(result => result.playerName === 'Test Player' &&
   result.board.key === fixedKey && result.status === 'active')
@@ -258,6 +328,16 @@ try {
   await page.waitForURL('**/leaderboards/board/**')
   await page.locator('.leaderboard-table').waitFor()
 
+  await page.goto(origin + '/games/2048/leaderboards')
+  await page.locator('.leaderboard-hub .leaderboard-quick-card').first().waitFor()
+  assert.deepEqual((await page.locator('.leaderboard-hub .leaderboard-quick-card h3').allTextContents()).sort(),
+    ['Score', 'Time to 2048'])
+  await page.locator('.leaderboard-hub .leaderboard-quick-card').filter({ hasText: 'Time to 2048' }).click()
+  await page.locator('.leaderboard-table').waitFor()
+  assert.match(await page.locator('.leaderboard-board-heading h1').innerText(), /Time to 2048/)
+  assert.deepEqual(await page.locator('.leaderboard-table thead th').allTextContents(),
+    ['Rank', 'Player', 'Time', 'Board'])
+
   await page.goto(origin + '/games/2048/leaderboards/board/' + encodeURIComponent('quick:classic'))
   await page.locator('.leaderboard-table').waitFor()
   assert.equal(await page.getByText('Repeat saved', { exact: true }).count(), 0)
@@ -305,4 +385,4 @@ try {
   if (browser) await browser.close()
   await db.end()
 }
-console.log('Leaderboard checks passed: boards, cooldown, 2048 seed replay, moderation, notices and exact puzzle play')
+console.log('Leaderboard checks passed: boards, cooldown, 2048 seed replay and time board, moderation, notices and exact puzzle play')

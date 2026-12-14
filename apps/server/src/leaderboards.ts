@@ -5,8 +5,9 @@ import {
   emptyLeaderboardPlayerSummary, emptyLeaderboardSummary, leaderboardCooldownDays, leaderboardResultStatuses,
   leaderboardTopLimit,
   type LeaderboardBoardInfo, type LeaderboardBoardKey, type LeaderboardCooldown, type LeaderboardPackStanding,
-  type LeaderboardPackSummary, type LeaderboardPlayerResult, type LeaderboardPlayerSummary, type LeaderboardRecords,
-  type LeaderboardRemovalNotice, type LeaderboardStanding, type LeaderboardSummary, type LeaderboardValueUnit,
+  type LeaderboardPackSummary, type LeaderboardPlayerResult, type LeaderboardPlayerSummary, type LeaderboardRecord,
+  type LeaderboardRecords, type LeaderboardRemovalNotice, type LeaderboardStanding, type LeaderboardSummary,
+  type LeaderboardValueUnit,
 } from '../../../packages/game-sdk/src/leaderboards.js'
 import type { ChallengeResult } from '../../../packages/game-sdk/src/challenges.js'
 import type { PackRevision, ProgressionRules } from '../../../packages/game-sdk/src/packs.js'
@@ -53,6 +54,7 @@ function boardInfo(game: ServerGame, board: LeaderboardBoardKey, level?: LevelRe
     game: game.id, key: board.key, kind: board.kind,
     difficulty: typeof meta.difficulty === 'string' ? meta.difficulty : undefined,
     size: typeof meta.size === 'number' ? meta.size : undefined,
+    label: typeof meta.label === 'string' ? meta.label : undefined,
     color: meta.color === 1 ? true : undefined,
     levelId: board.levelId, levelRevision: board.levelRevision,
     levelTitle: level?.title, packTitle,
@@ -251,23 +253,14 @@ async function visiblePacks(db: Pool | PoolClient, game: ServerGame) {
     ORDER BY p.owner_id IS NOT NULL,r.data->>'title',p.id`, [game.id])).rows
 }
 
-/**
- * Called inside the existing progress transaction when a completed attempt is
- * accepted. Every completion is stored; a second completion of the same exact
- * puzzle inside the cooldown is stored as `cooldown` and hidden from standings.
- * A game that sets `cooldown: false` posts every completion as `active`.
- */
-export async function recordLeaderboardResult(db: PoolClient, user: User, game: ServerGame, level: LevelRecord,
-  mutation: AttemptMutation, saved: SavedAttempt, pack?: PackRevision, rules?: ProgressionRules) {
-  const leaderboards = game.leaderboards
-  if (!leaderboards) return
-  const record = leaderboards.record(level, mutation.data, pack?.data.title, rules)
+async function writeLeaderboardResult(db: PoolClient, user: User, game: ServerGame, level: LevelRecord,
+  mutation: AttemptMutation, saved: SavedAttempt, record: LeaderboardRecord, now: number) {
+  const leaderboards = game.leaderboards!
   const puzzleKey = digest(game.id + '|' + record.puzzleContent)
   const repeat = leaderboards.cooldown === false ? false : (await db.query(`SELECT 1 FROM leaderboard_results
     WHERE owner_id=$1 AND game_id=$2 AND puzzle_key=$3 AND board_kind <> 'challenge'
-      AND recorded_at > now() - make_interval(days => $4) LIMIT 1`,
-  [user.id, game.id, puzzleKey, leaderboardCooldownDays])).rowCount !== 0
-  const now = Date.now()
+      AND save_id <> $5 AND recorded_at > now() - make_interval(days => $4) LIMIT 1`,
+  [user.id, game.id, puzzleKey, leaderboardCooldownDays, saved.id])).rowCount !== 0
   const reported = Number(mutation.data.completedAt ?? now)
   const completedAt = new Date(Number.isFinite(reported) && reported > 0 ? Math.min(reported, now) : now)
   const recordedAt = testEnvironment && mutation.seedRecordedAt
@@ -283,6 +276,36 @@ export async function recordLeaderboardResult(db: PoolClient, user: User, game: 
     record.value, record.unit, record.lowerIsBetter,
     record.aids === undefined || record.aids === null ? null : JSON.stringify(record.aids),
     record.rulesVersion, completedAt, recordedAt, repeat ? 'cooldown' : 'active'])
+}
+
+/**
+ * Called inside the existing progress transaction when a completed attempt is
+ * accepted. Every completion is stored; a second completion of the same exact
+ * puzzle inside the cooldown is stored as `cooldown` and hidden from standings.
+ * A game that sets `cooldown: false` posts every completion as `active`.
+ */
+export async function recordLeaderboardResult(db: PoolClient, user: User, game: ServerGame, level: LevelRecord,
+  mutation: AttemptMutation, saved: SavedAttempt, pack?: PackRevision, rules?: ProgressionRules) {
+  const leaderboards = game.leaderboards
+  if (!leaderboards) return
+  const record = leaderboards.record(level, mutation.data, pack?.data.title, rules)
+  await writeLeaderboardResult(db, user, game, level, mutation, saved, record, Date.now())
+}
+
+/**
+ * Called for every accepted attempt, including unfinished and challenge
+ * attempts. A game can contribute results that become eligible before its
+ * primary result, such as the time to reach a milestone.
+ */
+export async function recordExtraLeaderboardResults(db: PoolClient, user: User, game: ServerGame, level: LevelRecord,
+  mutation: AttemptMutation, saved: SavedAttempt, pack?: PackRevision, rules?: ProgressionRules) {
+  const leaderboards = game.leaderboards
+  if (!leaderboards?.extraRecords) return
+  const records = leaderboards.extraRecords(level, mutation.data, pack?.data.title, rules)
+  if (!records.length) return
+  const now = Date.now()
+  for (const record of records)
+    await writeLeaderboardResult(db, user, game, level, mutation, saved, record, now)
 }
 
 export interface ChallengeResultContext {
