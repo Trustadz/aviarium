@@ -168,18 +168,28 @@
 
 .zip-controls { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .zip-controls .secondary { min-height: 40px; }
-.zip-hint { position: relative; overflow: hidden; }
+.zip-hint {
+  position: relative;
+  overflow: hidden;
+  transition: background-color 240ms ease-in-out 100ms;
+}
 .zip-hint:disabled { opacity: 1; }
-.zip-hint.is-charging { background: var(--tint); color: var(--text); }
+@media (hover: none) {
+  .zip-controls .zip-hint:hover:not(:disabled) { background: var(--surface); }
+}
+.zip-hint.is-charging { background: var(--tint); color: var(--text); transition: none; }
 .zip-hint-fill {
   position: absolute;
-  inset: 0 auto 0 0;
+  inset: auto auto 0 0;
   z-index: 0;
   width: 0;
-  background: var(--surface);
-  transition: width .1s linear;
+  height: 5px;
+  background: var(--accent-strong);
+  opacity: 0;
+  transition: width 100ms linear, opacity 240ms ease-in-out 100ms;
   pointer-events: none;
 }
+.zip-hint.is-charging .zip-hint-fill { opacity: 1; }
 .zip-hint > svg, .zip-hint > .zip-hint-label { position: relative; z-index: 1; }
 .zip-finished { width: min(100%, 430px); text-align: center; }
 .zip-finished h2 { font-size: 1.3rem; }
@@ -224,6 +234,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .zip-checkpoint.is-next { animation: none; }
+  .zip-hint, .zip-hint-fill { transition: none; }
 }
 
 @media (max-width: 530px) {
