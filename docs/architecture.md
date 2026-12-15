@@ -103,9 +103,9 @@ an origin.
   (default off) and opt-out with `TEST_ENVIRONMENT=true` (default on), so
   testers see beta games without changing settings; an explicit account choice
   always wins. While it is off, beta games stay out of the Library, Continue,
-  the featured carousel, and the leaderboard catalog until the account enables
-  them. A beta game the account has actually played remains reachable in the
-  leaderboard catalog so its results do not disappear. Studio and direct game
+  the featured carousel, and regular leaderboards, including the catalog,
+  personal summary, and direct board links. Saved results are visible again
+  when the account re-enables beta games. Studio and direct game
   links remain available so editors can keep working and saved games are not
   lost; daily challenges still follow the server rotation regardless of the
   preference. Beta games are also withheld from daily-challenge selection and

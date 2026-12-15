@@ -35,6 +35,7 @@ export interface GameLeaderboards {
 
 export interface ServerGame {
   id: string
+  beta?: boolean
   packs: GamePacks
   leaderboards?: GameLeaderboards
   preferences?: z.ZodObject

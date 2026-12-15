@@ -151,10 +151,10 @@ function playerResult(row: PlayerRow, rank: number, total: number): LeaderboardP
   }
 }
 
-async function playerSummary(db: Pool | PoolClient, viewer: string, gameId?: string,
-  games?: ReadonlyMap<string, ServerGame>): Promise<LeaderboardPlayerSummary> {
-  const scope = gameId ? 'AND game_id=$2' : ''
-  const params = gameId ? [viewer, gameId] : [viewer]
+async function playerSummary(db: Pool | PoolClient, viewer: string, gameIds: readonly string[],
+  games: ReadonlyMap<string, ServerGame>): Promise<LeaderboardPlayerSummary> {
+  const scope = 'AND game_id=ANY($2::text[])'
+  const params = [viewer, gameIds]
   const { rows: [counts] } = await db.query<{ posted: number; boards: number }>(`SELECT
       count(*)::int AS posted, count(DISTINCT game_id || ':' || board_key)::int AS boards
     FROM leaderboard_results WHERE owner_id=$1 AND status='active' AND board_kind <> 'challenge' ${scope}`, params)
@@ -163,14 +163,13 @@ async function playerSummary(db: Pool | PoolClient, viewer: string, gameId?: str
     FROM leaderboard_results WHERE owner_id=$1 AND status='active' AND board_kind <> 'challenge' ${scope}
     ORDER BY recorded_at DESC, id DESC LIMIT 1`, params)
   if (!latest) return { ...emptyLeaderboardPlayerSummary(), posted: counts?.posted ?? 0, boards: counts?.boards ?? 0 }
-  const latestSummary = games
-    ? (await boardSummaries(db, gameFor(latest.game_id, games), [latest.board_key], viewer, 1)).get(latest.board_key)
-    : undefined
+  const latestSummary = (await boardSummaries(db, gameFor(latest.game_id, games), [latest.board_key], viewer, 1))
+    .get(latest.board_key)
   const lastPosted = playerResult(latest, latestSummary?.you?.rank ?? 0, latestSummary?.total ?? 0)
   const { rows: [best] } = await db.query<RankedPlayerRow>(`WITH best AS (
       SELECT DISTINCT ON (game_id, board_key, owner_id) game_id, board_key, owner_id, board_kind, board_meta,
         level_title, pack_title, seed_code, score_value, value_unit, completed_at, recorded_at, rank_value
-      FROM leaderboard_results WHERE status='active' AND board_kind <> 'challenge' ${gameId ? 'AND game_id=$2' : ''}
+      FROM leaderboard_results WHERE status='active' AND board_kind <> 'challenge' ${scope}
       ORDER BY game_id, board_key, owner_id, rank_value, completed_at, id
     ), ranked AS (
       SELECT *, rank() OVER (PARTITION BY game_id, board_key ORDER BY rank_value)::int AS rank,
@@ -382,7 +381,9 @@ function boardFromResult(row: { game: string; boardKey: string; boardKind: strin
 export function registerLeaderboards(app: FastifyInstance, serverGames: ReadonlyMap<string, ServerGame>) {
   app.get('/api/leaderboards', async request => {
     const user = await requireUser(request)
-    const entries = await Promise.all([...serverGames.values()].filter(game => game.leaderboards).map(async game => {
+    const { includeBeta } = z.object({ includeBeta: z.enum(['true', 'false']).optional() }).parse(request.query)
+    const games = [...serverGames.values()].filter(game => game.leaderboards && (includeBeta !== 'false' || !game.beta))
+    const entries = await Promise.all(games.map(async game => {
       const { rows: [busiest] } = await pool.query<{ board_key: string }>(`SELECT board_key FROM leaderboard_results
         WHERE game_id=$1 AND status='active' AND (board_kind='quick' OR pack_id IS NOT NULL)
         GROUP BY board_key ORDER BY count(*) DESC, board_key LIMIT 1`, [game.id])
@@ -390,10 +391,10 @@ export function registerLeaderboards(app: FastifyInstance, serverGames: Readonly
       const level = board.kind === 'level' ? await levelForBoard(pool, game, board) : undefined
       const info = boardInfo(game, board, level, level ? await packTitleFor(pool, level) : undefined)
       const summary = (await boardSummaries(pool, game, [board.key], user.id, summaryLimit)).get(board.key)
-      const player = await playerSummary(pool, user.id, game.id, serverGames)
+      const player = await playerSummary(pool, user.id, [game.id], serverGames)
       return { game: game.id, board: info, ...(summary ?? emptyLeaderboardSummary(info)), player }
     }))
-    return { games: entries, player: await playerSummary(pool, user.id, undefined, serverGames) }
+    return { games: entries, player: await playerSummary(pool, user.id, games.map(game => game.id), serverGames) }
   })
 
   app.get('/api/leaderboards/games/:game', async request => {
@@ -407,7 +408,7 @@ export function registerLeaderboards(app: FastifyInstance, serverGames: Readonly
       game: game.id,
       quick: quick.map(board => ({ board: boardInfo(game, board), ...summaryFor(board.key) })),
       packs: await Promise.all(packs.map(pack => packSummary(pool, game, pack, user.id))),
-      player: await playerSummary(pool, user.id, game.id, serverGames),
+      player: await playerSummary(pool, user.id, [game.id], serverGames),
     }
   })
 
