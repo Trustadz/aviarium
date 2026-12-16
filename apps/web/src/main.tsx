@@ -218,7 +218,6 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const [challengeDay, setChallengeDay] = useState<ChallengeDayView>()
   const [challengeRefresh, setChallengeRefresh] = useState(0)
   const [query, setQuery] = useState('')
-  const [category, setCategory] = useState('All games')
   const [dialog, showDialog] = useState<'display' | 'game' | 'account'>()
   const [celebrationPreview, setCelebrationPreview] = useState<CelebrationVariant>()
   const [resultSheet, setResultSheet] = useState<{ sessionId: string; result: GameResultSubmission }>()
@@ -776,8 +775,6 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const inLibrary = path === '/'
   const inLeaderboards = path === '/leaderboards'
   const inStudioCatalog = path === '/studio' && canEdit
-  const catalogGames = inStudioCatalog ? games : visibleGames(games, showBetaGames)
-  const catalogCategories = ['All games', ...new Set(catalogGames.flatMap(game => game.tags)), 'Favorites']
   const catalogPage = (game: (typeof games)[number]) => inStudioCatalog ? '/studio/' + game.id : game.url
   const inStudio = path === '/studio' || Boolean(studioGame) || inStudioRoute
   const studioOrigin = navigationLayer(history.state)?.studioOrigin
@@ -928,13 +925,14 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
             const favorite = gameFavorite(game)
             return {
               ...game, description: t(inStudioCatalog ? game.studioDescription ?? game.description : game.description), href: catalogPage(game),
-              artClass: game.theme, art: game.preview(game.sample?.(packs)),
+              theme: game.theme,
+              preview: inStudioCatalog ? game.preview(game.sample?.(packs)) : undefined,
               appIcon: theme === 'dark' ? game.darkAppIcon ?? game.appIcon : game.appIcon,
               cardArt: theme === 'dark' ? game.darkCardArt ?? game.cardArt : game.cardArt,
               favorite: favorite?.active ?? false, toggleFavorite: favorite?.toggle,
               removeDownload: manageInstalls && installed.includes(game.id) ? () => perform(() => remove(game.id)) : undefined,
             }
-          })} categories={catalogCategories} category={category} setCategory={setCategory} query={query} setQuery={setQuery} link={link}/>
+          })} query={query} setQuery={setQuery} link={link}/>
       </>
       : inLeaderboards ? <LeaderboardCatalog games={visibleGames(games, showBetaGames)} showBetaGames={showBetaGames}
         sessions={sessions} accountId={account?.id} online={online} link={link}/>
@@ -1052,7 +1050,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
           icon: <CircleHelp size={24}/>, href: openGame.url + '/how-to',
           open: event => link(event, openGame.url + '/how-to') })
         return <GameMenu title={openGame.title} gameId={openGame.id} mascot={openGame.mascot} beta={openGame.beta}
-          tags={openGame.tags} favorite={gameFavorite(openGame)} leave={() => back('/')}>
+          favorite={gameFavorite(openGame)} leave={() => back('/')}>
           {continueRow(openGame.id)}
           {!canPlay(openGame) && <p className="notice">{t(openGame.connectMessage)}</p>}
           {openGame.menu?.({ canPlay: canPlay(openGame), online, profile,

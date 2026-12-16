@@ -4,7 +4,6 @@ export const nonograms = {
   id: 'nonograms',
   title: 'Nonograms',
   description: 'Use row and column clues to reveal a picture, in monochrome or color.',
-  tags: ['Logic', 'Picross'],
   eReader: true,
   input: ['keyboard', 'pointer', 'touch'],
 } as const satisfies GameMetadata

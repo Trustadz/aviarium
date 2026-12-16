@@ -11,7 +11,7 @@ and [the game contract](../game-contract.md).
 - Game id: `nonograms`. Package: `@aviarium/nonograms`.
 - Variation is a property of a level's content, not a separate game id. A pack
   may mix Classic and Color levels.
-- Tags: Logic, Picross. Input: keyboard, pointer, touch. E-reader: supported.
+- Input: keyboard, pointer, touch. E-reader: supported.
 - Built-in packs: Sulphur-crested Cockatoos (Classic campaign) and Painted
   Aviary (six Color pixel-art puzzles).
 

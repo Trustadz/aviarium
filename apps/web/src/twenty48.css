@@ -200,7 +200,6 @@
 .twenty48-parrot .parrot-eye { fill: #2a1b0b; }
 .twenty48-parrot .parrot-perch { stroke: #6a3c12; stroke-width: 4; }
 
-.game-card-image .twenty48-preview { width: auto; height: 150px; max-width: 100%; }
 
 /* Resume/history previews are a small board only: no tilt and no bird. */
 .continue-preview .twenty48-preview { transform: none; }

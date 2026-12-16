@@ -34,15 +34,16 @@ it.
   [Library app icon style](game-menu-design.md#library-app-icons) and check both
   variants in the four-column layout on a phone.
 - Mark a game that is still being tested with `beta: true` in its shared
-  `meta`. The Library adds a Beta badge to the card art and four-column icon
-  and a Beta tag to the card and game menu. Beta games stay hidden until an
+  `meta`. The Library adds a Beta badge to the card art, four-column icon, and
+  game menu. Beta games stay hidden until an
   account enables **Show beta games** in Account settings; test environments
   default that preference on. The flag is per game, so several games can be in
   beta at once without a shared list. Remove the flag when the game is ready.
 - Declare a unique boolean favorite key in the game's preferences schema and
   expose that key as `WebGame.favorite`. The shared Library and game menu use
-  that key to display and update the same favorite. Provide localized game tags
-  for the Library filters and game menu.
+  that key to display and update the same favorite. The Library's favorites-first
+  toggle orders favorites first without hiding other games; the game supplies
+  only the favorite key.
 - Add its browser entry to `apps/web/game-assets.ts`. The Vite build follows
   static imports and emits the offline asset list. Add a worker there only if
   the game actually has one.
@@ -53,7 +54,7 @@ it.
 
 The game supplies:
 
-- `meta` (title, description, tags, e-reader/input metadata);
+- `meta` (title, description, e-reader/input metadata);
 - `scoring`: the game's one primary result measure, its format, and its
   better direction;
 - the save schema, `create`, and `validate`;
@@ -62,11 +63,16 @@ The game supplies:
 - optional leaderboard interpretation;
 - optional challenge defaults and option groups;
 - pack schemas, even when the game has no authored packs;
-- browser `Player`, optional `Studio`, preview, presentation copy, and an
-  [interactive How to play guide](interactive-game-guides.md).
+- browser `Player`, optional `Studio`, preview content, presentation copy, and
+  an [interactive How to play guide](interactive-game-guides.md). The
+  player-facing Library card is platform-rendered from metadata and artwork,
+  not supplied by the game.
 
 The platform supplies:
 
+- the Library and its cards, the Library hero, the game menu, Continue, the
+  How to play page, the result sheet, leaderboards, Challenges, Studio and pack
+  chrome, the player shell, and their markup, layout and CSS;
 - routing, library/catalog, navigation, the game menu;
 - the result sheet, its shared animation, leaderboard comparison, buttons, and
   fold/expand behavior;
@@ -241,9 +247,18 @@ per-game challenge route.
 
 ## 9. Presentation and theme
 
-- The game's `theme` string is a CSS class on the game surface. Define a light
-  palette, a dark palette, and a reader-mode fallback in `apps/web/src/styles.css`
-  (or a game CSS file imported by the player).
+- The game's `theme` string identifies its palette. Define a light palette, a
+  dark palette, and a reader-mode fallback as custom properties under the theme
+  class in `apps/web/src/styles.css` (or a game CSS file imported by the player).
+  Aviarium applies that palette to its own surfaces. The theme class may not
+  contain selectors for platform-owned elements; see
+  [presentation ownership](game-contract.md#presentation-ownership).
+- Game CSS may style only elements the game renders. It may use platform
+  ancestors or state attributes as context (for example `.app.reader`), but it
+  must not style platform-owned elements, shared chrome, or platform layout.
+  A game never supplies the Library card, game menu, result sheet, leaderboard
+  or Challenge chrome; it supplies content and artwork for the platform to
+  render.
 - A game must remain usable in reader mode. Do not encode required information
   in color alone; use numbers, symbols, borders, or text. Reader mode also
   disables decorative motion. Shared chrome must follow the same rule: rank
@@ -260,14 +275,16 @@ per-game challenge route.
 - Every new user-visible string goes in `apps/web/src/messages.ts` with English
   and Dutch entries. Use the shared `Message` type; do not hardcode English in
   a component if it needs translation.
-- Add a library preview (a real level or a representative sample) and a
-  `sample` only when the catalog needs one. A game may be a full library game
-  without a hero slide.
+- A game may supply a preview content component and a `sample` for content
+  slots such as the Studio catalog, Continue and the Library hero fallback. The
+  player-facing Library card is rendered by Aviarium from `cardArt`, `appIcon`
+  and metadata; a game does not supply card markup, CSS, a live card preview,
+  or its own card background.
 - Library cards share one image field height. Artwork must fit that field
   instead of making its card taller. The Play action is pinned to the
-  bottom-right, tags wrap in the space before it, and both sit on the card's
-  lowest row. A game-specific preview may add art inside the field but must not
-  change the field's height.
+  bottom-right and sits on the card's lowest row. Aviarium owns the field
+  height, background, body and actions. The card body shows no game tags or
+  e-reader badge; a beta game keeps its Beta badge on the artwork and icon.
 
 ## 10. Offline and sync
 

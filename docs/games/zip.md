@@ -12,7 +12,6 @@ for any new game are in [rules for adding a game](../new-game-rules.md).
 - Game id: `zip`. Route: `/games/zip`.
 - Package: `@aviarium/game-zip`.
 - Theme class: `zip-theme`.
-- Tags: Logic, Paths.
 - Input: keyboard, pointer, touch. E-reader: supported.
 - Zip is a Quick Play-only library game: library card, game menu, Continue,
   History, leaderboards, daily challenges, the interactive guide, the library

@@ -10,7 +10,6 @@ decisions for the game. Platform-wide rules are in
 - Game id: `minesweeper`. Route: `/games/minesweeper`.
 - Package: `@aviarium/game-minesweeper`.
 - Theme class: `minesweeper-theme`.
-- Tags: Logic, Deduction, Classic.
 - Input: keyboard, pointer, touch. E-reader: supported.
 - The game is a full Library game with card art, a four-column app icon, game
   menu, Continue, History, leaderboards, an interactive guide, offline
