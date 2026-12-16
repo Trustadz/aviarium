@@ -130,9 +130,11 @@ selection; a stored rotation changes only when an admin adds a selection.
 - Standings show the best active result per account (one result per account in a
   challenge), tie ranks, avatars for the top three and the viewer, and the
   viewer's own row when it falls outside the visible list. The after-game
-  result sheet pins the viewer's real best row and places the current run as
-  if it were their best among other players' bests; it marks the current row
-  with **This run** and leaves the official standings unchanged. The current
+  result sheet labels and uses the daily challenge leaderboard itself: the top
+  three, a divider, then the viewer's place with one neighbour on each side,
+  from the same best-per-player ranking as the full board. It highlights the
+  viewer's row and does not add a separate current-run label or comparison row.
+  The label distinguishes it from the game's general leaderboard. The current
   player is highlighted in every leaderboard table and mini list.
 - A completed slot's preview image opens the saved attempt as a read-only
   final board with **Back**. It is a review, not a new end screen, so it does

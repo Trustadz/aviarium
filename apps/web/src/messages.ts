@@ -3,7 +3,6 @@ import type { apiMessages } from '../../../packages/game-sdk/src/api-messages.js
 export const dutch = {
   "To pack": "Naar het pakket",
   "Show Challenges": "Uitdagingen tonen",
-  "This run": "Deze ronde",
   "Hide result details": "Resultaatdetails verbergen",
   "Show result details": "Resultaatdetails tonen",
   "Solved in the starter pack": "Al opgelost in het startpakket",
@@ -816,6 +815,7 @@ export const dutch = {
   "That leaderboard result was not found.": "Dat klassementsresultaat is niet gevonden.",
   "Enter a reason for removing this result.": "Geef een reden op om dit resultaat te verwijderen.",
   "Leaderboard": "Klassement",
+  "Daily challenge leaderboard": "Dagelijkse ranglijst",
   "Leaderboards": "Klassementen",
   "View leaderboard": "Bekijk klassement",
   "View leaderboards": "Bekijk klassementen",

@@ -95,11 +95,15 @@ export interface LeaderboardRecords {
  * standing. `current` is this run placed as if it were that best, among every
  * other player's best. `around` contains up to three neighbouring positions
  * around that temporary row. The current run is not an extra public record.
+ * `top` is the board's real best-per-player top three, ranked exactly like the
+ * full leaderboard, and `total` is its active player count.
  */
 export interface LeaderboardResultContext {
   best: LeaderboardStanding | null
   current: LeaderboardStanding
   around: LeaderboardStanding[]
+  top: LeaderboardStanding[]
+  total: number
 }
 
 export interface LeaderboardPackStanding {

@@ -269,18 +269,6 @@
   font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
-.result-leaderboard-tag {
-  flex: 0 0 auto;
-  padding: 1px 5px;
-  border: 1px solid var(--border);
-  border-radius: 99px;
-  color: var(--muted);
-  background: var(--surface);
-  font-size: .62rem;
-  font-weight: 800;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-}
 .result-leaderboard-gap {
   display: grid;
   place-items: center;

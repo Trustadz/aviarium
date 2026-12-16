@@ -44,6 +44,17 @@ async function request(path, { method = 'GET', body, headers = {}, expected = 20
   return data
 }
 
+async function createTestUser(role = 'user') {
+  const response = await fetch(origin + '/api/auth/test-role', {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role }),
+  })
+  assert.equal(response.status, 204, 'a test player can be created')
+  const setCookie = response.headers.getSetCookie?.()[0] ?? response.headers.get('set-cookie')
+  assert.ok(setCookie, 'the test player response sets a session cookie')
+  return { Cookie: setCookie.split(';')[0] }
+}
+
 function solve(level) {
   const result = validate(Array.from(level.grid, Number))
   assert.equal(result.kind, 'unique', 'challenge Sudoku has a unique solution')
@@ -382,6 +393,69 @@ try {
     await finishPage.locator('.game-navigation .back').click()
     await finishPage.waitForURL(url => new URL(url).pathname === '/challenges', { timeout: 10000 })
     await finishContext.close()
+
+    // The completed daily-challenge result sheet must show the actual daily
+    // board: the top three, then the viewer's own place with one neighbour on
+    // each side. Token 2 posts 0:10 and eight more players post 0:01–0:08 to
+    // the same Nonograms challenge. Token 4 then finishes in 0:09, placing
+    // ninth, so the sheet must show ranks 1, 2, 3 and then 8, 9, 10.
+    const rankingStart = await request('/api/challenges/slots/' + nonograms.id + '/start',
+      { method: 'POST', headers: headers2, body: {}, now: clock.day })
+    const rankingSolution = solveByDeduction(rankingStart.slot.level.content)
+    assert.ok(rankingSolution, 'the ranked Nonograms challenge has a deduction solution')
+    const rankingDone = await request('/api/progress', {
+      method: 'POST', headers: headers2, now: clock.day,
+      body: nonogramCompletion(rankingStart, rankingSolution.cells, 10_000, clock.day),
+    })
+    assert.equal(rankingDone.challenge.status, 'completed')
+    assert.equal(rankingDone.challenge.ranked, true)
+    for (let index = 1; index <= 8; index++) {
+      const headers = await createTestUser()
+      const fasterStart = await request('/api/challenges/slots/' + nonograms.id + '/start',
+        { method: 'POST', headers, body: {}, now: clock.day })
+      const fasterDone = await request('/api/progress', {
+        method: 'POST', headers, now: clock.day,
+        body: nonogramCompletion(fasterStart, rankingSolution.cells, index * 1000, clock.day),
+      })
+      assert.equal(fasterDone.challenge.status, 'completed')
+      assert.equal(fasterDone.challenge.ranked, true)
+    }
+    const rankingContext = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 },
+      extraHTTPHeaders: { 'X-Aviarium-Test-Now': clock.day } })
+    await rankingContext.addCookies([{ name: 'aviarium-test', value: token4, url: origin }])
+    const rankingPage = await rankingContext.newPage()
+    await rankingPage.goto(origin + '/challenges', { waitUntil: 'networkidle' })
+    const rankingSlot = rankingPage.locator('.challenge-slot').filter({ hasText: 'Nonograms' })
+    await rankingSlot.getByRole('button', { name: /Start Nonograms challenge/ }).click()
+    await rankingPage.waitForURL(/\/challenges\/[^/]+\/nonograms\/play$/, { timeout: 10000 })
+    // Let the in-game clock reach 0:09, then complete immediately so the
+    // recorded active time places the viewer ninth, between 0:08 and 0:10.
+    await rankingPage.locator('.clock').filter({ hasText: '0:09' }).waitFor({ timeout: 20000 })
+    await rankingPage.getByRole('button', { name: /Auto solve/ }).click()
+    const rankedSheet = rankingPage.locator('.result-sheet-overlay')
+    await rankedSheet.locator('.result-leaderboard-row').nth(5).waitFor({ timeout: 15000 })
+    assert.equal((await rankedSheet.locator('.result-primary strong').innerText()).trim(), '0:09',
+      'the completed run is 0:09')
+    const rankedRows = await rankedSheet.locator('.result-leaderboard-row').evaluateAll(rows => rows.map(row => ({
+      rank: row.querySelector('.result-leaderboard-rank')?.textContent?.trim(),
+      value: row.querySelector('.result-leaderboard-value')?.textContent?.trim(),
+      you: row.getAttribute('data-you') === 'true',
+    })))
+    assert.deepEqual(rankedRows, [
+      { rank: '1', value: '0:01', you: false },
+      { rank: '2', value: '0:02', you: false },
+      { rank: '3', value: '0:03', you: false },
+      { rank: '8', value: '0:08', you: false },
+      { rank: '9', value: '0:09', you: true },
+      { rank: '10', value: '0:10', you: false },
+    ], 'the result sheet shows the top three and the ninth-place viewer neighbourhood')
+    assert.equal(await rankedSheet.locator('.result-leaderboard-gap').count(), 1,
+      'a divider separates the top three from the viewer neighbourhood')
+    assert.match(await rankedSheet.locator('.result-leaderboard-head').innerText(), /daily challenge leaderboard/i,
+      'the result sheet identifies the daily challenge board, not the general game board')
+    assert.equal(await rankedSheet.locator('.result-leaderboard').getByText('This run', { exact: true }).count(), 0,
+      'the result sheet does not label the current run')
+    await rankingContext.close()
 
     // Continue only offers a daily challenge that is still open. Token 3 has
     // finished Sudoku, so the library shows the remaining Nonograms challenge;

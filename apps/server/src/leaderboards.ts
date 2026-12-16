@@ -48,6 +48,12 @@ function gameFor(id: string, games: ReadonlyMap<string, ServerGame>): ServerGame
   return game
 }
 
+/** Challenge boards hide the seed and level generator until the day closes. */
+export function stripChallengeStanding(row: LeaderboardStanding | null): LeaderboardStanding | null {
+  if (!row) return null
+  return { ...row, seedCode: null, level: row.level ? { ...row.level, seed: null, generatorVersion: null } : undefined }
+}
+
 function boardInfo(game: ServerGame, board: LeaderboardBoardKey, level?: LevelRecord, packTitle?: string): LeaderboardBoardInfo {
   const meta = board.meta
   return {
@@ -515,10 +521,14 @@ export function registerLeaderboards(app: FastifyInstance, serverGames: Readonly
     const around = rows.map(standing)
     const current = around.find(row => row.you)
     if (!current) throw new HttpError(500, 'server_error')
+    const summary = (await boardSummaries(pool, game, [query.board], user.id, summaryLimit)).get(query.board)
+    const top = (summary?.top ?? []).map(row => parsed ? row : stripChallengeStanding(row)!)
     const result: LeaderboardResultContext = {
       best: bestRow ? { ...standing(bestRow), you: true } : null,
       current,
       around,
+      top,
+      total: summary?.total ?? 0,
     }
     return result
   })

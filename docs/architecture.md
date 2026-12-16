@@ -148,9 +148,12 @@ an origin.
   X removes the modal layer and leaves the finished game visible with its own
   Back and Share usable while the compact score stays docked; the compact sheet
   reopens it. See [the result sheet](result-sheet.md).
-  The after-game comparison pins the player's real best and places the current
-  run as if it were that best among other players' bests; the current run is
-  not a new official record. A mid-run milestone uses the shared celebration
+  The after-game leaderboard uses the run's challenge type. A daily challenge
+  shows the daily board's top three and the viewer with the neighbouring ranks
+  from the same best-per-player standings as the full leaderboard; other boards
+  pin the player's real best and place the current run as if it were that best
+  among other players' bests when it is not already the player's best. The
+  current run is not a new official record. A mid-run milestone uses the shared celebration
   backdrop without the sheet. A read-only finished-puzzle review does not open
   the end screen.
 - **Leaderboards record every completed sync and declared milestones.** A
