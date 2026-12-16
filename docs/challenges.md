@@ -60,10 +60,18 @@ selection; a stored rotation changes only when an admin adds a selection.
 - **Slot** (`challenge_slots`): one game in the occurrence. Exactly one slot per
   game per day. It stores the chosen options/choices, the slot seed, and the
   exact `published_levels` revision (`source='Challenge'`,
-  `catalog_visible=false`). With X=2 the current Sudoku and Nonograms slots
-  appear as compact rows. Each row uses the same game-preview component as the
-  library cards, on the theme gradient, then the game title and top three
-  times. Completed slots move to a separate **Completed** section at the bottom.
+  `catalog_visible=false`). Each slot appears as a compact card in the game's
+  colors, with the approved portrait artwork (or the game's mascot/icon for
+  other eligible games) beside the puzzle view. Completed slots move to a
+  separate **Completed** section at the bottom. Cards show the game title,
+  options, the top three inline standings, and the viewer's immediate
+  neighbourhood when they have a result. A completion count (completed players
+  over distinct players who entered) sits beside the card's Start, Resume or
+  Replay action, while the artwork column carries separate **Leaderboard** and
+  **view game** labelled icon actions. The leaderboard action reuses the menu's
+  trophy icon; the completed-game action uses an eye icon. The card never
+  renders the puzzle board;
+  boards remain on the puzzle view.
 - **Attempt** (`challenge_attempts`): one player's claim. `session_id` is the
   server-issued save id; `(slot_id, owner_id)` is unique.
 - **Result** (`leaderboard_results`): one row per completed attempt,
@@ -129,26 +137,41 @@ selection; a stored rotation changes only when an admin adds a selection.
   row remains excluded from general summaries.
 - Standings show the best active result per account (one result per account in a
   challenge), tie ranks, avatars for the top three and the viewer, and the
-  viewer's own row when it falls outside the visible list. The after-game
-  result sheet labels and uses the daily challenge leaderboard itself: the top
-  three, a divider, then the viewer's place with one neighbour on each side,
-  from the same best-per-player ranking as the full board. It highlights the
-  viewer's row and does not add a separate current-run label or comparison row.
-  The label distinguishes it from the game's general leaderboard. The current
-  player is highlighted in every leaderboard table and mini list.
-- A completed slot's preview image opens the saved attempt as a read-only
-  final board with **Back**. It is a review, not a new end screen, so it does
-  not open the result sheet. It never writes or re-posts the attempt, and it
-  uses a save synced from another device when the local copy is missing. Slots
-  the player did not complete keep their non-interactive preview.
+  viewer's own row when it falls outside the visible list. Compact cards show
+  the top three plus the signed-in player's immediate neighbours (one position
+  on each side), deduplicating overlaps and drawing a divider when positions
+  are skipped. Each row carries its rank and result, including the viewer's
+  row; no separate result line or **You** badge is shown. Result columns are
+  labelled **Time** or **Score** from the game's scoring model. The completion
+  count uses distinct players who started the slot as its denominator and
+  completed attempts as its numerator, and exposes an accessible label such as
+  “20 of 24 players completed.” The after-game result sheet labels and uses the
+  daily challenge leaderboard itself: the top three, a divider, then the
+  viewer's place with one neighbour on each side, from the same best-per-player
+  ranking as the full board. It highlights the viewer's row and does not add a
+  separate current-run label or comparison row. The label distinguishes it from
+  the game's general leaderboard. The current player is highlighted in every
+  leaderboard table and mini list.
+- A completed slot's **view game** action opens the saved attempt as a
+  read-only final board with **Back**. It is a review, not a new end screen, so
+  it does not open the result sheet. It never writes or re-posts the attempt,
+  and it uses a save synced from another device when the local copy is missing.
+  Slots the player did not complete do not show the action.
+- **Leaderboard** opens the complete standings for that exact game and
+  date. The dedicated challenge board returns every active result by default,
+  with avatars, tie ranks, the viewer's highlighted row and their result placed
+  in the standings without a **You** badge.
 - The challenge summary/hub returns a **replay descriptor** for past slots:
-  `{ game, seed, options, rules, generatorVersion }`. **Play this game** launches
-  a normal Quick Play/generated game, not a new challenge attempt. Its result
-  posts to the normal general board under the existing rules, not to the closed
-  daily board.
+  `{ game, seed, options, rules, generatorVersion }`. **Replay** launches
+  a normal Quick Play/generated game, not a new challenge attempt. It is a
+  separate action from **view game**. Its result posts to the normal general
+  board under the existing rules, not to the closed daily board.
 - The daily board closes when the next one starts. Replaying a seed opens a normal
 game with a replay banner and a Back to challenge path. There is no ranked replay of
-  a past daily board.
+  a past daily board. The Challenges page shows a month calendar below the cards
+  for browsing past days. It uses the series timezone, a single **Played** legend,
+  and the same day layout; past days keep their closed standings and **Replay**
+  actions and open the archive date without creating a new attempt.
 
 ## API
 
@@ -159,10 +182,11 @@ Write requests still require the configured origin. API responses are
 | Route | Purpose |
 | --- | --- |
 | `GET /api/challenges/summary` | Badge/nav payload: `enabled`, `open`, `serverNow`, current occurrence, series, `nextStart`. Cheap; no full hub. |
-| `GET /api/challenges` | Today's hub: occurrence, slots (exact level, options, player status, top 3/you), open count. |
-| `GET /api/challenges/:occurrenceId` | Day detail for the current or a past occurrence: slots, final standings, replay descriptors. Future occurrences 404. |
-| `GET /api/challenges/:occurrenceId/slots/:gameId/board?limit=20` | Dedicated challenge leaderboard. Returns `board`, `slot`, `top`, `you`, `total`, `serverNow`. No seed/All records/Play-this-board. |
-| `GET /api/challenges/history?before=&limit=20` | Past occurrences, newest first; final top 3, viewer status, replay descriptors. Used by the "Yesterday" link, the Leaderboards **Challenges** tab and the past list. |
+| `GET /api/challenges` | Today's hub: occurrence, slots (exact level, options, player status, top three, viewer neighbourhood, completion/entered counts), open count. |
+| `GET /api/challenges/:occurrenceId` | Day detail for the current or a past occurrence: slots, final standings, viewer neighbourhood, completion/entered counts, replay descriptors. Future occurrences 404. |
+| `GET /api/challenges/:occurrenceId/slots/:gameId/board?limit=` | Dedicated challenge leaderboard. Returns `board`, `slot`, `top`, `you`, `total`, `serverNow`. With no `limit` it returns the complete standings. No seed/All records/Play-this-board. |
+| `GET /api/challenges/archive?month=YYYY-MM` | Month calendar for the Challenges page: series timezone, today, first available period, available days with occurrence IDs, and whether the viewer completed at least one challenge that day. |
+| `GET /api/challenges/history?before=&limit=20` | Past occurrences, newest first; final top 3, viewer status, replay descriptors. Used by the Leaderboards **Challenges** tab and the past list. |
 | `POST /api/challenges/slots/:slotId/start` | Claim/resume while open. Returns `attemptId`, `sessionId`, `startedAt`, `resumed`, occurrence, slot level/options/rules and (on resume) the server save. Errors: `challenge_closed`, `challenge_disabled`, `challenge_already_completed`, `challenge_slot_unavailable`, `challenge_game_unsupported`. |
 | `POST /api/progress` | Existing save sync plus optional `challenge: { attemptId }`. Verifies the attempt, writes the challenge result and the matching normal game result, and returns `challenge: { attemptId, status, ranked, invalid? }`. A general mutation for a `source='Challenge'` level is rejected with `challenge_required`. |
 | `GET /api/challenges/games` | Registered challenge-capable games and their option groups. Used by admin/discovery; not required by the player UI. |
@@ -234,14 +258,17 @@ can be exercised end to end.
 Shipped in this slice: Sudoku and Nonograms daily challenges, X 1–2 with one
 slot per game, one attempt, input-only reset, closed-at-reset challenge leaderboards,
 after-game challenge standings, nav/badge with the count on the top-right of
-the calendar icon (including the sidebar), **Challenges** naming, compact daily
-rows using the library game-preview component with the theme gradient and
-top-three times, a **Completed** section at the bottom, an all-completed
-message with a flat parrot that works in light, dark and e-reader modes, the
-first unresolved daily challenge as the first **Continue** card with a calendar
-badge (a completed challenge leaves the row; its result remains in the day's
-**Completed** section and leaderboard), **Play this game** replay of a closed
-seed to the general leaderboard,
+the calendar icon (including the sidebar), **Challenges** naming, game-colored
+compact cards with approved portrait art (or the game mascot/icon), inline top
+three standings plus the viewer's immediate neighbourhood, a completion count
+with an accessible label, labelled **Leaderboard** and **view game** actions,
+a **Completed** section at the bottom, an all-completed message with a flat
+parrot that works in light, dark and e-reader modes, the first unresolved daily
+challenge as the first **Continue** card with the daily mascot and countdown
+(a completed challenge leaves the row; its result remains in the day's
+**Completed** section and leaderboard), **Replay** of a closed seed to the
+general leaderboard as a separate action from reviewing a finished attempt, a
+month calendar for all available history with a single **Played** legend,
 the Leaderboards **General | Challenges** tabs with the search below the tabs
 and tab-style underline controls, a meta countdown in place of the reset label,
 both challenge and normal-game leaderboard results, the Leaderboards a current-day and paginated past list, all-mode
@@ -250,10 +277,10 @@ pack-leaderboard link, active-time challenge results (time away does not
 count), games-in-rotation admin controls,
 English/Dutch, mobile and offline/error states. Starting a run no longer shows a
 confirmation alert or one-attempt/timed-run copy; the server still enforces one
-attempt. Challenge rows have no separate leaderboard button: the top-three
-**and N more** link opens the leaderboard, and the after-game result sheet keeps
-a **Leaderboard** action. There is no **Play the other challenge** button.
-Every leaderboard view highlights the current player.
+attempt. Challenge cards put the top-three and viewer neighbourhood inline and
+offer icon actions for the full leaderboard and the finished puzzle; the
+after-game result sheet keeps a **Leaderboard** action. There is no **Play the
+other challenge** button. Every leaderboard view highlights the current player.
 
 Challenge results for time-based games use the active elapsed time from the
 saved attempt for both the challenge row and the matching game row. That is the
@@ -265,8 +292,7 @@ does not derive the score from them.
 
 Deferred: the secondary pack aggregate panel; pack-rule variants
 (hints/Auto notes/lives/timer/diagonal); admin recovery UI; per-game custom
-challenge profiles; rank-gap separators and tab keyboard/roving-focus polish;
-offline sync retry.
+challenge profiles; tab keyboard/roving-focus polish; offline sync retry.
 
 ## Verification
 
@@ -283,7 +309,11 @@ offline sync retry.
   leaderboard** waits for a delayed completion post before showing the player's
   row.
 - Manual browser: nav/badge, today/day/closed/replay, start/resume, input-only reset,
-  leaderboard, after-game panel, Continue daily card, Completed section,
+  full leaderboard, after-game panel, Continue daily card with the daily mascot
+  and both Start/Resume labels, Completed section, all-completed banner, inline
+  standings with a viewer outside the top three and a rank gap, completion
+  counts, time and score boards, full leaderboard with more than twenty rows,
+  view game, Replay, archive month navigation across a month boundary,
   admin settings, en/nl, 360/393/200%, offline/error states.
 - Existing suites: `npm run typecheck`, `npm test`, `npm run build`,
   `npm run test:browser` against disposable PostgreSQL.

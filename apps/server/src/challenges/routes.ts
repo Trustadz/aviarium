@@ -7,7 +7,7 @@ import type { LeaderboardStanding } from '../../../../packages/game-sdk/src/lead
 import { HttpError, requireUser } from '../auth.js'
 import { challengeTimeZone, challengesEnabled, pool, testEnvironment, transaction } from '../config.js'
 import type { ServerGame } from '../game-runtime.js'
-import { boardSummaries, stripChallengeStanding } from '../leaderboards.js'
+import { boardSummaries, boardWindows, stripChallengeStanding } from '../leaderboards.js'
 import { requestNow } from './now.js'
 import { validChallengeSelection } from './options.js'
 import {
@@ -28,6 +28,12 @@ const slotIdParam = (request: FastifyRequest) =>
 const gameParam = z.string().regex(/^[a-z0-9-]{1,64}$/)
 const iso = (value: Date | string) => new Date(value).toISOString()
 
+
+function contentSize(content: unknown) {
+  if (!content || typeof content !== 'object' || !('rows' in content)) return undefined
+  const rows = (content as { rows?: unknown }).rows
+  return Array.isArray(rows) ? rows.length : undefined
+}
 
 function levelView(level: {
   id: string; revision: number; ruleset: number; title: string; source: string;
@@ -105,13 +111,30 @@ function playerStatus(occurrence: OccurrenceRow, slot: SlotRow, attempt: Attempt
 async function standingsFor(slot: SlotRow, viewer: string,
   serverGames: ReadonlyMap<string, ServerGame>): Promise<ChallengeStandings> {
   const game = serverGames.get(slot.game_id)
-  if (!game) return { top: [], you: null, total: 0 }
+  if (!game) return { top: [], around: [], you: null, total: 0, completed: 0, entered: 0 }
   const key = 'challenge:' + slot.id
-  const summary = (await boardSummaries(pool, game, [key], viewer, 3)).get(key)
+  const [summary, windows, counts] = await Promise.all([
+    boardSummaries(pool, game, [key], viewer, 3),
+    boardWindows(pool, game, [key], viewer),
+    pool.query<{ entered: number; completed: number }>(`SELECT
+        count(DISTINCT owner_id)::int AS entered,
+        count(DISTINCT owner_id) FILTER (WHERE status='completed')::int AS completed
+      FROM challenge_attempts WHERE slot_id=$1`, [slot.id]),
+  ])
+  const data = summary.get(key)
+  const you = stripChallengeStanding(data?.you ?? null)
+  const viewerPosition = you?.position
+  const around = (windows.get(key) ?? [])
+    .filter(row => viewerPosition !== undefined && row.position !== undefined
+      && Math.abs(row.position - viewerPosition) <= 1)
+    .map(row => stripChallengeStanding(row)!).filter(Boolean)
   return {
-    top: (summary?.top ?? []).map(row => stripChallengeStanding(row)!).filter(Boolean),
-    you: stripChallengeStanding(summary?.you ?? null),
-    total: summary?.total ?? 0,
+    top: (data?.top ?? []).map(row => stripChallengeStanding(row)!).filter(Boolean),
+    around,
+    you,
+    total: data?.total ?? 0,
+    completed: counts.rows[0]?.completed ?? 0,
+    entered: counts.rows[0]?.entered ?? 0,
   }
 }
 
@@ -255,6 +278,45 @@ export function registerChallenges(app: FastifyInstance, serverGames: ReadonlyMa
     }
   })
 
+  app.get('/api/challenges/archive', async request => {
+    const user = await requireUser(request)
+    const now = requestNow(request)
+    const query = z.object({
+      month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+    }).parse(request.query)
+    const series = await readSeries(pool)
+    const timezone = series?.timezone ?? challengeTimeZone
+    const resetMinute = series?.reset_minute ?? 0
+    const today = occurrenceFor(now, timezone, resetMinute).periodKey
+    const month = query.month ?? today.slice(0, 7)
+    const [yearText, monthText] = month.split('-')
+    const year = Number(yearText)
+    const monthNumber = Number(monthText)
+    const monthDate = parsePeriodKey(month + '-01')
+    if (!monthDate || monthDate.year !== year || monthDate.month !== monthNumber)
+      throw new HttpError(400, 'invalid_request')
+    if (!series) return { enabled: false, timezone, today, first: null, month, days: [] }
+    const monthStart = month + '-01'
+    const nextMonth = monthNumber === 12 ? String(year + 1) + '-01-01'
+      : String(year) + '-' + String(monthNumber + 1).padStart(2, '0') + '-01'
+    const [daysResult, firstResult] = await Promise.all([
+      pool.query<{ id: string; period_key: string; played: boolean }>(`SELECT o.id, o.period_key,
+          EXISTS(SELECT 1 FROM challenge_attempts a
+            WHERE a.occurrence_id=o.id AND a.owner_id=$2 AND a.status='completed') AS played
+        FROM challenge_occurrences o
+        WHERE o.series_id=$1 AND o.period_key >= $3 AND o.period_key < $4
+          AND o.period_key <= $5 AND o.starts_at <= $6
+        ORDER BY o.period_key`, [series.id, user.id, monthStart, nextMonth, today, new Date(now)]),
+      pool.query<{ first: string | null }>(`SELECT min(period_key)::text AS first
+        FROM challenge_occurrences WHERE series_id=$1 AND starts_at <= $2 AND period_key <= $3`,
+      [series.id, new Date(now), today]),
+    ])
+    return {
+      enabled: series.enabled, timezone, today, first: firstResult.rows[0]?.first ?? null, month,
+      days: daysResult.rows.map(row => ({ periodKey: row.period_key, occurrenceId: row.id, played: row.played })),
+    }
+  })
+
   app.get('/api/challenges/:occurrenceId', async request => {
     const user = await requireUser(request)
     const now = requestNow(request)
@@ -281,13 +343,15 @@ export function registerChallenges(app: FastifyInstance, serverGames: ReadonlyMa
     const { rows: [slot] } = await pool.query<SlotRow>(`SELECT * FROM challenge_slots
       WHERE occurrence_id=$1 AND game_id=$2`, [occurrence.id, game])
     if (!slot) throw new HttpError(404, 'challenge_not_found')
-    const limit = z.object({ limit: z.coerce.number().int().min(1).max(20).default(20) }).parse(request.query).limit
+    const query = z.object({ limit: z.coerce.number().int().min(1).max(2_147_483_647).optional() }).parse(request.query)
+    const limit = query.limit ?? 2_147_483_647
     const serverGame = serverGames.get(game)
     const key = 'challenge:' + slot.id
     const summary = serverGame ? (await boardSummaries(pool, serverGame, [key], user.id, limit)).get(key) : undefined
     const top = (summary?.top ?? []).map(row => stripChallengeStanding(row)!).filter(Boolean)
     const you = stripChallengeStanding(summary?.you ?? null)
     const level = await loadLevel(slot)
+    const size = typeof slot.options.size === 'number' ? slot.options.size : contentSize(level?.content)
     return {
       board: {
         game, key, kind: 'challenge' as const,
@@ -298,6 +362,7 @@ export function registerChallenges(app: FastifyInstance, serverGames: ReadonlyMa
           timeZone: occurrence.timezone, closed: now >= Date.parse(iso(occurrence.ends_at)) },
       },
       slot: { id: slot.id, game: slot.game_id, options: slot.options, rules: slot.rules,
+        ...(size !== undefined ? { size } : {}),
         playerStatus: playerStatus(occurrence, slot, await loadAttempt(slot.id, user.id), now, Boolean(serverGame)) },
       top, you, total: summary?.total ?? 0,
       serverNow: new Date(now).toISOString(),

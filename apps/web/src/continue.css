@@ -6,36 +6,7 @@
 
 .continue-games {
   min-width: 0;
-  --continue-card-width: 9.625rem;
-  --daily-surface: #fff3d6;
-  --daily-border: #cbab67;
-  --daily-text: #3b3021;
-  --daily-muted: #6b5433;
-  --daily-button: #3b3021;
-  --daily-button-text: #fff3d6;
-  --daily-button-hover: #55452f;
-  --daily-art-page: #fff8e6;
-  --daily-art-band: #e4c885;
-  --daily-art-sun: #e0a63f;
-  --daily-art-star: #fff8e6;
-  --daily-art-mark: #3b3021;
-  --daily-art-line: #cbab67;
-}
-
-.app[data-theme=dark] .continue-games {
-  --daily-surface: #392e1e;
-  --daily-border: #977340;
-  --daily-text: #f8ecd8;
-  --daily-muted: #dcc79f;
-  --daily-button: #b7a98b;
-  --daily-button-text: #423726;
-  --daily-button-hover: #cdc0a4;
-  --daily-art-page: #f4e6c4;
-  --daily-art-band: #c9a86b;
-  --daily-art-sun: #e6b45f;
-  --daily-art-star: #5c4628;
-  --daily-art-mark: #3b3021;
-  --daily-art-line: #977340;
+  --continue-card-width: 11rem;
 }
 
 .continue-games .continue-heading {
@@ -118,7 +89,7 @@
   flex-direction: column;
   gap: 0;
   width: 100%;
-  min-height: 118px;
+  min-height: 128px;
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -128,9 +99,9 @@
 }
 
 .continue-games .continue-card-daily {
-  border-color: var(--daily-border);
-  background: var(--daily-surface);
-  color: var(--daily-text);
+  border-color: var(--border);
+  background: linear-gradient(130deg, var(--surface), var(--tint));
+  color: var(--text);
 }
 
 .continue-games .continue-card-head {
@@ -167,36 +138,25 @@
   overflow-wrap: anywhere;
 }
 
-.continue-games .continue-card-daily .continue-card-detail { color: var(--daily-muted); }
 .continue-games .continue-card-action-daily { font-size: .78rem; white-space: nowrap; }
 
-.continue-games .continue-card-head-daily { gap: 4px; }
+.continue-games .continue-card-head-daily { gap: 4px; align-items: center; min-height: 56px; }
 .continue-games .continue-card-head-daily .continue-card-title {
   font-size: .8rem;
   letter-spacing: -.02em;
-  white-space: nowrap;
 }
 .continue-games .continue-card-head-daily .continue-card-copy { padding-top: 1px; }
 
 .continue-games .continue-daily-art-slot {
   display: flex;
-  flex: 0 1 33px;
-  align-items: flex-start;
+  flex: 0 0 44px;
+  align-items: center;
   justify-content: flex-end;
-  width: 33px;
-  min-width: 22px;
-  height: 26px;
-  margin-top: -2px;
+  width: 44px;
+  height: 56px;
 }
 
 .continue-games .continue-daily-art-image { display: block; width: 100%; height: 100%; object-fit: contain; }
-.continue-games .continue-daily-art-page { fill: var(--daily-art-page); }
-.continue-games .continue-daily-art-band { fill: var(--daily-art-band); }
-.continue-games .continue-daily-art-sun { fill: var(--daily-art-sun); }
-.continue-games .continue-daily-art-star { fill: var(--daily-art-star); }
-.continue-games .continue-daily-art-mark { fill: var(--daily-art-mark); }
-.continue-games .continue-daily-art-mark.is-soft { opacity: .5; }
-.continue-games .continue-daily-art-line { fill: var(--daily-art-line); }
 
 .continue-games .continue-thumb {
   display: flex;
@@ -286,12 +246,11 @@
 
 .continue-games .continue-card-action-daily {
   border-color: transparent;
-  background: var(--daily-button);
-  color: var(--daily-button-text);
+  background: var(--accent);
+  color: var(--button-text);
 }
 
-.continue-games .continue-card-action-daily:hover:not(:disabled) { background: var(--daily-button-hover); }
-.continue-games .continue-card-action-daily:focus-visible { outline-color: var(--daily-text); }
+.continue-games .continue-card-action-daily:hover:not(:disabled) { background: var(--accent-strong); }
 .continue-games .continue-card-action-daily:disabled { opacity: .6; }
 
 /* Desktop: the discrete options button sits in the card's upper-right corner. */
@@ -360,7 +319,6 @@
 .continue-games .continue-swipe { display: none; }
 
 @media (hover: hover) and (pointer: fine) {
-  .continue-games { --continue-card-width: 11rem; }
   .continue-games .continue-menu { display: block; }
   .continue-games .continue-item:not(.continue-item-daily) .continue-card-copy { padding-right: 22px; }
 }
@@ -430,9 +388,8 @@
   .continue-games .continue-card-title { font-size: .8rem; }
   .continue-games .continue-card-head-daily .continue-card-title { font-size: .76rem; }
   .continue-games .continue-daily-art-slot {
-    flex-basis: 24px;
-    width: 24px;
-    min-width: 18px;
-    height: 20px;
+    flex-basis: 32px;
+    width: 32px;
+    height: 44px;
   }
 }

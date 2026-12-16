@@ -189,9 +189,16 @@ export interface ChallengePlayerSlot {
 }
 
 export interface ChallengeStandings {
+  /** The best three ranked players (ties may add more rows). */
   top: LeaderboardStanding[]
+  /** The signed-in player's immediate neighbours, one position either side. Empty without a result. */
+  around: LeaderboardStanding[]
   you: LeaderboardStanding | null
+  /** Players with a visible result on the board. */
   total: number
+  /** Distinct players who completed the challenge, and distinct players who entered it. */
+  completed: number
+  entered: number
 }
 
 export interface ChallengeLevelView extends GameLevel {
@@ -222,4 +229,4 @@ export interface ChallengeDayView {
   nextStart?: string | null
 }
 
-export const emptyChallengeStandings = (): ChallengeStandings => ({ top: [], you: null, total: 0 })
+export const emptyChallengeStandings = (): ChallengeStandings => ({ top: [], around: [], you: null, total: 0, completed: 0, entered: 0 })

@@ -720,7 +720,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     const minutes = Math.ceil(Math.max(0, Date.parse(dailyEndsAt) - Date.now()) / 60_000)
     if (minutes <= 0) return t('Closed')
     const hours = Math.floor(minutes / 60)
-    return hours > 0 ? t('{hours}h left', { hours }) : t('{minutes}m left', { minutes })
+    return hours > 0 ? t('{hours}h {minutes}m left', { hours, minutes: minutes % 60 }) : t('{minutes}m left', { minutes })
   })()
   function dailySlotFor(gameId?: string) {
     const slots = gameId ? playableDailySlots.filter(slot => slot.game === gameId) : playableDailySlots
@@ -735,7 +735,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       id: 'daily:' + slot.id,
       game: slot.game,
       title: game.title,
-      details: [status === 'started' ? t('In progress') : t('Ready'), dailyRemaining].filter(Boolean).join(' · '),
+      details: [status === 'started' ? t('In progress') : undefined, dailyRemaining].filter(Boolean).join(' · '),
       canResume: online,
       removable: false,
       daily: true,
@@ -974,12 +974,13 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         })}/>
       : inChallenges && challengeBoard ? <ChallengeBoard occurrenceId={challengeOccurrence!} gameId={challengeGame!}
         accountId={account?.id} online={online} back={() => back('/challenges/' + challengeOccurrence)}/>
-      : inChallenges ? <ChallengesPage occurrenceId={challengeOccurrence} accountId={account?.id} online={online} link={link}
+      : inChallenges ? <ChallengesPage occurrenceId={challengeOccurrence} accountId={account?.id} online={online}
         start={(day, slot) => perform(() => startChallenge(day, slot))}
         replay={replay => perform(() => playReplay(replay))}
         finished={(day, slot) => perform(() => openFinishedChallenge(day, slot))}
         openDay={occurrenceId => go('/challenges/' + occurrenceId)}
-        openToday={() => go('/challenges')}/>
+        openToday={() => go('/challenges')}
+        openBoard={(occurrenceId, game) => go('/challenges/' + occurrenceId + '/' + game)}/>
       : openGame?.seed && path === openGame.url + '/seed' ? <SeedScreen key={openGame.id + ':' + (seedCodeParam ?? '')}
         game={openGame} initialCode={seedCodeParam}
         launch={(level, options) => open(openGame, level, undefined, undefined, { playOptions: options?.playOptions })}

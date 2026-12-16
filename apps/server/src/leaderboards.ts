@@ -34,6 +34,7 @@ interface SummaryRow {
   seed_code: string | null
   aids: unknown
   rank: number
+  position?: number
   total: number
   name: string
   recorded_at: Date | string
@@ -69,7 +70,7 @@ function boardInfo(game: ServerGame, board: LeaderboardBoardKey, level?: LevelRe
 
 function standing(row: SummaryRow, viewer: string, level?: LevelRecord): LeaderboardStanding {
   return {
-    rank: row.rank, name: row.name, value: Number(row.score_value),
+    rank: row.rank, position: row.position, name: row.name, value: Number(row.score_value),
     unit: row.value_unit as LeaderboardValueUnit,
     completedAt: iso(row.completed_at), recordedAt: iso(row.recorded_at),
     you: row.owner_id === viewer,
@@ -99,11 +100,13 @@ export async function boardSummaries(db: Pool | PoolClient, game: ServerGame, ke
       ORDER BY board_key, owner_id, rank_value, completed_at, id
     ), ranked AS (
       SELECT *, (rank() OVER (PARTITION BY board_key ORDER BY rank_value))::int AS rank,
+        (row_number() OVER (PARTITION BY board_key ORDER BY rank_value, completed_at, id))::int AS position,
         (count(*) OVER (PARTITION BY board_key))::int AS total
       FROM best
     )
     SELECT ranked.board_key, ranked.owner_id, ranked.score_value, ranked.value_unit, ranked.completed_at, ranked.id,
-      ranked.recorded_at, ranked.level_id, ranked.level_revision, ranked.seed_code, ranked.aids, ranked.rank, ranked.total,
+      ranked.recorded_at, ranked.level_id, ranked.level_revision, ranked.seed_code, ranked.aids, ranked.rank,
+      ranked.position, ranked.total,
       COALESCE(u.display_name,u.name) AS name, COALESCE(u.custom_avatar,u.pocket_avatar) AS avatar
     FROM ranked JOIN users u ON u.id=ranked.owner_id
     WHERE ranked.rank <= $3 OR ranked.owner_id=$4
@@ -124,6 +127,40 @@ export async function boardSummaries(db: Pool | PoolClient, game: ServerGame, ke
       total: items[0].total,
     })
   }
+  return result
+}
+
+/**
+ * Three consecutive ranking positions around the viewer, clamped at the board
+ * edges. The board windows endpoint and challenge cards use this narrower
+ * window so a viewer near the bottom still sees their own row with a neighbour.
+ */
+export async function boardWindows(db: Pool | PoolClient, game: ServerGame, keys: readonly string[], viewer: string) {
+  const unique = [...new Set(keys)]
+  if (!unique.length) return new Map<string, LeaderboardStanding[]>()
+  const { rows } = await db.query<SummaryRow>(`WITH best AS (
+      SELECT DISTINCT ON (board_key, owner_id) board_key, owner_id, score_value, value_unit,
+        completed_at, recorded_at, id, rank_value
+      FROM leaderboard_results
+      WHERE game_id=$1 AND status='active' AND board_key=ANY($2::text[])
+      ORDER BY board_key, owner_id, rank_value, completed_at, id
+    ), ranked AS (
+      SELECT *, rank() OVER (PARTITION BY board_key ORDER BY rank_value)::int AS rank,
+        row_number() OVER (PARTITION BY board_key ORDER BY rank_value, completed_at, id)::int AS position,
+        count(*) OVER (PARTITION BY board_key)::int AS total
+      FROM best
+    ), windows AS (
+      SELECT board_key, greatest(1, least(position - 1, total - 2)) AS first_position
+      FROM ranked WHERE owner_id=$3
+    )
+    SELECT ranked.*, coalesce(u.display_name,u.name) AS name,
+      coalesce(u.custom_avatar,u.pocket_avatar) AS avatar
+    FROM ranked JOIN users u ON u.id=ranked.owner_id
+    LEFT JOIN windows USING (board_key)
+    WHERE ranked.position BETWEEN coalesce(windows.first_position,1) AND coalesce(windows.first_position,1)+2
+    ORDER BY ranked.board_key, ranked.position`, [game.id, unique, viewer])
+  const result = new Map<string, LeaderboardStanding[]>(unique.map(key => [key, []]))
+  for (const row of rows) result.get(row.board_key)!.push(standing(row, viewer))
   return result
 }
 
@@ -426,29 +463,7 @@ export function registerLeaderboards(app: FastifyInstance, serverGames: Readonly
     if (keys.length > 30 || keys.some(key => !game.leaderboards!.parseBoard(key)))
       throw new HttpError(404, 'leaderboard_board_not_found')
 
-    const { rows } = await pool.query<SummaryRow>(`WITH best AS (
-      SELECT DISTINCT ON (board_key, owner_id) board_key, owner_id, score_value, value_unit,
-        completed_at, recorded_at, id, rank_value
-      FROM leaderboard_results
-      WHERE game_id=$1 AND status='active' AND board_key=ANY($2::text[])
-      ORDER BY board_key, owner_id, rank_value, completed_at, id
-    ), ranked AS (
-      SELECT *, rank() OVER (PARTITION BY board_key ORDER BY rank_value)::int AS rank,
-        row_number() OVER (PARTITION BY board_key ORDER BY rank_value, completed_at, id)::int AS position,
-        count(*) OVER (PARTITION BY board_key)::int AS total
-      FROM best
-    ), windows AS (
-      SELECT board_key, greatest(1, least(position - 1, total - 2)) AS first_position
-      FROM ranked WHERE owner_id=$3
-    )
-    SELECT ranked.*, coalesce(u.display_name,u.name) AS name,
-      coalesce(u.custom_avatar,u.pocket_avatar) AS avatar
-    FROM ranked JOIN users u ON u.id=ranked.owner_id
-    LEFT JOIN windows USING (board_key)
-    WHERE ranked.position BETWEEN coalesce(windows.first_position,1) AND coalesce(windows.first_position,1)+2
-    ORDER BY ranked.board_key, ranked.position`, [game.id, keys, user.id])
-    const result = new Map<string, LeaderboardStanding[]>(keys.map(key => [key, []]))
-    for (const row of rows) result.get(row.board_key)!.push(standing(row, user.id))
+    const result = await boardWindows(pool, game, keys, user.id)
     return Object.fromEntries(result)
   })
 
