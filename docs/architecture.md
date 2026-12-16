@@ -309,7 +309,11 @@ times resolve to the first valid instant after the gap; fall-back repeats use
 the earlier instant. A day with less than two hours remaining is not created.
 The daily board closes at `ends_at`; a late completion is saved but not posted.
 The closed day exposes a replay seed, which launches a normal generated game and
-posts to the general board, not the closed daily board. Challenge levels use
+posts to the general board, not the closed daily board. The Challenges page
+shows each game's top three plus the viewer's immediate neighbours, a
+completion count of completed players over distinct players who entered,
+separate **Leaderboard** and **view game** actions, and a month calendar
+for available history in the occurrence timezone. Challenge levels use
 `source='Challenge'`, `catalog_visible=false`, and are rejected by normal
 progress mutations. Challenge results use `board_kind='challenge'` and
 `board_key='challenge:<slotId>'` and are excluded from general cooldowns,

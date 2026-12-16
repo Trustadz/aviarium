@@ -81,15 +81,27 @@ For the API and browser flow, use a disposable instance with
 5. The challenge level does not appear in the catalog, Studio, general boards or
    the normal History/Continue replay. A general progress mutation for a
    `source='Challenge'` level is rejected.
-6. A past day shows its final board and **Play this seed**. The replay is a
-   normal generated game and posts to the general board. Clicking a completed
-   slot's preview opens the finished board read-only, including from a save
-   synced from another device, and Back returns to the challenge day.
+6. A past day shows its final board and **Replay**. The replay is a normal
+   generated game and posts to the general board. The separate **view game**
+   action on a completed slot opens the finished board read-only, including
+   from a save synced from another device, and Back returns to the challenge
+   day.
 7. Admin settings enable/disable the feature, change the reset minute and
    enabled difficulties, and **Prepare now** for today or a past `periodKey`.
 8. Check the nav badge, 360/393 px and 200% text, English/Dutch, offline and
    terminal-sync states. Complete every challenge and confirm the daily card
-   leaves Continue while the day's results stay on the Challenges page.
+   leaves Continue while the day's results stay on the Challenges page and the
+   all-completed banner sits above the completed cards.
+9. On the Challenges cards, check the game-colored portrait artwork, inline
+   top-three rows, the viewer's neighbourhood with a divider when ranks are
+   skipped, avatars, the highlighted viewer row without a **You** badge, the
+   **Time**/**Score** column label, and the users-icon completion count whose
+   accessible label reads completed players over distinct entrants.
+10. Use **Leaderboard** for a time board and a score board and confirm the
+    complete standings, including more than twenty entries. From `390 × 844`
+    and a desktop width, browse the month calendar across a month boundary and
+    open a past date in the same layout with its closed standings and **Replay**
+    actions. Confirm puzzle boards appear only on the puzzle view.
 
 The pack-content unit test uses the definition-backed Sudoku `ServerGame`
 adapter, not the deleted legacy server-game module.
@@ -111,8 +123,10 @@ claims and completes one Sudoku with a second start rejected, verifies that a
 completion after a long pause keeps the client-reported active time instead of
 the wall clock, starts a late attempt before reset and completes it after reset,
 checks that the late result is saved but not posted, checks history and launches
-the replay through the generic Quick Play endpoint, then checks that a finished
-daily card leaves Continue, and checks the next day and the nav badge.
+the replay through the generic Quick Play endpoint, checks the standings
+neighbourhood and completion/entered counts, the archive month payload, the card
+artwork and action labels, then checks that a finished daily card leaves
+Continue, and checks the next day and the nav badge.
 
 `TEST_ENVIRONMENT=true` also accepts the test-only
 `X-Aviarium-Test-Now: <ISO>` header on challenge and progress requests so

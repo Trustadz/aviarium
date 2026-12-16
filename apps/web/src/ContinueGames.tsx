@@ -1,7 +1,7 @@
 import { useT } from './i18n.js'
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Ellipsis, Trash2 } from 'lucide-react'
-import dailyChallengeArt from './art/game-menu/daily-challenge.png'
+import dailyChallengeArt from './art/challenges/daily-host.webp'
 import './continue.css'
 
 export type DailyStatus = 'available' | 'started'

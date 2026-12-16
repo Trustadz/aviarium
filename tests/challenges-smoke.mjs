@@ -161,6 +161,10 @@ try {
     const nonograms = day.slots.find(slot => slot.game === 'nonograms')
     assert.ok(sudoku && nonograms)
     assert.equal(sudoku.player.status, 'available')
+    assert.deepEqual(sudoku.standings.top, [])
+    assert.deepEqual(sudoku.standings.around, [])
+    assert.equal(sudoku.standings.completed, 0)
+    assert.equal(sudoku.standings.entered, 0)
 
     const start = await request('/api/challenges/slots/' + sudoku.id + '/start',
       { method: 'POST', headers: headers1, body: {}, now: clock.day })
@@ -224,6 +228,15 @@ try {
       { headers: headers4, now: clock.awayDone })
     assert.equal(awayGeneral.you.value, 220000, 'the game result also keeps the active time')
 
+    const awayDay = await request('/api/challenges', { headers: headers4, now: clock.awayDone })
+    const awaySudoku = awayDay.slots.find(slot => slot.game === 'sudoku')
+    assert.equal(awaySudoku.standings.completed, 2, 'two players have results')
+    assert.equal(awaySudoku.standings.entered, 3, 'the closed late run still counts as entered')
+    assert.equal(awaySudoku.standings.you.rank, 2)
+    assert.equal(awaySudoku.standings.you.position, 2)
+    assert.ok(awaySudoku.standings.around.some(row => row.you), 'the viewer row is in the neighbourhood')
+    assert.equal(awaySudoku.standings.around.length, 2, 'one neighbour on each side where available')
+
     const history = await request('/api/challenges/history', { headers: headers1, now: clock.after })
     const closed = history.occurrences.find(item => item.occurrence.id === day.occurrence.id)
     assert.ok(closed, 'closed day appears in history')
@@ -234,6 +247,14 @@ try {
       body: { ...closedSudoku.replay.options, seed: closedSudoku.replay.seed, version: closedSudoku.replay.generatorVersion } })
     assert.equal(replay.source, 'Generated')
     assert.ok(replay.grid)
+
+    const archive = await request('/api/challenges/archive', { headers: headers1, now: clock.after })
+    assert.equal(archive.timezone, 'UTC')
+    assert.equal(archive.today, '2026-11-25')
+    assert.equal(archive.first, '2026-11-24')
+    assert.equal(archive.days.find(day => day.periodKey === '2026-11-24')?.played, true)
+    const october = await request('/api/challenges/archive?month=2026-10', { headers: headers1, now: clock.after })
+    assert.deepEqual(october.days, [])
 
     const replayContext = await chromium.launch({ executablePath: process.env.AVIARIUM_CHROMIUM }).then(async launched => {
       const context = await launched.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 },
@@ -255,7 +276,7 @@ try {
     assert.equal(await replayPage.locator('.number-pad').count(), 0, 'the finished puzzle is read-only')
     await replayPage.locator('.game-navigation .back').click()
     await replayPage.waitForURL(new RegExp('/challenges/' + day.occurrence.id + '$'), { timeout: 10000 })
-    await sudokuSlot.getByRole('button', { name: /Play this game/ }).click()
+    await sudokuSlot.getByRole('button', { name: /Replay Sudoku challenge/ }).click()
     await replayPage.waitForURL(/\/games\/sudoku/, { timeout: 10000 })
     await replayPage.locator('.replay-notice').waitFor()
     assert.match(await replayPage.locator('.replay-notice').innerText(), /Replay/)
@@ -274,6 +295,14 @@ try {
     await page.goto(origin + '/challenges', { waitUntil: 'networkidle' })
     await page.locator('.challenge-slot').first().waitFor()
     assert.equal(await page.locator('.challenge-slot').count(), 2)
+    assert.equal(await page.locator('.challenge-row .challenge-art-image').count(), 2)
+    assert.equal(await page.getByRole('button', { name: 'Sudoku full leaderboard' }).count(), 1)
+    assert.equal(await page.getByRole('button', { name: 'View your finished Sudoku puzzle' }).count(), 1)
+    assert.equal(await page.locator('.challenge-art-action-label').filter({ hasText: /^Leaderboard$/ }).count(), 2)
+    assert.equal(await page.locator('.challenge-art-action-label').filter({ hasText: /^view game$/ }).count(), 1)
+    assert.equal(await page.locator('.challenge-art-action .lucide-trophy').count(), 2)
+    assert.equal(await page.locator('.challenge-art-action .lucide-eye').count(), 1)
+    assert.match(await page.locator('.challenge-completion').first().getAttribute('aria-label'), /players completed/)
     await page.locator('.nav-badge').first().waitFor()
     assert.equal((await page.locator('.nav-badge').first().innerText()).trim(), '1')
 

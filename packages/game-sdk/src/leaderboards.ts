@@ -58,6 +58,8 @@ export interface LeaderboardBoardInfo {
 
 export interface LeaderboardStanding {
   rank: number
+  /** Ranking position by result value and completion order. Used to show adjacent rows. */
+  position?: number
   name: string
   value: number
   unit: LeaderboardValueUnit
