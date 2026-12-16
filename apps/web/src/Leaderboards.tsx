@@ -155,12 +155,13 @@ function GameCard({ entry, game, link }: { entry: CatalogEntry; game: WebGame; l
   </a>
 }
 
-export function LeaderboardCatalog({ games, sessions, accountId, online, link }: {
-  games: readonly WebGame[]; sessions: readonly LocalSession[]; accountId?: string; online: boolean; link: Link
+export function LeaderboardCatalog({ games, showBetaGames, sessions, accountId, online, link }: {
+  games: readonly WebGame[]; showBetaGames: boolean; sessions: readonly LocalSession[]; accountId?: string; online: boolean; link: Link
 }) {
   const t = useT()
   const [query, setQuery] = useState('')
-  const [data, setData] = useState<CatalogData>()
+  const [response, setResponse] = useState<{ data: CatalogData; showBetaGames: boolean }>()
+  const data = response?.showBetaGames === showBetaGames ? response.data : undefined
   const [problem, setProblem] = useState('')
   const [loading, setLoading] = useState(false)
   const [tab, setTab] = useState<'general' | 'challenges'>(() =>
@@ -176,14 +177,14 @@ export function LeaderboardCatalog({ games, sessions, accountId, online, link }:
     window.history.replaceState(null, '', next === 'challenges' ? base + '#challenges' : base)
   }
   useEffect(() => {
-    if (!online) { setData(undefined); return }
+    if (!online) { setResponse(undefined); return }
     let current = true
     setProblem(''); setLoading(true)
-    void api<CatalogData>('/leaderboards', undefined, accountId).then(
-      value => { if (current) { setData(value); setLoading(false) } },
+    void api<CatalogData>('/leaderboards?includeBeta=' + showBetaGames, undefined, accountId).then(
+      data => { if (current) { setResponse({ data, showBetaGames }); setLoading(false) } },
       error => { if (current) { setProblem(errorMessage(error)); setLoading(false) } })
     return () => { current = false }
-  }, [accountId, online])
+  }, [accountId, online, showBetaGames])
   const participating = games.filter(game => hasLeaderboard(game.id))
   const recent = new Set(sessions.map(session => session.data.game))
   const term = query.trim().toLowerCase()

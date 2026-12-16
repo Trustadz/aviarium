@@ -5,6 +5,8 @@ import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
 import pg from 'pg'
 import { chromium } from 'playwright'
+import { createMinesweeperAttempt, quickMinesweeper } from '../dist/packages/game-minesweeper/src/contracts.js'
+import { applyMinesweeperMove, areaOf, encodeMove, initialMinesweeperState, sortedCells } from '../dist/packages/game-minesweeper/src/rules.js'
 
 const database = process.env.AVIARIUM_BETA_TEST_DATABASE_URL
 if (!database) throw new Error('Set AVIARIUM_BETA_TEST_DATABASE_URL.')
@@ -39,6 +41,25 @@ try {
   browser = await chromium.launch({ executablePath: process.env.AVIARIUM_CHROMIUM })
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } })
   await context.addCookies([{ name: 'aviarium-test', value: token, url: origin }])
+  const level = quickMinesweeper('beta-leaderboard-fixture', 'easy')
+  const { content, seed, generatorVersion: version } = level
+  const area = areaOf(content)
+  let state = initialMinesweeperState()
+  const moves = []
+  for (let cell = 0; cell < area && !state.won; cell++) {
+    if (state.mines.has(cell) || state.revealed.has(cell)) continue
+    state = applyMinesweeperMove(content, seed, version, 'easy', state, { kind: 'reveal', cell })
+    moves.push(encodeMove('reveal', cell, area))
+  }
+  assert.ok(state.won)
+  const completion = await context.request.post(origin + '/api/progress', { headers: { Origin: origin }, data: {
+    sessionId: randomUUID(), mutationId: randomUUID(), baseRevision: 0, archived: false,
+    data: { ...createMinesweeperAttempt(level), moves, firstClick: state.firstClick,
+      mines: sortedCells(state.mines), revealed: sortedCells(state.revealed),
+      elapsedMs: 42_000, completed: true, completedAt: Date.now(), won: true },
+    quickPlay: { seed, version, difficulty: 'easy' },
+  } })
+  assert.ok(completion.ok(), await completion.text())
   const page = await context.newPage()
   await page.goto(origin, { waitUntil: 'networkidle' })
   await page.getByRole('heading', { name: 'Game library' }).waitFor()
@@ -61,12 +82,33 @@ try {
   }
   await openAccountSettings()
   assert.equal(await betaSwitch.isChecked(), true, 'test mode defaults the beta preference on')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.goto(origin + '/leaderboards')
+  const betaCard = page.locator('.leaderboard-game-card').filter({ has: page.getByRole('heading', { name: 'Minesweeper' }) })
+  const stableCard = page.locator('.leaderboard-game-card').filter({ has: page.getByRole('heading', { name: 'Zip' }) })
+  const betaStats = page.locator('.leaderboard-stat[href*="/games/minesweeper/"]')
+  await betaCard.waitFor()
+  await betaStats.first().waitFor()
+  await openAccountSettings()
 
   const disabledPreference = page.waitForResponse(response =>
     response.url().endsWith('/api/preferences') && response.request().method() === 'PATCH')
   await betaSwitch.uncheck()
   await disabledPreference
   await page.getByRole('button', { name: 'Close' }).click()
+  await betaCard.waitFor({ state: 'detached' })
+  await stableCard.waitFor()
+  await page.locator('.leaderboard-player').getByText('No posted results').waitFor()
+  assert.equal(await betaStats.count(), 0, 'previous beta results are excluded from Your play')
+
+  const betaLeaderboard = '/games/minesweeper/leaderboards'
+  for (const path of [betaLeaderboard, betaLeaderboard + '/board/quick%3Aeasy']) {
+    await page.goto(origin + path, { waitUntil: 'networkidle' })
+    await page.getByRole('heading', { name: 'Standings unavailable.' }).waitFor()
+  }
+  await page.goto(origin + '/games/minesweeper', { waitUntil: 'networkidle' })
+  assert.equal(await page.locator('a[href="' + betaLeaderboard + '"]').count(), 0, 'the beta game menu hides its leaderboard link')
+  await page.goto(origin, { waitUntil: 'networkidle' })
   await page.locator('.game-list .game-app-tile-title', { hasText: 'Minesweeper' }).waitFor({ state: 'detached' })
   assert.ok((await titles.allTextContents()).includes('Zip'),
     'the promoted Zip tile stays visible after opting out of beta games')
@@ -87,7 +129,10 @@ try {
   await enabledPreference
   await page.getByRole('button', { name: 'Close' }).click()
   await page.locator('.game-list .game-app-tile-title', { hasText: 'Minesweeper' }).waitFor()
-  console.log('Passed test-mode beta default, explicit opt-out, persistence, and stable Zip visibility.')
+  await page.goto(origin + '/leaderboards')
+  await betaCard.waitFor()
+  await betaStats.first().waitFor()
+  console.log('Passed test-mode beta defaults, opt-out, persistence, and leaderboard visibility for prior results.')
 } finally {
   await browser?.close()
   if (app.exitCode === null && app.signalCode === null) {

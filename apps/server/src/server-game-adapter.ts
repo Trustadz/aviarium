@@ -49,6 +49,7 @@ export function serverGameFromDefinition(
 
   return {
     id: definition.id,
+    beta: definition.meta.beta,
     preferences: definition.preferences,
     packs: {
       readManifest: input => definition.packs.schemas.manifest.parse(input),

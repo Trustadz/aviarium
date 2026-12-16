@@ -202,8 +202,8 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const [roadmapReturn, setRoadmapReturn] = useState<{ path: string; levelId: string; scrollY?: number }>()
   const [packProblem, setPackProblem] = useState('')
   const [completions, setCompletions] = useState<string[]>([])
-  const [prefs, setPrefs] = useState<ProfilePreferences>({})
-  const showBetaGames = betaGamesEnabled(prefs, testEnvironment)
+  const [prefs, setPrefs] = useState<ProfilePreferences>()
+  const showBetaGames = prefs !== undefined && betaGamesEnabled(prefs, testEnvironment)
   const packVisible = (pack: PackRevision) => showBetaGames || !findGame(pack.data.game)?.packIsBeta?.(pack)
   const [reader, setReader] = useState(() => localStorage.getItem('aviarium:reader') === 'on')
   const [manageInstalls, setManageInstalls] = useState(() => localStorage.getItem('aviarium:manage-installs') === 'on')
@@ -672,7 +672,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   function gameFavorite(game: WebGame) {
     const key = game.favorite
     if (!key) return undefined
-    const active = Boolean(prefs[key])
+    const active = Boolean(prefs?.[key])
     return { active, toggle: () => changePrefs({ [key]: !active }) }
   }
   function changeTestRole(role: TestRole) {
@@ -821,6 +821,9 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     resultPhaseRef.current = undefined
   }, [playingSessionId])
   const result = playing && resultSheet?.sessionId === playing.session.id ? resultSheet.result : undefined
+  const playingLeaderboardPath = playing?.challenge
+    ? '/challenges/' + playing.challenge.occurrenceId + '/' + playing.challenge.game
+    : playing && (showBetaGames || !playing.game.beta) ? playing.game.leaderboards?.boardHref(playing.level) : undefined
   const scoring = playing ? gameDefinition(playing.game.id)?.scoring : undefined
   const inPackRoutes = Boolean(openGame?.packs && path.startsWith(openGame.url + '/packs/'))
   // Gameplay is the only immersive game mode. Pack browsing and selection use
@@ -933,8 +936,8 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
             }
           })} categories={catalogCategories} category={category} setCategory={setCategory} query={query} setQuery={setQuery} link={link}/>
       </>
-      : inLeaderboards ? <LeaderboardCatalog games={games.filter(game => showBetaGames || !game.beta ||
-        sessions.some(session => session.data.game === game.id))} sessions={sessions} accountId={account?.id} online={online} link={link}/>
+      : inLeaderboards ? <LeaderboardCatalog games={visibleGames(games, showBetaGames)} showBetaGames={showBetaGames}
+        sessions={sessions} accountId={account?.id} online={online} link={link}/>
       : playing ? <playing.game.Player key={playing.session.id} session={playing.session} level={playing.level} pack={playing.pack}
         preferences={{ ...prefs, ...playing.session.data.playOptions }} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode} compact={playing.game.id === 'minesweeper' || playing.game.id === 'zip'}/> : undefined}
         bestMs={playing.challenge ? undefined : Number.isFinite(bestMs) ? bestMs : undefined}
@@ -951,9 +954,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
           game: playing.challenge.game, attemptId: playing.challenge.attemptId, endsAt: playing.challenge.endsAt,
           rules: playing.challenge.rules } : undefined}
         replay={playing.replay}
-        leaderboard={playing.challenge
-          ? { open: () => viewLeaderboard('/challenges/' + playing.challenge!.occurrenceId + '/' + playing.challenge!.game) }
-          : playing.game.leaderboards ? { open: () => viewLeaderboard(playing.game.leaderboards!.boardHref(playing.level)) } : undefined}
+        leaderboard={playingLeaderboardPath ? { open: () => viewLeaderboard(playingLeaderboardPath) } : undefined}
         leave={() => perform(async () => {
           await saves.current.catch(() => undefined)
           try { await refreshLocal() }
@@ -983,6 +984,10 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         game={openGame} initialCode={seedCodeParam}
         launch={(level, options) => open(openGame, level, undefined, undefined, { playOptions: options?.playOptions })}
         back={() => back(openGame.url)}/>
+      : inGameLeaderboards && openGame?.beta && !showBetaGames ? <section className="panel">
+        <h1>{t('Standings unavailable.')}</h1>
+        <a className="secondary" href="/leaderboards" onClick={event => link(event, '/leaderboards')}>{t('Leaderboards')}</a>
+      </section>
       : openGame?.leaderboards && path === openGame.url + '/leaderboards' ? <GameLeaderboards game={openGame}
         accountId={account?.id} online={online} link={link} back={() => back(openGame.url)}/>
       : openGame?.leaderboards && leaderboardBoardKey !== undefined ? <LeaderboardBoardView game={openGame}
@@ -1036,7 +1041,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         if (openGame.packs) menuItems.push({ key: 'packs', label: t('Packs'),
           icon: <Package size={24}/>, href: openGame.url + '/packs',
           open: event => link(event, openGame.url + '/packs') })
-        if (openGame.leaderboards) menuItems.push({ key: 'leaderboards', label: t('Leaderboards'),
+        if (openGame.leaderboards && (showBetaGames || !openGame.beta)) menuItems.push({ key: 'leaderboards', label: t('Leaderboards'),
           icon: <Trophy size={24}/>, href: openGame.url + '/leaderboards',
           open: event => link(event, openGame.url + '/leaderboards') })
         if (openGame.history) menuItems.push({ key: 'history', label: t('History'),
@@ -1179,13 +1184,11 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
           await refreshLocal().catch(() => undefined)
           go(playing.game.url)
         },
-        onLeaderboard: result.ranked && !playing.replay && playing.game.leaderboards
-          ? () => viewLeaderboard(playing.challenge
-            ? '/challenges/' + playing.challenge.occurrenceId + '/' + playing.challenge.game
-            : playing.game.leaderboards!.boardHref(playing.level))
+        onLeaderboard: result.ranked && !playing.replay && playingLeaderboardPath
+          ? () => viewLeaderboard(playingLeaderboardPath)
           : undefined,
       }}
-      leaderboard={result.ranked && !playing.replay && playing.game.leaderboards && resultBoardKey(playing.game.id, playing)
+      leaderboard={result.ranked && !playing.replay && playingLeaderboardPath && resultBoardKey(playing.game.id, playing)
         ? <ResultLeaderboard game={playing.game.id} board={resultBoardKey(playing.game.id, playing)!} value={result.primary}
           unit={scoring.format === 'time' ? 'ms' : 'score'}
           direction={scoring.lowerIsBetter ? 'lower' : 'higher'}
