@@ -120,22 +120,26 @@ context.
 
 ## The after-game leaderboard
 
-The result sheet's leaderboard has two parts:
+The result sheet uses the leaderboard that matches the run's challenge type:
 
-- At the top is the signed-in player's actual best result on that board, at its
-  real position. This is the authoritative row.
-- Below it is the current run placed where it would sit if it were that
-  player's best. Other players appear with their own best result. The current
-  row is a comparison, not a new official record. When the current run is also
-  the player's best, the two rows collapse into one.
+- A daily challenge shows the actual daily board, labelled **Daily challenge
+  leaderboard** so it is distinct from the game's general board, ranked with
+  the same best-per-player standings as the full leaderboard. It shows the top
+  three, a divider, then the viewer's own place with one neighbour on each
+  side. A row already shown in the top three is not repeated, and a viewer in
+  the top three needs no second group. The viewer's row is highlighted.
+- Other boards show the viewer's actual best row, then the current run placed
+  where it would sit if it were that player's best among other players' bests
+  when it is not already their best. That current row is a comparison, not a
+  new official record.
 
-The comparison is computed from best-per-player results. It does not rewrite
-any player's standing. A gap marks the distance from the pinned best row to the
-current run's neighbourhood. The player's own name is the visible identity;
-the platform marks the current row with `This run`.
+All rows are computed from best-per-player results. They do not rewrite any
+player's standing. A gap marks omitted positions; the platform does not add a
+`This run` label because the result and the highlighted row provide the
+context. The player's own name is the visible identity.
 
 Leaderboard loading is secondary to the reveal. Aviarium still expands the
-sheet and shows the result while it syncs and loads the comparison. Offline,
+sheet and shows the result while it syncs and loads the standings. Offline,
 signed-out, unranked, and unavailable cases show a short status instead of a
 broken table. The full leaderboard remains a separate screen opened by the
 Leaderboard button.

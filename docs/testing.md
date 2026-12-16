@@ -12,9 +12,15 @@ at the animation's handoff, and that X closes the dark modal layer and leaves a
 compact tappable score while the finished game's Back and Share stay usable.
 Reopen from the compact sheet and confirm the buttons for the context: New game
 in random play, To pack on a pack level, Show Challenges in a daily challenge,
-Back to menu, and Leaderboard. Confirm the pinned best row and the current-run
-context (including the gap, current-run marker, and deduplication when the run
-is the best). In a folded sheet, browser or device Back goes to the game menu.
+Back to menu, and Leaderboard. On a non-challenge board, confirm the pinned
+best row and the current-run context (including the gap and deduplication when
+the run is the best). In a daily challenge, confirm the result sheet shows the
+daily board's top three, a divider, then the viewer's rank with one neighbour
+on each side; when the viewer places ninth, ranks 1, 2, 3 and then 8, 9, 10
+appear, with no **This run** label. Confirm the section is labelled **Daily
+challenge leaderboard**, the viewer is highlighted, and rows already in the top
+three are not repeated. In a folded sheet, browser or device Back goes to the
+game menu.
 Check the short compact hold when no celebration is played, offline and
 unavailable leaderboard states, zero to four metrics, a missing title's default,
 reader mode, reduced motion, 200% text, and the 2048 mid-run milestone pause.
@@ -69,9 +75,9 @@ For the API and browser flow, use a disposable instance with
 3. Input-only reset clears the board and keeps the elapsed time and the same
    attempt. It does not create a new save.
 4. A completion before reset posts one `challenge:<slotId>` result. The
-   after-game panel shows the top three and the viewer. The challenge board is
-   closed to new results after `ends_at`; a late completion is saved but not
-   posted.
+   after-game result sheet shows the daily board's top three, a divider, then
+   the viewer with one neighbour on each side. The challenge board is closed to
+   new results after `ends_at`; a late completion is saved but not posted.
 5. The challenge level does not appear in the catalog, Studio, general boards or
    the normal History/Continue replay. A general progress mutation for a
    `source='Challenge'` level is rejected.

@@ -7,7 +7,7 @@ import type { LeaderboardStanding } from '../../../../packages/game-sdk/src/lead
 import { HttpError, requireUser } from '../auth.js'
 import { challengeTimeZone, challengesEnabled, pool, testEnvironment, transaction } from '../config.js'
 import type { ServerGame } from '../game-runtime.js'
-import { boardSummaries } from '../leaderboards.js'
+import { boardSummaries, stripChallengeStanding } from '../leaderboards.js'
 import { requestNow } from './now.js'
 import { validChallengeSelection } from './options.js'
 import {
@@ -100,11 +100,6 @@ function playerStatus(occurrence: OccurrenceRow, slot: SlotRow, attempt: Attempt
   if (attempt.status === 'completed') return 'completed'
   if (attempt.status === 'closed') return 'closed'
   return open ? 'started' : 'expired'
-}
-
-function stripChallengeStanding(row: LeaderboardStanding | null): LeaderboardStanding | null {
-  if (!row) return null
-  return { ...row, seedCode: null, level: row.level ? { ...row.level, seed: null, generatorVersion: null } : undefined }
 }
 
 async function standingsFor(slot: SlotRow, viewer: string,

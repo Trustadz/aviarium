@@ -1192,6 +1192,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         ? <ResultLeaderboard game={playing.game.id} board={resultBoardKey(playing.game.id, playing)!} value={result.primary}
           unit={scoring.format === 'time' ? 'ms' : 'score'}
           direction={scoring.lowerIsBetter ? 'lower' : 'higher'}
+          challengeType={playing.challenge ? 'daily' : undefined}
           accountId={accountId} online={online} syncResult={syncSavedProgress}/>
         : undefined}/>
     }
