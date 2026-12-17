@@ -15,10 +15,18 @@ import type { OccurrenceRow, SlotRow } from './challenges/store.js'
 import type { ChallengeGameRuntime } from './challenges/types.js'
 import { packHistory } from './pack-progress.js'
 
-const fields = 'id,revision,data,parent_id AS "parentId",archived,floor(extract(epoch FROM updated_at) * 1000)::double precision AS "updatedAt"'
+const fields = 'id,revision,data,parent_id AS "parentId",archived,presentation,floor(extract(epoch FROM updated_at) * 1000)::double precision AS "updatedAt"'
 const preferenceFields = (games: ReadonlyMap<string, ServerGame>) =>
   Object.assign({}, ...[...games.values()].map(game => game.preferences?.shape ?? {})) as Record<string, z.ZodType>
 const continueOrder = 'updated_at DESC NULLS LAST, revision DESC, id DESC'
+
+/** Keep the historical response shape: omit a presentation field that has no facts yet. */
+function withoutEmptyPresentation<T extends { presentation?: unknown }>(row: T): T {
+  if (row.presentation !== null && row.presentation !== undefined) return row
+  const copy = { ...row } as Record<string, unknown>
+  delete copy.presentation
+  return copy as T
+}
 
 interface ChallengeAttemptRow {
   id: string
@@ -42,14 +50,15 @@ async function writeChallengeSave(db: PoolClient, user: User, mutation: AttemptM
     [mutation.sessionId, user.id])
   if (existing) {
     const { rows: [saved] } = await db.query<SavedAttempt>(`UPDATE saves SET data=$1,revision=revision+1,
-      archived=$2,updated_at=GREATEST(updated_at,$3) WHERE id=$4 AND owner_id=$5 RETURNING ${fields}`,
-    [mutation.data, mutation.archived, updatedAt, mutation.sessionId, user.id])
-    if (saved) return saved
+      archived=$2,updated_at=GREATEST(updated_at,$3),presentation=COALESCE($4,presentation)
+      WHERE id=$5 AND owner_id=$6 RETURNING ${fields}`,
+    [mutation.data, mutation.archived, updatedAt, mutation.presentation ?? null, mutation.sessionId, user.id])
+    if (saved) return withoutEmptyPresentation(saved)
   }
-  const { rows: [saved] } = await db.query<SavedAttempt>(`INSERT INTO saves(id,owner_id,data,parent_id,archived,updated_at)
-    VALUES($1,$2,$3,NULL,$4,$5) RETURNING ${fields}`,
-  [mutation.sessionId, user.id, mutation.data, mutation.archived, updatedAt])
-  return saved!
+  const { rows: [saved] } = await db.query<SavedAttempt>(`INSERT INTO saves(id,owner_id,data,parent_id,archived,updated_at,presentation)
+    VALUES($1,$2,$3,NULL,$4,$5,$6) RETURNING ${fields}`,
+  [mutation.sessionId, user.id, mutation.data, mutation.archived, updatedAt, mutation.presentation ?? null])
+  return withoutEmptyPresentation(saved!)
 }
 
 async function closeChallengeAttempt(db: PoolClient, attempt: ChallengeAttemptRow, now: number) {
@@ -126,8 +135,10 @@ async function handleChallengeMutation(db: PoolClient, user: User, game: ServerG
   }
 
   if (ended) {
-    await db.query(`INSERT INTO completions(owner_id,level_id,level_revision) VALUES($1,$2,$3)
-      ON CONFLICT DO NOTHING`, [user.id, level.id, level.revision])
+    await db.query(`INSERT INTO completions(owner_id,level_id,level_revision,presentation) VALUES($1,$2,$3,$4)
+      ON CONFLICT (owner_id,level_id,level_revision) DO UPDATE
+      SET presentation=COALESCE(completions.presentation, EXCLUDED.presentation)`,
+    [user.id, level.id, level.revision, mutation.presentation ?? null])
     await closeChallengeAttempt(db, attempt, now)
     return finish('closed', false)
   }
@@ -147,8 +158,10 @@ async function handleChallengeMutation(db: PoolClient, user: User, game: ServerG
   await recordChallengeResult(db, user, game, level, saved, context, record, new Date(now))
   await db.query(`UPDATE challenge_attempts SET status='completed', completed_at=$2 WHERE id=$1`,
     [attempt.id, new Date(now)])
-  await db.query(`INSERT INTO completions(owner_id,level_id,level_revision) VALUES($1,$2,$3)
-    ON CONFLICT DO NOTHING`, [user.id, level.id, level.revision])
+  await db.query(`INSERT INTO completions(owner_id,level_id,level_revision,presentation) VALUES($1,$2,$3,$4)
+    ON CONFLICT (owner_id,level_id,level_revision) DO UPDATE
+    SET presentation=COALESCE(completions.presentation, EXCLUDED.presentation)`,
+  [user.id, level.id, level.revision, mutation.presentation ?? null])
   return finish('completed', true)
 }
 
@@ -161,14 +174,16 @@ export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<
     const user = await requireUser(request)
     const [saves, completions, prefs, levels] = await Promise.all([
       pool.query<SavedAttempt>(`SELECT ${fields} FROM saves WHERE owner_id=$1 ORDER BY ${continueOrder}`, [user.id]),
-      pool.query('SELECT level_id AS level,level_revision AS revision FROM completions WHERE owner_id=$1', [user.id]),
+      pool.query('SELECT level_id AS level,level_revision AS revision,presentation FROM completions WHERE owner_id=$1', [user.id]),
       pool.query('SELECT revision,data FROM preferences WHERE owner_id=$1', [user.id]),
       pool.query(`SELECT DISTINCT l.id,l.revision,l.ruleset,l.title,l.grid,l.difficulty,l.source,l.pack,l.content,l.game_id AS game,
         l.seed,l.generator_version AS "generatorVersion"
         FROM saves s JOIN published_levels l ON l.id=s.data->>'level' AND l.revision=(s.data->>'levelRevision')::int
         WHERE s.owner_id=$1 AND (NOT s.archived OR s.data->>'completed'='true')`, [user.id]),
     ])
-    return { sessions: saves.rows, completions: completions.rows, prefs: prefs.rows[0] ?? { revision: 0, data: {} }, levels: levels.rows }
+    return { sessions: saves.rows.map(withoutEmptyPresentation),
+      completions: completions.rows.map(withoutEmptyPresentation),
+      prefs: prefs.rows[0] ?? { revision: 0, data: {} }, levels: levels.rows }
   })
   app.post('/api/progress', async request => {
     const user = await requireUser(request)
@@ -265,18 +280,24 @@ export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<
         saved = (await db.query<SavedAttempt>(`UPDATE saves SET archived=true,revision=revision+1
           WHERE id=$1 AND owner_id=$2 RETURNING ${fields}`, [mutation.sessionId, user.id])).rows[0]
       } else if (existing?.revision === mutation.baseRevision && (!existing.data.completed || mutation.data.completed)) {
-        saved = (await db.query<SavedAttempt>(`UPDATE saves SET data=$1,revision=revision+1,updated_at=GREATEST(updated_at,$2)
-          WHERE id=$3 AND owner_id=$4 RETURNING ${fields}`, [mutation.data, updatedAt, mutation.sessionId, user.id])).rows[0]
+        saved = (await db.query<SavedAttempt>(`UPDATE saves SET data=$1,revision=revision+1,
+          updated_at=GREATEST(updated_at,$2),presentation=COALESCE($3,presentation)
+          WHERE id=$4 AND owner_id=$5 RETURNING ${fields}`,
+        [mutation.data, updatedAt, mutation.presentation ?? null, mutation.sessionId, user.id])).rows[0]
       } else {
-        saved = (await db.query<SavedAttempt>(`INSERT INTO saves(id,owner_id,data,parent_id,archived,updated_at)
-          VALUES(COALESCE($1::uuid,gen_random_uuid()),$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING RETURNING ${fields}`,
-        [existing ? null : mutation.sessionId, user.id, mutation.data, existing?.id, mutation.archived, updatedAt])).rows[0]
+        saved = (await db.query<SavedAttempt>(`INSERT INTO saves(id,owner_id,data,parent_id,archived,updated_at,presentation)
+          VALUES(COALESCE($1::uuid,gen_random_uuid()),$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO NOTHING RETURNING ${fields}`,
+        [existing ? null : mutation.sessionId, user.id, mutation.data, existing?.id, mutation.archived, updatedAt,
+          mutation.presentation ?? null])).rows[0]
         if (!saved) throw new HttpError(409, 'session_id_conflict')
       }
+      saved = withoutEmptyPresentation(saved)
       await recordExtraLeaderboardResults(db, user, game, level, mutation, saved, activePack, packRules)
       if (mutation.data.completed) {
-        await db.query(`INSERT INTO completions(owner_id,level_id,level_revision)
-          VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, [user.id, mutation.data.level, mutation.data.levelRevision])
+        await db.query(`INSERT INTO completions(owner_id,level_id,level_revision,presentation)
+          VALUES($1,$2,$3,$4) ON CONFLICT (owner_id,level_id,level_revision) DO UPDATE
+          SET presentation=COALESCE(completions.presentation, EXCLUDED.presentation)`,
+        [user.id, mutation.data.level, mutation.data.levelRevision, mutation.presentation ?? null])
         await recordLeaderboardResult(db, user, game, level, mutation, saved, activePack, packRules)
       }
       await db.query('INSERT INTO sync_receipts(owner_id,id,fingerprint,result) VALUES($1,$2,$3,$4)',

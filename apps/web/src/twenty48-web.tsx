@@ -1,6 +1,5 @@
 import { Twenty48Example } from './Twenty48Guide.js'
 import { lazy, useState } from 'react'
-import { twenty48 } from '../../../packages/game-2048/src/metadata.js'
 import {
   createTwenty48Attempt, quickPlayVersion, quickTwenty48,
   type Twenty48Level, type Twenty48Save,
@@ -10,14 +9,9 @@ import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { LeaderboardStanding } from '../../../packages/game-sdk/src/leaderboards.js'
 import { randomId } from './random.js'
 import { knownMessage, useT, type Translate } from './i18n.js'
-import type { GameMenuContext, WebGame } from './game-web.js'
+import type { GameMenuContext, WebGameAdapter } from './game-web.js'
 import { QuickPlayCard } from './QuickPlay.js'
 import { Twenty48Preview } from './Twenty48Preview.js'
-import twenty48CardArt from './art/game-menu/library-cards/2048-card-art.svg'
-import twenty48AppIcon from './art/game-menu/app-icons/2048.svg'
-import twenty48DarkAppIcon from './art/game-menu/app-icons/2048-dark.svg'
-import twenty48ContinueArt from './art/game-menu/continue-cards/2048.webp'
-import twenty48Mascot from './art/game-menu/mascots/2048-mascot.svg'
 
 function title(t: Translate, level: GameLevel) {
   return level.source === 'Generated' || level.source === 'Challenge'
@@ -51,28 +45,12 @@ function twenty48Tags(t: Translate, row: LeaderboardStanding) {
   ]
 }
 
-export const twenty48Web: Omit<WebGame, 'url'> = {
-  ...twenty48,
-  description: 'Slide tiles, merge equal numbers, and reach 2048.',
-  theme: 'twenty48-theme', mascot: twenty48Mascot, continueArt: twenty48ContinueArt, cardArt: twenty48CardArt, appIcon: twenty48AppIcon, darkAppIcon: twenty48DarkAppIcon,
+export const twenty48Demos = { goal: Twenty48Example } as const
+
+export const twenty48Web: WebGameAdapter = {
   connectMessage: 'Connect to install 2048 on this device.',
-  guide: [
-    { title: 'The goal', paragraphs: [
-      'Slide all the tiles together. When equal tiles meet, they merge and double in value. Keep merging until you make a 2048 tile.',
-    ], Example: Twenty48Example },
-    { title: 'Score and time', paragraphs: [
-      'Every merge adds the new tile value to your score. The best score is your highest completed run. The time to your first 2048 tile is recorded for the goal celebration.',
-      'Reaching 2048 does not end the run. Keep going for a higher score. The run ends when the board is full and no neighbouring tiles can merge.',
-    ] },
-    { title: 'Use the controls', paragraphs: [
-      'Use the arrow keys or W A S D, or swipe on the board. A new tile appears after every move that changes the board.',
-      'Use Continue from the game menu to resume an unfinished run. Moves are permanent.',
-      'Choose Play a seed to use a shared starting board. The same seed and the same moves produce the same new tiles.',
-    ] },
-  ],
   Player: lazy(() => import('./Twenty48.js')),
   menu: context => <NewGame {...context}/>,
-  playOptions: [],
   seed: {
     generate: async seed => quickTwenty48(seed, quickPlayVersion),
     summary: (t) => t('Classic'),

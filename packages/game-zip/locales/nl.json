@@ -1,0 +1,10 @@
+{
+  "Zip": "Zip",
+  "Draw one unbroken line through every square and every number in order.": "Trek één ononderbroken lijn door elk vakje en elk nummer in volgorde.",
+  "Fill the board": "Vul het bord",
+  "Start at 1 and draw one line through every square. Go through the numbers in order and make the highest number your last square.": "Begin bij 1 en trek één lijn door alle vakjes. Ga langs de nummers in volgorde en eindig op het hoogste nummer.",
+  "Move up, down, left, or right. Go around walls and leave any square you’ve already used alone.": "Ga omhoog, omlaag, naar links of naar rechts. Ga om muren heen en sla vakjes over waar je al bent geweest.",
+  "Draw and correct the line": "Teken en pas de lijn aan",
+  "Drag from the tip of the line, or tap a square next to it, to keep drawing.": "Sleep vanaf het einde van de lijn of tik op een vakje ernaast om verder te tekenen.",
+  "Changed your mind? Drag back along the line or tap an earlier square to erase everything after it. Use Undo to take back one move or Reset to start over.": "Wil je een andere kant op? Sleep terug over de lijn of tik op een eerder vakje om alles daarna te wissen. Met Ongedaan maken ga je één stap terug. Met Reset begin je opnieuw."
+}

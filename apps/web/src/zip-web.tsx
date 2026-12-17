@@ -1,5 +1,4 @@
 import { lazy, useEffect, useState } from 'react'
-import { zip } from '../../../packages/game-zip/src/metadata.js'
 import {
   createZipAttempt, quickZip, zipGeneratorVersion, type ZipLevel, type ZipSave,
 } from '../../../packages/game-zip/src/contracts.js'
@@ -13,19 +12,13 @@ import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import { knownMessage, useT, type Translate } from './i18n.js'
 import { zipResultTags } from './zip-leaderboard-tags.js'
 import type { Message } from './messages.js'
-import type { GameMenuContext, WebGame } from './game-web.js'
+import type { GameMenuContext, WebGameAdapter } from './game-web.js'
 import { QuickPlayCard } from './QuickPlay.js'
-import { displayTime } from './SudokuMenu.js'
+import { displayTime } from './format-time.js'
 import { ZipPreview, zipPreviewSample } from './ZipPreview.js'
 import { ZipCorrectionExample, ZipExample } from './ZipGuide.js'
 import { pickPoolSeed, warmPool, lookupSeedRating, reportSeedPlayed } from './seed-pool.js'
 import { clientZipForTier, poolZipLevel, zipPoolMinimum } from './zip-client.js'
-import zipCardArt from './art/game-menu/library-cards/zip-card-art.png'
-import zipAppIcon from './art/game-menu/app-icons/zip.png'
-import zipDarkAppIcon from './art/game-menu/app-icons/zip-dark.png'
-import zipContinueArt from './art/game-menu/continue-cards/zip.webp'
-import zipMascot from './art/game-menu/mascots/zip-mascot.webp'
-import zipWideArt from './art/game-menu/feature/zip.webp'
 
 const tierKey = (profile: string) => 'aviarium:zip-tier:' + profile
 
@@ -119,36 +112,12 @@ function title(t: Translate, level: GameLevel) {
   return knownMessage(t, level.title)
 }
 
-export const zipWeb: Omit<WebGame, 'url'> = {
-  ...zip,
-  description: 'Draw one unbroken line through every square and every number in order.',
-  theme: 'zip-theme', mascot: zipMascot, continueArt: zipContinueArt, cardArt: zipCardArt, appIcon: zipAppIcon, darkAppIcon: zipDarkAppIcon,
-  wideArt: zipWideArt,
+export const zipDemos = { board: ZipExample, correction: ZipCorrectionExample } as const
+
+export const zipWeb: WebGameAdapter = {
   connectMessage: 'Connect to install Zip on this device.',
-  guide: [
-    {
-      title: 'Fill the board',
-      paragraphs: [
-        'Start at 1 and draw one line through every square. Go through the numbers in order and make the highest number your last square.',
-        'Move up, down, left, or right. Go around walls and leave any square you’ve already used alone.',
-      ],
-      Example: ZipExample,
-    },
-    {
-      title: 'Draw and correct the line',
-      paragraphs: [
-        'Drag from the tip of the line, or tap a square next to it, to keep drawing.',
-        'Changed your mind? Drag back along the line or tap an earlier square to erase everything after it. Use Undo to take back one move or Reset to start over.',
-      ],
-      Example: ZipCorrectionExample,
-    },
-  ],
   Player: lazy(() => import('./Zip.js')),
   menu: context => <ZipMenu {...context}/>,
-  playOptions: [
-    { key: 'zipHints', label: 'Hints', default: true },
-    { key: 'zipTimer', label: 'Show timer', default: true },
-  ],
   seed: {
     generate: async seed => quickZip(seed),
     summary: t => t('Shared seed'),

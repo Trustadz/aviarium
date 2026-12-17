@@ -1,0 +1,205 @@
+{
+  "schemaVersion": 1,
+  "id": "2048",
+  "title": {
+    "source": "game",
+    "key": "2048"
+  },
+  "description": {
+    "source": "game",
+    "key": "Slide tiles, merge equal numbers, and reach 2048."
+  },
+  "input": [
+    "keyboard",
+    "pointer",
+    "touch"
+  ],
+  "artwork": {
+    "mascot": "apps/web/src/art/game-menu/mascots/2048-mascot.svg",
+    "cardArt": "apps/web/src/art/game-menu/library-cards/2048-card-art.svg",
+    "appIcon": "apps/web/src/art/game-menu/app-icons/2048.svg",
+    "darkAppIcon": "apps/web/src/art/game-menu/app-icons/2048-dark.svg",
+    "continueArt": "apps/web/src/art/game-menu/continue-cards/2048.webp",
+    "challenge": "apps/web/src/art/challenges/twenty48.webp"
+  },
+  "theme": {
+    "className": "twenty48-theme",
+    "palette": {
+      "light": {
+        "surface": "#fffaf0",
+        "text": "#3d2f1b",
+        "muted": "#6b5638",
+        "accent": "#b87308",
+        "accentStrong": "#8a5200",
+        "buttonText": "#fffaf0",
+        "tint": "#f6e5b8",
+        "border": "#d8c08e",
+        "errorBackground": "#f8e1d2",
+        "errorText": "#8a3d1d",
+        "feedback": "#6b4a16"
+      },
+      "dark": {
+        "surface": "#2c2117",
+        "text": "#f8ecd8",
+        "muted": "#d4c1a2",
+        "accent": "#f0b429",
+        "accentStrong": "#ffd166",
+        "buttonText": "#2a1d0e",
+        "tint": "#3d2d1e",
+        "border": "#5c4630",
+        "errorBackground": "#542f24",
+        "errorText": "#ffc8b0",
+        "feedback": "#f5d9a3"
+      }
+    }
+  },
+  "capabilities": {
+    "mandatory": {
+      "pauseResume": true,
+      "testCompletion": true,
+      "saveRestore": true,
+      "completionReporting": true,
+      "theme": true,
+      "sharedControls": true
+    },
+    "optional": {
+      "reset": false,
+      "seedSharing": false,
+      "playSeed": false,
+      "hints": "none",
+      "milestones": true,
+      "packs": false,
+      "guide": true,
+      "readerMode": true,
+      "leaderboards": true,
+      "dailyChallenges": true
+    }
+  },
+  "standardControls": {
+    "back": true,
+    "autoSolve": true,
+    "reset": false,
+    "share": false,
+    "pauseResume": true
+  },
+  "menuActions": [
+    {
+      "id": "quick-play",
+      "label": {
+        "source": "platform",
+        "key": "Quick Play"
+      }
+    },
+    {
+      "id": "leaderboards",
+      "label": {
+        "source": "platform",
+        "key": "Leaderboards"
+      }
+    },
+    {
+      "id": "history",
+      "label": {
+        "source": "platform",
+        "key": "History"
+      }
+    },
+    {
+      "id": "how-to-play",
+      "label": {
+        "source": "platform",
+        "key": "How to play"
+      }
+    }
+  ],
+  "options": {
+    "quickPlay": {
+      "fields": [],
+      "defaults": {}
+    },
+    "playOptions": []
+  },
+  "localization": {
+    "default": "en",
+    "locales": {
+      "en": "locales/en.json",
+      "nl": "locales/nl.json"
+    }
+  },
+  "runtime": {
+    "contractVersion": 1,
+    "supportedContractVersions": [
+      1
+    ],
+    "packageFormatVersion": 1,
+    "packageVersion": 1,
+    "modes": [
+      "gameplay",
+      "review",
+      "guide-demo"
+    ],
+    "entry": "apps/web/src/Twenty48.tsx",
+    "workers": [],
+    "styles": [
+      "apps/web/src/twenty48.css"
+    ],
+    "resources": []
+  },
+  "guide": {
+    "sections": [
+      {
+        "title": {
+          "source": "game",
+          "key": "The goal"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Slide all the tiles together. When equal tiles meet, they merge and double in value. Keep merging until you make a 2048 tile."
+          }
+        ],
+        "demo": "goal"
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Score and time"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Every merge adds the new tile value to your score. The best score is your highest completed run. The time to your first 2048 tile is recorded for the goal celebration."
+          },
+          {
+            "source": "game",
+            "key": "Reaching 2048 does not end the run. Keep going for a higher score. The run ends when the board is full and no neighbouring tiles can merge."
+          }
+        ]
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Use the controls"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Use the arrow keys or W A S D, or swipe on the board. A new tile appears after every move that changes the board."
+          },
+          {
+            "source": "game",
+            "key": "Use Continue from the game menu to resume an unfinished run. Moves are permanent."
+          },
+          {
+            "source": "game",
+            "key": "Choose Play a seed to use a shared starting board. The same seed and the same moves produce the same new tiles."
+          }
+        ]
+      }
+    ],
+    "demos": [
+      "goal"
+    ]
+  },
+  "order": 2
+}

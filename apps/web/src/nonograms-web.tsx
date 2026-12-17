@@ -10,19 +10,14 @@ import workerUrl from './nonogram-quick-worker.ts?worker&url'
 import { nonogramBoardKey } from '../../../packages/nonograms/src/leaderboards.js'
 import { knownMessage, useT, type Translate } from './i18n.js'
 import { randomId } from './random.js'
-import nonogramsCardArt from './art/game-menu/library-cards/nonograms-card-art.svg'
-import nonogramsAppIcon from './art/game-menu/app-icons/nonograms.svg'
-import nonogramsDarkAppIcon from './art/game-menu/app-icons/nonograms-dark.svg'
-import nonogramsContinueArt from './art/game-menu/continue-cards/nonograms.webp'
-import nonogramsMascot from './art/game-menu/mascots/nonograms-mascot.svg'
-import type { GameMenuContext, WebGame } from './game-web.js'
+import type { GameMenuContext, WebGameAdapter } from './game-web.js'
 import { QuickPlayCard } from './QuickPlay.js'
 import type { PackPresentation } from './GamePacks.js'
 import type { PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import { effectiveChapterRules, type PackChapter } from '../../../packages/game-sdk/src/packs.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import { NonogramsPreview } from './NonogramsPreview.js'
-import { displayTime } from './SudokuMenu.js'
+import { displayTime } from './format-time.js'
 import { betaGamesEnabled } from '../../../packages/game-sdk/src/preferences.js'
 
 function title(t: Translate, level: GameLevel) {
@@ -172,42 +167,15 @@ function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, p
     }}/>
 }
 
-export const nonogramsWeb: Omit<WebGame, 'url'> = {
-  id: nonogramsId, title: 'Nonograms', description: 'Use row and column clues to reveal a picture, in monochrome or color.',
-  eReader: true, input: ['keyboard', 'pointer', 'touch'], theme: 'nonogram-theme',
-  mascot: nonogramsMascot, continueArt: nonogramsContinueArt, cardArt: nonogramsCardArt, appIcon: nonogramsAppIcon, darkAppIcon: nonogramsDarkAppIcon,
+export const nonogramsDemos = { goal: NonogramExample } as const
+
+export const nonogramsWeb: WebGameAdapter = {
   connectMessage: 'Connect to install Nonograms on this device.',
-  guide: [
-    { title: 'The goal', paragraphs: [
-      'Reveal a picture by filling some squares and leaving the others blank. The numbers beside a row or above a column tell you how many filled squares go together.',
-      'Read row clues from left to right and column clues from top to bottom. A clue of 2 1 means two filled squares together, then at least one blank, then one filled square. A 0 means every square in that line is blank.',
-      'A check appears in the row or column status rail once its filled squares form exactly the groups it asks for. That confirms the line is fulfilled, not that the squares are part of the picture.',
-    ], Example: NonogramExample },
-    { title: 'Use the controls', paragraphs: [
-      'Choose Fill to draw the picture, Mark blank to put an × where you know a square stays empty, or Erase to clear either mark. The picture is solved as soon as the filled squares match all clues. Marking blanks is optional.',
-      'Drag across the grid to mark several squares. Start on a matching mark to clear those marks. Fill and Mark blank preserve each other’s marks. Use Erase to clear either kind. Undo reverses one stroke.',
-      'With a keyboard, use the arrow keys to move between squares, Space to use the selected tool, and X to mark a blank.',
-    ] },
-    { title: 'Use hints', paragraphs: [
-      'Hint opens a panel that points out a row or column. Ask it to highlight the squares the clues force, then reveal one square you can fill or cross out. The hint stays open while you mark squares, so you can re-read it. Each step has its own eight-second cooldown, and some packs turn them off.',
-      'Hints are informational: they are saved with the puzzle and shown when you finish, but they never change your leaderboard rank.',
-    ] },
-    { title: 'Color Nonograms', paragraphs: [
-      'Some puzzles use several colors. Every clue has a number and a color, and a filled square must have the color of its run.',
-      'Different colors may touch, so a color change ends one run and starts another without a blank square. Two runs of the same color still need at least one blank between them.',
-      'Choose a color from the palette, then fill squares with it. Mark blank and Erase work as before. The board is solved when every line’s colored runs match its clues.',
-      'Quick Play can generate a Color puzzle too. Easy uses two colors, Medium three, and Hard up to four.',
-    ] },
-  ],
   Player: lazy(() => import('./Nonograms.js')),
   packs: nonogramPresentation,
   packIsBeta: (pack: PackRevision) => pack.data.chapters.some(chapter =>
     chapter.puzzles.some(entry => isColorPuzzle((entry as NonogramEntry).content))),
   menu: context => <QuickPlay {...context}/>,
-  playOptions: [
-    { key: 'nonogramHints', label: 'Hints', default: true },
-    { key: 'nonogramTimer', label: 'Show timer', default: true },
-  ],
   seed: {
     versions: [1, 2],
     fields: version => version === 1

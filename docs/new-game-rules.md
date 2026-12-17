@@ -23,12 +23,19 @@ it.
 - The game package lives under `packages/<name>` with a private
   `@aviarium/<name>` package name. Shared game code must not import React,
   Fastify, or `pg`.
-- Register the definition in **three** places:
+- Register the definition in these places (see the provisional
+  [cartridge contract](cartridge-contract.md)):
   1. `packages/<name>/src/game.ts` exports the `GameDefinition`.
-  2. `apps/server/src/game-registry.ts` adds it to
-     `builtInGameDefinitions`.
-  3. `apps/web/src/game-definitions.ts` adds it to `webGameDefinitions`, and
-     `apps/web/src/registry.ts` adds its `WebGame` presentation.
+  2. `packages/<name>/cartridge.manifest.json` declares the data-only manifest,
+     with game-owned locale resources beside it. Run
+     `npm run cartridges:generate` to refresh the generated registration.
+  3. `apps/server/src/cartridge-adapters.ts` adds the definition to the server
+     adapter map.
+  4. `apps/web/src/cartridge-definitions.ts` adds it to the browser definition
+     adapter map, and `apps/web/src/registry.ts` joins its `WebGame` adapter to
+     the manifest id.
+  5. Do not hand-edit `packages/cartridge-sdk/src/generated.ts`. The boundary
+     test rejects new platform imports outside the declared adapters.
 - Supply square Library icons based on the game's banner art for both themes.
   Register them as `WebGame.appIcon` and `WebGame.darkAppIcon`. Follow the
   [Library app icon style](game-menu-design.md#library-app-icons) and check both

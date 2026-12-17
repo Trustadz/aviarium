@@ -2,25 +2,33 @@ import type { GameDefinition } from '../../../packages/game-sdk/src/game.js'
 import type { GameAttempt, PlayOptions } from '../../../packages/game-sdk/src/progress.js'
 import type { PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
-import { nonogramsGame } from '../../../packages/nonograms/src/game.js'
-import { minesweeperGame } from '../../../packages/game-minesweeper/src/game.js'
-import { twenty48Game } from '../../../packages/game-2048/src/game.js'
-import { zipGame } from '../../../packages/game-zip/src/game.js'
-import { sokobanGame } from '../../../packages/game-sokoban/src/game.js'
-import { sudokuGame } from '../../../packages/sudoku/src/game.js'
+import { generatedCartridges } from '../../../packages/cartridge-sdk/src/generated.js'
+import { validateCartridgeAdapters } from '../../../packages/cartridge-sdk/src/validation.js'
+import type { GeneratedCartridge } from '../../../packages/cartridge-sdk/src/manifest.js'
+import { webDefinitionAdapters } from './cartridge-definitions.js'
 
 /**
- * The browser's view of the shared game definitions. Board identity and save
- * creation live here, not in the per-game WebGame registration.
+ * The browser's view of the shared game definitions. Discovery comes from the
+ * generated manifests; the executable definitions are looked up by id here.
+ * Board identity and save creation still live behind this adapter boundary
+ * until each game is migrated to an isolated cartridge runtime.
  */
-export const webGameDefinitions = new Map<string, GameDefinition<any, any, any, any>>([
-  [sudokuGame.id, sudokuGame],
-  [nonogramsGame.id, nonogramsGame],
-  [twenty48Game.id, twenty48Game],
-  [zipGame.id, zipGame],
-  [minesweeperGame.id, minesweeperGame],
-  [sokobanGame.id, sokobanGame],
-])
+export const webGameDefinitions = new Map<string, GameDefinition<any, any, any, any>>(
+  generatedCartridges.map(entry => {
+    const definition = webDefinitionAdapters.get(entry.manifest.id)
+    if (!definition) throw new Error('cartridge_adapter_missing: ' + entry.manifest.id)
+    return [entry.manifest.id, definition] as const
+  }),
+)
+
+export const builtInWebGameDefinitions = [...webGameDefinitions.values()]
+
+validateCartridgeAdapters(generatedCartridges as unknown as readonly GeneratedCartridge[],
+  new Map(builtInWebGameDefinitions.map(definition => [definition.id, {
+    id: definition.id, title: definition.meta.title, description: definition.meta.description,
+    eReader: definition.meta.eReader, input: definition.meta.input, beta: definition.meta.beta,
+    contractVersion: definition.contractVersion,
+  }])))
 
 export function gameDefinition(gameId: string) {
   return webGameDefinitions.get(gameId)

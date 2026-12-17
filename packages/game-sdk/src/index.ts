@@ -73,3 +73,9 @@ export type {
   GamePlay, GameRegistry, GameResult, GameResultFormat, GameResultMetric, GameResultSubmission, GameRuleValues,
   GameScoring, GeneratedContent, RegisteredGame, SaveContext, StoredLevel,
 } from './game.js'
+
+export {
+  emptyPresentationFacts, presentationFactKeyPattern, presentationFactsSchema, presentationFactsVersion,
+  presentationFactSchema, presentationFactTokenPattern,
+} from './presentation.js'
+export type { PresentationFact, PresentationFacts } from './presentation.js'

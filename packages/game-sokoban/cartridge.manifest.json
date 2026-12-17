@@ -1,0 +1,271 @@
+{
+  "schemaVersion": 1,
+  "id": "sokoban",
+  "title": {
+    "source": "game",
+    "key": "Sokoban"
+  },
+  "description": {
+    "source": "game",
+    "key": "Push every egg into a nest. Eggs never pull."
+  },
+  "input": [
+    "keyboard",
+    "pointer",
+    "touch"
+  ],
+  "artwork": {
+    "mascot": "apps/web/src/art/game-menu/mascots/sokoban-mascot.png",
+    "cardArt": "apps/web/src/art/game-menu/library-cards/sokoban-banner-light.png",
+    "darkCardArt": "apps/web/src/art/game-menu/library-cards/sokoban-banner-dark.png",
+    "appIcon": "apps/web/src/art/game-menu/app-icons/sokoban.png",
+    "darkAppIcon": "apps/web/src/art/game-menu/app-icons/sokoban-dark.png",
+    "continueArt": "apps/web/src/art/game-menu/continue-cards/sokoban.webp",
+    "wideArt": "apps/web/src/art/game-menu/feature/sokoban-hero-desktop-light.png",
+    "darkWideArt": "apps/web/src/art/game-menu/feature/sokoban-hero-desktop-dark.png",
+    "wideArtMobile": "apps/web/src/art/game-menu/feature/sokoban-hero-light.png",
+    "darkWideArtMobile": "apps/web/src/art/game-menu/feature/sokoban-hero-dark.png"
+  },
+  "theme": {
+    "className": "sokoban-theme",
+    "palette": {
+      "light": {
+        "surface": "var(--sokoban-surface)",
+        "text": "var(--sokoban-ink)",
+        "muted": "var(--sokoban-muted)",
+        "accent": "var(--sokoban-brown)",
+        "accentStrong": "#5A4138",
+        "buttonText": "#FFF8F1",
+        "tint": "var(--sokoban-accent-soft)",
+        "border": "var(--sokoban-line)"
+      },
+      "dark": {
+        "surface": "var(--sokoban-surface)",
+        "text": "var(--sokoban-ink)",
+        "muted": "var(--sokoban-muted)",
+        "accent": "var(--sokoban-brown)",
+        "accentStrong": "#806056",
+        "buttonText": "#FFF8F1",
+        "tint": "var(--sokoban-accent-soft)",
+        "border": "var(--sokoban-line)"
+      }
+    }
+  },
+  "capabilities": {
+    "mandatory": {
+      "pauseResume": true,
+      "testCompletion": true,
+      "saveRestore": true,
+      "completionReporting": true,
+      "theme": true,
+      "sharedControls": true
+    },
+    "optional": {
+      "reset": true,
+      "seedSharing": true,
+      "playSeed": true,
+      "hints": "none",
+      "milestones": false,
+      "packs": false,
+      "guide": true,
+      "readerMode": true,
+      "leaderboards": true,
+      "dailyChallenges": true
+    }
+  },
+  "standardControls": {
+    "back": true,
+    "autoSolve": true,
+    "reset": true,
+    "share": true,
+    "pauseResume": true
+  },
+  "menuActions": [
+    {
+      "id": "quick-play",
+      "label": {
+        "source": "platform",
+        "key": "Quick Play"
+      }
+    },
+    {
+      "id": "play-seed",
+      "label": {
+        "source": "platform",
+        "key": "Play a seed"
+      }
+    },
+    {
+      "id": "leaderboards",
+      "label": {
+        "source": "platform",
+        "key": "Leaderboards"
+      }
+    },
+    {
+      "id": "history",
+      "label": {
+        "source": "platform",
+        "key": "History"
+      }
+    },
+    {
+      "id": "how-to-play",
+      "label": {
+        "source": "platform",
+        "key": "How to play"
+      }
+    }
+  ],
+  "options": {
+    "quickPlay": {
+      "fields": [
+        {
+          "key": "difficulty",
+          "label": {
+            "source": "platform",
+            "key": "Difficulty"
+          },
+          "choices": [
+            {
+              "value": "Easy",
+              "label": {
+                "source": "platform",
+                "key": "Easy"
+              }
+            },
+            {
+              "value": "Medium",
+              "label": {
+                "source": "platform",
+                "key": "Medium"
+              }
+            },
+            {
+              "value": "Hard",
+              "label": {
+                "source": "platform",
+                "key": "Hard"
+              }
+            },
+            {
+              "value": "Extreme",
+              "label": {
+                "source": "platform",
+                "key": "Extreme"
+              }
+            },
+            {
+              "value": "Genius",
+              "label": {
+                "source": "platform",
+                "key": "Genius"
+              }
+            }
+          ]
+        }
+      ],
+      "defaults": {
+        "difficulty": "Easy"
+      }
+    },
+    "playOptions": []
+  },
+  "localization": {
+    "default": "en",
+    "locales": {
+      "en": "locales/en.json",
+      "nl": "locales/nl.json"
+    }
+  },
+  "runtime": {
+    "contractVersion": 1,
+    "supportedContractVersions": [
+      1
+    ],
+    "packageFormatVersion": 1,
+    "packageVersion": 1,
+    "modes": [
+      "gameplay",
+      "review",
+      "seed-review",
+      "guide-demo"
+    ],
+    "entry": "apps/web/src/Sokoban.tsx",
+    "workers": [],
+    "styles": [
+      "apps/web/src/sokoban.css"
+    ],
+    "resources": [
+      {
+        "key": "sokoban.board.meadowLight",
+        "path": "apps/web/src/art/sokoban/board-meadow-light.svg",
+        "mediaType": "image/svg+xml"
+      },
+      {
+        "key": "sokoban.board.meadowDark",
+        "path": "apps/web/src/art/sokoban/board-meadow-dark.svg",
+        "mediaType": "image/svg+xml"
+      },
+      {
+        "key": "sokoban.galah.idle",
+        "path": "apps/web/src/art/sokoban/galah-right-idle.svg",
+        "mediaType": "image/svg+xml"
+      }
+    ]
+  },
+  "beta": true,
+  "guide": {
+    "intro": {
+      "source": "game",
+      "key": "Push every egg into a nest."
+    },
+    "sections": [
+      {
+        "title": {
+          "source": "game",
+          "key": "Push an egg"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Push the egg right into its nest."
+          }
+        ],
+        "demo": "push"
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Blocked push"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Try pushing right with a hedge in the way."
+          }
+        ],
+        "demo": "blocked"
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Undo a move"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Push right, then undo the move."
+          }
+        ],
+        "demo": "undo"
+      }
+    ],
+    "demos": [
+      "push",
+      "blocked",
+      "undo"
+    ]
+  },
+  "order": 5
+}

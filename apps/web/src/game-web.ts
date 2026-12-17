@@ -84,6 +84,13 @@ export interface LeaderboardTag {
   title?: string
 }
 
+export interface WebGameHeroArt {
+  light: string
+  dark: string
+  mobileLight?: string
+  mobileDark?: string
+}
+
 export interface WebGame extends GameMetadata {
   description: Message
   url: string
@@ -94,6 +101,10 @@ export interface WebGame extends GameMetadata {
   cardArt?: string
   /** Optional square artwork for the Continue row. */
   continueArt?: string
+  /** Optional game-owned Daily Challenge artwork. */
+  challengeArt?: string
+  /** Optional game-owned Library Hero artwork in light and dark variants. */
+  hero?: WebGameHeroArt
   /** Optional wide illustration for the guide header and Featured slide. */
   wideArt?: string
   /** Optional dark-theme variant of the wide hero/guide artwork. */
@@ -138,3 +149,16 @@ export interface WebGame extends GameMetadata {
     tags?(t: Translate, row: LeaderboardStanding): readonly LeaderboardTag[]
   }
 }
+
+/**
+ * Fields Aviarium derives from the cartridge manifest. Executable adapters
+ * keep only player, menu, preview and seed bridges until their game phase
+ * moves them into an isolated cartridge runtime.
+ */
+export type ManifestOwnedWebGameField =
+  | 'id' | 'title' | 'description' | 'eReader' | 'input' | 'beta'
+  | 'theme' | 'mascot' | 'cardArt' | 'darkCardArt' | 'continueArt' | 'challengeArt'
+  | 'hero' | 'wideArt' | 'darkWideArt' | 'wideArtMobile' | 'darkWideArtMobile'
+  | 'appIcon' | 'darkAppIcon' | 'playOptions' | 'guide' | 'guideIntro'
+
+export type WebGameAdapter = Omit<WebGame, ManifestOwnedWebGameField | 'url'>

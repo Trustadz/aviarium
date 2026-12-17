@@ -13,10 +13,6 @@ import { gameDefinition } from './game-definitions.js'
 import { findGame } from './registry.js'
 import { knownMessage, useT } from './i18n.js'
 import dancingParrot from './art/dancing-parrot.webp'
-import sudokuChallengeArt from './art/challenges/sudoku.webp'
-import nonogramsChallengeArt from './art/challenges/nonograms.webp'
-import zipChallengeArt from './art/challenges/zip.webp'
-import twenty48ChallengeArt from './art/challenges/twenty48.webp'
 import type { Message } from './messages.js'
 
 export interface ChallengeReplayView {
@@ -89,13 +85,6 @@ interface ChallengeArchiveView {
   first: string | null
   month: string
   days: ChallengeArchiveDay[]
-}
-
-const challengeArt: Record<string, string> = {
-  sudoku: sudokuChallengeArt,
-  nonograms: nonogramsChallengeArt,
-  zip: zipChallengeArt,
-  '2048': twenty48ChallengeArt,
 }
 
 
@@ -233,7 +222,7 @@ function SlotCard({ day, slot, past, start, replay, finished, openBoard }: {
   const game = findGame(slot.game)
   const title = game ? knownMessage(t, game.title) : slot.game
   const detail = detailText(t, slot)
-  const art = game ? challengeArt[game.id] ?? game.mascot ?? game.appIcon : undefined
+  const art = game ? game.challengeArt ?? game.mascot ?? game.appIcon : undefined
   const canViewFinished = Boolean(slot.level && slot.player.status === 'completed' && slot.player.sessionId)
   const [starting, setStarting] = useState(false)
   const begin = async () => {

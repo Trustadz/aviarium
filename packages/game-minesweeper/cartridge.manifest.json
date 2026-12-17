@@ -1,0 +1,293 @@
+{
+  "schemaVersion": 1,
+  "id": "minesweeper",
+  "title": {
+    "source": "game",
+    "key": "Minesweeper"
+  },
+  "description": {
+    "source": "game",
+    "key": "Clear the burrow without hitting a mine."
+  },
+  "input": [
+    "keyboard",
+    "pointer",
+    "touch"
+  ],
+  "artwork": {
+    "mascot": "apps/web/src/art/game-menu/mascots/minesweeper-mascot.png",
+    "cardArt": "apps/web/src/art/game-menu/library-cards/minesweeper-card-art.png",
+    "darkCardArt": "apps/web/src/art/game-menu/library-cards/minesweeper-card-art-dark.png",
+    "appIcon": "apps/web/src/art/game-menu/app-icons/minesweeper.png",
+    "darkAppIcon": "apps/web/src/art/game-menu/app-icons/minesweeper-dark.png",
+    "continueArt": "apps/web/src/art/game-menu/continue-cards/minesweeper.webp",
+    "heroLight": "apps/web/src/art/minesweeper-hero-light.png",
+    "heroDark": "apps/web/src/art/minesweeper-hero-dark.png",
+    "heroMobileLight": "apps/web/src/art/minesweeper-hero-mobile-light.png",
+    "heroMobileDark": "apps/web/src/art/minesweeper-hero-mobile-dark.png"
+  },
+  "theme": {
+    "className": "minesweeper-theme",
+    "palette": {
+      "light": {
+        "surface": "#fffdf2",
+        "text": "#38283f",
+        "muted": "#685273",
+        "accent": "#694084",
+        "accentStrong": "#503066",
+        "buttonText": "#fffbfd",
+        "tint": "#eddef1",
+        "border": "#c2b1ca",
+        "errorBackground": "#f7e1e8",
+        "errorText": "#7b1f3a",
+        "feedback": "#503066"
+      },
+      "dark": {
+        "surface": "#30213c",
+        "text": "#faeff9",
+        "muted": "#ccbad1",
+        "accent": "#dbc0f2",
+        "accentStrong": "#ead4fa",
+        "buttonText": "#2c1a3a",
+        "tint": "#483254",
+        "border": "#765d83",
+        "errorBackground": "#4a2035",
+        "errorText": "#ffd4e2",
+        "feedback": "#ead4fa"
+      }
+    }
+  },
+  "capabilities": {
+    "mandatory": {
+      "pauseResume": true,
+      "testCompletion": true,
+      "saveRestore": true,
+      "completionReporting": true,
+      "theme": true,
+      "sharedControls": true
+    },
+    "optional": {
+      "reset": false,
+      "seedSharing": true,
+      "playSeed": true,
+      "hints": "none",
+      "milestones": false,
+      "packs": false,
+      "guide": true,
+      "readerMode": true,
+      "leaderboards": true,
+      "dailyChallenges": true
+    }
+  },
+  "standardControls": {
+    "back": true,
+    "autoSolve": true,
+    "reset": false,
+    "share": true,
+    "pauseResume": true
+  },
+  "menuActions": [
+    {
+      "id": "quick-play",
+      "label": {
+        "source": "platform",
+        "key": "Quick Play"
+      }
+    },
+    {
+      "id": "play-seed",
+      "label": {
+        "source": "platform",
+        "key": "Play a seed"
+      }
+    },
+    {
+      "id": "leaderboards",
+      "label": {
+        "source": "platform",
+        "key": "Leaderboards"
+      }
+    },
+    {
+      "id": "history",
+      "label": {
+        "source": "platform",
+        "key": "History"
+      }
+    },
+    {
+      "id": "how-to-play",
+      "label": {
+        "source": "platform",
+        "key": "How to play"
+      }
+    }
+  ],
+  "options": {
+    "quickPlay": {
+      "fields": [
+        {
+          "key": "difficulty",
+          "label": {
+            "source": "platform",
+            "key": "Difficulty"
+          },
+          "choices": [
+            {
+              "value": "easy",
+              "label": {
+                "source": "platform",
+                "key": "Easy"
+              }
+            },
+            {
+              "value": "medium",
+              "label": {
+                "source": "platform",
+                "key": "Medium"
+              }
+            },
+            {
+              "value": "hard",
+              "label": {
+                "source": "platform",
+                "key": "Hard"
+              }
+            },
+            {
+              "value": "extreme",
+              "label": {
+                "source": "platform",
+                "key": "Extreme"
+              }
+            },
+            {
+              "value": "genius",
+              "label": {
+                "source": "platform",
+                "key": "Genius"
+              }
+            }
+          ]
+        }
+      ],
+      "defaults": {
+        "difficulty": "easy"
+      }
+    },
+    "playOptions": []
+  },
+  "localization": {
+    "default": "en",
+    "locales": {
+      "en": "locales/en.json",
+      "nl": "locales/nl.json"
+    }
+  },
+  "runtime": {
+    "contractVersion": 1,
+    "supportedContractVersions": [
+      1
+    ],
+    "packageFormatVersion": 1,
+    "packageVersion": 1,
+    "modes": [
+      "gameplay",
+      "review",
+      "seed-review",
+      "guide-demo"
+    ],
+    "entry": "apps/web/src/Minesweeper.tsx",
+    "workers": [],
+    "styles": [
+      "apps/web/src/minesweeper.css"
+    ],
+    "resources": []
+  },
+  "beta": true,
+  "guide": {
+    "sections": [
+      {
+        "title": {
+          "source": "game",
+          "key": "The goal"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Clear every safe square without setting off a mine. The number on an open square counts the mines in the eight squares around it."
+          },
+          {
+            "source": "game",
+            "key": "A blank square has no neighbouring mines, so it opens its neighbours too. Use the numbers to work out where the mines must be."
+          }
+        ]
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Your first square is safe"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Your first reveal always opens a 3 × 3 area around the square you choose. If a mine was hiding there, it moves elsewhere on the board."
+          },
+          {
+            "source": "game",
+            "key": "That means you can start anywhere. After the first click, a mine ends the run and the board is revealed."
+          }
+        ]
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Flag and chord"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Flag a hidden square when you believe a mine is there. The mine counter goes down, but flags are only your notes; a wrong flag does not end the run."
+          },
+          {
+            "source": "game",
+            "key": "When a revealed number has exactly that many flagged neighbours, open the number again to chord. Every other hidden neighbour opens at once, which is the fastest way to finish a board."
+          }
+        ]
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Use the controls"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Tap or click to reveal. Long-press on a touch screen or right-click to flag. Turn on Flag mode when you want every tap to place or remove a flag."
+          },
+          {
+            "source": "game",
+            "key": "With a keyboard, use the arrow keys to move, Space or Enter to reveal, F to flag, and C to chord. Tap a revealed number with the right flags to chord on touch."
+          }
+        ]
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Try the board"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Open the middle square first. Then read the numbers and flag a mine. Reset the example whenever you want a fresh start."
+          }
+        ],
+        "demo": "example"
+      }
+    ],
+    "demos": [
+      "example"
+    ]
+  },
+  "order": 4
+}

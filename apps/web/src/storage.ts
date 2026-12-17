@@ -3,6 +3,7 @@ import type { Locale } from '../../../packages/game-sdk/src/locales.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { PackCompletion, PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import { levelKey, type AttemptMutation, type GameAttempt, type SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
+import type { PresentationFacts } from '../../../packages/game-sdk/src/presentation.js'
 export { isResumable, levelKey } from '../../../packages/game-sdk/src/progress.js'
 import { sameAttemptData } from './attempt.js'
 import { api, ApiError, json } from './api.js'
@@ -36,7 +37,10 @@ export type ProfilePreferences = Record<string, string | boolean | number | null
 interface LocalPrefs { profile: string; data: ProfilePreferences; pending: Partial<ProfilePreferences>; revision?: number }
 interface RemotePreferences { revision: number; data: Partial<ProfilePreferences> }
 interface StoredLevel { key: string; level: GameLevel }
-interface Completion { key: string; profile: string; level: string; revision: number }
+interface Completion {
+  key: string; profile: string; level: string; revision: number
+  presentation?: PresentationFacts | null
+}
 interface StoredPack { key: string; pack: PackRevision }
 
 export const db = new Dexie('aviarium') as Dexie & {

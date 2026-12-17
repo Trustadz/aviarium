@@ -21,6 +21,39 @@ it specifies a narrower scope or a different workflow.
   lasting decisions in the relevant repository doc and change-specific decisions
   in the PR so another contributor can continue from the branch and PR.
 
+## Cartridge architecture
+
+- Read [the migration specification](docs/cartridge-architecture.md) and the
+  provisional [cartridge contract](docs/cartridge-contract.md) before changing
+  game registration, shared surfaces, manifests or the runtime host. The
+  current phase baseline is [the Phase 1 baseline](docs/cartridge-baseline.md)
+  and the phase-by-phase deferred work record is
+  [cartridge-deferred-work.md](docs/cartridge-deferred-work.md).
+- Game metadata, artwork, theme tokens, capabilities, options, menu actions,
+  guide content and localization for shared surfaces come from data-only
+  `packages/<game>/cartridge.manifest.json` files. The generated registry is
+  `packages/cartridge-sdk/src/generated.ts`; change the manifest, then run
+  `npm run cartridges:generate`. Never hand-edit the generated file.
+- Keep game implementation behind the declared adapters. Shared platform
+  modules and the shared SDK packages must not import a game package or another
+  game. Do not add a game-id branch to generic platform infrastructure. The
+  boundary list in `packages/cartridge-sdk/src/architecture-config.ts` is a
+  shrinking legacy exception, not a place to add new bridges without review.
+- New platform capabilities and contract extensions require explicit
+  product-owner approval. Do not move files or features past the current phase;
+  do not build the real runtime host, top bar or migrate players during Phase 1.
+- Presentation facts are data-only, versioned, language-independent tokens.
+  They never replace gameplay state, server validation or leaderboard
+  eligibility. Persist them separately from game-owned save data.
+- Test and production remain separately configured deployments. `TEST_ENVIRONMENT`
+  is the single test authority; do not add a second flag or a parallel release
+  status. Beta graduation remains a game-scoped leaderboard wipe that preserves
+  unrelated saves, completions, published levels and other history.
+- Run `npm run cartridges:check` with typecheck, tests and build. Phase-specific
+  architecture checks and the browser suite must keep passing; do not weaken or
+  bypass them. Phase 2 cannot start without explicit approval and the mandatory
+  Android/iOS installed-PWA gate.
+
 ## Beta games
 
 - Beta games do not need backwards compatibility. While a game is marked

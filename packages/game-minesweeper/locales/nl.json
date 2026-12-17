@@ -1,0 +1,18 @@
+{
+  "Minesweeper": "Mijnenveger",
+  "Clear the burrow without hitting a mine.": "Maak de burcht vrij zonder op een mijn te stappen.",
+  "The goal": "Het doel",
+  "Clear every safe square without setting off a mine. The number on an open square counts the mines in the eight squares around it.": "Maak elk veilig vakje open zonder een mijn te raken. Het getal op een open vakje telt de mijnen in de acht omliggende vakjes.",
+  "A blank square has no neighbouring mines, so it opens its neighbours too. Use the numbers to work out where the mines must be.": "Een leeg vakje heeft geen mijnen in de buurt en opent daarom ook de buren. Gebruik de getallen om uit te zoeken waar de mijnen moeten zitten.",
+  "Your first square is safe": "Je eerste vakje is veilig",
+  "Your first reveal always opens a 3 × 3 area around the square you choose. If a mine was hiding there, it moves elsewhere on the board.": "Je eerste opening maakt altijd een gebied van 3 × 3 rond het gekozen vakje vrij. Zat daar een mijn, dan verhuist die naar een ander deel van het bord.",
+  "That means you can start anywhere. After the first click, a mine ends the run and the board is revealed.": "Je kunt dus overal beginnen. Na de eerste klik beëindigt een mijn de ronde en wordt het bord getoond.",
+  "Flag and chord": "Markeren en buren openen",
+  "Flag a hidden square when you believe a mine is there. The mine counter goes down, but flags are only your notes; a wrong flag does not end the run.": "Markeer een verborgen vakje als je denkt dat daar een mijn zit. De mijnenteller gaat omlaag, maar vlaggen zijn alleen je aantekeningen; een verkeerde vlag beëindigt de ronde niet.",
+  "When a revealed number has exactly that many flagged neighbours, open the number again to chord. Every other hidden neighbour opens at once, which is the fastest way to finish a board.": "Als een open getal precies zoveel gemarkeerde buren heeft, open je het getal nog eens om de buren te openen. Alle andere verborgen buren gaan dan tegelijk open; dat is de snelste manier om een bord af te maken.",
+  "Use the controls": "De bediening gebruiken",
+  "Tap or click to reveal. Long-press on a touch screen or right-click to flag. Turn on Flag mode when you want every tap to place or remove a flag.": "Tik of klik om te openen. Houd ingedrukt op een aanraakscherm of klik met rechts om te markeren. Zet Vlagmodus aan als elke tik een vlag moet plaatsen of weghalen.",
+  "With a keyboard, use the arrow keys to move, Space or Enter to reveal, F to flag, and C to chord. Tap a revealed number with the right flags to chord on touch.": "Gebruik op een toetsenbord de pijltjestoetsen om te bewegen, de spatiebalk of Enter om te openen, F om te markeren en C om buren te openen. Tik op een open getal met de juiste vlaggen om op een aanraakscherm buren te openen.",
+  "Try the board": "Probeer het bord",
+  "Open the middle square first. Then read the numbers and flag a mine. Reset the example whenever you want a fresh start.": "Open eerst het middelste vakje. Lees daarna de getallen en markeer een mijn. Reset het voorbeeld wanneer je opnieuw wilt beginnen."
+}
