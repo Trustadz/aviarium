@@ -20,7 +20,7 @@ container. No production deployment, push, merge or publication was performed.
 | `npm run cartridges:check` | passed: registry current for sudoku, nonograms, 2048, zip, minesweeper, sokoban |
 | `npm run architecture:check` | passed: 228 files and 1131 imports, no violations |
 | `npm run typecheck` | passed (exit 0) |
-| `npm test` | passed: 318 tests, 0 failures |
+| `npm test` | passed: 319 tests, 0 failures |
 | `npm run build` | passed; generated-registry check, Vite build and server TypeScript build completed |
 | `npm run changelog:check` | passed: 31 fragments valid |
 | `npm run test:browser` | passed under disposable PostgreSQL and Chrome |
@@ -35,6 +35,12 @@ AVIARIUM_BROWSER_TEST_PORT=4184 \
 AVIARIUM_CHALLENGE_TEST_PORT=4188 \
 npm run test:browser
 ```
+
+The first PR CI run exposed a CI-only false positive: the boundary checker
+reported the seed tool's imports of generated `dist/` output as unresolved
+before the build had run. Imports resolving under `dist/` are now treated as
+generated build output, with a regression test in `boundary.test.ts`; the
+source boundary itself is unchanged. The final local and CI checks pass.
 
 The browser suite completed successfully, including:
 

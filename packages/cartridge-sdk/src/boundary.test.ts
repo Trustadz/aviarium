@@ -118,3 +118,10 @@ test('graph construction resolves re-exports and dynamic imports', () => {
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('imports of generated dist output are not source boundary violations', () => {
+  const violations = check({
+    'scripts/probe.mjs': "import { value } from '../dist/packages/example/src/index.js'\nexport const x = value\n",
+  })
+  assert.deepEqual(violations, [])
+})

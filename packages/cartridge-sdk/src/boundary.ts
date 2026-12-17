@@ -108,6 +108,14 @@ function resolveLocal(root: string, fromFile: string, specifier: string): string
   return undefined
 }
 
+function isBuildOutput(root: string, fromFile: string, specifier: string): boolean {
+  if (!specifier.startsWith('.') && !specifier.startsWith('/')) return false
+  const cleaned = specifier.split('?')[0].split('#')[0]
+  const base = cleaned.startsWith('/') ? join(root, cleaned) : resolve(root, fromFile, '..', cleaned)
+  const relativePath = relative(root, base).split(sep).join('/')
+  return relativePath === 'dist' || relativePath.startsWith('dist/')
+}
+
 function stringLiteral(node: ts.Node): string | undefined {
   return ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) ? node.text : undefined
 }
@@ -214,7 +222,8 @@ export function analyzeCartridgeBoundaries(root: string, config: BoundaryConfig,
         })
       }
       if (!edge.resolved) {
-        if (edge.specifier.startsWith('.') || edge.specifier.startsWith('/')) {
+        if ((edge.specifier.startsWith('.') || edge.specifier.startsWith('/')) &&
+            !isBuildOutput(root, node.file, edge.specifier)) {
           violations.push({
             rule: 'unresolved_local_import', file: node.file, specifier: edge.specifier,
             message: node.file + ' imports an unresolved local module ' + edge.specifier,
