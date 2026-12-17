@@ -14,7 +14,7 @@ decisions for the game. Platform-wide rules are in
 - The game is a full Library game with card art, a four-column app icon, game
   menu, Continue, History, leaderboards, an interactive guide, offline
   install, pre-generated rated seed pools, and a beta-only featured Library
-  slide. It has no authored packs and no Studio.
+  slide. It has no packs or authoring surface.
 - The game is in **beta**: the shared `beta` metadata flag is set. Beta games
   are opt-in, so accounts that have not enabled **Show beta games** do not see
   it on browse surfaces. Direct links still work.
@@ -298,7 +298,7 @@ when the board actually overflows.
 ## Screens and interactions
 
 - **Game menu**: Continue, Quick Play with a remembered difficulty, Play a
-  seed, Leaderboards, History, and How to play. No packs or Studio.
+  seed, Leaderboards, History, and How to play. No packs.
 - **Play screen**: compact header with Back, game name, difficulty state, Mines
   left, and Time. The board fills the space between the header and the
   controls. The controls sit underneath it: Flag mode, Pause, Fit board when
@@ -332,7 +332,7 @@ when the board actually overflows.
 ## Non-goals and compatibility
 
 - No custom board sizes, no no-guess generation guarantee, no first-click
-  opening-choice screen, and no authored levels or Studio in the beta.
+  opening-choice screen, and no pack levels in the beta.
 - No second result type. A future fastest-2048-style second board would be a
   platform capability, not a game hack.
 - Old saves and seed codes keep their generator version. Generation changes

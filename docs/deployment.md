@@ -50,15 +50,15 @@ On iPhone or iPad, open that HTTPS URL in Safari. Use **Share → Add to Home Sc
 
 4. Run `docker compose up -d`. Open Aviarium and choose **Login with Pocket ID**. Sign-in is required to open the library.
 
-To grant the first Aviarium admin role, set `OIDC_ADMIN_SUBJECT` to that user's Pocket ID subject before they sign in. Once someone signs in, they appear in **Account menu → Administration → Users**. New accounts are **User** and can see and play every game. Saves and game preferences sync with the signed-in account. Set the account role to **Editor** to let that person create, test, and publish puzzles for every game. **Admin** adds platform administration. Existing accounts with a game-specific editor grant upgrade to **Editor**.
+To grant the first Aviarium admin role, set `OIDC_ADMIN_SUBJECT` to that user's Pocket ID subject before they sign in. Once someone signs in, they appear in **Account menu → Administration → Users**. New accounts are **User** and can see and play every game. Saves and game preferences sync with the signed-in account. **Admin** adds platform administration. The authoring-only Editor role was retired; existing editor accounts become users in migration 037 and keep their saves.
 
 The account menu opens **Device settings** and **Account settings**, where players can change their display name or upload an avatar. Aviarium imports the Pocket ID picture on sign-in when the provider includes it in the profile claims. A custom avatar takes precedence. [Pocket ID scopes and claims](https://pocket-id.org/docs/guides/scopes-and-claims)
 
 ## Test without Pocket ID
 
-To test Studio or administration, set `TEST_ENVIRONMENT=true` in your localhost deployment's `.env`, then run `docker compose up -d`. Keep `APP_BIND` on loopback and use a database dedicated to the test deployment. The server creates a test account for the browser and defaults to **User**. In the library, open **Account menu → Device settings → Test user role** to switch between **User**, **Editor**, and **Admin**. Drafts and progress stay with the same test account when you switch roles. Test mode also defaults **Show beta games** on, so beta games appear in the library without opting in. Test mode takes precedence over Pocket ID and defaults to `false`.
+To test administration, set `TEST_ENVIRONMENT=true` in your localhost deployment's `.env`, then run `docker compose up -d`. Keep `APP_BIND` on loopback and use a database dedicated to the test deployment. The server creates a test account for the browser and defaults to **User**. In the library, open **Account menu → Device settings → Test user role** to switch between **User** and **Admin**. Progress stays with the same test account when you switch roles. Test mode also defaults **Show beta games** on, so beta games appear in the library without opting in. Test mode takes precedence over Pocket ID and defaults to `false`.
 
-For browser-only play, set `LOGIN_ENABLED=false` with `TEST_ENVIRONMENT=false`. Saves, completions, and preferences stay in the browser's local profile. Account and editor features require a server session. Login defaults to `true`.
+For browser-only play, set `LOGIN_ENABLED=false` with `TEST_ENVIRONMENT=false`. Saves, completions, and preferences stay in the browser's local profile. Account features require a server session. Login defaults to `true`.
 
 ## Scheduled backup
 

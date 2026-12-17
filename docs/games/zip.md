@@ -15,8 +15,8 @@ for any new game are in [rules for adding a game](../new-game-rules.md).
 - Input: keyboard, pointer, touch. E-reader: supported.
 - Zip is a Quick Play-only library game: library card, game menu, Continue,
   History, leaderboards, daily challenges, the interactive guide, the library
-  hero slide, offline install, and pre-generated seed pools. It has no authored
-  levels, no packs, and no Studio.
+  hero slide, offline install, and pre-generated seed pools. It has no pack
+  levels and no packs.
 
 ## Player-facing rules
 
@@ -209,7 +209,7 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
   verified solution.
 - The generator keeps the hidden route as a **proof**. The server's
   `generation.verify` checks that proof with the same path validator used for
-  saves. Authored content without a proof falls back to a bounded solver.
+  saves. Pack content without a proof falls back to a bounded solver.
 - The generator version is 8, the ruleset is 2, and the save format is 2.
   Stored levels from earlier generator versions remain playable; their seed
   codes are not re-shared.
@@ -276,13 +276,14 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
 
 ## Compatibility and non-goals
 
-- No packs, Studio editor, or authored levels. Empty pack schemas are supplied
-  only because the shared contract requires them. The library hero announces
-  Zip through a featured slide; it is not an authored pack or Studio surface.
+- No packs or pack levels. Empty pack schemas are supplied only because the
+  shared contract requires them. The library hero announces Zip through a
+  featured slide; it is not a pack or an authoring surface.
 - No lives, daily puzzle countdown, sound, or haptics.
 - No walls placed by the player and no hand-authored levels. Future versions
-  can add authored packs and a Studio once the game has a level editor and a
-  verification flow that can consume a stored solution proof.
+  can add built-in packs once the game has a level format and verification flow
+  that can consume a stored solution proof. Authoring is not part of the
+  platform.
 - The pre-generated pool is generic; a future game can opt in by exposing the
   rating hook. The same shared rating code can back a client fallback, so other
   games can use the same hybrid pattern. Nonograms and Sudoku stay on their

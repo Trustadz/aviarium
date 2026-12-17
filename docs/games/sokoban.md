@@ -258,7 +258,7 @@ Manual:
    push, blocked push and undo examples.
 4. Open **Play a seed**, paste a copied code, and confirm the same board and
    difficulty. Edit the difficulty and confirm the board changes. Confirm
-   generated and authored boards are at most 10 content columns wide and no
+   generated and pack boards are at most 10 content columns wide and no
    row has more than 8 playable squares.
 5. Complete a puzzle, confirm the final egg/nest animation finishes and the
    overlay starts with only the time during the celebration. After the

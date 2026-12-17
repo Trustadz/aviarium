@@ -174,7 +174,6 @@ function QuickPlay({ canPlay, profile, preferences, updatePreferences, launch, p
 
 export const nonogramsWeb: Omit<WebGame, 'url'> = {
   id: nonogramsId, title: 'Nonograms', description: 'Use row and column clues to reveal a picture, in monochrome or color.',
-  studioDescription: 'Draw monochrome or color Nonograms and publish them in puzzle packs.',
   eReader: true, input: ['keyboard', 'pointer', 'touch'], theme: 'nonogram-theme',
   mascot: nonogramsMascot, continueArt: nonogramsContinueArt, cardArt: nonogramsCardArt, appIcon: nonogramsAppIcon, darkAppIcon: nonogramsDarkAppIcon,
   connectMessage: 'Connect to install Nonograms on this device.',
@@ -201,7 +200,6 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
     ] },
   ],
   Player: lazy(() => import('./Nonograms.js')),
-  Studio: lazy(() => import('./NonogramsStudio.js')),
   packs: nonogramPresentation,
   packIsBeta: (pack: PackRevision) => pack.data.chapters.some(chapter =>
     chapter.puzzles.some(entry => isColorPuzzle((entry as NonogramEntry).content))),

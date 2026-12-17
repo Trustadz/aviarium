@@ -5,9 +5,6 @@
  * go back to. A game opened from Continue, History, or a leaderboard keeps
  * that screen as its origin instead of inventing a level selector.
  */
-export type StudioLayer = 'pack' | 'trial'
-/** Where a Studio game screen was opened from, so its exit can name the way back. */
-export type StudioOrigin = 'game'
 
 /** The screen a history entry was pushed from. */
 export interface ScreenRef {
@@ -18,9 +15,6 @@ export interface NavigationLayer {
   depth: number
   player?: boolean
   from?: ScreenRef
-  studio?: StudioLayer
-  studioPack?: string
-  studioOrigin?: StudioOrigin
 }
 
 interface StoredNavigation {
@@ -30,9 +24,6 @@ interface StoredNavigation {
 interface LayerOptions {
   player?: boolean
   from?: ScreenRef
-  studio?: StudioLayer
-  studioPack?: string
-  studioOrigin?: StudioOrigin
 }
 
 function normalizePath(pathname: string) {
@@ -64,11 +55,6 @@ export function routeTrail(pathname: string): string[] {
     const day = '/challenges/' + segments[1]
     return path === day ? ['/', '/challenges', path] : ['/', '/challenges', day, path]
   }
-  if (segments[0] === 'studio') {
-    if (path === '/studio') return ['/', path]
-    if (segments.length === 3 && segments[2] === 'admin') return ['/', '/admin', path]
-    return ['/', '/studio', path]
-  }
   return ['/', path]
 }
 
@@ -81,27 +67,19 @@ function screenRef(value: unknown): ScreenRef | undefined {
 export function navigationLayer(state: unknown): NavigationLayer | undefined {
   const layer = state && typeof state === 'object' ? (state as StoredNavigation).aviarium : undefined
   if (!layer || !Number.isInteger(layer.depth) || layer.depth === undefined || layer.depth < 0) return undefined
-  const studio = layer.studio === 'pack' || layer.studio === 'trial' ? layer.studio : undefined
   const from = screenRef(layer.from)
   return {
     depth: layer.depth,
     ...(layer.player === true ? { player: true } : {}),
     ...(from ? { from } : {}),
-    ...(studio ? { studio } : {}),
-    ...(studio && typeof layer.studioPack === 'string' ? { studioPack: layer.studioPack } : {}),
-    ...(layer.studioOrigin === 'game' ? { studioOrigin: 'game' as const } : {}),
   }
 }
 
 function layerState(options: LayerOptions): NavigationLayer {
-  const origin = options.studioOrigin ?? (options.studio ? navigationLayer(history.state)?.studioOrigin : undefined)
   return {
     depth: currentDepth() + 1,
     ...(options.player ? { player: true } : {}),
     ...(options.from ? { from: options.from } : {}),
-    ...(options.studio ? { studio: options.studio } : {}),
-    ...(options.studio && options.studioPack ? { studioPack: options.studioPack } : {}),
-    ...(origin ? { studioOrigin: origin } : {}),
   }
 }
 
@@ -125,16 +103,12 @@ export function pushLayer(url: string, options: LayerOptions = {}): void {
  */
 export function replaceLayer(url: string, options: LayerOptions = {}): void {
   const layer = navigationLayer(history.state)
-  const origin = options.studioOrigin ?? layer?.studioOrigin
   const from = options.from ?? layer?.from
   history.replaceState({
     aviarium: {
       depth: layer?.depth ?? 0,
       ...(options.player ? { player: true } : {}),
       ...(from ? { from } : {}),
-      ...(options.studio ? { studio: options.studio } : {}),
-      ...(options.studio && options.studioPack ? { studioPack: options.studioPack } : {}),
-      ...(origin ? { studioOrigin: origin } : {}),
     },
   }, '', url)
 }

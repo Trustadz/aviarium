@@ -8,7 +8,6 @@ import type { GameGuide } from './GameGuide.js'
 import type { PackPresentation } from './GamePacks.js'
 import type { Translate } from './i18n.js'
 import type { Message } from './messages.js'
-import type { PackStudioProps } from './PackStudio.js'
 import type { LocalSession, ProfilePreferences } from './storage.js'
 
 export interface GamePlayerProps {
@@ -87,7 +86,6 @@ export interface LeaderboardTag {
 
 export interface WebGame extends GameMetadata {
   description: Message
-  studioDescription?: Message
   url: string
   theme: string
   /** Optional transparent mascot illustration beside the game title. */
@@ -119,8 +117,6 @@ export interface WebGame extends GameMetadata {
   packs?: PackPresentation
   /** A pack that should only be listed while beta games are enabled. */
   packIsBeta?(pack: PackRevision): boolean
-  /** Omit for games with no authorable packs; such games are hidden from Studio. */
-  Studio?: ComponentType<PackStudioProps>
   Player: ComponentType<GamePlayerProps>
   menu?(context: GameMenuContext): ReactNode
   sample?(packs: readonly PackRevision[]): GameLevel | undefined

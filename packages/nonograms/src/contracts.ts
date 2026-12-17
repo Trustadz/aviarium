@@ -169,13 +169,6 @@ export function nonogramLevels(pack: NonogramPack): NonogramLevel[] {
   return levels
 }
 
-export function sameNonogramLevel(entry: NonogramEntry, rules: NonogramRules, previous: NonogramEntry, oldRules: NonogramRules) {
-  return JSON.stringify(entry.content) === JSON.stringify(previous.content) &&
-    (rules.hints !== false) === (oldRules.hints !== false) &&
-    Boolean(rules.hideClueConflicts) === Boolean(oldRules.hideClueConflicts) &&
-    Boolean(rules.timeTrial) === Boolean(oldRules.timeTrial)
-}
-
 export function createNonogramAttempt(level: NonogramLevel, pack?: PackRevision, playOptions?: PlayOptions): NonogramSave {
   const color = isColorPuzzle(level.content)
   const length = level.content.rows.length * level.content.columns.length

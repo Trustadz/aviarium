@@ -19,7 +19,7 @@ interface LeaderboardResult { id: string; playerName: string; game: string; valu
   completedAt: string; recordedAt: string; status: string; board: LeaderboardBoardInfo }
 interface LeaderboardRemoval { id: string; playerName: string; adminName: string; reason: string
   removedAt: string; acknowledgedAt: string | null; value: number; unit: LeaderboardValueUnit; board: LeaderboardBoardInfo }
-export default function Admin({ account, openPackStudio }: {account: Account; openPackStudio: (game: string) => void}) {
+export default function Admin({ account }: {account: Account}) {
   const t = useT()
   const { formatDate: format } = useIntl()
   const formatDate = (value?: string) => value ? format(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }) : '—'
@@ -36,7 +36,7 @@ export default function Admin({ account, openPackStudio }: {account: Account; op
   const [leaderboardGame, setLeaderboardGame] = useState('')
   const [leaderboardVisible, setLeaderboardVisible] = useState(20)
   const [removing, setRemoving] = useState<{ id: string; reason: string }>()
-  const [tab, setTab] = useState<'backups' | 'users' | 'leaderboards' | 'packs' | 'pools' | 'challenge'>('backups')
+  const [tab, setTab] = useState<'backups' | 'users' | 'leaderboards' | 'pools' | 'challenge'>('backups')
   useEffect(() => {
     let active = true
     const fetchBackup = (initial = false) => void api<Backup>('/admin/backup', undefined, account.id).then(value => {
@@ -91,7 +91,7 @@ export default function Admin({ account, openPackStudio }: {account: Account; op
     {problem && <p className="error" role="alert">{knownMessage(t, problem)}</p>}
     <div className="admin-tabs" role="tablist" aria-label={t('Administration sections')}>
       {([['backups', t('Backups')], ['users', t('Users')], ['leaderboards', t('Leaderboards')],
-        ['packs', t('Packs')], ['pools', t('Seed pools')], ['challenge', t('Daily Challenge')]] as const).map(([value, label]) =>
+        ['pools', t('Seed pools')], ['challenge', t('Daily Challenge')]] as const).map(([value, label]) =>
         <button key={value} id={'admin-tab-' + value} role="tab" aria-controls={'admin-panel-' + value}
           aria-selected={tab === value} className={tab === value ? 'active' : ''}
           onClick={() => setTab(value)}>{label}</button>)}
@@ -122,7 +122,7 @@ export default function Admin({ account, openPackStudio }: {account: Account; op
         {config?.archives.length ? <ul className="archive-list">{config.archives.map(name => <li key={name}>{name}</li>)}</ul> : <p>{t("No successful backups yet.")}</p>}
       </section>}
       {tab === 'users' && <section className="panel padded" role="tabpanel" id="admin-panel-users" aria-labelledby="admin-tab-users"><h2>{t("Users")}</h2>
-        <p>{t("Users can play every game and manage their settings. Editors can also create and publish puzzles for all games. Admins also manage Aviarium.")}</p>
+        <p>{t("Users can play every game and manage their settings. Admins also manage Aviarium.")}</p>
         {accounts.map(user => <section className="user-permissions" key={user.id} aria-label={user.name}>
           <label className="setting-row"><strong>{user.name}</strong><BrandSelect aria-label={t('Role for {name}', { name: user.name })}
             disabled={busy || user.id === account.id} value={user.role}
@@ -130,14 +130,9 @@ export default function Admin({ account, openPackStudio }: {account: Account; op
               const role = accountRoles.find(role => role === event.target.value)
               if (role) updateAccount(user.id, role)
             }}>
-            <option value="user">{t("User")}</option><option value="editor">{t("Editor")}</option><option value="admin">{t("Admin")}</option>
+            <option value="user">{t("User")}</option><option value="admin">{t("Admin")}</option>
           </BrandSelect></label>
         </section>)}
-      </section>}
-      {tab === 'packs' && <section className="panel padded" role="tabpanel" id="admin-panel-packs" aria-labelledby="admin-tab-packs"><h2>{t("Packs")}</h2>
-        {games.map(game => <button key={game.id} className="secondary" onClick={() => openPackStudio(game.id)}>
-          {games.length === 1 ? t('Edit as admin') : t('Edit {game} as admin', { game: game.title })}
-        </button>)}
       </section>}
       {tab === 'leaderboards' && <section className="panel padded admin-leaderboards" role="tabpanel" id="admin-panel-leaderboards" aria-labelledby="admin-tab-leaderboards">
         <div className="section-heading"><h2><Trophy size={21}/>{" "}{t('Leaderboards')}</h2>

@@ -1,5 +1,5 @@
 import { ArrowRight, Check, Columns2, Grid2X2, Heart, Rows3, Search, Trash2 } from 'lucide-react'
-import { useState, type MouseEvent, type ReactNode } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { useIntl } from 'react-intl'
 import type { GameMetadata } from '../../../packages/game-sdk/src/index.js'
 import { GameFavorite } from './GameFavorite.js'
@@ -12,8 +12,6 @@ interface CatalogCard extends Pick<GameMetadata, 'id' | 'title' | 'beta'> {
   theme: string
   cardArt?: string
   appIcon?: string
-  /** Studio catalog only: a live game sample inside the platform-owned card. */
-  preview?: ReactNode
   favorite: boolean
   toggleFavorite?: () => void
   removeDownload?: () => void
@@ -55,9 +53,7 @@ function DownloadControl({ game, showTitle = false }: { game: CatalogCard; showT
   </div>
 }
 
-export function GameCatalog({ studio = false, action, games, query, setQuery, link }: {
-  studio?: boolean
-  action?: ReactNode
+export function GameCatalog({ games, query, setQuery, link }: {
   games: readonly CatalogCard[]
   query: string
   setQuery: (query: string) => void
@@ -68,12 +64,11 @@ export function GameCatalog({ studio = false, action, games, query, setQuery, li
   const [layout, setLayout] = useState(savedLayout)
   const [favoritesFirst, setFavoritesFirst] = useState(savedFavoritesFirst)
   const { Icon, next, label } = layouts[layout]
-  const Heading = studio ? 'h1' : 'h2'
   const term = query.trim().toLowerCase()
   const matches = games.filter(game => (game.title + ' ' + game.description).toLowerCase().includes(term))
-  if (!studio) matches.sort((a, b) =>
+  matches.sort((a, b) =>
     (favoritesFirst ? Number(b.favorite) - Number(a.favorite) : 0) || a.title.localeCompare(b.title, locale))
-  const icons = !studio && layout === 'icons'
+  const icons = layout === 'icons'
   const downloads = icons ? matches.filter(game => game.removeDownload) : []
 
   function cycleLayout() {
@@ -87,24 +82,22 @@ export function GameCatalog({ studio = false, action, games, query, setQuery, li
     try { localStorage.setItem(favoritesKey, value ? 'on' : 'off') } catch { /* The current visit keeps the selected order. */ }
   }
 
-  return <section className={'library' + (studio ? ' studio-catalog' : '')} data-library-layout={studio ? undefined : layout}>
+  return <section className='library' data-library-layout={layout}>
     <div className="section-heading catalog-heading">
-      <div className="catalog-title"><Heading id={studio ? undefined : 'game-library-title'}
-        tabIndex={studio ? undefined : -1}>{t(studio ? 'Studio' : 'Game library')}</Heading></div>
+      <div className="catalog-title"><h2 id="game-library-title" tabIndex={-1}>{t('Game library')}</h2></div>
       <div className="catalog-search-tools">
         <label className="search"><Search size={18}/><input value={query} onChange={event => setQuery(event.target.value)}
           placeholder={t('Search games')} aria-label={t('Search games')}/></label>
-        {!studio && <button type="button" className="secondary icon-button library-favorites-toggle"
+        <button type="button" className="secondary icon-button library-favorites-toggle"
           aria-label={t('Favorites first')} aria-pressed={favoritesFirst} title={t('Favorites first')}
           onClick={toggleFavoritesFirst}><Heart size={20} fill={favoritesFirst ? 'currentColor' : 'none'}
-            aria-hidden="true"/></button>}
-        {!studio && <button type="button" className="secondary icon-button library-layout-toggle" onClick={cycleLayout}
+            aria-hidden="true"/></button>
+        <button type="button" className="secondary icon-button library-layout-toggle" onClick={cycleLayout}
           aria-label={t('Library layout: {current}. Switch to {next}', { current: t(label), next: t(layouts[next].label) })}
           title={t('Library layout: {current}. Switch to {next}', { current: t(label), next: t(layouts[next].label) })}>
           <Icon size={20} aria-hidden="true"/>
-        </button>}
+        </button>
       </div>
-      {action && <div className="catalog-action">{action}</div>}
     </div>
     <div className="game-list">{matches.map(game => icons
       ? <a key={game.id} className="game-app-tile" href={game.href} onClick={event => link(event, game.href)}>
@@ -119,12 +112,10 @@ export function GameCatalog({ studio = false, action, games, query, setQuery, li
       </a>
       : <article className="game-card" key={game.id}>
         <a className={'game-card-image ' + game.theme} href={game.href} onClick={event => link(event, game.href)}
-          aria-label={t(studio ? 'Create for {game}' : 'Open {game}', { game: game.title })}>
-          {studio && game.preview
-            ? game.preview
-            : game.cardArt
-              ? <img className="game-card-art" src={game.cardArt} alt="" aria-hidden="true"/>
-              : <span className="game-card-fallback" aria-hidden="true">{game.title.slice(0, 1)}</span>}
+          aria-label={t('Open {game}', { game: game.title })}>
+          {game.cardArt
+            ? <img className="game-card-art" src={game.cardArt} alt="" aria-hidden="true"/>
+            : <span className="game-card-fallback" aria-hidden="true">{game.title.slice(0, 1)}</span>}
           {game.beta && <span className="badge beta beta-overlay" aria-hidden="true">{t('Beta')}</span>}
         </a>
         <div className="game-card-body">
@@ -132,11 +123,11 @@ export function GameCatalog({ studio = false, action, games, query, setQuery, li
             <h3><a href={game.href} onClick={event => link(event, game.href)}>{game.title}</a></h3>
             {game.toggleFavorite && <GameFavorite title={game.title} favorite={game.favorite} toggle={game.toggleFavorite}/>}
           </div>
-          {(studio || layout === 'rows') && <p>{game.description}</p>}
+          {layout === 'rows' && <p>{game.description}</p>}
           {game.removeDownload && <DownloadControl game={game}/>}
-          {(studio || layout === 'rows') && <div className="card-footer">
+          {layout === 'rows' && <div className="card-footer">
             <a className="text-button card-play" href={game.href} onClick={event => link(event, game.href)}>
-              {t(studio ? 'Edit' : 'Play')} <ArrowRight size={16}/>
+              {t('Play')} <ArrowRight size={16}/>
             </a>
           </div>}
         </div>

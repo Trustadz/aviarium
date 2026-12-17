@@ -12,19 +12,17 @@ adapters are gone. Effective pack rules now reach `leaderboard.result`; the dead
 server modules are deleted and the pack-content test uses the definition adapter.
 The compatibility adapter still wraps the legacy `ServerGame` shape. On the web, board identity, initial save creation and pack level materialization
 are now derived from the shared `GameDefinition` (`game-definitions.ts`). The
-remaining `WebGame` surface is the player, Studio and presentation surface plus
-pack presentation labels and the favorite, history and leaderboard-link
-capabilities the platform shell reads. Quick Play mutation extras now come from
+remaining `WebGame` surface is the player and presentation surface plus pack
+presentation labels and the favorite, history and leaderboard-link capabilities
+the platform shell reads. Quick Play mutation extras now come from
 `GameDefinition.generation.describe`, the level catalog uses the generic
 `/api/games/:game/catalog`, and challenge replay uses the generic Quick Play
-endpoint instead of per-game code. J5 continues to shrink the presentation
-surface. The game modules no longer own routes: the old
-Sudoku routes are quarantined in `legacy-sudoku-routes.ts`, and generic
-`/api/games/:game/quick-play` and `/api/games/:game/levels/:id/:revision`
-endpoints use the definition.
+endpoint instead of per-game code. The game modules no longer own routes: the old Sudoku authoring routes and
+pack archive endpoints are removed, and generic `/api/games/:game/quick-play`
+and `/api/games/:game/levels/:id/:revision` endpoints use the definition.
 
-The target is simple: a new game supplies **gameplay and level creation**. The
-platform supplies everything around it.
+The target is simple: a new game supplies **gameplay and any built-in level
+packs**. The platform supplies everything around it.
 
 ## What a game provides
 
@@ -38,11 +36,10 @@ platform supplies everything around it.
 - `play` — the save codec:
   - `save.schema`, `save.create(level, context)`, `save.validate(attempt, level, context)`;
   - `rules.schema` and `rules.defaults` for the level's effective rules.
-- `packs` — level materialization only:
+- `packs` — built-in pack parsing and level materialization:
   - pack manifest/draft/published schemas;
-  - `verify(pack, prior)` for authoring checks;
+  - `verify(pack, prior)` for built-in pack validation;
   - `materialize(pack)` to level rows;
-  - `sameContent(entry, rules, prior, priorRules)` for revision identity;
   - built-in packs.
 - `generation` (optional) — the Quick Play/challenge generator:
   - option schema, defaults and form fields;
@@ -76,26 +73,25 @@ platform supplies everything around it.
   `generation` and a `leaderboard` is what makes the game eligible for the
   challenge scheduler.
 
-The browser additionally supplies a `Player`, an optional level `Studio`
-component, a preview, artwork paths and presentation metadata; those are the
-gameplay/editor surface, not platform plumbing. A Quick Play-only game omits
-`Studio` and is hidden from authoring. The player submits a data-only result to
-Aviarium's [result sheet](result-sheet.md); it does not render the sheet,
-success panels, metrics, actions or celebration.
+The browser additionally supplies a `Player`, a preview, artwork paths and
+presentation metadata; those are the gameplay surface, not platform plumbing.
+A Quick Play-only game omits `packs` presentation. The player submits a
+data-only result to Aviarium's [result sheet](result-sheet.md); it does not
+render the sheet, success panels, metrics, actions or celebration.
 
 ## Presentation ownership
 
 Aviarium owns the shared player experience. Its markup, layout, CSS, responsive
 behaviour, focus, and reader/reduced-motion handling are platform code. This
 covers the Library and its cards, the Library hero, the game menu, Continue,
-the How to play page, the result sheet, leaderboards, Challenges, Studio and
-pack chrome, and the player shell (navigation, settings, and seed share). The
+the How to play page, the result sheet, leaderboards, Challenges, pack chrome,
+and the player shell (navigation, settings, and seed share). The
 player-facing Library card is rendered by Aviarium from the game's metadata and
 artwork; no game supplies a card component, card markup, or card CSS.
 
 A game supplies content and the game-wide data the platform renders: its id,
 title, description, artwork asset paths, theme palette tokens, its own player,
-preview and Studio content, guide examples, and the rule and result data in its
+preview content, guide examples, and the rule and result data in its
 `GameDefinition`. A preview or player may be a game React component because it
 is game content; Aviarium renders it inside a platform-owned container.
 
@@ -155,8 +151,7 @@ Use one column in this order:
    overview and its trail. Use the pack's artwork to set the scene, and let the
    trail alternate sides as the stops climb upward from the start. Open the
    trail at the current stop and explain how locked stops open. When there is no
-   generated play, make Packs the primary starting action for authored
-   content. The same menu works with Quick Play,
+   generated play, make Packs the primary starting action for pack content. The same menu works with Quick Play,
    Play a seed and the generated Daily Challenge tile omitted.
 
 Use thumbnails for recognition. Show Sudoku givens and player entries as
@@ -190,11 +185,10 @@ unsupported-version, wrong-game and invalid-option codes fail closed.
 - Markup, layout, CSS, responsive behaviour, focus, and reader/reduced-motion
   handling for the Library and its cards, the Library hero, the game menu,
   Continue, the How to play page, the result sheet, leaderboards, Challenges,
-  Studio and pack chrome, and the player shell. See
+  pack chrome, and the player shell. See
   [presentation ownership](#presentation-ownership).
 - Routing, navigation, library/catalog, the game menu, and the player shell.
-- Pack tables, revisions, ordering, artwork, publication, import/export and
-  pack progress.
+- Pack tables, revisions, ordering, artwork, built-in seeding and pack progress.
 - Leaderboard tables, board keys, cooldowns, moderation, avatars and the
   after-game context.
 - Saves, local-first sync, resume, conflict copies and offline cache.
@@ -235,10 +229,9 @@ challenge board.
 2. Add the `GameDefinition` (see `packages/sudoku/src/game.ts` for the adapter
    pattern). Keep existing save formats, level ids, board keys and puzzle
    digests so old attempts and leaderboard rows stay valid.
-3. Add the browser `Player`, optional level `Studio`, preview and presentation
-   metadata. Apply the [game menu UX contract](#game-menu-ux-contract) to the
-   capabilities the game supplies. Omit `Studio` for a game with no authored
-   content.
+3. Add the browser `Player`, preview and presentation metadata. Apply the
+   [game menu UX contract](#game-menu-ux-contract) to the capabilities the game
+   supplies.
 4. Register the definition in the server `GameRegistry` and the browser
    `GameRegistry`; add the offline asset entries.
 5. Run the game-contract tests, the parity tests and the browser suite.
@@ -250,15 +243,15 @@ branch. If one does, the contract is missing a hook.
 
 - The server compatibility map is injected and definition-backed; the legacy
   `ServerGame` compatibility adapter remains; the web `WebGame` is now
-  player/studio/presentation and pack labels. The legacy Sudoku Studio/catalog
-  quarantine is the remaining routing surface.
+  player/presentation and pack labels. Studio authoring, its draft/publish
+  APIs, pack import/export and the quarantined legacy Sudoku routes are removed.
+  Existing authored revisions, hidden packs and draft rows remain stored.
 - Daily challenge inclusion is derived from `GameDefinition.generation` and
   `leaderboard`; there is no per-game challenge adapter.
 - The generic Quick Play/level endpoints are used by the web, tests and old-client
-  replacements. The legacy `/api/sudoku/quick-play`, `/api/sudoku/level/*` and
-  `/api` pack aliases are removed. The quarantined Sudoku Studio/catalog routes
-  remain in `legacy-sudoku-routes.ts` for the old level editor until J5.
-- The web still consumes `WebGame` for player/studio/presentation and pack
+  replacements. The legacy `/api/sudoku/quick-play`, `/api/sudoku/level/*`,
+  `/api` pack aliases and old Sudoku authoring routes are removed.
+- The web still consumes `WebGame` for player/presentation and pack
   presentation labels; board identity, saves, pack levels, catalog and Quick Play
   extras are platform/definition-owned.
 - J6 turns the fixture into a package-backed proof and adds a source-scan test

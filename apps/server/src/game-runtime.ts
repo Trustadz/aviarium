@@ -3,7 +3,7 @@ import type { z } from 'zod'
 import type { PoolClient } from 'pg'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { LeaderboardBoardKey, LeaderboardRecord } from '../../../packages/game-sdk/src/leaderboards.js'
-import type { BuiltInPack, PackDocument, PackEntry, PackRevision, ProgressionRules } from '../../../packages/game-sdk/src/packs.js'
+import type { BuiltInPack, PackDocument, PackRevision, ProgressionRules } from '../../../packages/game-sdk/src/packs.js'
 import type { AttemptMutation, GameAttempt } from '../../../packages/game-sdk/src/progress.js'
 
 export interface LevelRecord extends GameLevel {
@@ -17,7 +17,6 @@ export interface GamePacks {
   readDraft(input: unknown): PackDocument
   verify(input: PackDocument, prior: readonly LevelRecord[]): PackDocument | Promise<PackDocument>
   levels(pack: PackRevision): LevelRecord[]
-  sameLevel(entry: PackEntry, rules: ProgressionRules, previous: PackEntry, previousRules: ProgressionRules): boolean
   builtIn: readonly BuiltInPack[]
 }
 

@@ -144,9 +144,6 @@ try {
   assert.match(customized.avatar, /^data:image\/(webp|png);base64,/)
   await page.getByRole('button', { name: 'Close' }).click()
 
-  const adminExport = await context.request.get(origin + '/api/packs/budgies/1/export')
-  assert.equal(adminExport.status(), 200)
-  const packArchive = await adminExport.body()
   await openSettings(page, 'Device settings')
   assert.equal(await page.getByLabel('Theme').getAttribute('data-value'), 'auto')
   await page.locator('.app[data-theme=dark]').waitFor()
@@ -167,7 +164,7 @@ try {
   const beta = await who()
   assert.notEqual(beta.id, alpha.id)
   assert.equal(beta.role, 'user')
-  assert.deepEqual(beta.editorGames, [])
+  assert.equal('editorGames' in beta, false)
   assert.equal(observedPrompts.at(-1), 'select_account')
 
   assert.equal(await page.getByRole('button', { name: 'Add Sudoku to favorites' }).count(), 1)
@@ -196,8 +193,11 @@ try {
   const level = packs.find(pack => pack.id === 'budgies')?.data.chapters[0].puzzles[0]
   assert.ok(level)
   assert.equal((await context.request.get(origin + '/api/auth/login')).status(), 404)
-  for (const path of ['/api/progress', '/api/drafts', '/api/admin/backup']) {
+  for (const path of ['/api/progress', '/api/admin/backup']) {
     assert.equal((await context.request.get(origin + path)).status(), 401, path)
+  }
+  for (const path of ['/api/drafts', '/api/jobs', '/api/games/nonograms/pack-drafts', '/api/packs/budgies/1/export']) {
+    assert.equal((await context.request.get(origin + path)).status(), 404, path)
   }
   assert.equal((await context.request.post(origin + '/api/progress', {
     headers: { Origin: origin }, data: {},
@@ -359,57 +359,23 @@ try {
   await page.getByRole('button', { name: 'Close' }).click()
 
   const get = path => context.request.get(origin + path)
-  assert.equal((await get('/api/drafts')).status(), 403)
   assert.equal((await get('/api/admin/users')).status(), 403)
-  assert.equal((await get('/api/packs/budgies/1/export')).status(), 403)
-  const importPack = () => context.request.post(origin + '/api/pack-drafts/import', {
-    headers: { Origin: origin }, data: { content: packArchive.toString('base64') },
-  })
-  assert.equal((await importPack()).status(), 403)
+  for (const path of ['/api/drafts', '/api/jobs', '/api/games/nonograms/pack-drafts', '/api/packs/budgies/1/export']) {
+    assert.equal((await get(path)).status(), 404, path)
+  }
 
   await openSettings(page, 'Device settings')
   assert.equal(await page.getByLabel('Test user role').getAttribute('data-value'), 'user')
-  await chooseBrand(page, 'Test user role', 'editor')
-  const studio = page.getByRole('link', { name: 'Studio', exact: true })
-  await until(async () => (await who()).role === 'editor', 'editor role from Device settings')
-  const testEditor = await who()
-  assert.equal(testEditor.id, testUser.id)
-  assert.equal(testEditor.role, 'editor')
-  assert.deepEqual(testEditor.editorGames, ['sudoku', 'nonograms', '2048', 'zip', 'minesweeper', 'sokoban'])
-  assert.equal((await get('/api/games/nonograms/pack-drafts')).status(), 200)
-  assert.equal((await get('/api/drafts')).status(), 200)
-  assert.equal((await get('/api/admin/users')).status(), 403)
-  assert.equal((await get('/api/packs/budgies/1/export')).status(), 403)
-  const imported = await importPack()
-  assert.equal(imported.status(), 200)
-  const packDraft = await imported.json()
-  assert.equal(packDraft.data.title, 'Budgies')
-  assert.equal(packDraft.data.chapters[0].puzzles.length, 3)
-  assert.equal(packDraft.published, null)
-  const publishedPack = await context.request.post(origin + '/api/pack-drafts/' + packDraft.id + '/publish', {
-    headers: { Origin: origin }, data: { version: packDraft.version },
-  })
-  assert.equal(publishedPack.status(), 200)
-  const ownedExport = '/api/packs/' + packDraft.id + '/1/export'
-  assert.equal((await get(ownedExport)).status(), 200)
-  await page.getByRole('button', { name: 'Close', exact: true }).click()
-  await page.getByRole('link', { name: 'Library', exact: true }).click()
-  await page.getByRole('heading', { name: 'Game library' }).waitFor()
-  await studio.waitFor()
-  await studio.click()
-  await page.getByRole('heading', { name: 'Studio', exact: true }).waitFor()
-  await page.getByRole('link', { name: 'Create for Sudoku', exact: true }).click()
-  await page.getByRole('heading', { name: 'My packs', exact: true }).waitFor()
-  await page.getByRole('heading', { name: 'Budgies', exact: true }).waitFor()
-  await page.getByRole('button', { name: 'Studio', exact: true }).click()
-  await page.getByRole('heading', { name: 'Studio', exact: true }).waitFor()
-  await page.getByRole('link', { name: 'Library', exact: true }).click()
-  await openSettings(page, 'Device settings')
   await chooseBrand(page, 'Test user role', 'admin')
+  await until(async () => (await who()).role === 'admin', 'admin role from Device settings')
+  const testAdmin = await who()
+  assert.equal(testAdmin.id, testUser.id)
+  assert.equal(testAdmin.role, 'admin')
+  assert.equal((await get('/api/admin/users')).status(), 200)
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await openSettings(page, 'Administration')
   await page.getByRole('heading', { name: 'Administration', exact: true }).waitFor()
-  assert.equal((await get('/api/admin/users')).status(), 200)
+  assert.equal(await page.getByRole('tab', { name: 'Packs', exact: true }).count(), 0)
   await page.reload()
   await page.getByRole('heading', { name: 'Administration', exact: true }).waitFor()
   assert.equal((await who()).id, testUser.id)
@@ -419,9 +385,8 @@ try {
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('link', { name: 'Library', exact: true }).click()
   await page.getByRole('heading', { name: 'Game library' }).waitFor()
-  assert.equal(await studio.count(), 0)
-  assert.equal((await get('/api/drafts')).status(), 403)
-  assert.equal((await get(ownedExport)).status(), 403)
+  assert.equal(await page.getByRole('link', { name: 'Studio', exact: true }).count(), 0)
+  assert.equal((await get('/api/admin/users')).status(), 403)
   const testCookie = (await context.cookies()).find(cookie => cookie.name === 'aviarium-test')
   assert.ok(testCookie?.httpOnly)
 

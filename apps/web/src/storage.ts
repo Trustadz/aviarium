@@ -1,7 +1,7 @@
 import { Dexie, type EntityTable } from 'dexie'
 import type { Locale } from '../../../packages/game-sdk/src/locales.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
-import type { PackCompletion, PackDraftRecord, PackRevision } from '../../../packages/game-sdk/src/packs.js'
+import type { PackCompletion, PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import { levelKey, type AttemptMutation, type GameAttempt, type SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
 export { isResumable, levelKey } from '../../../packages/game-sdk/src/progress.js'
 import { sameAttemptData } from './attempt.js'
@@ -37,13 +37,6 @@ interface LocalPrefs { profile: string; data: ProfilePreferences; pending: Parti
 interface RemotePreferences { revision: number; data: Partial<ProfilePreferences> }
 interface StoredLevel { key: string; level: GameLevel }
 interface Completion { key: string; profile: string; level: string; revision: number }
-export interface StudioPack {
-  key: string
-  scope: string
-  draft: PackDraftRecord
-  dirty: boolean
-  localEdit?: string
-}
 interface StoredPack { key: string; pack: PackRevision }
 
 export const db = new Dexie('aviarium') as Dexie & {
@@ -52,10 +45,10 @@ export const db = new Dexie('aviarium') as Dexie & {
   levels: EntityTable<StoredLevel, 'key'>
   completions: EntityTable<Completion, 'key'>
   packs: EntityTable<StoredPack, 'key'>
-  studioPacks: EntityTable<StudioPack, 'key'>
 }
 db.version(1).stores({ sessions: 'id,profile', prefs: 'profile', levels: 'key', completions: 'key,profile' })
 db.version(2).stores({ packs: 'key' })
+// Retired Studio drafts stay in IndexedDB so existing local data is not deleted.
 db.version(3).stores({ studioPacks: 'key,scope' })
 
 export function packCompletionEvents(completed: ReadonlySet<string>, sessions: readonly SavedAttempt[]): PackCompletion[] {

@@ -18,7 +18,7 @@ import type { z } from 'zod'
 import type { GameLevel, GameMetadata } from './index.js'
 import type { GameAttempt, PlayOptions } from './progress.js'
 import type { LeaderboardBoardKey, LeaderboardValueUnit } from './leaderboards.js'
-import type { BuiltInPack, PackDocument, PackEntry, PackRevision } from './packs.js'
+import type { BuiltInPack, PackDocument, PackRevision } from './packs.js'
 
 export const gameContractVersion = 1
 
@@ -174,8 +174,6 @@ export interface GamePacks<Level extends GameLevel, Rules extends GameRuleValues
   verify(pack: PackDocument, prior: readonly StoredLevel[]): Promise<PackDocument>
   /** Pack document -> exact level rows. The platform owns ordering/revisions. */
   materialize(pack: PackRevision): Level[]
-  /** Optional override; default compares gameplay content + ruleset. */
-  sameContent?(entry: PackEntry, rules: Rules, prior: PackEntry, priorRules: Rules): boolean
 }
 
 /** How Aviarium formats a result-sheet measurement. Times are, as elsewhere, milliseconds. */

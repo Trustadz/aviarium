@@ -50,9 +50,6 @@ function emptyPacks() {
       }
       return levels
     },
-    sameContent(entry: Twenty48Entry, _rules: unknown, prior: Twenty48Entry) {
-      return JSON.stringify(entry.content) === JSON.stringify(prior.content)
-    },
   }
 }
 

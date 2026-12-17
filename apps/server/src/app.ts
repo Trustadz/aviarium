@@ -18,7 +18,6 @@ import { registerLeaderboards } from './leaderboards.js'
 import { registerPacks } from './packs.js'
 import { registerProgress } from './progress.js'
 import { migrate } from './migrate.js'
-import { runPuzzleJobs } from './worker.js'
 import { configureSeedPoolRegistry, drawChallengeSeed } from './seed-pools.js'
 import { runLegacyNonogramBoardMigration } from './nonogram-boards.js'
 import { registerSeedPoolRoutes } from './seed-pool-routes.js'
@@ -87,8 +86,8 @@ export async function makeApp(registry: GameRegistry = gameRegistry) {
   })
   app.setNotFoundHandler((request, reply) => {
     const path = request.url.split('?')[0].replace(/\/$/, '')
-    const game = /^\/(?:games|studio)\/([a-z0-9-]+)(?:\/|$)/.exec(path)?.[1]
-    const standalonePage = ['', '/about', '/leaderboards', '/studio', '/studio/packs', '/admin'].includes(path)
+    const game = /^\/games\/([a-z0-9-]+)(?:\/|$)/.exec(path)?.[1]
+    const standalonePage = ['', '/about', '/leaderboards', '/admin'].includes(path)
     const challengePage = path === '/challenges' || path.startsWith('/challenges/')
     if (request.method === 'GET' && (standalonePage || challengePage || (game && serverGames.has(game))))
       return reply.sendFile('index.html')
@@ -105,18 +104,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const app = await makeApp()
   try {
     await app.listen({ host: listenHost, port: Number(process.env.PORT || 4173) })
-    const jobs = runPuzzleJobs(stop.signal)
     const backups = runBackups(stop.signal)
     const boards = runLegacyNonogramBoardMigration()
     const seedPools = new Worker(new URL('./seed-pool-worker.js', import.meta.url), {
       resourceLimits: { maxOldGenerationSizeMb: 256 },
     })
     seedPools.on('error', error => console.error('Seed pool worker failed', error))
-    try { await Promise.all([jobs, backups, boards]) }
+    try { await Promise.all([backups, boards]) }
     finally {
       stop.abort()
       seedPools.postMessage('stop')
-      await Promise.allSettled([jobs, backups, boards, app.close()])
+      await Promise.allSettled([backups, boards, app.close()])
       await seedPools.terminate()
     }
   } finally {

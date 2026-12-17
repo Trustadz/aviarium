@@ -3,7 +3,7 @@
 This reference supplements the [game menu UX contract](game-contract.md#game-menu-ux-contract).
 The editable Penpot reference is **Main → Game menu**. The page shows all three
 game menus in light and dark, the horizontal Continue row, seed review,
-Sudoku's pack catalog and Budgies trail, and an authored-only game concept.
+Sudoku's pack catalog and Budgies trail, and a pack-primary game concept.
 **Main → Library game cards** shows the artwork panels in the Game library grid.
 
 ## Mascots and Library game-card artwork
@@ -22,8 +22,8 @@ preserve its aspect ratio. Keep the game name, description, favorites, Play, and
 download management in the card body; the game does not supply card markup or
 CSS. The card body shows no game tags or e-reader badge; a beta game keeps its
 Beta badge on the artwork and four-column icon. The featured carousel
-(`LibraryHero`) and the Studio catalog are platform chrome too; a game may
-supply preview content inside them.
+(`LibraryHero`) is platform chrome too; a game may supply preview content inside
+it.
 
 Each game uses its own light and dark palette. At increased text sizes, let the
 card body reflow beneath the art. In the game menu, use the same title hierarchy
@@ -53,11 +53,11 @@ supply the square artwork as `WebGame.continueArt`.
   with touch and keyboard. Check that a new challenge starts and an in-progress
   challenge resumes its own attempt.
 - Check generated play, seed review, exact-board replay, and restoration of
-  saved play options. Confirm that authored packs and daily challenges keep
-  the rules provided by their own source.
+  saved play options. Confirm that packs and daily challenges keep the rules
+  provided by their own source.
 - Open Sudoku → Packs → Budgies → Follow the trail. Verify that the trail opens
   at the current stop, later stops explain how to unlock, and Back follows the
-  navigation path. Use the authored-only Penpot concept to check that the menu
+  navigation path. Use the pack-primary Penpot concept to check that the menu
   also works with Packs as the main way to play.
 
 ## Library app icons
@@ -103,7 +103,7 @@ on by default with `TEST_ENVIRONMENT=true`, with the explainer that beta games
 are not fully tested. An explicit choice wins in either mode. Enabling it shows
 beta games with the badge and tag; disabling it removes them from the Library,
 Continue, the featured carousel, and the leaderboard catalog while direct links
-and Studio remain available.
+remain available.
 
 ## Featured slides
 

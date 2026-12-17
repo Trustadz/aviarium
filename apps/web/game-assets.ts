@@ -2,11 +2,11 @@ import { sudoku } from '../../packages/sudoku/src/metadata.js'
 
 export const offlineGames = [{
   id: sudoku.id,
-  entries: ['/src/Player.tsx', '/src/SudokuStudio.tsx'],
-  workers: ['quick-play-worker', 'studio-check-worker'],
+  entries: ['/src/Player.tsx'],
+  workers: ['quick-play-worker'],
 }, {
   id: 'nonograms',
-  entries: ['/src/Nonograms.tsx', '/src/NonogramsStudio.tsx'],
+  entries: ['/src/Nonograms.tsx'],
   workers: [],
 }, {
   id: '2048',

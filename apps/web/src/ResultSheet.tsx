@@ -13,7 +13,7 @@ import { formatResultValue } from './result-format.js'
 import './celebrations.css'
 import './result-sheet.css'
 
-export type ResultSheetContext = 'quick' | 'pack' | 'challenge' | 'replay' | 'trial'
+export type ResultSheetContext = 'quick' | 'pack' | 'challenge' | 'replay'
 
 export interface ResultSheetHandlers {
   onNewGame?: () => void | Promise<void>
@@ -21,7 +21,6 @@ export interface ResultSheetHandlers {
   onShowChallenges?: () => void
   onBackToMenu?: () => void
   onLeaderboard?: () => void
-  onBackToEditor?: () => void
 }
 
 interface ResultSheetProps {
@@ -169,8 +168,7 @@ export function ResultSheet({ result, scoring, reader, context, handlers, leader
   }
 
   function back() {
-    if (context === 'trial') handlersRef.current.onBackToEditor?.()
-    else handlersRef.current.onBackToMenu?.()
+    handlersRef.current.onBackToMenu?.()
   }
 
   function makeAction(label: string, onClick?: () => void | Promise<void>, primary = false): SheetAction | undefined {
@@ -179,19 +177,18 @@ export function ResultSheet({ result, scoring, reader, context, handlers, leader
   }
 
   let primary: SheetAction | undefined
-  if (context === 'trial') primary = makeAction(t('Back to editor'), handlers.onBackToEditor, true)
-  else if (context === 'pack') primary = makeAction(t('To pack'), handlers.onToPack, true)
+  if (context === 'pack') primary = makeAction(t('To pack'), handlers.onToPack, true)
   else if (context === 'challenge') primary = makeAction(t('Show Challenges'), handlers.onShowChallenges, true)
   else if (context === 'quick') primary = makeAction(t('New game'), handlers.onNewGame, true)
   else primary = makeAction(t('Back to menu'), handlers.onBackToMenu, true)
 
-  if (!primary && context !== 'trial' && handlers.onBackToMenu)
+  if (!primary && handlers.onBackToMenu)
     primary = makeAction(t('Back to menu'), handlers.onBackToMenu, true)
 
   const secondaries: SheetAction[] = []
-  if (context !== 'trial' && handlers.onBackToMenu && primary?.label !== t('Back to menu'))
+  if (handlers.onBackToMenu && primary?.label !== t('Back to menu'))
     secondaries.push({ label: t('Back to menu'), onClick: handlers.onBackToMenu })
-  if (result.ranked && context !== 'trial') {
+  if (result.ranked) {
     const leaderboardAction = makeAction(t('Leaderboard'), handlers.onLeaderboard)
     if (leaderboardAction) secondaries.push(leaderboardAction)
   }

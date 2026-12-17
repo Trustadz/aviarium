@@ -122,8 +122,7 @@ selection; a stored rotation changes only when an admin adds a selection.
   near the reset is received as early as possible.
 - Running out of lives (when a future rules variant enables them) or an invalid
   completion closes the attempt without a result.
-- Challenge levels are hidden from the catalog, Studio and published-puzzles
-  list. The client refuses to open a `source='Challenge'` level as normal
+- Challenge levels are hidden from the catalog and the published-puzzles list. The client refuses to open a `source='Challenge'` level as normal
   practice; the server rejects it with `challenge_required`. A completed
   challenge still writes a normal game result on the matching Quick Play
   difficulty/size board, using the challenge's actual rules.

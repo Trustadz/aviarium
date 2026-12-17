@@ -195,13 +195,9 @@
 .challenge-time-selects .brand-select { width: 88px; }
 .quick-play-choice > .brand-select,
 .quick-play-option-select > .brand-select,
-.studio-chapter-select > .brand-select,
-.pack-add > .brand-select,
 .news-compose .brand-select,
 .challenge-add-game > .brand-select { width: 100%; }
 .quick-play-option-select > .brand-select { width: auto; min-width: 130px; }
-.studio-tools .brand-select { min-width: 145px; width: auto; }
-.pack-add .brand-select { flex: 1; }
 .leaderboard-search .brand-select { width: 180px; }
 .admin-leaderboards .brand-select { width: 180px; }
 

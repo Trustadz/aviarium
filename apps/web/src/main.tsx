@@ -1,6 +1,5 @@
 import './brand-select.css'
 import { BrandSelect } from './BrandSelect.js'
-import { canEditGames } from '../../../packages/game-sdk/src/roles.js'
 import { betaGamesEnabled, showBetaGamesKey, visibleGames } from '../../../packages/game-sdk/src/preferences.js'
 import { liveQuery } from 'dexie'
 import type { Locale } from '../../../packages/game-sdk/src/locales.js'
@@ -8,8 +7,8 @@ import { I18n, LanguageSelector, knownMessage, useT } from './i18n.js'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { useIntl } from 'react-intl'
 import { createRoot } from 'react-dom/client'
-import { ArrowLeft, BookOpen, CalendarDays, CircleHelp, Download, History, KeyRound, LogIn, LogOut,
-  Package, Pencil, Trophy, Users, WifiOff } from 'lucide-react'
+import { ArrowLeft, BookOpen, CalendarDays, CircleHelp, History, KeyRound, LogIn, LogOut,
+  Package, Trophy, Users, WifiOff } from 'lucide-react'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { GameResultSubmission } from '../../../packages/game-sdk/src/game.js'
 import type { LeaderboardRemovalNotice } from '../../../packages/game-sdk/src/leaderboards.js'
@@ -38,7 +37,7 @@ import { setSeedPoolAccount } from './seed-pool.js'
 import { randomId } from './random.js'
 import { findGame, games } from './registry.js'
 import { useSession } from './session.js'
-import { PackCatalog, PackChapters, PackRoadmap, PacksPrimary, chapterPath, packApi, packExportUrl, packPath } from './GamePacks.js'
+import { PackCatalog, PackChapters, PackRoadmap, PacksPrimary, chapterPath, packApi, packPath } from './GamePacks.js'
 import { gameDefinition, packLevels } from './game-definitions.js'
 import { canGoBack, navigationLayer, pushLayer, replaceLayer, seedHistory, type ScreenRef } from './navigation.js'
 import { cacheLevels, db, deleteSavedGame, isResumable, levelKey, listSessions, packCompletionEvents, localProfile, saveLocal,
@@ -232,12 +231,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const openGame = games.find(game => path === game.url || path.startsWith(game.url + '/'))
   // The library and a game's top-level menu show Continue; subpages do not.
   const continueMenu = path === '/' || Boolean(openGame && path === openGame.url)
-  const studioMatch = /^\/studio\/([a-z0-9-]+)(\/admin)?$/.exec(path)
-  const studioCandidate = path === '/studio/packs' ? games.find(game => game.packs && game.Studio) : studioMatch && findGame(studioMatch[1])
-  const studioGame = studioCandidate?.Studio ? studioCandidate : undefined
-  const inStudioRoute = path === '/studio' || path.startsWith('/studio/')
-  const adminPackStudio = Boolean(studioMatch?.[2])
-  const { installed, remove, recordActivity } = useGameDownloads(studioGame?.id ?? openGame?.id, online)
+  const { installed, remove, recordActivity } = useGameDownloads(openGame?.id, online)
   const canPlay = (game: WebGame) => online || installed.includes(game.id)
   const saves = useRef<Promise<void>>(Promise.resolve())
   const refreshPacks = useCallback(async (signal?: AbortSignal) => {
@@ -284,9 +278,9 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     if (cached?.data.game === game.id && (!review || !online)) return cached
     if (!online) throw new Error('Connect to open this pack for the first time.')
     try {
-      const { ownedByViewer, ...pack } = await api<PackRevision>(`${packApi(game.id)}/${id}/${revision}`, undefined, accountId)
+      const pack = await api<PackRevision>(`${packApi(game.id)}/${id}/${revision}`, undefined, accountId)
       void db.packs.put({ key, pack }).catch(() => undefined)
-      return { ...pack, ownedByViewer }
+      return pack
     } catch (error) {
       if (cached?.data.game === game.id) return cached
       throw error
@@ -419,15 +413,6 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   function link(event: MouseEvent<HTMLAnchorElement>, next: string) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault(); go(next)
-  }
-  /** Open a game's Studio from its menu, remembering the way back. */
-  function openStudio(event: MouseEvent<HTMLAnchorElement>, gameId: string) {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    event.preventDefault()
-    setActive(undefined)
-    pushLayer('/studio/' + gameId, { studioOrigin: 'game' })
-    setPath('/studio/' + gameId)
-    window.scrollTo(0, 0)
   }
   function back(fallback: string) {
     if (canGoBack()) history.back()
@@ -770,14 +755,8 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const completed = new Set([...completions, ...sessions.filter(item => item.data.completed)
     .map(item => levelKey(item.data.level, item.data.levelRevision))])
 
-  const canEdit = canEditGames(account?.role)
   const inLibrary = path === '/'
   const inLeaderboards = path === '/leaderboards'
-  const inStudioCatalog = path === '/studio' && canEdit
-  const catalogPage = (game: (typeof games)[number]) => inStudioCatalog ? '/studio/' + game.id : game.url
-  const inStudio = path === '/studio' || Boolean(studioGame) || inStudioRoute
-  const studioOrigin = navigationLayer(history.state)?.studioOrigin
-  const studioLeaveLabel = studioOrigin === 'game' && studioGame ? t('{game} menu', { game: studioGame.title }) : t('Studio')
   const inAdmin = path === '/admin'
   const inAbout = path === '/about'
   const challengeParts = path.split('/').filter(Boolean)
@@ -830,30 +809,24 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const playPack = playing?.pack
   const playLocation = playPack && playing?.level.pack ? packStopAt(playPack, playing.level.pack.stop) : undefined
   const playTheme = playLocation?.chapter.theme ?? (playPack ? packTheme(playPack) : undefined)
-  const surface = immersive ? 'game' : inStudio ? 'studio' : 'library'
+  const surface = immersive ? 'game' : 'library'
   const navLibrary = inLibrary || Boolean(inGame && !inGameLeaderboards && !inChallenges)
   const navChallenges = inChallenges
   const navLeaderboards = inLeaderboards || inGameLeaderboards
   const app = useRef<HTMLDivElement>(null)
   const gameSurface = useRef<HTMLElement>(null)
-  const themeGame = openGame ?? playing?.game ?? studioGame
+  const themeGame = openGame ?? playing?.game
   const viewedChapter = viewedPack && viewedChapterId
     ? viewedPack.data.chapters.find(chapter => chapter.id === viewedChapterId)
     : undefined
-  const canExportViewedPack = Boolean(viewedPack && online && canEdit &&
-    (account?.role === 'admin' || viewedPack.ownedByViewer))
   const packNavigation = inPackRoutes && openGame && viewedPack
     ? (label: string, leave: () => void) => <div className="game-navigation">
       <button className="text-button back" onClick={leave}><ArrowLeft size={17} aria-hidden="true"/>
         <span className="sr-only">{t('Back')} </span>{label}</button>
-      <div className="game-nav-tools">
-        {canExportViewedPack && <a className="icon-button" href={packExportUrl(viewedPack)} download
-          aria-label={t('Export pack')} title={t('Export pack')}><Download size={18}/></a>}
-      </div>
     </div>
     : undefined
   const packHeading = inPackRoutes && openGame
-    ? (title: string) => <GameHeading title={title} gameTitle={openGame.title}/>
+    ? (title: string) => <GameHeading title={title}/>
     : undefined
   useLayoutEffect(() => setBrowserTheme(immersive ? gameSurface.current : app.current, immersive ? '--game-page' : '--surface'),
     [reader, surface, theme, themeGame?.id, playTheme])
@@ -906,26 +879,23 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       </div>
     </>}
     <main ref={gameSurface} className={(immersive ? 'game-frame' : inGame ? 'main-frame game-content' : 'frame main-frame') +
-      (themeGame ? ' game-theme ' + themeGame.theme : '') + (studioGame ? ' studio-game-canvas' : '') +
+      (themeGame ? ' game-theme ' + themeGame.theme : '') +
       (playPack ? ` pack-palette pack-${playTheme}` : '')}>
       {notice && <div className="notice" role="alert">{knownMessage(t, notice)}<button onClick={() => setNotice('')}>{t("Dismiss")}</button></div>}
       {inLibrary && networkNotice && <p role="status" className="network-notice">{t("Sync delayed.")}{" "}{knownMessage(t, networkNotice)}</p>}
       {inLibrary && online && activate && <div className="notice">{t("An Aviarium update is ready.")}<button onClick={activate}>{t("Reload")}</button></div>}
       <Suspense fallback={<p role="status">{t("Loading…")}</p>}>
-      {inLibrary || inStudioCatalog ? <>
-        {inLibrary && continueRow()}
-        {inLibrary && <LibraryHero packs={packs} reader={reader} showBeta={showBetaGames} open={game => go(game.url)}
-          openChallenges={featureChallenges ? () => go('/challenges') : undefined}/>}
-        <GameCatalog studio={inStudioCatalog}
-          action={inLibrary && canEdit && <a className="secondary studio-door" href="/studio"
-            onClick={event => link(event, '/studio')}><Pencil size={16} aria-hidden="true"/> {t('Studio')}</a>}
-          games={visibleGames(games, inStudioCatalog || showBetaGames)
-            .filter(game => (!inStudioCatalog || game.Studio) && (!reader || game.eReader)).map(game => {
+      {inLibrary ? <>
+        {continueRow()}
+        <LibraryHero packs={packs} reader={reader} showBeta={showBetaGames} open={game => go(game.url)}
+          openChallenges={featureChallenges ? () => go('/challenges') : undefined}/>
+        <GameCatalog
+          games={visibleGames(games, showBetaGames)
+            .filter(game => !reader || game.eReader).map(game => {
             const favorite = gameFavorite(game)
             return {
-              ...game, description: t(inStudioCatalog ? game.studioDescription ?? game.description : game.description), href: catalogPage(game),
+              ...game, description: t(game.description), href: game.url,
               theme: game.theme,
-              preview: inStudioCatalog ? game.preview(game.sample?.(packs)) : undefined,
               appIcon: theme === 'dark' ? game.darkAppIcon ?? game.appIcon : game.appIcon,
               cardArt: theme === 'dark' ? game.darkCardArt ?? game.cardArt : game.cardArt,
               favorite: favorite?.active ?? false, toggleFavorite: favorite?.toggle,
@@ -1012,7 +982,6 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
           playedLevelId={roadmapReturn?.path === path ? roadmapReturn.levelId : undefined}
           returnScrollY={roadmapReturn?.path === path ? roadmapReturn.scrollY : undefined}
           accountId={accountId} online={online} syncResult={syncSavedProgress}
-          canExport={false}
           navigation={packNavigation?.(t('{pack} pack', { pack: openGame.packs.title(t, viewedPack) }),
             () => back(packPath(viewedPack)))}
           header={packHeading?.(viewedChapter
@@ -1026,7 +995,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
           })}/>
         : viewedPack && path === packPath(viewedPack)
           ? <PackChapters presentation={openGame.packs} pack={viewedPack} completed={completed} sessions={sessions}
-            canExport={false} navigation={packNavigation?.(t('Packs'), () => back(openGame.url))}
+            navigation={packNavigation?.(t('Packs'), () => back(openGame.url))}
             header={packHeading?.(openGame.packs.title(t, viewedPack))}
             leave={() => back(openGame.url)} open={chapterId => go(chapterPath(viewedPack, chapterId))}/>
           : <section className="catalog"><button className="text-button" onClick={() => back(openGame.url)}>{t(openGame.packs.menuLabel)}</button>
@@ -1067,24 +1036,11 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       : inAbout ? <section className="panel about-page" aria-labelledby="about-heading">
         <h1 id="about-heading">{t("About Aviarium")}</h1>
         <p>{t('Version {version}', { version: import.meta.env.VITE_AVIARIUM_VERSION })}</p>
-        <p>{t('Aviarium is a self-hosted puzzle library. Start with Sudoku, play the same published puzzles as everyone else, and pick up where you left off. You can download games to play offline, and creators can use Studio to build and share their own puzzles.')}</p>
+        <p>{t('Aviarium is a self-hosted puzzle library. Start with Sudoku, play the same published puzzles as everyone else, and pick up where you left off. You can download games to play offline.')}</p>
         <p>{t('2048 is based on the original game by Gabriele Cirulli, released under the MIT license.')} <a href="https://github.com/gabrielecirulli/2048">{t('Original 2048')}</a></p>
         <a className="secondary" href="https://github.com/Trustadz/aviarium">{t("Aviarium on GitHub")}</a>
       </section>
-      : studioGame?.Studio && account && canEdit && (!adminPackStudio || (online && account.role === 'admin')) ? <>
-        <studioGame.Studio key={account.id + ':' + studioGame.id + (adminPackStudio ? ':admin' : '')} account={account} online={online}
-          admin={adminPackStudio} reader={reader} theme={theme} packs={packs.filter(pack => pack.data.game === studioGame.id)}
-          leaveLabel={studioLeaveLabel}
-          leave={() => back(adminPackStudio ? '/admin' : '/studio')} onPublish={() => perform(() => refreshPacks())}/>
-      </>
-      : studioGame && canEdit ? <section className="panel"><h1>{t('Access required')}</h1>
-        <a className="secondary" href="/studio" onClick={event => link(event, '/studio')}>{t('Studio')}</a></section>
-      : inStudioRoute ? <section className="panel"><h1>{t('Studio')}</h1>
-        <p>{t('This game has no Studio editor.')}</p>
-        <a className="secondary" href="/studio" onClick={event => link(event, '/studio')}>{t('Studio')}</a></section>
-      : inAdmin && online && account?.role === 'admin' ? <>
-        <Admin key={account.id} account={account} openPackStudio={game => go('/studio/' + game + '/admin')}/>
-      </>
+      : inAdmin && online && account?.role === 'admin' ? <Admin key={account.id} account={account}/>
       : <section className="panel"><h1>{t("Access required")}</h1><p>{t("Sign in with an authorized account.")}</p><button className="secondary" onClick={() => go('/')}>{t("Return to library")}</button></section>}
       </Suspense>
     </main>
@@ -1114,7 +1070,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
             <h3>{t("Test environment")}</h3>
             <label className="setting-row">{t("Test user role")}<BrandSelect value={account.testRole} disabled={!online || changingRole}
               onChange={event => changeTestRole(event.target.value as TestRole)}>
-              <option value="user">{t("User")}</option><option value="editor">{t("Editor")}</option><option value="admin">{t("Admin")}</option>
+              <option value="user">{t("User")}</option><option value="admin">{t("Admin")}</option>
             </BrandSelect></label>
             <h3>{t("Preview puzzle celebration")}</h3>
             <div className="celebration-test-grid">

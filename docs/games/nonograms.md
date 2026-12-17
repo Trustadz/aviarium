@@ -46,9 +46,8 @@ and [the game contract](../game-contract.md).
 
 - A Classic puzzle is `{ rows: number[][], columns: number[][] }`.
 - A Color puzzle adds `colors: PixelColor[]` and stores each run as
-  `{ length, color }`. Clues are derived from a picture in Studio or built-in
-  content; the picture notation uses `.` for blank and `b/o/g/r/y/p/t/n` for
-  the palette.
+  `{ length, color }`. Clues are derived from built-in content; the picture
+  notation uses `.` for blank and `b/o/g/r/y/p/t/n` for the palette.
 - Save formats are versioned independently of content:
   - format 1: Classic marks `0` unmarked, `1` filled, `2` marked blank.
   - format 2: Color marks `0` unmarked, `1` marked blank, `2+` palette slot.
@@ -63,7 +62,7 @@ and [the game contract](../game-contract.md).
 
 - `solvePuzzle` dispatches to the Classic bitmask solver or the Color line
   solver. Both use line deduction only; a level must be solvable without
-  guessing before Studio or a built-in pack accepts it.
+  guessing before a built-in pack accepts it.
 - The Color solver generates every legal placement of a colored line. Different
   colors may be adjacent; same-color runs receive a mandatory gap. It
   intersects placements across rows and columns until every cell is forced.
@@ -103,24 +102,9 @@ and [the game contract](../game-contract.md).
   skips the shake; the clue descriptions and red Classic clue color still carry
   the conflict for assistive technology.
 
-## Studio
-
-- The editor has a **Use colors** switch. Enabling it keeps the drawing and
-  starts every filled square as the selected color; disabling it keeps the
-  filled squares and removes their colors, with a confirmation.
-- In color mode the editor shows all eight palette swatches. Selecting one and
-  clicking a square draws or recolors it. The level's content palette contains
-  only the colors actually used, with a one-color fallback for an empty board.
-- Color levels store an optional `colorPicture` so an unfinished, unsolvable
-  drawing can be reopened and corrected. Publication still verifies the clues
-  with the color solver.
-- Authored levels use the existing pack and revision model. Changing colors,
-  runs, or the palette changes the content and therefore advances the level
-  revision when the pack is republished.
-
 ## Built-in Painted Aviary pack
 
-Six authored levels, one chapter, played in order:
+Six built-in levels, one chapter, played in order:
 
 1. Blue Egg — 5 × 5, three colors.
 2. Garden Frame — 10 × 10, three colors.
@@ -171,8 +155,6 @@ card and chapter overview. The play backdrop is deliberately faded.
   an underline and without losing their colors.
 - Switch to reader mode on light and dark themes and confirm the board remains
   usable with colored clue boxes and solid fills.
-- As an editor, create a pack, enable colors, draw a deducible picture, confirm
-  **Valid · unique solution**, test play, and publish it.
 - Reload a color save and confirm the palette and marks restore. Submit a
   forged completed save and confirm the server rejects it.
 - Start a Color Quick Play at each size and difficulty, confirm the generated

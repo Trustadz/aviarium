@@ -28,7 +28,7 @@ interface Props {
   persist: (data: SudokuSave) => Promise<void>; leave: () => void; finish?: () => void; reset: () => void; openSettings?: () => void
   launch?: (level: GameLevel) => Promise<void> | void
   reportResult: (result: GameResultSubmission) => void
-  seedShare?: ReactNode; trial?: boolean
+  seedShare?: ReactNode
   leaderboard?: { open: () => void }
   bestMs?: number; testMode?: boolean
   challenge?: { occurrenceId: string; slotId: string; game: string; attemptId: string; endsAt: string
@@ -48,7 +48,7 @@ function challengePreferences(rules: Record<string, string | number | boolean | 
   return result
 }
 
-export default function Player({ session, level, preferences: profilePreferences, reader, pack, persist, leave, finish, reset, openSettings, seedShare, launch, reportResult, trial = false, bestMs, testMode = false, leaderboard, challenge, replay }: Props) {
+export default function Player({ session, level, preferences: profilePreferences, reader, pack, persist, leave, finish, reset, openSettings, seedShare, launch, reportResult, bestMs, testMode = false, leaderboard, challenge, replay }: Props) {
   const t = useT()
   const challengeMode = Boolean(challenge)
   const preferences = { ...profilePreferences, ...challengePreferences(challenge?.rules) }
@@ -349,15 +349,15 @@ export default function Player({ session, level, preferences: profilePreferences
       ].slice(0, 4),
       celebrate: data.completed,
       ranked: data.completed,
-      newGame: launch && !pack && !challengeMode && !replay && !trial ? startNewGame : undefined,
+      newGame: launch && !pack && !challengeMode && !replay ? startNewGame : undefined,
     })
   }, [finished, data.completed, data.elapsedMs, data.lives, completionWave, hintsUsed, showHints,
-    lifeLimit, gameOver, challengeMode, pack, replay, trial, launch, reportResult])
+    lifeLimit, gameOver, challengeMode, pack, replay, launch, reportResult])
 
   return <div className={pack ? `play-page pack-play pack-${chapter?.theme ?? packTheme(pack)}` : 'play-page'}>
     {packArt && <img className="pack-play-art" alt="" src={packArt}/>}
     <div className="game-navigation">
-      <button className="text-button back" onClick={() => { void snapshot().then(leave) }}><ArrowLeft size={17}/>{" "}{trial ? t("Back to editor") : replay?.backLabel ?? t(challengeMode ? "Back to challenges" : "Back")}</button>
+      <button className="text-button back" onClick={() => { void snapshot().then(leave) }}><ArrowLeft size={17}/>{" "}{replay?.backLabel ?? t(challengeMode ? "Back to challenges" : "Back")}</button>
       <div className="game-nav-tools">
         {testMode && !finished && <button className="text-button" disabled={paused} onClick={autoSolve}
           title={t("Test environment")}><WandSparkles size={17}/>{" "}{t("Auto solve")}</button>}
