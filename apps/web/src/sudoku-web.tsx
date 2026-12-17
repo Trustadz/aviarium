@@ -8,10 +8,12 @@ import { sudokuBoardKey } from '../../../packages/sudoku/src/leaderboards.js'
 import sudokuCardArt from './art/game-menu/library-cards/sudoku-card-art.svg'
 import sudokuAppIcon from './art/game-menu/app-icons/sudoku.svg'
 import sudokuDarkAppIcon from './art/game-menu/app-icons/sudoku-dark.svg'
+import sudokuContinueArt from './art/game-menu/continue-cards/sudoku.webp'
 import sudokuMascot from './art/game-menu/mascots/sudoku-mascot.svg'
 import type { GuideSection } from './GameGuide.js'
 import { SudokuGroups, SudokuFirstMove, SudokuHeldDigit } from './SudokuGuide.js'
 import type { GamePlayerProps, WebGame } from './game-web.js'
+import { knownMessage } from './i18n.js'
 import { SudokuPreview } from './Grid.js'
 import { levelTitle, sudokuResultTags } from './sudoku-copy.js'
 import { displayTime, QuickPlay, sudokuPackPresentation } from './SudokuMenu.js'
@@ -80,7 +82,7 @@ function SudokuMenuOptions(context: GameMenuContext) {
 
 export const sudokuWeb: Omit<WebGame, 'url'> = {
   ...sudoku, studioDescription: 'Design Sudoku puzzles, arrange them in packs, and test how they play.',
-  theme: 'sudoku-theme', mascot: sudokuMascot, cardArt: sudokuCardArt, appIcon: sudokuAppIcon, darkAppIcon: sudokuDarkAppIcon, guide: sudokuGuide,
+  theme: 'sudoku-theme', mascot: sudokuMascot, continueArt: sudokuContinueArt, cardArt: sudokuCardArt, appIcon: sudokuAppIcon, darkAppIcon: sudokuDarkAppIcon, guide: sudokuGuide,
   Studio: lazy(() => import('./SudokuStudio.js')), Player: SudokuPlayer, packs: sudokuPackPresentation,
   menu: context => <SudokuMenuOptions {...context}/>,
   playOptions: [
@@ -102,6 +104,14 @@ export const sudokuWeb: Omit<WebGame, 'url'> = {
   preview: (level, data, thumbnail) => level || data ? <SudokuPreview grid={(level as PublishedLevel | undefined)?.grid}
     entries={(data as SudokuSave | undefined)?.board.entries} thumbnail={thumbnail}/> : null,
   levelTitle: (t, level) => levelTitle(t, level as PublishedLevel),
+  continueLabel: (t, level) => {
+    const sudokuLevel = level as PublishedLevel
+    if (sudokuLevel.source === 'Generated' && sudokuLevel.id.startsWith('quick-')) {
+      const variant = sudokuLevel.ruleset === 3 ? t('Mini Sudoku') : t('Classic')
+      return variant + '\n' + knownMessage(t, sudokuLevel.difficulty)
+    }
+    return levelTitle(t, sudokuLevel)
+  },
   resultDetail: (_t, _level, data) => displayTime(data.elapsedMs),
   progress: (t, data) => {
     const entries = (data as SudokuSave).board.entries

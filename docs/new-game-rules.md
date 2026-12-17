@@ -33,6 +33,12 @@ it.
   Register them as `WebGame.appIcon` and `WebGame.darkAppIcon`. Follow the
   [Library app icon style](game-menu-design.md#library-app-icons) and check both
   variants in the four-column layout on a phone.
+- Supply square Continue-card artwork and register it as `WebGame.continueArt`.
+  The shared Continue row renders it for saved-game cards; do not supply a live
+  board preview for those cards. Supply `continueLabel` when `levelTitle` is not
+  the right short label for a saved game; Quick Play cards show their variant
+  (when available) and difficulty on separate lines, and pack levels show their
+  level title.
 - Mark a game that is still being tested with `beta: true` in its shared
   `meta`. The Library adds a Beta badge to the card art, four-column icon, and
   game menu. Beta games stay hidden until an
@@ -76,7 +82,7 @@ The platform supplies:
 - routing, library/catalog, navigation, the game menu;
 - the result sheet, its shared animation, leaderboard comparison, buttons, and
   fold/expand behavior;
-- saves, local-first sync, resume, conflict copies, and the save cap;
+- saves, local-first sync, resume, and conflict copies;
 - pack tables, revisions, publication, import/export, and progress;
 - leaderboard tables, board keys, cooldowns, moderation, and avatars;
 - daily-challenge series, occurrences, slots, attempts, boards, and history;
@@ -96,8 +102,8 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   `completed: true`; the game's own fields (for example `score`, `won`,
   `reachedGoalAt`) say what kind of finish it was. This is why a game-over
   screen is a result screen, not a special platform state.
-- A completed attempt is not resumable. An unfinished attempt is resumable
-  until the platform's save cap archives it.
+- A completed attempt is not resumable. Every unfinished attempt is resumable
+  and stays in the Continue row until the player deletes it.
 - `elapsedMs` is always recorded. The game decides whether to show a timer.
   Hidden timers still advance.
 - Reset means "clear the player's input while keeping the attempt". New game

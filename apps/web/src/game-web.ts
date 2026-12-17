@@ -94,6 +94,8 @@ export interface WebGame extends GameMetadata {
   mascot?: string
   /** Optional 184px Library card illustration. */
   cardArt?: string
+  /** Optional square artwork for the Continue row. */
+  continueArt?: string
   /** Optional wide illustration for the guide header and Featured slide. */
   wideArt?: string
   /** Optional dark-theme variant of the wide hero/guide artwork. */
@@ -124,6 +126,8 @@ export interface WebGame extends GameMetadata {
   sample?(packs: readonly PackRevision[]): GameLevel | undefined
   preview(level?: GameLevel, attempt?: GameAttempt, thumbnail?: boolean): ReactNode
   levelTitle(t: Translate, level: GameLevel): string
+  /** Short label under the game name in the Continue row; defaults to levelTitle. */
+  continueLabel?(t: Translate, level: GameLevel): string | undefined
   resultDetail(t: Translate, level: GameLevel | undefined, attempt: GameAttempt): string | undefined
   progress(t: Translate, attempt: GameAttempt): string | undefined
   share?(level: GameLevel): ReactNode

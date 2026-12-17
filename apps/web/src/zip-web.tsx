@@ -23,6 +23,7 @@ import { clientZipForTier, poolZipLevel, zipPoolMinimum } from './zip-client.js'
 import zipCardArt from './art/game-menu/library-cards/zip-card-art.png'
 import zipAppIcon from './art/game-menu/app-icons/zip.png'
 import zipDarkAppIcon from './art/game-menu/app-icons/zip-dark.png'
+import zipContinueArt from './art/game-menu/continue-cards/zip.webp'
 import zipMascot from './art/game-menu/mascots/zip-mascot.webp'
 import zipWideArt from './art/game-menu/feature/zip.webp'
 
@@ -121,7 +122,7 @@ function title(t: Translate, level: GameLevel) {
 export const zipWeb: Omit<WebGame, 'url'> = {
   ...zip,
   description: 'Draw one unbroken line through every square and every number in order.',
-  theme: 'zip-theme', mascot: zipMascot, cardArt: zipCardArt, appIcon: zipAppIcon, darkAppIcon: zipDarkAppIcon,
+  theme: 'zip-theme', mascot: zipMascot, continueArt: zipContinueArt, cardArt: zipCardArt, appIcon: zipAppIcon, darkAppIcon: zipDarkAppIcon,
   wideArt: zipWideArt,
   connectMessage: 'Connect to install Zip on this device.',
   guide: [

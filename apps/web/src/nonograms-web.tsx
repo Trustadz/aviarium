@@ -13,6 +13,7 @@ import { randomId } from './random.js'
 import nonogramsCardArt from './art/game-menu/library-cards/nonograms-card-art.svg'
 import nonogramsAppIcon from './art/game-menu/app-icons/nonograms.svg'
 import nonogramsDarkAppIcon from './art/game-menu/app-icons/nonograms-dark.svg'
+import nonogramsContinueArt from './art/game-menu/continue-cards/nonograms.webp'
 import nonogramsMascot from './art/game-menu/mascots/nonograms-mascot.svg'
 import type { GameMenuContext, WebGame } from './game-web.js'
 import { QuickPlayCard } from './QuickPlay.js'
@@ -175,7 +176,7 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
   id: nonogramsId, title: 'Nonograms', description: 'Use row and column clues to reveal a picture, in monochrome or color.',
   studioDescription: 'Draw monochrome or color Nonograms and publish them in puzzle packs.',
   eReader: true, input: ['keyboard', 'pointer', 'touch'], theme: 'nonogram-theme',
-  mascot: nonogramsMascot, cardArt: nonogramsCardArt, appIcon: nonogramsAppIcon, darkAppIcon: nonogramsDarkAppIcon,
+  mascot: nonogramsMascot, continueArt: nonogramsContinueArt, cardArt: nonogramsCardArt, appIcon: nonogramsAppIcon, darkAppIcon: nonogramsDarkAppIcon,
   connectMessage: 'Connect to install Nonograms on this device.',
   guide: [
     { title: 'The goal', paragraphs: [
@@ -243,6 +244,14 @@ export const nonogramsWeb: Omit<WebGame, 'url'> = {
   preview: (level, data, thumbnail) => <NonogramsPreview puzzle={(level as NonogramLevel | undefined)?.content}
     marks={(data as NonogramSave | undefined)?.board} thumbnail={thumbnail}/>,
   levelTitle: title,
+  continueLabel: (t, level) => {
+    const nonogramLevel = level as NonogramLevel
+    if (nonogramLevel.source === 'Generated' && nonogramLevel.difficulty) {
+      const variant = isColorPuzzle(nonogramLevel.content) ? t('Color') : t('Classic')
+      return variant + '\n' + knownMessage(t, nonogramLevel.difficulty)
+    }
+    return title(t, level)
+  },
   resultDetail: (_t, _level, data) => displayTime(data.elapsedMs),
   progress: (t, attempt) => {
     const { board } = attempt as NonogramSave

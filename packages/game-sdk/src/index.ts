@@ -45,7 +45,6 @@ export interface SaveEnvelope {
   format: number
 }
 
-export { savedGameLimit } from './progress.js'
 export {
   emptyLeaderboardPlayerSummary, emptyLeaderboardSummary, formatLeaderboardValue, leaderboardCooldownDays, leaderboardResultStatuses,
   leaderboardTopLimit, withinLeaderboardCooldown,

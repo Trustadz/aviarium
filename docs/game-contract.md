@@ -197,7 +197,7 @@ unsupported-version, wrong-game and invalid-option codes fail closed.
   pack progress.
 - Leaderboard tables, board keys, cooldowns, moderation, avatars and the
   after-game context.
-- Saves, local-first sync, resume, conflict copies, save caps and offline cache.
+- Saves, local-first sync, resume, conflict copies and offline cache.
 - Daily-challenge series, occurrences, slot selection, attempts, boards,
   history and replay.
 - Admin settings, localized messages and API error envelopes.

@@ -3,7 +3,7 @@ import type { PoolClient } from 'pg'
 import { z } from 'zod'
 import { locales } from '../../../packages/game-sdk/src/locales.js'
 import { platformPreferences } from '../../../packages/game-sdk/src/preferences.js'
-import { isResumable, mutationHeader, savedGameLimit, type AttemptMutation, type SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
+import { mutationHeader, type AttemptMutation, type SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
 import { chapterProgress, effectiveChapterRules, packProgress, packProgressPath, type PackCompletion, type PackDocument, type PackRevision, type ProgressionRules } from '../../../packages/game-sdk/src/packs.js'
 import type { LevelRecord, ServerGame } from './game-runtime.js'
 import { accountRoleSchema, digest, HttpError, requireUser, userFields, withLegacyEditorGames, type User } from './auth.js'
@@ -274,14 +274,6 @@ export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<
         if (!saved) throw new HttpError(409, 'session_id_conflict')
       }
       await recordExtraLeaderboardResults(db, user, game, level, mutation, saved, activePack, packRules)
-      if (isResumable(saved)) {
-        const expired = await db.query<SavedAttempt>(`UPDATE saves SET archived=true,revision=revision+1
-          WHERE id IN (SELECT id FROM saves WHERE owner_id=$1 AND NOT archived AND data->>'completed' = 'false'
-            AND COALESCE(data->>'lives','1') <> '0'
-            AND NOT EXISTS (SELECT 1 FROM challenge_attempts a WHERE a.session_id=saves.id AND a.status='started')
-            ORDER BY ${continueOrder} OFFSET $2) RETURNING ${fields}`, [user.id, savedGameLimit])
-        saved = expired.rows.find(item => item.id === saved.id) ?? saved
-      }
       if (mutation.data.completed) {
         await db.query(`INSERT INTO completions(owner_id,level_id,level_revision)
           VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, [user.id, mutation.data.level, mutation.data.levelRevision])

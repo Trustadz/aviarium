@@ -74,7 +74,7 @@ try {
   await chooseBrand(page, 'Taal', 'en')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   const savedPuzzle = page.getByRole('region', { name: 'Continue' }).getByRole('listitem')
-    .filter({ has: page.getByRole('heading', { name: 'Garden Perch', exact: true }) })
+    .filter({ hasText: 'Garden Perch' })
   await savedPuzzle.getByRole('button', { name: 'Resume', exact: true }).click()
   await page.getByRole('heading', { name: 'Garden Perch', level: 1 }).waitFor()
   assert.equal(await page.locator('html').getAttribute('lang'), 'en')
