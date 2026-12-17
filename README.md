@@ -1,6 +1,6 @@
 # Aviarium
 
-A self-hosted, installable puzzle library with Sudoku, Nonograms, 2048, Zip, Minesweeper, and Sokoban. Everyone plays the same published catalog with the same difficulty grades. Editors can create and test puzzles in Studio before publishing.
+A self-hosted, installable puzzle library with Sudoku, Nonograms, 2048, Zip, Minesweeper, and Sokoban. Everyone plays the same published catalog with the same difficulty grades.
 
 ## Deploy
 
@@ -54,8 +54,8 @@ From a terminal with the GitHub CLI, use `gh workflow run container.yml --ref ma
 
 ## Architecture
 
-- `apps/web` holds the launcher, creator studio, admin screens, IndexedDB, and PWA.
-- `apps/server` holds the Fastify API, PostgreSQL migrations, OIDC, puzzle worker, and backup runner.
+- `apps/web` holds the launcher, library, admin screens, IndexedDB, and PWA.
+- `apps/server` holds the Fastify API, PostgreSQL migrations, OIDC, seed pool worker, and backup runner.
 - `packages/game-sdk` provides renderer-neutral game and result types.
 - `packages/sudoku` holds the deterministic rules, versioned save contract, generator, grader, and solver.
 - `packages/nonograms` holds the Nonograms rules, content and save contracts, solver, and generator.

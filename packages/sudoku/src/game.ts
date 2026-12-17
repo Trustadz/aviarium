@@ -8,7 +8,7 @@ import { gradePuzzle } from './logic.js'
 import { sudoku } from './metadata.js'
 import {
   authoringPack, gradedPackSchema, packDraftSchema, packLevels, packManifestSchema, packRuleset, packRulesSchema,
-  sameSudokuLevel, type GradedPack, type PackDraftData, type PackRules, type PublishedPack,
+  type GradedPack, type PackDraftData, type PackRules, type PublishedPack,
 } from './packs.js'
 import { rulesFor, sudokuSize } from './rules.js'
 import { createSave } from './save.js'
@@ -158,8 +158,6 @@ export const sudokuGame: GameDefinition<PublishedLevel, SudokuSave, PackRules, Q
     builtIn: builtInPacks,
     verify: async (pack, prior) => verifySudokuPack(pack, prior),
     materialize: pack => packLevels(pack as PublishedPack),
-    sameContent: (entry, rules, prior, priorRules) =>
-      sameSudokuLevel(entry as SudokuEntry, rules, prior as SudokuEntry, priorRules),
   },
   leaderboard: {
     quickBoards: sudokuQuickBoards,

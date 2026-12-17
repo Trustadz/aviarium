@@ -68,8 +68,8 @@ The game supplies:
 - optional generation (option schema, defaults, fields, pure `generate`, optional `rate`/`ratingTiers` for a measured difficulty pool, plus optional `seedForTier`/`ratingTierKey` for option-dependent boards);
 - optional leaderboard interpretation;
 - optional challenge defaults and option groups;
-- pack schemas, even when the game has no authored packs;
-- browser `Player`, optional `Studio`, preview content, presentation copy, and
+- pack schemas, even when the game has no packs;
+- browser `Player`, preview content, presentation copy, and
   an [interactive How to play guide](interactive-game-guides.md). The
   player-facing Library card is platform-rendered from metadata and artwork,
   not supplied by the game.
@@ -77,13 +77,13 @@ The game supplies:
 The platform supplies:
 
 - the Library and its cards, the Library hero, the game menu, Continue, the
-  How to play page, the result sheet, leaderboards, Challenges, Studio and pack
-  chrome, the player shell, and their markup, layout and CSS;
+  How to play page, the result sheet, leaderboards, Challenges, pack chrome, the
+  player shell, and their markup, layout and CSS;
 - routing, library/catalog, navigation, the game menu;
 - the result sheet, its shared animation, leaderboard comparison, buttons, and
   fold/expand behavior;
 - saves, local-first sync, resume, and conflict copies;
-- pack tables, revisions, publication, import/export, and progress;
+- pack tables, revisions, built-in seed publication, and progress;
 - leaderboard tables, board keys, cooldowns, moderation, and avatars;
 - daily-challenge series, occurrences, slots, attempts, boards, and history;
 - admin settings, localization plumbing, API error envelopes, and the generic rated seed pool/worker for games that expose `generation.rate`;
@@ -237,18 +237,16 @@ per-game challenge route.
   an option group or a result hook; do not branch on the game id in the
   scheduler.
 
-## 8. Packs and Studio are optional
+## 8. Packs are optional
 
 - A game may be Quick Play-only. It still supplies pack schemas (the contract
   requires them for validation), but `packs.builtIn` may be empty and
   `WebGame.packs` may be omitted.
-- A Quick Play-only game must not advertise an empty Studio. Omit the browser
-  `Studio` component; the web catalog and game menu must hide authoring for
-  games without one.
-- If a game supports authored levels, define what a level means, provide the
-  Studio editor and verification, and give every level a stable id and
-  revision. Do not reuse the Quick Play level id for an authored level.
-- Pack artwork, themes, chapter rules, and publication are platform features.
+- Packs are shipped with the app as built-in snapshots. There is no authoring
+  UI or API; do not add one. Supply schema-compatible pack data, verify every
+  snapshot, and give every level a stable id and revision. Do not reuse the
+  Quick Play level id for a packed level.
+- Pack artwork, themes, and chapter rules are part of the built-in pack data.
   Use them; do not create a parallel content model.
 
 ## 9. Presentation and theme
@@ -282,7 +280,7 @@ per-game challenge route.
   and Dutch entries. Use the shared `Message` type; do not hardcode English in
   a component if it needs translation.
 - A game may supply a preview content component and a `sample` for content
-  slots such as the Studio catalog, Continue and the Library hero fallback. The
+  slots such as Continue and the Library hero fallback. The
   player-facing Library card is rendered by Aviarium from `cardArt`, `appIcon`
   and metadata; a game does not supply card markup, CSS, a live card preview,
   or its own card background.

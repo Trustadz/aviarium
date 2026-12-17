@@ -1,0 +1,1 @@
+**Studio authoring is retired.** The Studio editor, draft and publish APIs, pack import/export, authoring jobs, and the Editor role are removed. Built-in and published packs, pack playback, existing levels, saves, and historical progress remain available. Existing Studio-created pack revisions, drafts, and hidden packs stay stored.

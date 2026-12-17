@@ -3,8 +3,8 @@ import { z } from 'zod'
 import { difficultySchema, packGridSchema, sudokuRulesetSchema } from './contracts.js'
 
 import { definePackSchemas, packLevelFields, packLevelId, progressionRules, effectiveChapterRules,
-  type PackDraftRecord, type PackRevision } from '../../game-sdk/src/packs.js'
-export { authoringPack, effectivePackRules, packImageBytes, packLevelId, packProgress, packProgressPath, packUploadBytes,
+  type PackRevision } from '../../game-sdk/src/packs.js'
+export { authoringPack, effectivePackRules, packImageBytes, packLevelId, packProgress, packProgressPath,
   type PackCompletion, type PackPath } from '../../game-sdk/src/packs.js'
 
 export const packRulesSchema = progressionRules.extend({
@@ -23,7 +23,6 @@ export const { manifest: packManifestSchema, draft: packDraftSchema, published: 
 export type PackDraftData = z.infer<typeof packDraftSchema>
 export type GradedPack = z.infer<typeof gradedPackSchema>
 export type PackRules = PackDraftData['chapters'][number]['rules']
-export type PackDraft = PackDraftRecord<PackDraftData>
 export type PublishedPack = PackRevision<GradedPack>
 
 export function packLevels(pack: PublishedPack): PublishedLevel[] {
@@ -44,13 +43,6 @@ export function packLevels(pack: PublishedPack): PublishedLevel[] {
   return levels
 }
 export const packRuleset = (rules: Pick<PackRules, 'diagonal'>, grid?: string) => grid?.length === 36 ? 3 : rules.diagonal ? 2 : 1
-
-export function sameSudokuLevel(entry: PackDraftData['chapters'][number]['puzzles'][number], rules: PackRules,
-  old: PackDraftData['chapters'][number]['puzzles'][number], oldRules: PackRules) {
-  return entry.grid === old.grid && packRuleset(rules, entry.grid) === packRuleset(oldRules, old.grid) &&
-    rules.hints === oldRules.hints && rules.autoNotes === oldRules.autoNotes &&
-    rules.lives === oldRules.lives && rules.timeTrial === oldRules.timeTrial
-}
 
 export function packRuleLabels(rules: PackRules) {
   return [

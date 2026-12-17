@@ -3,8 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import * as openid from 'openid-client'
 import { z } from 'zod'
-import { accountRoles, canEditGames, type AccountRole } from '../../../packages/game-sdk/src/roles.js'
-import { gameRegistry } from './game-registry.js'
+import { accountRoles, type AccountRole } from '../../../packages/game-sdk/src/roles.js'
 import { callback, loginEnabled, oidc, origin, pool, testEnvironment, transaction } from './config.js'
 
 export interface User { id: string; name: string; role: AccountRole }
@@ -21,11 +20,6 @@ const profileInput = z.strictObject({
   avatar: z.string().max(120_000).regex(/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/).nullable().optional(),
 })
 export const userFields = 'u.id,COALESCE(u.display_name,u.name) AS name,u.role'
-
-// Older installed clients read editorGames until their application shell updates.
-export function withLegacyEditorGames<T extends User>(user: T) {
-  return { ...user, editorGames: canEditGames(user.role) ? gameRegistry.all().map(game => game.definition.id) : [] }
-}
 export class HttpError extends Error {
   constructor(readonly statusCode: number, readonly code: ApiCode, readonly values: Record<string, string> = {}) {
     super(apiMessages[code].replace(/\{(\w+)\}/g, (placeholder, key) => values[key] ?? placeholder))
@@ -90,13 +84,6 @@ export async function requireUser(request: FastifyRequest, permission?: 'admin')
   return user
 }
 
-export async function requireEditor(request: FastifyRequest): Promise<User> {
-  const user = await requireUser(request)
-  if (!canEditGames(user.role))
-    throw new HttpError(403, 'game_edit_denied')
-  return user
-}
-
 export const pocketAvatarOrigin = oidc ? URL.parse(oidc.issuer)?.origin : undefined
 
 let discovery: Promise<openid.Configuration> | undefined
@@ -113,7 +100,7 @@ function provider() {
 export function registerAuth(app: FastifyInstance) {
   app.get('/api/me', async request => {
     const user = await currentUser(request, true)
-    return { user: user ? withLegacyEditorGames(user) : null, signIn: Boolean(oidc), loginEnabled, testEnvironment }
+    return { user: user ?? null, signIn: Boolean(oidc), loginEnabled, testEnvironment }
   })
   if (loginEnabled || testEnvironment) {
     app.patch('/api/me/profile', async (request, reply) => {

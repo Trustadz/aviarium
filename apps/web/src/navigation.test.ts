@@ -34,16 +34,12 @@ test('leaderboard deep links keep the game and leaderboard layers', () => {
     ['/', '/games/sudoku', '/games/sudoku/leaderboards', '/games/sudoku/leaderboards/pack/budgies/1'])
 })
 
-test('sections and Studio screens return to their entry layer', () => {
+test('section screens return to the library', () => {
   assert.deepEqual(routeTrail('/about'), ['/', '/about'])
   assert.deepEqual(routeTrail('/admin'), ['/', '/admin'])
-  assert.deepEqual(routeTrail('/studio'), ['/', '/studio'])
-  assert.deepEqual(routeTrail('/studio/nonograms'), ['/', '/studio', '/studio/nonograms'])
-  assert.deepEqual(routeTrail('/studio/packs'), ['/', '/studio', '/studio/packs'])
-  assert.deepEqual(routeTrail('/studio/nonograms/admin'), ['/', '/admin', '/studio/nonograms/admin'])
 })
 
-test('history markers only accept a valid layer depth and origin', () => {
+test('history markers only accept a valid layer depth', () => {
   assert.equal(navigationLayer(undefined), undefined)
   assert.equal(navigationLayer(null), undefined)
   assert.equal(navigationLayer({ aviarium: {} }), undefined)
@@ -54,11 +50,5 @@ test('history markers only accept a valid layer depth and origin', () => {
   assert.deepEqual(navigationLayer({ aviarium: { depth: 3, from: { path: '/games/sudoku' } } }),
     { depth: 3, from: { path: '/games/sudoku' } })
   assert.deepEqual(navigationLayer({ aviarium: { depth: 3, from: { path: 'games/sudoku' } } }), { depth: 3 })
-  assert.deepEqual(navigationLayer({ aviarium: { depth: 4, studio: 'pack', studioPack: 'draft-1' } }),
-    { depth: 4, studio: 'pack', studioPack: 'draft-1' })
-  assert.deepEqual(navigationLayer({ aviarium: { depth: 5, studio: 'trial' } }), { depth: 5, studio: 'trial' })
-  assert.deepEqual(navigationLayer({ aviarium: { depth: 6, studio: 'other', studioPack: 'draft-1' } }), { depth: 6 })
-  assert.deepEqual(navigationLayer({ aviarium: { depth: 7, studioOrigin: 'game' } }), { depth: 7, studioOrigin: 'game' })
-  assert.deepEqual(navigationLayer({ aviarium: { depth: 8, studioOrigin: 'admin' } }), { depth: 8 })
   assert.deepEqual(navigationLayer({ other: true }), undefined)
 })

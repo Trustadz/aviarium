@@ -11,10 +11,10 @@ import { generateZipPuzzle } from '../dist/packages/game-zip/src/generation.js'
 import { createZipAttempt, zipGeneratorVersion, zipLevelId } from '../dist/packages/game-zip/src/contracts.js'
 import { createMinesweeperAttempt, levelId as minesweeperLevelId, quickMinesweeper } from '../dist/packages/game-minesweeper/src/contracts.js'
 import { validate } from '../dist/packages/sudoku/src/solver.js'
-import { rules } from '../dist/packages/sudoku/src/rules.js'
+import { rules, rulesFor } from '../dist/packages/sudoku/src/rules.js'
 import { createNonogramAttempt, nonogramLevels } from '../dist/packages/nonograms/src/contracts.js'
 import { solveByDeduction } from '../dist/packages/nonograms/src/puzzles.js'
-import { packLevels, packProgress } from '../dist/packages/sudoku/src/packs.js'
+import { packLevels } from '../dist/packages/sudoku/src/packs.js'
 
 function sudokuSeedCode(seed, difficulty, version = quickPlayVersion) {
   return formatGameSeedCode({ game: 'sudoku', version, seed, board: { difficulty },
@@ -734,144 +734,31 @@ const playbackToken = playerToken || adminToken
 if (!playbackToken) throw new Error('Set AVIARIUM_TEST_PLAYER or AVIARIUM_TEST_ADMIN to a test session cookie.')
 await request('/api/progress', { expected: 401 })
 assert.equal((await request('/health/ready')).status, 'ok')
-await request('/api/drafts', { expected: 401 })
-const updatedTitle = 'Smoke check ' + crypto.randomUUID().slice(0, 8)
+for (const path of ['/api/drafts', '/api/jobs', '/api/games/sudoku/pack-drafts', '/api/games/sudoku/packs/budgies/1/export']) await request(path, { expected: 404 })
+assert.equal((await fetch(origin + '/studio')).status, 404)
 const feedHeaders = playerToken ? playerHeaders : adminHeaders
 const leaderboardHub = await request('/api/leaderboards/games/sudoku', { headers: feedHeaders })
 assert.equal('standalone' in leaderboardHub, false)
 
-let multiChapterPack
 if (adminToken && playerToken) {
-  await request('/api/drafts', { headers: playerHeaders, expected: 403 })
   await request('/api/admin/backup', { headers: playerHeaders, expected: 403 })
   await request('/api/admin/backup', { method: 'POST', headers: { ...adminHeaders, Origin: 'https://example.org' }, expected: 403 })
 
   const member = (await request('/api/me', { headers: playerHeaders })).user
   assert.equal(member.role, 'user')
-  assert.deepEqual(member.editorGames, [])
+  assert.equal('editorGames' in member, false)
   const accessPath = '/api/admin/users/' + member.id
-  const editorPatch = enabled => ({ role: enabled ? 'editor' : 'user' })
-  await request(accessPath, { method: 'PATCH', headers: playerHeaders, body: editorPatch(true), expected: 403 })
+  await request(accessPath, { method: 'PATCH', headers: playerHeaders, body: { role: 'admin' }, expected: 403 })
   await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: { role: 'unknown' }, expected: 400 })
-  const editor = await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: editorPatch(true) })
-  assert.equal(editor.role, 'editor')
-  assert.deepEqual(editor.editorGames, ['sudoku', 'nonograms', '2048', 'zip', 'minesweeper', 'sokoban'])
-  await request('/api/drafts', { headers: playerHeaders })
-  await request('/api/games/nonograms/pack-drafts', { headers: playerHeaders })
+  await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: { role: 'editor' }, expected: 400 })
   await request('/api/admin/users', { headers: playerHeaders, expected: 403 })
-  await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: editorPatch(false) })
-  await request('/api/drafts', { headers: playerHeaders, expected: 403 })
   const promoted = await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: { role: 'admin' } })
   assert.equal(promoted.role, 'admin')
-  await request('/api/drafts', { headers: playerHeaders })
+  assert.equal((await request('/api/me', { headers: playerHeaders })).user.role, 'admin')
   await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: { role: 'user' } })
 
-  const generationSeed = 'aviarium-smoke-generation'
-  const job = await request('/api/jobs', { method: 'POST', headers: adminHeaders,
-    body: { kind: 'generate', options: { seed: generationSeed, difficulty: 'Easy', unique: true } } })
-  const jobResult = async id => until(async () => {
-    const current = (await request('/api/jobs', { headers: adminHeaders })).find(item => item.id === id)
-    return current?.status === 'complete' && current.result
-  }, 'server puzzle job')
-  const generated = await jobResult(job.id)
-  assert.equal(generated.grid, generateQuickPuzzle(generationSeed, 'Easy'))
-  const draft = await request('/api/drafts', { method: 'POST', headers: adminHeaders,
-    body: { grid: generated.grid, title: updatedTitle, generationJob: job.id } })
-  const verifyDraft = draft => request('/api/jobs', { method: 'POST', headers: adminHeaders,
-    body: { kind: 'validate', draftId: draft.id, version: draft.version } })
-  const validation = await verifyDraft(draft)
-  const verified = await jobResult(validation.id)
-  assert.equal(verified.kind, 'unique')
-  assert.equal(verified.steps.flatMap(step => step.updates).filter(update => update.filledValue).length,
-    Array.from(generated.grid).filter(value => value === '0').length)
-  await request('/api/drafts/' + draft.id + '/publish', {
-    method: 'POST', headers: adminHeaders, body: { jobId: validation.id }, expected: 409,
-  })
-  await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: editorPatch(true) })
-  const packId = crypto.randomUUID()
-  const item = (id, extra = {}) => ({ title: id, grid: generated.grid, ruleset: 1, levelId: 'pack:' + packId + ':' + id, ...extra })
-  const original = Array.from({ length: 10 }, (_, index) => item('original-' + index))
-  const inserted = Array.from({ length: 5 }, (_, index) => item('inserted-' + index))
-  const appended = Array.from({ length: 10 }, (_, index) => item('appended-' + index, { rules: { hints: false } }))
-  const chapter = puzzles => ({ id: 'chapter-1', title: updatedTitle, description: '', theme: 'default',
-    rules: { hints: true, autoNotes: true, inOrder: true, lives: null, timeTrial: false }, puzzles })
-  const form = { localId: packId, format: 2, game: 'sudoku', title: updatedTitle, description: '',
-    chapters: [chapter(original)] }
-  const create = () => request('/api/games/sudoku/pack-drafts', { method: 'POST', headers: playerHeaders, body: form })
-  let owned = await create()
-  assert.equal((await create()).id, owned.id)
-  const draftUrl = '/api/games/sudoku/pack-drafts/' + owned.id
-  const replace = (data, headers = playerHeaders, mode = '', expected = 200) =>
-    request(draftUrl + mode, { method: 'PUT', headers, body: { data, version: owned.version }, expected })
-  await replace(owned.data, adminHeaders, '', 409)
-  await replace(owned.data, playerHeaders, '?mode=admin', 403)
-  owned = await replace({ ...owned.data, description: 'Edited explicitly' }, adminHeaders, '?mode=admin')
-  assert.equal(owned.lastEditedBy, (await request('/api/me', { headers: adminHeaders })).user.id)
-  const publish = () => request(draftUrl + '/publish', { method: 'POST', headers: playerHeaders, body: { version: owned.version } })
-  const fetchPack = revision => request('/api/games/sudoku/packs/' + owned.id + '/' + revision, { headers: playerHeaders })
-  owned = await publish()
-  const firstPack = await fetchPack(1)
-  const firstLevels = packLevels(firstPack)
-  const completionEvents = []
-  function playPackLevel(pack, level, { headers = playerHeaders, expected = 200, complete = false } = {}) {
-    const board = rules.create(Array.from(level.grid, Number))
-    if (complete) board.entries = validate(board.entries).solution
-    return request('/api/progress', { method: 'POST', headers, expected,
-      body: { mutationId: crypto.randomUUID(), sessionId: crypto.randomUUID(), baseRevision: 0, archived: false,
-        data: { game: 'sudoku', format: 1, ruleset: 1, level: level.id, levelRevision: level.revision,
-          packRevision: pack.revision, board, undo: [], redo: [], elapsedMs: 50, completed: complete } } })
-  }
-  for (const oldLevel of firstLevels) {
-    await playPackLevel(firstPack, oldLevel, { complete: true })
-    completionEvents.push({ level: oldLevel.id, revision: oldLevel.revision, packRevision: 1 })
-  }
-  owned = await replace({ ...owned.data, chapters: owned.data.chapters.map((ch, index) => index ? ch :
-    { ...ch, puzzles: [...ch.puzzles.slice(0, 5), ...inserted, ...ch.puzzles.slice(5)] }) })
-  owned = await publish()
-  const secondPack = await fetchPack(2)
-  let progressPath = packProgress(secondPack, completionEvents)
-  assert.equal(progressPath.solved.filter(Boolean).length, 10)
-  assert.deepEqual(progressPath.playable.slice(5, 10), Array(5).fill(true))
-  owned = await replace({ ...owned.data, chapters: owned.data.chapters.map((ch, index) => index ? ch :
-    { ...ch, puzzles: [...ch.puzzles, ...appended] }) })
-  owned = await publish()
-  const thirdPack = await fetchPack(3)
-  const thirdLevels = packLevels(thirdPack)
-  progressPath = packProgress(thirdPack, completionEvents)
-  assert.equal(thirdLevels.length, 25)
-  assert.equal(progressPath.solved.filter(Boolean).length, 10)
-  assert.equal(progressPath.next, 15)
-  assert.equal(progressPath.playable[15], true)
-  assert.equal(progressPath.playable[16], false)
-  assert.deepEqual(thirdLevels.filter(level => level.id.includes(':original-')).map(level => [level.id, level.revision]),
-    firstLevels.map(level => [level.id, level.revision]))
-  await playPackLevel(thirdPack, thirdLevels[15], { headers: adminHeaders, expected: 422 })
-  await playPackLevel(thirdPack, thirdLevels[16], { expected: 422 })
-  await playPackLevel(thirdPack, thirdLevels[15], { complete: true })
-  await playPackLevel(thirdPack, thirdLevels[16], { complete: true })
-
-  const multiChapterId = crypto.randomUUID()
-  const multiChapter = (id, title, theme, levelTitle) => ({ id, title, description: '', theme,
-    rules: { hints: true, autoNotes: true, inOrder: true, lives: null, timeTrial: false },
-    puzzles: [{ title: levelTitle, grid: generated.grid, ruleset: 1, levelId: 'pack:' + multiChapterId + ':' + id }] })
-  const multiDraft = await request('/api/games/sudoku/pack-drafts', { method: 'POST', headers: playerHeaders, body: {
-    localId: multiChapterId, format: 2, game: 'sudoku', title: 'Multi chapter ' + multiChapterId.slice(0, 8),
-    description: 'Two independent chapters.', chapters: [
-      multiChapter('first-chapter', 'First chapter', 'meadow', 'First chapter level'),
-      multiChapter('second-chapter', 'Second chapter', 'twilight', 'Second chapter level'),
-    ],
-  } })
-  const multiPublished = await request('/api/games/sudoku/pack-drafts/' + multiDraft.id + '/publish', {
-    method: 'POST', headers: playerHeaders, body: { version: multiDraft.version },
-  })
-  multiChapterPack = await request('/api/games/sudoku/packs/' + multiDraft.id + '/' + multiPublished.published, { headers: playerHeaders })
-  assert.equal(multiChapterPack.data.chapters.length, 2)
-
-  await request(accessPath, { method: 'PATCH', headers: adminHeaders, body: editorPatch(false) })
-  console.info('Pack update checks passed: permissions, stable level revisions, and 10 → 15 → 25 ordered progression.')
-
-  // Use an inserted level that the earlier progression checks did not complete.
-  const selected = thirdLevels[5]
+  const selected = await request('/api/games/sudoku/quick-play', { method: 'POST', headers: playerHeaders,
+    body: { seed: 'smoke-progress-' + crypto.randomUUID(), difficulty: 'Easy' } })
   const level = Array.from(selected.grid, Number)
   const solution = validate(level).solution
   assert.ok(solution)
@@ -924,7 +811,7 @@ if (adminToken && playerToken) {
     }
     await request('/api/admin/backup', { method: 'PUT', headers: adminHeaders, body: { folder, retention, schedule } })
   }
-  console.info('API checks passed: permissions, durable jobs, publish revisions, conflict preservation, completion', process.env.AVIARIUM_TEST_BACKUPS ? ', backups' : '')
+  console.info('API checks passed: permissions, save conflicts, completion', process.env.AVIARIUM_TEST_BACKUPS ? ', backups' : '')
 }
 
 const browser = await chromium.launch({ executablePath: process.env.AVIARIUM_CHROMIUM, args: ['--no-sandbox'] })
@@ -935,7 +822,7 @@ try {
   await practiceGameGuides(browser, adminToken ?? playbackToken)
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
-  for (const route of ['/', '/games/sudoku', '/studio', '/admin']) {
+  for (const route of ['/', '/games/sudoku', '/admin']) {
     await page.goto(origin + route)
     await page.getByRole('link', { name: 'Login with Pocket ID' }).waitFor()
     assert.equal(await page.getByRole('link').count(), 1)
@@ -1364,213 +1251,25 @@ try {
     await libraryLayout.click()
     const cardColor = await card.evaluate(el => getComputedStyle(el).backgroundColor)
     const artHeight = await card.locator('.game-card-image').evaluate(el => el.clientHeight)
-    await adminPage.getByRole('link', { name: 'Studio', exact: true }).click()
-    await adminPage.getByRole('heading', { name: 'Studio', exact: true }).waitFor()
-    assert.equal(await card.locator('.card-tags').count(), 0)
-    assert.notEqual(await card.evaluate(el => getComputedStyle(el).backgroundColor), cardColor)
-    assert.equal(await card.locator('.game-card-image').evaluate(el => el.clientHeight), artHeight)
-    assert.equal(await adminPage.locator('.hero').count(), 0)
+    assert.equal(await adminPage.getByRole('link', { name: 'Studio', exact: true }).count(), 0)
     const search = catalog.getByRole('textbox', { name: 'Search games' })
     await search.fill('no matching game')
     await catalog.getByText('No games match this view.').waitFor()
     await search.fill('Sudoku')
     await card.waitFor()
     await search.clear()
-    await card.getByRole('link', { name: 'Edit', exact: true }).click()
-    await adminPage.getByRole('heading', { name: 'My packs' }).waitFor()
-    await adminPage.getByLabel('Pack title', { exact: true }).fill('Studio browser check')
-    await adminPage.getByRole('button', { name: 'New pack', exact: true }).click()
-    await adminPage.getByRole('button', { name: 'Add level', exact: true }).click()
-    await adminPage.getByLabel('Puzzle title', { exact: true }).fill('First chapter puzzle')
-    await adminPage.getByRole('button', { name: 'Add level', exact: true }).click()
-    await adminPage.getByLabel('Puzzle title', { exact: true }).fill('Second stop')
-    await adminPage.getByRole('button', { name: 'Add level', exact: true }).click()
-    await adminPage.getByLabel('Puzzle title', { exact: true }).fill('Third stop')
-    const levelRows = adminPage.locator('.pack-level-row')
-    const order = () => levelRows.locator('strong').allTextContents()
-    const grip = adminPage.getByRole('button', { name: 'Reorder Third stop', exact: true })
-    const from = await grip.boundingBox()
-    const to = await levelRows.first().boundingBox()
-    await adminPage.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
-    await adminPage.mouse.down()
-    await adminPage.mouse.move(from.x + from.width / 2, to.y + to.height / 4, { steps: 12 })
-    await adminPage.mouse.up()
-    assert.deepEqual(await order(), ['Third stop', 'First chapter puzzle', 'Second stop'])
-    assert.equal(await adminPage.getByLabel('Puzzle title', { exact: true }).inputValue(), 'Third stop')
-    await adminPage.getByRole('button', { name: 'Move Third stop down', exact: true }).click()
-    assert.deepEqual(await order(), ['First chapter puzzle', 'Third stop', 'Second stop'])
-    await grip.press('ArrowDown')
-    assert.deepEqual(await order(), ['First chapter puzzle', 'Second stop', 'Third stop'])
-    await adminPage.getByText('Saved on this device', { exact: true }).waitFor()
-    await adminPage.reload()
-    await adminPage.getByRole('button', { name: 'Add level', exact: true }).waitFor()
-    assert.deepEqual(await order(), ['First chapter puzzle', 'Second stop', 'Third stop'])
-    for (const name of ['Second stop', 'Third stop']) {
-      await adminPage.getByRole('button', { name: 'Actions for ' + name, exact: true }).click()
-      adminPage.once('dialog', dialog => dialog.accept())
-      await adminPage.locator('.pack-level-menu.is-open').getByRole('button', { name: 'Remove level', exact: true }).click()
-    }
-    await adminPage.getByRole('button', { name: 'Paste grid', exact: true }).click()
-    await adminPage.getByLabel('Grid', { exact: true }).fill(generateQuickPuzzle('studio-browser-check', 'Easy'))
-    await adminPage.getByRole('button', { name: 'Use grid', exact: true }).click()
-    await adminPage.getByText(/Unique solution/).waitFor()
-    await adminPage.getByText('Level rules · Uses chapter rules', { exact: true }).click()
-    const playerAids = adminPage.getByRole('group', { name: 'Player aids' })
-    const hintRule = playerAids.getByRole('switch', { name: 'Allow hints', exact: true })
-    assert.equal(await hintRule.isEnabled(), true)
-    await hintRule.uncheck()
-    await playerAids.getByRole('button', { name: 'Reset Allow hints to chapter default', exact: true }).click()
-    assert.equal(await hintRule.isChecked(), true)
-    await hintRule.uncheck()
-    assert.equal(await adminPage.getByLabel('Level access', { exact: true }).count(), 0)
-    await adminPage.getByRole('button', { name: 'Test play', exact: true }).click()
-    await adminPage.getByRole('button', { name: 'Back to editor', exact: true }).click()
-    await adminPage.getByText(/Unique solution/).waitFor()
-    await adminPage.getByRole('button', { name: 'Chapter', exact: true }).click()
-    await adminPage.getByRole('heading', { name: 'Chapter settings', exact: true }).waitFor()
-    await adminPage.getByText('Twilight', { exact: true }).click()
-    assert.equal(await adminPage.getByRole('radio', { name: 'Twilight', exact: true }).isChecked(), true)
-    await adminPage.getByRole('button', { name: 'Preview', exact: true }).click()
-    await adminPage.getByRole('heading', { name: '1. First chapter puzzle', exact: true }).waitFor()
-    await adminPage.getByText(/No hints/).waitFor()
-    await adminPage.getByRole('button', { name: 'Dark', exact: true }).click()
-    assert.equal(await adminPage.locator('.studio-preview').getAttribute('data-theme'), 'dark')
-    assert.equal(await adminPage.locator('.pack-trail .primary').evaluate(button => getComputedStyle(button).backgroundColor), 'rgb(240, 231, 253)')
-    await adminPage.getByText('Draft saved online', { exact: true }).waitFor()
-    assert.equal(await adminPage.getByRole('button', { name: 'Save draft online', exact: true }).count(), 0)
-    await adminPage.getByRole('button', { name: 'Pack', exact: true }).click()
-    await adminPage.getByRole('heading', { name: 'Pack settings', exact: true }).waitFor()
-    const description = adminPage.getByLabel('Description', { exact: true })
-    let releaseSave
-    const delaySave = new Promise(resolve => { releaseSave = resolve })
-    let startedSave
-    const pendingSave = new Promise(resolve => { startedSave = resolve })
-    await adminPage.route('**/api/games/sudoku/pack-drafts/*', async route => {
-      if (route.request().method() === 'PUT' && route.request().postDataJSON().data.description === 'First draft edit') {
-        startedSave()
-        await delaySave
-      }
-      await route.continue()
-    })
-    await description.fill('First draft edit')
-    await pendingSave
-    await description.fill('Newer draft edit')
-    releaseSave()
-    await adminPage.getByText('Draft saved online', { exact: true }).waitFor()
-    assert.equal(await description.inputValue(), 'Newer draft edit')
-    const onlineDrafts = await adminPage.request.get(origin + '/api/games/sudoku/pack-drafts').then(response => response.json())
-    assert.equal(onlineDrafts.find(pack => pack.data.title === 'Studio browser check').data.description, 'Newer draft edit')
-    await adminPage.unroute('**/api/games/sudoku/pack-drafts/*')
-    await adminPage.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
-    await until(() => adminPage.evaluate(async () =>
-      Boolean(await caches.match('/__aviarium/last-played', { cacheName: 'aviarium-game-sudoku' }))), 'Studio offline download')
-    await desktop.setOffline(true)
-    await adminPage.reload()
-    await adminPage.getByLabel('Puzzle title', { exact: true }).waitFor()
-    await adminPage.getByLabel('Puzzle title', { exact: true }).fill('Edited offline')
-    await adminPage.getByText('Saved on this device', { exact: true }).waitFor()
-    await adminPage.reload()
-    await adminPage.getByLabel('Puzzle title', { exact: true }).waitFor()
-    assert.equal(await adminPage.getByLabel('Puzzle title', { exact: true }).inputValue(), 'Edited offline')
-    await desktop.setOffline(false)
-    await adminPage.getByRole('button', { name: 'Publish pack', exact: true }).click()
-    await adminPage.getByRole('heading', { name: 'Publish pack', exact: true }).waitFor()
-    await adminPage.getByRole('button', { name: 'Publish to catalog', exact: true }).click()
-    await adminPage.getByText('Published pack revision 1', { exact: true }).waitFor()
-    if (process.env.AVIARIUM_SCREENSHOTS) await adminPage.screenshot({ path: process.env.AVIARIUM_SCREENSHOTS + '/studio-desktop.png', fullPage: true })
-    const published = (await adminPage.request.get(origin + '/api/games/sudoku/packs').then(response => response.json()))
-      .find(pack => pack.data.title === 'Studio browser check')
-    assert.ok(published)
-    const themedPlayer = await desktop.newPage()
-    await themedPlayer.addInitScript(() => localStorage.setItem('aviarium:theme', 'dark'))
-    await themedPlayer.goto(origin + '/games/sudoku/packs/' + published.id + '/' + published.revision)
-    await themedPlayer.getByRole('button', { name: 'Follow the trail', exact: true }).click()
-    await themedPlayer.getByRole('button', { name: 'Play Edited offline', exact: true }).click()
-    await themedPlayer.locator('.play-page .board').waitFor()
-    const playerBackground = await themedPlayer.locator('.game-frame').evaluate(el => getComputedStyle(el).backgroundColor)
-    const boardBackground = await themedPlayer.locator('.play-page .board').evaluate(el => getComputedStyle(el).backgroundColor)
-    const padBackground = await themedPlayer.locator('.number-pad button').first().evaluate(el => getComputedStyle(el).backgroundColor)
-    assert.equal(padBackground, 'rgb(62, 51, 86)')
-    assert.equal(await themedPlayer.getByRole('button', { name: 'Notes', exact: true }).evaluate(el => getComputedStyle(el).backgroundColor), boardBackground)
-    assert.notEqual(boardBackground, 'rgb(27, 48, 40)')
-    assert.notEqual(playerBackground, 'rgb(16, 31, 26)')
-    await themedPlayer.getByRole('button', { name: 'Notes', exact: true }).click()
-    assert.equal(await themedPlayer.getByRole('button', { name: 'Notes', exact: true }).evaluate(el => getComputedStyle(el).backgroundColor), padBackground)
-    await themedPlayer.close()
-    await adminPage.getByRole('button', { name: 'Unpublish', exact: true }).click()
-    await adminPage.getByText('Pack unpublished', { exact: true }).waitFor()
-    const listed = async () => (await adminPage.request.get(origin + '/api/games/sudoku/packs').then(response => response.json()))
-      .some(pack => pack.id === published.id)
-    assert.equal(await listed(), false)
-    const draftPath = '/api/games/sudoku/pack-drafts'
-    const [unpublished] = (await request(draftPath, { headers: adminHeaders })).filter(pack => pack.id === published.id)
-    const republish = () => request(draftPath + '/' + published.id + '/publish', {
-      method: 'POST', body: { version: unpublished.version }, headers: adminHeaders,
-    })
-    await adminPage.getByRole('button', { name: 'Delete pack', exact: true }).click()
-    const deletePack = adminPage.getByRole('dialog', { name: 'Delete Studio browser check?' })
-    await deletePack.getByText('This removes the pack from My packs.', { exact: true }).waitFor()
-    const liveAgain = await republish()
-    assert.equal(liveAgain.published, published.revision)
-    assert.equal(liveAgain.version, unpublished.version + 1)
-    await deletePack.getByRole('button', { name: 'Delete pack', exact: true }).click()
-    await deletePack.getByText('This will also un-publish it.', { exact: true }).waitFor()
-    assert.equal(await listed(), true)
-    await deletePack.getByRole('button', { name: 'Cancel', exact: true }).click()
-    await adminPage.getByRole('button', { name: 'Delete pack', exact: true }).click()
-    await deletePack.getByText('This will also un-publish it.', { exact: true }).waitFor()
-    await deletePack.getByRole('button', { name: 'Cancel', exact: true }).click()
-    await adminPage.reload()
-    await adminPage.getByRole('button', { name: 'My packs', exact: true }).click()
-    await adminPage.getByRole('heading', { name: 'My packs' }).waitFor()
-    const updatedCard = adminPage.getByRole('listitem').filter({ hasText: 'Studio browser check' })
-    await updatedCard.getByText(/Live revision/).waitFor()
-    await updatedCard.getByRole('button', { name: 'Open pack', exact: true }).click()
-    await adminPage.getByRole('button', { name: 'Unpublish', exact: true }).waitFor()
-    await adminPage.getByRole('button', { name: 'Delete pack', exact: true }).click()
-    await deletePack.getByText('This will also un-publish it.', { exact: true }).waitFor()
-    assert.equal(await deletePack.getByRole('button', { name: 'Cancel', exact: true }).evaluate(el => document.activeElement === el), true)
-    await deletePack.getByRole('button', { name: 'Cancel', exact: true }).click()
-    assert.equal(await listed(), true)
-    await adminPage.getByRole('button', { name: 'Delete pack', exact: true }).click()
-    await deletePack.getByRole('button', { name: 'Delete pack', exact: true }).click()
-    await adminPage.getByRole('heading', { name: 'My packs', exact: true }).waitFor()
-    assert.equal(await listed(), false)
-    assert.equal((await adminPage.request.get(origin + '/api/games/sudoku/packs/' + published.id + '/' + published.revision)).status(), 200)
-    const remainingDrafts = await adminPage.request.get(origin + '/api/games/sudoku/pack-drafts').then(response => response.json())
-    assert.equal(remainingDrafts.some(pack => pack.id === published.id), false)
     await adminPage.getByRole('navigation', { name: 'Main navigation' }).waitFor()
     await openSettings(adminPage, 'Administration')
     await adminPage.getByRole('heading', { name: 'Administration' }).waitFor()
     await adminPage.getByRole('button', { name: 'Run now' }).waitFor()
     if (playerToken) {
       await adminPage.getByRole('tab', { name: 'Users', exact: true }).click()
+      await adminPage.getByRole('heading', { name: 'Users' }).waitFor()
+      assert.equal(await adminPage.getByRole('tab', { name: 'Packs', exact: true }).count(), 0)
       const users = await request('/api/admin/users', { headers: adminHeaders })
-      const member = (await request('/api/me', { headers: playerHeaders })).user
-      const person = users.find(item => item.id === member.id)
-      const roleName = 'Role for ' + person.name
-      await chooseBrand(adminPage, roleName, 'editor')
-      await until(async () => {
-        const result = await request('/api/me', { headers: playerHeaders })
-        return result.user.role === 'editor'
-      }, 'Editor role grant from Admin')
-      const editorContext = await browser.newContext()
-      await editorContext.addCookies([{ name: 'aviarium', value: playerToken, url: origin }])
-      const editorPage = await editorContext.newPage()
-      await editorPage.goto(origin)
-      await editorPage.getByRole('link', { name: 'Studio', exact: true }).click()
-      await editorPage.getByRole('link', { name: 'Create for Sudoku', exact: true }).waitFor()
-      await editorPage.getByRole('link', { name: 'Create for Nonograms', exact: true }).click()
-      await editorPage.getByRole('heading', { name: 'My packs' }).waitFor()
-      await editorPage.getByRole('button', { name: 'Account menu' }).click()
-      assert.equal(await editorPage.getByRole('button', { name: 'Administration' }).count(), 0)
-      await editorContext.close()
-      await chooseBrand(adminPage, roleName, 'user')
-      await until(async () => {
-        const result = await request('/api/me', { headers: playerHeaders })
-        return result.user.role === 'user'
-      }, 'Editor role revocation from Admin')
-      await request('/api/games/nonograms/pack-drafts', { headers: playerHeaders, expected: 403 })
+      const playerMember = (await request('/api/me', { headers: playerHeaders })).user
+      assert.ok(users.every(user => !('editorGames' in user)))
+      assert.ok(users.some(user => user.id === playerMember.id))
     }
     await desktop.close()
   }
@@ -1670,30 +1369,30 @@ try {
   assert.equal(await packPage.locator('#stop-1 h2').innerText(), '1. Garden Perch')
   await roadmapReturnFits(packPage, 'Garden Perch', 'Eucalyptus Grove')
 
-  assert.ok(multiChapterPack)
-  const chapterLevels = packLevels(multiChapterPack)
-  const firstChapterLevel = chapterLevels.find(level => level.pack?.chapter === 'first-chapter')
-  const secondChapterLevel = chapterLevels.find(level => level.pack?.chapter === 'second-chapter')
+  const chapterLevels = packLevels(pack)
+  const firstChapterLevels = chapterLevels.filter(level => level.pack?.chapter === 'chapter-1')
+  const firstChapterLevel = firstChapterLevels[0]
+  const secondChapterLevel = chapterLevels.find(level => level.pack?.chapter === 'chapter-2')
   assert.ok(firstChapterLevel && secondChapterLevel)
   const chapterHeaders = playerToken ? playerHeaders : adminHeaders
   const chapterBoard = level => {
-    const board = rules.create(Array.from(level.grid, Number))
+    const board = rulesFor(level.ruleset === 2, level.grid.length === 36 ? 6 : 9).create(Array.from(level.grid, Number))
     board.entries = validate(board.entries).solution
     return board
   }
   const completeChapterLevel = (level, expected = 200) => request('/api/progress', {
     method: 'POST', headers: chapterHeaders, expected,
     body: { mutationId: crypto.randomUUID(), sessionId: crypto.randomUUID(), baseRevision: 0, archived: false,
-      data: { game: 'sudoku', format: 1, ruleset: 1, level: level.id, levelRevision: level.revision,
-        packRevision: multiChapterPack.revision, board: chapterBoard(level), undo: [], redo: [],
+      data: { game: 'sudoku', format: 1, ruleset: level.ruleset, level: level.id, levelRevision: level.revision,
+        packRevision: pack.revision, board: chapterBoard(level), undo: [], redo: [],
         elapsedMs: 50, completed: true } },
   })
   assert.equal((await completeChapterLevel(secondChapterLevel, 422)).code, 'pack_chapter_locked')
 
-  const overview = origin + '/games/sudoku/packs/' + multiChapterPack.id + '/' + multiChapterPack.revision
+  const overview = origin + '/games/sudoku/packs/' + pack.id + '/' + pack.revision
   await packPage.goto(overview)
   await packPage.locator('.pack-chapter-card').first().waitFor()
-  assert.equal(await packPage.locator('.pack-chapter-card').count(), 2)
+  assert.equal(await packPage.locator('.pack-chapter-card').count(), 6)
   assert.equal(await packPage.locator('.pack-chapter-card').first().getByRole('button', { name: 'Follow the trail' }).isEnabled(), true)
   const firstChapterCard = packPage.locator('.pack-chapter-card').first()
   const secondChapterCard = packPage.locator('.pack-chapter-card').nth(1)
@@ -1701,27 +1400,21 @@ try {
   assert.match(await secondChapterCard.innerText(), /Complete the previous chapter to unlock/)
   assert.equal(await secondChapterCard.getByRole('button', { name: 'Follow the trail' }).count(), 0)
 
-  await packPage.goto(overview + '/chapters/second-chapter')
+  await packPage.goto(overview + '/chapters/chapter-2')
   await packPage.getByText('Complete the previous chapter to unlock this chapter.', { exact: true }).waitFor()
 
-  await completeChapterLevel(firstChapterLevel)
+  for (const level of firstChapterLevels) await completeChapterLevel(level)
   await packPage.goto(overview)
   await secondChapterCard.getByRole('button', { name: 'Follow the trail' }).waitFor()
   await firstChapterCard.getByText('Completed', { exact: true }).waitFor()
   assert.equal(await secondChapterCard.getByText('Locked', { exact: true }).count(), 0)
   await secondChapterCard.getByRole('button', { name: 'Follow the trail' }).click()
-  const secondChapterLevelButton = packPage.getByRole('button', { name: 'Play Second chapter level', exact: true })
+  const secondChapterLevelButton = packPage.getByRole('button', { name: 'Play ' + secondChapterLevel.title, exact: true })
   await secondChapterLevelButton.waitFor()
   assert.equal(await secondChapterLevelButton.isEnabled(), true)
   await packPage.getByRole('button', { name: /^Back .+ pack$/ }).click()
   await packPage.locator('.pack-chapter-card').first().getByRole('button', { name: 'Follow the trail' }).click()
-  await packPage.getByRole('button', { name: 'Replay First chapter level', exact: true }).waitFor()
-  await completeChapterLevel(secondChapterLevel)
-  await packPage.goto(origin + '/games/sudoku/packs')
-  const completedPack = packPage.locator('.pack-catalog-item.is-complete').filter({
-    has: packPage.getByRole('link', { name: 'Open ' + multiChapterPack.data.title + ' pack', exact: true }),
-  })
-  await completedPack.getByText('Completed', { exact: true }).waitFor()
+  await packPage.getByRole('button', { name: 'Replay ' + firstChapterLevel.title, exact: true }).waitFor()
   await packContext.close()
   console.info('Chapter overview checks passed: ordered unlock, locked direct link, server rejection, and back to the overview.')
   console.info('Pack trail checks passed: bottom-to-top pins, visible next stop, and unlocking the next stop.')
@@ -1912,7 +1605,6 @@ try {
   assert.equal((await submitNonogram(createNonogramAttempt(nest, cockatoos), 422)).code, 'pack_stop_locked')
   const falseSolve = { ...createNonogramAttempt(egg, cockatoos), completed: true }
   assert.equal((await submitNonogram(falseSolve, 422)).code, 'saved_solution_invalid')
-  if (playerToken) await request(nonogramApi + '/pack-drafts', { headers: playerHeaders, expected: 403 })
 
   const nonogramContext = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   await nonogramContext.addCookies([{ name: 'aviarium', value: playbackToken, url: origin }])
@@ -2147,42 +1839,7 @@ try {
   await colorContext.close()
   await request('/api/preferences', { method: 'PATCH', headers: playbackHeaders, body: { showBetaGames: false } })
 
-  if (adminToken) {
-    const studio = await browser.newContext()
-    await studio.addCookies([{ name: 'aviarium', value: adminToken, url: origin }])
-    const author = await studio.newPage()
-    await author.goto(origin + '/studio/nonograms')
-    await author.getByLabel('Pack title', { exact: true }).fill('Nonograms browser pack')
-    await author.getByRole('button', { name: 'New pack', exact: true }).click()
-    await author.getByRole('button', { name: 'Add level', exact: true }).click()
-    await author.getByLabel('Puzzle title', { exact: true }).fill('One dot')
-    await author.getByRole('button', { name: 'Row 3, column 3', exact: true }).click()
-    await author.getByRole('button', { name: 'Level rules', exact: true }).click()
-    await author.getByRole('switch', { name: 'Hide clue conflicts', exact: true }).check()
-    await author.getByRole('button', { name: 'Test play', exact: true }).click()
-    await author.locator('.nonogram-play .nonogram-cell').nth(10).click()
-    assert.equal(await author.locator('.nonogram-row-clue').nth(2).getAttribute('data-complete'), 'true')
-    assert.equal(await author.locator('.nonogram-column-clues > div').first().getAttribute('data-conflict'), 'false')
-    await author.goBack()
-    await author.getByRole('button', { name: 'Test play', exact: true }).waitFor()
-    await author.getByRole('button', { name: 'Test play', exact: true }).click()
-    await author.locator('.nonogram-play .nonogram-cell').nth(12).click()
-    await author.getByRole('heading', { name: 'Puzzle solved!' }).waitFor()
-    await author.getByRole('dialog').getByRole('button', { name: 'Back to editor', exact: true }).click()
-    await author.getByRole('button', { name: 'Publish pack', exact: true }).click()
-    await author.getByRole('button', { name: 'Publish to catalog', exact: true }).click()
-    await until(async () => (await request(nonogramApi + '/packs', { headers: playbackHeaders }))
-      .some(pack => pack.data.title === 'Nonograms browser pack' && pack.data.chapters[0].puzzles[0].title === 'One dot'),
-    'Nonograms pack published from Studio')
-    await author.goBack()
-    await author.getByRole('heading', { name: 'My packs' }).waitFor()
-    await author.goBack()
-    await author.getByRole('heading', { name: 'Studio', exact: true }).waitFor()
-    await author.goBack()
-    await author.getByRole('heading', { name: 'Game library' }).waitFor()
-    await studio.close()
-  }
-  console.info('Nonograms checks passed: shared pack and progress routes, validation, Studio publishing, drag, and offline Quick Play sync.')
+  console.info('Nonograms checks passed: shared pack and progress routes, validation, drag, and offline Quick Play sync.')
 
   const navigationContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   await navigationContext.addCookies([{ name: 'aviarium', value: playbackToken, url: origin }])
@@ -2194,7 +1851,7 @@ try {
   assert.equal(await navigationPage.locator('.app-rail').count(), 1)
   assert.equal(await navigationPage.getByRole('button', { name: 'Resume Garden Perch', exact: true }).count(), 0)
   await navigationPage.getByRole('link', { name: 'Open Budgies pack' }).click()
-  await navigationPage.getByRole('button', { name: 'Follow the trail' }).click()
+  await navigationPage.locator('.pack-chapter-card').first().getByRole('button', { name: 'Follow the trail' }).click()
   await navigationPage.getByRole('button', { name: /^(Play|Replay) Garden Perch/ }).click()
   await navigationPage.getByLabel('Sudoku board', { exact: true }).waitFor()
   await navigationPage.goBack()
@@ -2280,7 +1937,7 @@ try {
 
   await continue2048AfterSync(browser, playbackToken)
 
-  console.info('Browser checks passed: mobile controls, notes, history, keyboard, pause, e-reader, offline reload and resume', adminToken ? ', studio and admin' : '', playerToken ? ', two-browser sync' : '')
+  console.info('Browser checks passed: mobile controls, notes, history, keyboard, pause, e-reader, offline reload and resume', adminToken ? ', admin' : '', playerToken ? ', two-browser sync' : '')
 } finally {
   await browser.close()
 }

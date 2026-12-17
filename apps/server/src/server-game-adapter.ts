@@ -32,7 +32,6 @@ function defaultParseBoard(key: string): LeaderboardBoardKey | undefined {
  */
 export function serverGameFromDefinition(
   definition: GameDefinition<any, any, any, any>,
-  legacyRoutes?: ServerGame['routes'],
 ): ServerGame {
   const boardKey = (level: LevelRecord) =>
     definition.leaderboard?.board?.(level as GameLevel) ?? defaultBoard(level)
@@ -64,10 +63,6 @@ export function serverGameFromDefinition(
         }
       },
       levels: pack => definition.packs.materialize(pack),
-      sameLevel: (entry, rules, previous, previousRules) =>
-        definition.packs.sameContent
-          ? definition.packs.sameContent(entry, rules as never, previous, previousRules as never)
-          : entry.ruleset === previous.ruleset && JSON.stringify(entry) === JSON.stringify(previous),
       builtIn: definition.packs.builtIn,
     },
     leaderboards: definition.leaderboard && {
@@ -135,6 +130,5 @@ export function serverGameFromDefinition(
         throw error
       }
     },
-    routes: legacyRoutes ?? (() => undefined),
   }
 }

@@ -82,9 +82,6 @@ function emptyPacks() {
       }
       return levels
     },
-    sameContent(entry: SokobanEntry, _rules: unknown, prior: SokobanEntry) {
-      return JSON.stringify(entry.content) === JSON.stringify(prior.content)
-    },
   }
 }
 

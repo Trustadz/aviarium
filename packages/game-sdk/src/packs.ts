@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
 export const packImageBytes = 512 * 1024
-export const packUploadBytes = 16 * 1024 * 1024
 export const packLevelLimit = 30
 export const packChapterLimit = 12
 export const maxPackManifestBytes = 512 * 1024
@@ -46,16 +45,6 @@ export interface BuiltInPack<Data extends PackDocument = PackDocument> {
   coverFile?: string
   chapterCoverFiles?: Readonly<Record<string, string>>
   data: Data
-}
-
-export interface PackDraftRecord<Data extends PackDocument = PackDocument> {
-  id: string
-  version: number
-  published: number | null
-  visible: boolean
-  data: Data
-  ownerName?: string
-  lastEditedBy?: string
 }
 
 export interface PackRevision<Data extends PackDocument = PackDocument> {
@@ -241,42 +230,6 @@ export function packProgressPath(pack: PackRevision): PackPath {
     }
   }
   return { revision: pack.revision, stops }
-}
-
-export function assignPackLevels<Entry extends PackEntry, Rules extends ProgressionRules>(
-  pack: PackRevision<PackDocument<Entry, Rules>>, previous: PackRevision<PackDocument<Entry, Rules>> | undefined,
-  same: (entry: Entry, rules: Rules, prior: Entry, priorRules: Rules) => boolean,
-): PackChapter<Entry, Rules>[] | undefined {
-  const previousPath = previous ? packProgressPath(previous) : undefined
-  const priorLevels = new Map<string, { entry: Entry; rules: Rules; revision: number }>()
-  if (previous && previousPath) {
-    let index = 0
-    for (const chapter of previous.data.chapters) {
-      for (const [chapterStop, entry] of chapter.puzzles.entries()) {
-        const stop = previousPath.stops[index++]
-        priorLevels.set(stop.id, { entry, rules: effectiveChapterRules(chapter, chapterStop + 1), revision: stop.revision })
-      }
-    }
-  }
-  const seen = new Set<string>()
-  const chapters: PackChapter<Entry, Rules>[] = []
-  for (const chapter of pack.data.chapters) {
-    const previousChapter = previous?.data.chapters.find(item => item.id === chapter.id)
-    const puzzles: Entry[] = []
-    for (const [index, entry] of chapter.puzzles.entries()) {
-      const previousEntry = previousChapter?.puzzles[index]
-      const previousStop = previousPath?.stops.find(stop => stop.chapter === chapter.id && stop.chapterStop === index + 1)
-      const id = entry.levelId ?? (previousEntry?.levelId === undefined && previousStop
-        ? previousStop.id : packLevelId(pack.id, chapter.id, index + 1))
-      const prior = priorLevels.get(id)
-      if ((!id.startsWith('pack:' + pack.id + ':') && !prior) || seen.has(id)) return
-      seen.add(id)
-      const unchanged = previous && prior && same(entry, effectiveChapterRules(chapter, index + 1), prior.entry, prior.rules)
-      puzzles.push({ ...entry, levelId: id, levelRevision: unchanged ? prior.revision : pack.revision })
-    }
-    chapters.push({ ...chapter, puzzles })
-  }
-  return chapters
 }
 
 function progressForChapter(pack: PackRevision, completions: readonly PackCompletion[], chapterId: string): PackProgress {

@@ -81,9 +81,9 @@ function SudokuMenuOptions(context: GameMenuContext) {
 }
 
 export const sudokuWeb: Omit<WebGame, 'url'> = {
-  ...sudoku, studioDescription: 'Design Sudoku puzzles, arrange them in packs, and test how they play.',
+  ...sudoku,
   theme: 'sudoku-theme', mascot: sudokuMascot, continueArt: sudokuContinueArt, cardArt: sudokuCardArt, appIcon: sudokuAppIcon, darkAppIcon: sudokuDarkAppIcon, guide: sudokuGuide,
-  Studio: lazy(() => import('./SudokuStudio.js')), Player: SudokuPlayer, packs: sudokuPackPresentation,
+  Player: SudokuPlayer, packs: sudokuPackPresentation,
   menu: context => <SudokuMenuOptions {...context}/>,
   playOptions: [
     { key: 'hints', label: 'Hints', default: true },

@@ -69,9 +69,6 @@ function emptyPacks() {
       }
       return levels
     },
-    sameContent(entry: ZipEntry, _rules: unknown, prior: ZipEntry) {
-      return JSON.stringify(entry.content) === JSON.stringify(prior.content)
-    },
   }
 }
 

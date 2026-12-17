@@ -1,8 +1,8 @@
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Download, LockKeyhole } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronRight, LockKeyhole } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import { chapterProgress, packCover, packLevelCount, packProgress, packTheme,
-  type PackChapter, type PackCompletion, type PackRevision } from '../../../packages/game-sdk/src/packs.js'
+  type PackChapter, type PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
 import { knownMessage, type Translate, useT } from './i18n.js'
 import { packLevels } from './game-definitions.js'
@@ -35,10 +35,6 @@ export const chapterPath = (pack: Pick<PackRevision, 'id' | 'revision' | 'data'>
 
 export function packApi(game: string) {
   return '/games/' + game + '/packs'
-}
-
-export function packExportUrl(pack: Pick<PackRevision, 'id' | 'revision' | 'data'>) {
-  return '/api' + packApi(pack.data.game) + '/' + pack.id + '/' + pack.revision + '/export'
 }
 
 function solvedText(t: Translate, solved: number, total: number) {
@@ -122,39 +118,23 @@ export function PacksPrimary({ gameTitle, packs, status, retry, open }: {
   </section>
 }
 
-export function PackChapters({ presentation, pack, completed, sessions, canExport, leave, open, preview = false,
-  previewCompletions, tools, header, navigation }: {
+export function PackChapters({ presentation, pack, completed, sessions, leave, open, header, navigation }: {
   presentation: PackPresentation; pack: PackRevision; completed: ReadonlySet<string>; sessions: readonly SavedAttempt[]
-  canExport: boolean; leave: () => void; open?: (chapterId: string) => void; preview?: boolean
-  previewCompletions?: readonly PackCompletion[]; tools?: ReactNode; header?: ReactNode; navigation?: ReactNode
+  leave: () => void; open?: (chapterId: string) => void; header?: ReactNode; navigation?: ReactNode
 }) {
   const t = useT()
-  const completions = previewCompletions ?? packCompletionEvents(completed, sessions)
+  const completions = packCompletionEvents(completed, sessions)
   const total = packLevelCount(pack)
   const solved = packProgress(pack, completions).solved.filter(Boolean).length
-  const art = packCover(pack)
   const description = presentation.description(t, pack)
   const complete = total > 0 && solved === total
   const progressText = complete ? t('Completed') : solvedText(t, solved, total)
   return <section className={`catalog pack-roadmap pack-chapters pack-destination pack-${packTheme(pack)}` + (complete ? ' is-complete' : '')}>
     {navigation ? <div className="pack-screen-navigation">{navigation}</div> : <div className="game-navigation">
-      {!preview && <button className="text-button back" onClick={leave}><ArrowLeft size={17}/> {t('Back')}</button>}
-      <div className="game-nav-tools">
-        {tools}
-        {canExport && <a className="icon-button" href={packExportUrl(pack)} download
-          aria-label={t('Export pack')} title={t('Export pack')}><Download size={18}/></a>}
-      </div>
+      <button className="text-button back" onClick={leave}><ArrowLeft size={17}/> {t('Back')}</button>
     </div>}
     {header}
-    {preview ? <header className="pack-banner pack-screen-summary">
-      {art && <img className="pack-backdrop" src={art} alt=""/>}
-      <div className="pack-intro">{!header && <h1>{presentation.title(t, pack)}</h1>}
-        {description && <p>{description}</p>}
-        <p>{[presentation.details(t, pack),
-          t('{count, plural, one {# chapter} other {# chapters}}', { count: pack.data.chapters.length }),
-          progressText].filter(Boolean).join(' · ')}</p>
-      </div>
-    </header> : <div className="pack-overview-summary">
+    <div className="pack-overview-summary">
       {description && <p className="pack-overview-description">{description}</p>}
       <p className="pack-overview-progress">
         <span className="pack-progress-track" aria-hidden="true">
@@ -162,7 +142,7 @@ export function PackChapters({ presentation, pack, completed, sessions, canExpor
         </span>
         <span className="pack-overview-solved">{progressText}</span>
       </p>
-    </div>}
+    </div>
     <div className="pack-chapter-list">{pack.data.chapters.map((chapter, index) => {
       const progress = chapterProgress(pack, completions, chapter.id)
       const chapterArt = chapter.cover ?? chapter.background
@@ -189,12 +169,9 @@ export function PackChapters({ presentation, pack, completed, sessions, canExpor
             ? <p className="pack-chapter-locked">{t('Complete the previous chapter to unlock')}</p>
             : open ? <button className={`${progress.complete ? 'secondary' : 'primary'} pack-chapter-action`} onClick={() => open(chapter.id)}>
               {t('Follow the trail')}<ChevronRight size={18} aria-hidden="true"/></button> : undefined}
-          {preview && <p className="pack-chapter-preview-progress">
-            {solvedText(t, progress.completed, progress.total)}</p>}
         </div>
       </article>
     })}</div>
-    {!pack.data.chapters.length && <p className="empty">{t('Add a chapter to open its trail.')}</p>}
   </section>
 }
 
@@ -202,28 +179,25 @@ export function PackChapters({ presentation, pack, completed, sessions, canExpor
  * A chapter's trail. It keeps the upward, alternating stops and opens at the
  * current stop; the design adds the chapter progress line and ordering pill.
  */
-export function PackRoadmap({ game, presentation, pack, chapterId, completed, sessions, canPlay, canExport, leave, play, preview = false,
-  previewDetails, previewCompletions, playedLevelId, returnScrollY, accountId, online, syncResult, tools, header, navigation }: {
+export function PackRoadmap({ game, presentation, pack, chapterId, completed, sessions, canPlay, leave, play,
+  playedLevelId, returnScrollY, accountId, online, syncResult, header, navigation }: {
   game: string; presentation: PackPresentation; pack: PackRevision; chapterId: string; completed: ReadonlySet<string>
-  sessions: readonly SavedAttempt[]; canPlay: boolean; canExport: boolean; leave: () => void; play: (level: GameLevel) => void
-  preview?: boolean; previewDetails?: ReadonlyMap<string, string | undefined>; previewCompletions?: readonly PackCompletion[]
+  sessions: readonly SavedAttempt[]; canPlay: boolean; leave: () => void; play: (level: GameLevel) => void
   playedLevelId?: string; returnScrollY?: number; accountId?: string; online?: boolean; syncResult?: () => Promise<unknown>
-  tools?: ReactNode; header?: ReactNode; navigation?: ReactNode
+  header?: ReactNode; navigation?: ReactNode
 }) {
   const t = useT()
   const chapter = pack.data.chapters.find(item => item.id === chapterId) ?? pack.data.chapters[0]
   const chapterIndex = chapter ? Math.max(0, pack.data.chapters.findIndex(item => item.id === chapter.id)) : 0
   const levels = chapter ? packLevels(game, pack).filter(level => level.pack?.chapter === chapter.id) : []
   const boardKeys = levels.map(level => puzzleBoardKey(game, level))
-  const { windows } = useBoardWindows(game, boardKeys.filter(Boolean).join(','), preview ? undefined : accountId,
+  const { windows } = useBoardWindows(game, boardKeys.filter(Boolean).join(','), accountId,
     online, playedLevelId ? syncResult : undefined)
   const starter = pack.builtIn && pack.revision > 1 ? pack.history?.find(path => path.revision === 1) : undefined
-  const completions = previewCompletions ?? packCompletionEvents(completed, sessions)
+  const completions = packCompletionEvents(completed, sessions)
   const chapterState = chapter ? chapterProgress(pack, completions, chapter.id) : undefined
-  const locked = !preview && chapterState ? !chapterState.unlocked : false
+  const locked = chapterState ? !chapterState.unlocked : false
   const { solved, playable, next } = packProgress(pack, completions, chapter?.id)
-  const art = chapter?.cover ?? chapter?.background
-  const description = chapter ? presentation.chapterDescription(t, pack, chapter) : ''
   const stops: PackTrailStop[] = levels.map((level, index) => {
     const entry = chapter?.puzzles[index]
     const locked = !playable[index]
@@ -232,7 +206,7 @@ export function PackRoadmap({ game, presentation, pack, chapterId, completed, se
     const saved = matching.some(item => !item.archived && !item.data.completed && item.data.lives !== 0)
     const action = t(saved ? 'Resume' : solved[index] ? 'Replay' : 'Play')
     const title = presentation.levelTitle(t, level)
-    const detail = previewDetails ? previewDetails.get(level.id) ?? t('Ungraded') : presentation.detail(t, level)
+    const detail = presentation.detail(t, level)
     const previous = index > 0 ? levels[index - 1] : undefined
     const introduction = entry?.introduction
     const standings = windows?.[boardKeys[index] ?? '']
@@ -255,34 +229,18 @@ export function PackRoadmap({ game, presentation, pack, chapterId, completed, se
   })
   return <section className={`catalog pack-roadmap pack-trail-screen pack-destination pack-${chapter?.theme ?? packTheme(pack)}`}>
     {navigation ? <div className="pack-screen-navigation">{navigation}</div> : <div className="game-navigation">
-      <button className="text-button back" onClick={leave}><ArrowLeft size={17}/> {t(preview ? 'Back to editor' : 'Back')}</button>
-      <div className="game-nav-tools">
-        {tools}
-        {canExport && <a className="icon-button" href={packExportUrl(pack)} download
-          aria-label={t('Export pack')} title={t('Export pack')}><Download size={18}/></a>}
-      </div>
+      <button className="text-button back" onClick={leave}><ArrowLeft size={17}/> {t('Back')}</button>
     </div>}
     {header}
-    {chapter && (preview ? <header className="pack-banner pack-screen-summary">
-      {art && <img className="pack-backdrop" src={art} alt=""/>}
-      <div className="pack-intro">{!header && <h1>{presentation.chapterTitle(t, pack, chapter)}</h1>}
-        {description && <p>{description}</p>}
-        <p>{levels.length
-          ? [previewDetails && [...previewDetails.values()].some(detail => !detail) ? t('Ungraded') : presentation.chapterDetails?.(t, pack, chapter),
-            solvedText(t, solved.filter(Boolean).length, levels.length)].filter(Boolean).join(' · ')
-          : t('Add a level to preview the trail.')}</p>
-        <ul className="pack-tags">{presentation.ruleLabels(t, pack, chapter).map(rule => <li className="badge" key={rule}>{rule}</li>)}</ul>
-      </div>
-    </header> : <div className="pack-trail-heading">
+    {chapter && <div className="pack-trail-heading">
       <p className="pack-trail-meta">
         {[t('Chapter {number}', { number: chapterIndex + 1 }),
-          levels.length ? solvedText(t, solved.filter(Boolean).length, levels.length)
-            : t('Add a level to preview the trail.')].join(' · ')}
+          ...(levels.length ? [solvedText(t, solved.filter(Boolean).length, levels.length)] : [])].join(' · ')}
       </p>
       {chapter.rules.inOrder && <span className="pack-trail-pill">{t('Play in order')}</span>}
-    </div>)}
+    </div>}
     {locked ? <p className="chapter-locked-notice" role="status">
       <LockKeyhole size={20} aria-hidden="true"/> {t('Complete the previous chapter to unlock this chapter.')}
-    </p> : stops.length > 0 && <PackTrail key={chapterPath(pack, chapter?.id ?? chapterId)} stops={stops} canPlay={canPlay} scrollToStop={!preview} playedLevelId={playedLevelId} returnScrollY={returnScrollY}/>}
+    </p> : stops.length > 0 && <PackTrail key={chapterPath(pack, chapter?.id ?? chapterId)} stops={stops} canPlay={canPlay} playedLevelId={playedLevelId} returnScrollY={returnScrollY}/>}
   </section>
 }

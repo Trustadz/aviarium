@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { assignPackLevels, chapterProgress, packProgress, packProgressPath, packStopAt, upgradePackDocument,
+import { chapterProgress, packProgress, packProgressPath, packStopAt, upgradePackDocument,
   type PackChapter, type PackEntry, type PackRevision } from './packs.js'
 
 const rules = (inOrder: boolean) => ({ inOrder })
@@ -34,27 +34,6 @@ test('chapters unlock in order and keep ordered access within their own trail', 
   })
   assert.equal(packStopAt(current, 3)?.chapter.id, 'two')
   assert.equal(packStopAt(current, 3)?.chapterStop, 1)
-})
-
-test('level identity survives chapter moves when the effective rules stay the same', () => {
-  const previous = pack(1, [chapter('one', true, [entry('a'), entry('b')]), chapter('two', true, [entry('c')])])
-  const next = pack(2, [chapter('one', true, [entry('a'), entry('c')])])
-  const same = (value: PackEntry, nextRules: { inOrder: boolean }, prior: PackEntry, priorRules: { inOrder: boolean }) =>
-    value.title === prior.title && nextRules.inOrder === priorRules.inOrder
-  const chapters = assignPackLevels(next, previous, same)
-  assert.ok(chapters)
-  assert.deepEqual(chapters[0].puzzles.map(puzzle => [puzzle.levelId, puzzle.levelRevision]),
-    [['a', 1], ['c', 1]])
-})
-
-test('moving a level into a chapter with different rules starts a new revision', () => {
-  const previous = pack(1, [chapter('two', false, [entry('c')])])
-  const next = pack(2, [chapter('one', true, [entry('c')])])
-  const same = (value: PackEntry, nextRules: { inOrder: boolean }, prior: PackEntry, priorRules: { inOrder: boolean }) =>
-    value.title === prior.title && nextRules.inOrder === priorRules.inOrder
-  const chapters = assignPackLevels(next, previous, same)
-  assert.ok(chapters)
-  assert.deepEqual(chapters[0].puzzles.map(puzzle => [puzzle.levelId, puzzle.levelRevision]), [['c', 2]])
 })
 
 test('new levels receive chapter-scoped fallback identities', () => {

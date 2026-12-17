@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, ChevronRight, History, Pencil, Settings2, Trophy } from 'lucide-react'
+import { ArrowLeft, BookOpen, ChevronRight, History, Settings2, Trophy } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { GameFavorite } from './GameFavorite.js'
 import { useT } from './i18n.js'
@@ -28,13 +28,10 @@ export function GameNavigation({ leave, history, settings, leaderboard, extraToo
   </div>
 }
 
-export function GameHeading({ title, gameTitle, titleId, guide, editor }: {
+export function GameHeading({ title, titleId, guide }: {
   title: string
-  /** The game name used for labels that would otherwise repeat a pack title. */
-  gameTitle?: string
   titleId?: string
   guide?: { href: string; open: (event: MouseEvent<HTMLAnchorElement>) => void }
-  editor?: { href: string; open: (event: MouseEvent<HTMLAnchorElement>) => void }
 }) {
   const t = useT()
   return <div className="game-menu-heading-body">
@@ -42,30 +39,22 @@ export function GameHeading({ title, gameTitle, titleId, guide, editor }: {
       <h1 id={titleId}>{title}</h1>
       {guide && <a className="text-button" href={guide.href} onClick={guide.open}><BookOpen size={17}/> {t('How to play')}</a>}
     </div>
-    {editor && <div className="game-menu-action">
-      <a className="secondary" href={editor.href} onClick={editor.open}
-        aria-label={t('My packs for {game}', { game: gameTitle ?? title })}>
-        <Pencil size={16} aria-hidden="true"/> {t('My packs')}
-      </a>
-    </div>}
   </div>
 }
 
-export function GameHeader({ title, gameTitle, titleId, leave, guide, history, settings, leaderboard, editor, extraTools }: {
+export function GameHeader({ title, titleId, leave, guide, history, settings, leaderboard, extraTools }: {
   title: string
-  gameTitle?: string
   titleId?: string
   leave: () => void
   guide?: { href: string; open: (event: MouseEvent<HTMLAnchorElement>) => void }
   history?: () => void
   settings?: { label: string; open: () => void }
   leaderboard?: { href: string; open: (event: MouseEvent<HTMLAnchorElement>) => void }
-  editor?: { href: string; open: (event: MouseEvent<HTMLAnchorElement>) => void }
   extraTools?: ReactNode
 }) {
   return <div className="game-menu-heading">
     <GameNavigation leave={leave} history={history} settings={settings} leaderboard={leaderboard} extraTools={extraTools}/>
-    <GameHeading title={title} gameTitle={gameTitle} titleId={titleId} guide={guide} editor={editor}/>
+    <GameHeading title={title} titleId={titleId} guide={guide}/>
   </div>
 }
 

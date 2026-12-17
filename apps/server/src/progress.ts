@@ -6,7 +6,7 @@ import { platformPreferences } from '../../../packages/game-sdk/src/preferences.
 import { mutationHeader, type AttemptMutation, type SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
 import { chapterProgress, effectiveChapterRules, packProgress, packProgressPath, type PackCompletion, type PackDocument, type PackRevision, type ProgressionRules } from '../../../packages/game-sdk/src/packs.js'
 import type { LevelRecord, ServerGame } from './game-runtime.js'
-import { accountRoleSchema, digest, HttpError, requireUser, userFields, withLegacyEditorGames, type User } from './auth.js'
+import { accountRoleSchema, digest, HttpError, requireUser, userFields, type User } from './auth.js'
 import { pool, transaction } from './config.js'
 import { recordChallengeResult, recordExtraLeaderboardResults, recordLeaderboardResult } from './leaderboards.js'
 import type { ChallengeResultContext } from './leaderboards.js'
@@ -294,7 +294,7 @@ export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<
   })
   app.get('/api/admin/users', async request => {
     await requireUser(request, 'admin')
-    return (await pool.query<User>(`SELECT ${userFields} FROM users u ORDER BY u.name,u.id`)).rows.map(withLegacyEditorGames)
+    return (await pool.query<User>(`SELECT ${userFields} FROM users u ORDER BY u.name,u.id`)).rows
   })
   app.patch('/api/admin/users/:id', async request => {
     const admin = await requireUser(request, 'admin')
@@ -304,6 +304,6 @@ export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<
       throw new HttpError(409, 'admin_role_self_change')
     const { rows: [updated] } = await pool.query<User>(`UPDATE users u SET role=$1 WHERE u.id=$2 RETURNING ${userFields}`, [role, id])
     if (!updated) throw new HttpError(404, 'account_not_found')
-    return withLegacyEditorGames(updated)
+    return updated
   })
 }

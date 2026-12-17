@@ -5,9 +5,9 @@ import { packLevels } from '../dist/packages/sudoku/src/packs.js'
 import { rules } from '../dist/packages/sudoku/src/rules.js'
 import { validate } from '../dist/packages/sudoku/src/solver.js'
 
-if (!process.env.AVIARIUM_STUDIO_TEST_DATABASE_URL) throw new Error('Provide a disposable Studio migration database.')
+if (!process.env.AVIARIUM_PACK_TEST_DATABASE_URL) throw new Error('Provide a disposable pack migration database.')
 Object.assign(process.env, {
-  DATABASE_URL: process.env.AVIARIUM_STUDIO_TEST_DATABASE_URL,
+  DATABASE_URL: process.env.AVIARIUM_PACK_TEST_DATABASE_URL,
   LOGIN_ENABLED: 'true', TEST_ENVIRONMENT: 'false', PUBLIC_ORIGIN: 'http://127.0.0.1:4183',
   OIDC_ISSUER: '', OIDC_CLIENT_ID: '', OIDC_CLIENT_SECRET: '', OIDC_CALLBACK_URL: '',
 })
@@ -82,7 +82,7 @@ try {
   const { rows: migrated } = await pool.query('SELECT id,role FROM users WHERE id=ANY($1::uuid[])', [[owner, priorEditor, priorUser]])
   const roles = new Map(migrated.map(({ id, role }) => [id, role]))
   assert.equal(roles.get(owner), 'admin')
-  assert.equal(roles.get(priorEditor), 'editor')
+  assert.equal(roles.get(priorEditor), 'user')
   assert.equal(roles.get(priorUser), 'user')
 
   app = await makeApp()
@@ -91,8 +91,9 @@ try {
   const recovered = packs.find(pack => pack.data.title === 'Recovered Sudoku puzzles')
   assert.deepEqual(packLevels(recovered).map(({ id, revision }) => [id, revision]), [[visibleId, 7]])
   assert.ok(!packs.some(pack => packLevels(pack).some(level => level.id === hiddenId)))
-  const drafts = (await app.inject({ url: '/api/pack-drafts', headers })).json()
-  assert.ok(drafts.some(draft => !draft.visible && draft.data.chapters[0].puzzles[0].levelId === hiddenId))
+  const { rows: drafts } = await pool.query('SELECT visible, draft FROM packs WHERE owner_id=$1 AND game_id=$2',
+    [owner, 'sudoku'])
+  assert.ok(drafts.some(draft => !draft.visible && draft.draft.chapters[0].puzzles[0].levelId === hiddenId))
   const progress = (await app.inject({ url: '/api/progress', headers })).json()
   assert.deepEqual(progress.completions, [{ level: visibleId, revision: 7 }])
   assert.deepEqual(progress.sessions[0].data, save)
@@ -106,7 +107,7 @@ try {
   const updated = await app.inject({ method: 'POST', url: '/api/progress', headers,
     payload: { sessionId, mutationId: randomUUID(), baseRevision: 1, archived: false, data: save } })
   assert.equal(updated.statusCode, 200, updated.body)
-  console.info('Studio migration preserved old revisions, saves and completions, and kept hidden puzzles hidden.')
+  console.info('Legacy pack migration preserved old revisions, saves and completions, and kept hidden puzzles hidden.')
 } finally {
   await app?.close()
   await pool.end()

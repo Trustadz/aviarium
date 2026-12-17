@@ -21,8 +21,8 @@ import {
 import { colorName } from './nonogram-color.js'
 import './nonograms.css'
 
-export default function Nonograms({ level, pack, session, preferences: profilePreferences, leave, finish, persist, reset, openSettings, seedShare, reader, trial = false, testMode = false, leaderboard, challenge, replay, launch, reportResult }:
-GamePlayerProps & { trial?: boolean }) {
+export default function Nonograms({ level, pack, session, preferences: profilePreferences, leave, finish, persist, reset, openSettings, seedShare, reader, testMode = false, leaderboard, challenge, replay, launch, reportResult }:
+GamePlayerProps) {
   const t = useT()
   const challengeMode = Boolean(challenge)
   const preferences = { ...profilePreferences, ...challengePreferences(challenge?.rules) }
@@ -215,16 +215,16 @@ GamePlayerProps & { trial?: boolean }) {
       metrics: showHints ? [{ label: t('Hints used'), value: hintsUsed }] : [],
       celebrate: true,
       ranked: true,
-      newGame: launch && !pack && !challengeMode && !replay && !trial ? startNewGame : undefined,
+      newGame: launch && !pack && !challengeMode && !replay ? startNewGame : undefined,
     })
-  }, [saved.completed, saved.elapsedMs, hintsUsed, showHints, challengeMode, pack, replay, trial,
+  }, [saved.completed, saved.elapsedMs, hintsUsed, showHints, challengeMode, pack, replay,
     launch, reportResult])
 
   return <>
     <PuzzleBoard puzzle={puzzle} title={title} difficulty={(level as NonogramLevel).difficulty}
       pack={pack as NonogramPack | undefined} chapter={chapter} testMode={testMode}
       leave={exit} finish={finish} reset={reset} resetInput={resetInput} openSettings={openSettings} seedShare={seedShare} committed={saved.board} undo={saved.undo}
-      problem={problem} trial={trial} challengeMode={challengeMode} elapsedMs={display} showTimer={showTimer}
+      problem={problem} challengeMode={challengeMode} elapsedMs={display} showTimer={showTimer}
       hideClueConflicts={packRules?.hideClueConflicts} onMove={onMove} leaderboard={leaderboard} replay={replay}
       showHints={showHints} hint={hint} hintOpen={hintOpen} hintsUsed={hintsUsed} hintCooldownUntil={saved.hintCooldownUntil}
       requestHint={requestHint} dismissHint={dismissHint} advanceHint={advanceHint} applyHint={applyHint} reader={reader}/>
@@ -256,7 +256,7 @@ function Clue({ runs, colorPuzzle }: { runs: readonly DisplayRun[]; colorPuzzle:
     : <span key={index} className="nonogram-clue-run">{run.length}</span>)}</>
 }
 
-function PuzzleBoard({ puzzle, title, difficulty, pack, chapter, leave, finish, reset, resetInput, openSettings, seedShare, committed, undo, problem, trial, challengeMode = false, testMode, elapsedMs, showTimer, hideClueConflicts = false, onMove, leaderboard, replay, showHints, hint, hintOpen, hintsUsed, hintCooldownUntil, requestHint, dismissHint, advanceHint, applyHint, reader }: {
+function PuzzleBoard({ puzzle, title, difficulty, pack, chapter, leave, finish, reset, resetInput, openSettings, seedShare, committed, undo, problem, challengeMode = false, testMode, elapsedMs, showTimer, hideClueConflicts = false, onMove, leaderboard, replay, showHints, hint, hintOpen, hintsUsed, hintCooldownUntil, requestHint, dismissHint, advanceHint, applyHint, reader }: {
   puzzle: PuzzleContent
   title: string
   difficulty?: NonogramLevel['difficulty']
@@ -272,7 +272,6 @@ function PuzzleBoard({ puzzle, title, difficulty, pack, chapter, leave, finish, 
   committed: Mark[]
   undo: Mark[][]
   problem: string
-  trial: boolean
   challengeMode?: boolean
   elapsedMs: number
   showTimer: boolean
@@ -426,7 +425,7 @@ function PuzzleBoard({ puzzle, title, difficulty, pack, chapter, leave, finish, 
     aria-labelledby="nonogram-puzzle-title">
     {art && <img className="pack-play-art" src={art} alt=""/>}
     <div className="game-navigation">
-      <button className="text-button back" onClick={leave}><ArrowLeft size={17}/> {trial ? t('Back to editor') : replay?.backLabel ?? t(challengeMode ? 'Back to challenges' : 'Back')}</button>
+      <button className="text-button back" onClick={leave}><ArrowLeft size={17}/> {replay?.backLabel ?? t(challengeMode ? 'Back to challenges' : 'Back')}</button>
       <div className="game-nav-tools">
         {testMode && !solved && <button className="text-button" onClick={autoSolve} title={t('Test environment')}>
           <WandSparkles size={17}/> {t('Auto solve')}
@@ -536,11 +535,11 @@ function PuzzleBoard({ puzzle, title, difficulty, pack, chapter, leave, finish, 
             : <NonogramHintButton hint={visibleHint} open={hintOpen}
                 cooldownUntil={hintCooldownUntil} requestHint={requestHint} dismissHint={dismissHint}/>)}
         </div>
-        {!trial && <div className="play-footer" data-solved={solved} aria-hidden={solved || undefined}>
+        <div className="play-footer" data-solved={solved} aria-hidden={solved || undefined}>
           <button className="text-button" onClick={() => {
             if (confirm(t('Reset the board? Your board clears, the game stays saved, and the timer keeps running.'))) resetInput()
           }}><RotateCcw size={16}/> {t('Reset puzzle')}</button>
-        </div>}
+        </div>
       </div>
     </div>
   </section>

@@ -7,8 +7,7 @@ and the intent for the next step. It must not render its own completion overlay,
 inline success panel, celebration animation, result buttons, or leaderboard rows.
 
 Every current game uses the result sheet: Sudoku, Nonograms, 2048, Zip,
-Minesweeper, and Sokoban, including the beta games. Studio test play uses the
-same sheet with a trial context. It follows the platform
+Minesweeper, and Sokoban, including the beta games. It follows the platform
 [presentation ownership](game-contract.md#presentation-ownership) boundary:
 games supply facts and intent, never markup or CSS for a platform surface.
 
@@ -83,7 +82,6 @@ The action vocabulary is platform-owned:
 | Pack level | To pack; the level overview | Back to menu, Leaderboard |
 | Daily challenge | Show Challenges; the daily overview | Back to menu, Leaderboard |
 | Replay | Back to menu | Leaderboard when the run is ranked |
-| Studio test play | Back to editor | None |
 
 Back to menu goes to the game menu. Leaderboard opens the board the run was
 actually posted to: the game's difficulty/settings board, the exact pack-level
@@ -117,8 +115,7 @@ Back, and browser or device Back while folded go to the game menu.
 
 A finished attempt reopened read-only for review (for example a completed daily
 challenge opened from its preview) is the final board, not a new end screen, so
-it does not open the result sheet. Studio test play uses the sheet in its trial
-context.
+it does not open the result sheet.
 
 ## The after-game leaderboard
 

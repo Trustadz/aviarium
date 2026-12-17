@@ -5,7 +5,7 @@ import { nonogramBuiltInPacks } from './built-in-packs.js'
 import {
   createNonogramAttempt, gridSizeSchema, legacyQuickDescriptor, nonogramLevels, nonogramPacks, nonogramRulesSchema,
   nonogramsId, nonogramSaveSchema, puzzleContentSchema, quickDescriptor, quickDescriptorV2, quickNonogram,
-  quickVariations, sameNonogramLevel, type NonogramEntry, type NonogramLevel, type NonogramPack,
+  quickVariations, type NonogramEntry, type NonogramLevel, type NonogramPack,
   type NonogramRules, type NonogramSave,
 } from './contracts.js'
 import { nonograms } from './metadata.js'
@@ -138,7 +138,6 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Nonogram
     builtIn: nonogramBuiltInPacks,
     verify: async (pack, prior) => verifyNonogramPack(pack, prior),
     materialize: pack => nonogramLevels(pack as NonogramPack),
-    sameContent: (entry, rules, prior, priorRules) => sameNonogramLevel(entry as NonogramEntry, rules, prior as NonogramEntry, priorRules),
   },
   leaderboard: {
     quickBoards: nonogramQuickBoards,

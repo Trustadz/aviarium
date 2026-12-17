@@ -86,7 +86,7 @@ instructions for the preview.
 
 Check `/health/ready` at the configured origin to verify startup. Open
 the preview URL and use **Account menu → Device settings → Test user
-role** for User, Editor, and Admin flows. Use the built app to test
+role** for User and Admin flows. Use the built app to test
 service worker installation, upgrades, and offline play. Each browser origin
 has its own cookies, IndexedDB, and service worker, so give parallel previews
 different ports. For backup changes, install the PostgreSQL client tools and

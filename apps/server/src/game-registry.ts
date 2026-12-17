@@ -12,8 +12,8 @@ import { sudokuGame } from '../../../packages/sudoku/src/game.js'
  * Build the platform's game registry from definitions. The platform modules
  * should depend on this interface, not on a hard-coded list of game ids. A new
  * game is added by passing its definition here (and registering its browser
- * Player/Studio in the web registry); no pack, leaderboard, save or challenge
- * code needs a game-specific branch.
+ * Player in the web registry); no pack, leaderboard, save or challenge code
+ * needs a game-specific branch.
  */
 export function createGameRegistry(definitions: readonly GameDefinition<any, any, any, any>[]): GameRegistry {
   const games: RegisteredGame[] = definitions.map(definition => ({ definition }))
