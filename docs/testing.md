@@ -153,7 +153,7 @@ egg-settle and nest-settle motion, four-direction facing and the Galah walk
 cycle stopping with the movement slide, the current Penpot hedge frame, blocked-push hedge-clump walls, theme-specific Galah beak/foot colors, the contact-delayed smooth egg push, the 300 ms post-animation result delay, the shared result sheet
 (time only during the celebration, then Moves/Undos/actions after the
 animation's handoff point with no Pushes or save line), idle breathing,
-continue/resume (the resume title shows only the difficulty), seed replay with
+continue/resume (the saved-game card title is the game name, with the Quick Play variant and difficulty on separate lines or the pack level title in the detail), seed replay with
 a changed difficulty, the result overlay and leaderboard row, and the Daily
 Challenge start/completion flow in test mode. Confirm there is no visible
 default or in-play feedback line. Confirm there is no extra alert or

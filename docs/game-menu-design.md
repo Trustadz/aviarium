@@ -30,6 +30,18 @@ card body reflow beneath the art. In the game menu, use the same title hierarchy
 and icon alignment across games. The bird can perch, tap, or nudge the title at
 its edge. Place it so the letters stay legible and it clears the app header.
 
+## Continue cards
+
+The Continue row uses one card layout for daily and saved games. Each card has
+its square artwork on the right and its copy on the left. Saved cards use the
+game name as the title. Quick Play cards show their variant (when available)
+and difficulty on separate detail lines; pack cards show the level title. The
+daily challenge card keeps **Daily challenge** as its visible title and exposes
+the game name to assistive technology. The chevron controls move one card at a
+time with an ease-out animation, switching instantly when reduced motion is
+requested. Aviarium owns the card layout, sizing and delete controls; games
+supply the square artwork as `WebGame.continueArt`.
+
 ## Before handing over a preview
 
 - In the Game library grid, check all three game cards in light and dark at

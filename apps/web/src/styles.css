@@ -2272,9 +2272,6 @@ button.challenge-calendar-day[aria-current=date] { background: var(--accent); co
   .leaderboard-table tbody tr[data-you=true] td:first-child { box-shadow: none; }
   .leaderboard-table tbody tr[data-you=true] { box-shadow: inset 3px 0 0 var(--accent); }
 }
-.continue-daily-badge { justify-self: start; margin-bottom: 2px; }
-.continue-daily .continue-preview { background: color-mix(in srgb, var(--accent) 14%, var(--tint)); }
-.continue-daily-art { width: 100%; height: 100%; display: grid; place-items: center; color: var(--accent-strong); }
 .challenge-global-toggle { margin-top: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--tint); }
 .challenge-static-setting { display: grid; gap: 3px; color: var(--muted); font-weight: 650; }
 .challenge-static-setting strong { color: var(--text); }

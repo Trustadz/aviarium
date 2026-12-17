@@ -176,7 +176,7 @@ try {
   await openSettings(page, 'Account settings')
   const otherTab = await context.newPage()
   await otherTab.goto(origin + '/games/sudoku')
-  await otherTab.getByRole('heading', { name: 'Sudoku', exact: true }).waitFor()
+  await otherTab.getByRole('heading', { name: 'Sudoku', exact: true, level: 1 }).waitFor()
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await page.getByRole('link', { name: 'Login with Pocket ID', exact: true }).waitFor()
   await otherTab.getByRole('link', { name: 'Login with Pocket ID', exact: true }).waitFor()

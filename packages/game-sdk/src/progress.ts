@@ -64,8 +64,6 @@ export type AttemptMutation<Attempt extends GameAttempt = GameAttempt> =
   Omit<z.infer<typeof mutationHeader>, 'data'> & { data: Attempt }
 
 export const levelKey = (level: string, revision: number) => level + ':' + revision
-export const savedGameLimit = 5
-
 export function isResumable(attempt: Pick<SavedAttempt, 'data' | 'archived'>) {
   return !attempt.archived && !attempt.data.completed && attempt.data.lives !== 0
 }

@@ -1,5 +1,5 @@
 import { useT } from './i18n.js'
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronLeft, ChevronRight, Ellipsis, Trash2 } from 'lucide-react'
 import dailyChallengeArt from './art/challenges/daily-host.webp'
 import './continue.css'
@@ -12,8 +12,7 @@ export interface ContinueGame {
   game: string
   title: string
   details: string
-  progress?: string
-  preview?: ReactNode
+  art?: string
   canResume: boolean
   removable?: boolean
   daily?: boolean
@@ -45,6 +44,7 @@ export function ContinueGames({ games, resume, remove }: Props) {
   const heading = useId()
   const track = useRef<HTMLUListElement>(null)
   const options = useRef<HTMLDivElement>(null)
+  const scrollAnimation = useRef<number | null>(null)
   const [openOptions, setOpenOptions] = useState<string>()
   const [revealed, setRevealed] = useState<string>()
   const [atStart, setAtStart] = useState(true)
@@ -57,6 +57,13 @@ export function ContinueGames({ games, resume, remove }: Props) {
     setAtEnd(element.scrollLeft + element.clientWidth >= element.scrollWidth - 2)
   }, [])
 
+  function stopScrollAnimation() {
+    if (scrollAnimation.current === null) return
+    cancelAnimationFrame(scrollAnimation.current)
+    scrollAnimation.current = null
+    track.current?.removeAttribute('data-scrolling')
+  }
+
   useEffect(() => {
     const element = track.current
     if (!element) return
@@ -67,11 +74,25 @@ export function ContinueGames({ games, resume, remove }: Props) {
     observer.observe(element)
     element.querySelectorAll('.continue-item').forEach(item => observer.observe(item))
     return () => {
+      stopScrollAnimation()
       element.removeEventListener('scroll', updateEdges)
       window.removeEventListener('resize', updateEdges)
       observer.disconnect()
     }
   }, [games.length, updateEdges])
+
+  useEffect(() => {
+    const element = track.current
+    if (!element) return
+    element.addEventListener('pointerdown', stopScrollAnimation)
+    element.addEventListener('wheel', stopScrollAnimation, { passive: true })
+    element.addEventListener('touchstart', stopScrollAnimation, { passive: true })
+    return () => {
+      element.removeEventListener('pointerdown', stopScrollAnimation)
+      element.removeEventListener('wheel', stopScrollAnimation)
+      element.removeEventListener('touchstart', stopScrollAnimation)
+    }
+  }, [])
 
   useEffect(() => {
     if (!openOptions) return
@@ -155,21 +176,45 @@ export function ContinueGames({ games, resume, remove }: Props) {
     }
   }, [games.length])
 
+  function scrollToPosition(element: HTMLElement, target: number) {
+    stopScrollAnimation()
+    const max = Math.max(0, element.scrollWidth - element.clientWidth)
+    const destination = Math.max(0, Math.min(max, target))
+    if (Math.abs(destination - element.scrollLeft) < 1) return
+    if (reducedMotion()) {
+      element.scrollLeft = destination
+      return
+    }
+    element.dataset.scrolling = 'true'
+    const start = element.scrollLeft
+    const distance = destination - start
+    const duration = Math.min(420, Math.max(240, Math.abs(distance) * 0.9))
+    const startedAt = performance.now()
+    const frame = (now: number) => {
+      const progress = Math.min(1, (now - startedAt) / duration)
+      const eased = 1 - Math.pow(1 - progress, 3)
+      element.scrollLeft = start + distance * eased
+      if (progress < 1) scrollAnimation.current = requestAnimationFrame(frame)
+      else {
+        scrollAnimation.current = null
+        element.removeAttribute('data-scrolling')
+      }
+    }
+    scrollAnimation.current = requestAnimationFrame(frame)
+  }
+
   function scrollByCard(direction: -1 | 1) {
     const element = track.current
     if (!element) return
     const card = element.querySelector<HTMLElement>('.continue-item')
     const gap = Number.parseFloat(getComputedStyle(element).columnGap) || 12
-    element.scrollBy({
-      left: direction * ((card?.offsetWidth ?? 154) + gap),
-      behavior: reducedMotion() ? 'auto' : 'smooth',
-    })
+    scrollToPosition(element, element.scrollLeft + direction * ((card?.offsetWidth ?? 154) + gap))
   }
 
   function scrollToEdge(edge: 'start' | 'end') {
     const element = track.current
     if (!element) return
-    element.scrollTo({ left: edge === 'start' ? 0 : element.scrollWidth, behavior: reducedMotion() ? 'auto' : 'smooth' })
+    scrollToPosition(element, edge === 'start' ? 0 : element.scrollWidth)
   }
 
   function key(event: KeyboardEvent<HTMLUListElement>) {
@@ -222,7 +267,7 @@ export function ContinueGames({ games, resume, remove }: Props) {
     <ul className="continue-track" ref={track} tabIndex={0} aria-labelledby={heading}
       onKeyDown={key} onFocus={event => keepInView(event.target)}>
       {games.map((game, index) => {
-        const detail = game.progress || game.details
+        const detail = game.details
         const titleId = heading + '-title-' + index
         const saved = game.removable !== false && !game.daily
         return <li key={game.id} className={'continue-item' + (game.daily ? ' continue-item-daily' : '')}
@@ -230,47 +275,43 @@ export function ContinueGames({ games, resume, remove }: Props) {
           data-continue-daily={game.daily ? 'true' : undefined}
           data-continue-revealed={revealed === game.id ? 'true' : undefined}>
           <article className={'continue-card' + (game.daily ? ' continue-card-daily' : '')} aria-labelledby={titleId}>
-            {game.daily
-              ? <div className="continue-card-head continue-card-head-daily">
-                <div className="continue-card-copy">
-                  <h3 className="continue-card-title" id={titleId}>{t('Daily challenge')}
-                    <span className="visually-hidden"> · {game.title}</span></h3>
-                  <p className="continue-card-detail">{detail}</p>
-                </div>
-                <span className="continue-daily-art-slot"><img className="continue-daily-art-image"
-                  src={dailyChallengeArt} alt="" aria-hidden="true"/></span>
+            <div className={'continue-card-head' + (game.daily ? ' continue-card-head-daily' : '')}>
+              <div className="continue-card-copy">
+                <h3 className="continue-card-title" id={titleId}>
+                  {game.daily ? t('Daily challenge') : game.title}
+                  {game.daily && <span className="visually-hidden"> · {game.title}</span>}
+                </h3>
+                <p className="continue-card-detail">{detail}</p>
               </div>
-              : <div className="continue-card-head">
-                <div className="continue-thumb" aria-hidden="true">{game.preview}</div>
-                <div className="continue-card-copy">
-                  <h3 className="continue-card-title" id={titleId}>{game.title}</h3>
-                  <p className="continue-card-detail">{detail}</p>
-                </div>
+              <span className="continue-card-art-slot"><img className="continue-card-art-image"
+                src={game.daily ? dailyChallengeArt : game.art} alt="" aria-hidden="true"/></span>
+            </div>
+            <div className="continue-card-footer">
+              <button type="button" className={'continue-card-action' + (game.daily ? ' continue-card-action-daily' : '')}
+                data-status={game.dailyStatus} disabled={!game.canResume} onClick={() => resume(game.id)}>
+                {actionLabel(t, game)}
+              </button>
+              {saved && <div className="continue-menu" ref={openOptions === game.id ? options : undefined}
+                onBlur={event => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setOpenOptions(undefined)
+                }}
+                onKeyDown={event => {
+                  if (event.key !== 'Escape' || openOptions !== game.id) return
+                  event.stopPropagation()
+                  dismissOptions(true)
+                }}>
+                <button type="button" className="continue-menu-button"
+                  aria-label={t('More options for {game}', { game: game.title })} title={t('Saved game options')}
+                  aria-expanded={openOptions === game.id}
+                  onClick={() => setOpenOptions(openOptions === game.id ? undefined : game.id)}><Ellipsis size={20}/></button>
+                {openOptions === game.id && <div className="continue-menu-panel">
+                  <button type="button" className="continue-menu-delete" onClick={() => {
+                    dismissOptions(false)
+                    remove(game.id)
+                  }}><Trash2 size={15} aria-hidden="true"/>{" "}{t('Delete save')}</button>
+                </div>}
               </div>}
-            <button type="button" className={'continue-card-action' + (game.daily ? ' continue-card-action-daily' : '')}
-              data-status={game.dailyStatus} disabled={!game.canResume} onClick={() => resume(game.id)}>
-              {actionLabel(t, game)}
-            </button>
-            {saved && <div className="continue-menu" ref={openOptions === game.id ? options : undefined}
-              onBlur={event => {
-                if (!event.currentTarget.contains(event.relatedTarget)) setOpenOptions(undefined)
-              }}
-              onKeyDown={event => {
-                if (event.key !== 'Escape' || openOptions !== game.id) return
-                event.stopPropagation()
-                dismissOptions(true)
-              }}>
-              <button type="button" className="continue-menu-button"
-                aria-label={t('More options for {game}', { game: game.title })} title={t('Saved game options')}
-                aria-expanded={openOptions === game.id}
-                onClick={() => setOpenOptions(openOptions === game.id ? undefined : game.id)}><Ellipsis size={20}/></button>
-              {openOptions === game.id && <div className="continue-menu-panel">
-                <button type="button" className="continue-menu-delete" onClick={() => {
-                  dismissOptions(false)
-                  remove(game.id)
-                }}><Trash2 size={15} aria-hidden="true"/>{" "}{t('Delete save')}</button>
-              </div>}
-            </div>}
+            </div>
           </article>
           {saved && <div className="continue-swipe">
             <div className="continue-swipe-inner">

@@ -2,7 +2,7 @@ import { Dexie, type EntityTable } from 'dexie'
 import type { Locale } from '../../../packages/game-sdk/src/locales.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { PackCompletion, PackDraftRecord, PackRevision } from '../../../packages/game-sdk/src/packs.js'
-import { isResumable, levelKey, savedGameLimit, type AttemptMutation, type GameAttempt, type SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
+import { levelKey, type AttemptMutation, type GameAttempt, type SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
 export { isResumable, levelKey } from '../../../packages/game-sdk/src/progress.js'
 import { sameAttemptData } from './attempt.js'
 import { api, ApiError, json } from './api.js'
@@ -75,22 +75,13 @@ export async function cacheLevels(levels: GameLevel[]) {
   await db.levels.bulkPut(levels.map(level => ({ key: levelKey(level.id, level.revision), level })))
 }
 
-async function trimSavedGames(profile: string) {
-  const sessions = (await db.sessions.where('profile').equals(profile).toArray())
-    .sort((a, b) => b.updated - a.updated || b.revision - a.revision || b.id.localeCompare(a.id))
-  // An active challenge attempt is pinned: the five-save cap must not archive it.
-  const expired = sessions.filter(session => isResumable(session) && !session.challenge).slice(savedGameLimit)
-  for (const session of expired) {
-    session.archived = true
-    session.dirty = profile !== localProfile && !session.retired
-    session.expired = true
-  }
-  if (expired.length) await db.sessions.bulkPut(expired)
-  return sessions
+function orderedSessions(profile: string) {
+  return db.sessions.where('profile').equals(profile).toArray()
+    .then(sessions => sessions.sort((a, b) => b.updated - a.updated || b.revision - a.revision || b.id.localeCompare(a.id)))
 }
 
 export function listSessions(profile: string) {
-  return db.transaction('rw', db.sessions, () => trimSavedGames(profile))
+  return orderedSessions(profile)
 }
 
 export function deleteSavedGame(profile: string, id: string) {
@@ -108,7 +99,6 @@ export async function saveLocal(session: LocalSession) {
       throw new Error('This attempt changed in another tab. Reopen it before continuing.')
     const retired = stored?.retired ?? session.retired
     await db.sessions.put({ ...session, retired, sent: stored?.sent, dirty: session.profile !== localProfile && !retired })
-    await trimSavedGames(session.profile)
   })
 }
 
@@ -130,7 +120,6 @@ export function writeAttempt(expected: LocalSession, data: LocalSession['data'])
           updated: Date.now(), data, dirty, retired, archived: false }
       : { ...current, sent: current.sent, updated: Math.max(Date.now(), current.updated + 1), data, dirty, retired }
     await db.sessions.put(next)
-    if (concurrent) await trimSavedGames(next.profile)
     return next
   })
 }
@@ -256,7 +245,6 @@ async function synchronize(profile: string, extras: MutationExtras) {
       if (local && (local.revision >= remote.revision || (!remote.archived && (local.dirty || local.sent)))) continue
       await db.sessions.put({ ...remote, profile, updated: remote.updatedAt ?? local?.updated ?? 0, dirty: false })
     }
-    await trimSavedGames(profile)
     const current = await db.prefs.get(profile)
     if (progress.prefs.revision >= (current?.revision ?? 0)) {
       await db.prefs.put({ profile, revision: progress.prefs.revision,

@@ -365,7 +365,7 @@ async function practiceGameGuides(browser, token) {
     await hold.getByRole('button', { name: 'Reset example' }).tap()
     assert.equal(await hold.getByRole('button', { name: /empty/ }).count(), 2)
     await page.getByRole('link', { name: 'Back to menu' }).tap()
-    await page.getByRole('heading', { name: 'Sudoku', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'Sudoku', exact: true, level: 1 }).waitFor()
 
     await open('nonograms')
     const row = page.getByRole('group', { name: 'Row 1, clues 2, 1', exact: true })
@@ -592,7 +592,7 @@ async function practiceGameGuides(browser, token) {
     assert.equal(await page.getByRole('button', { name: 'Show result details' }).count(), 1)
     await page.getByRole('button', { name: 'Share seed', exact: true }).waitFor()
     await page.getByRole('button', { name: 'Back', exact: true }).click()
-    await page.getByRole('heading', { name: 'Zip', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'Zip', exact: true, level: 1 }).waitFor()
 
     // Quick Play options hide the hint control and clock while the attempt keeps its active time.
     await zipOptionsToggle.tap()
@@ -609,7 +609,7 @@ async function practiceGameGuides(browser, token) {
     assert.equal(await page.getByRole('button', { name: 'Hint', exact: true }).count(), 0)
     assert.equal(await page.locator('.zip-stats').count(), 0)
     await page.getByRole('button', { name: 'Back', exact: true }).tap()
-    await page.getByRole('heading', { name: 'Zip', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'Zip', exact: true, level: 1 }).waitFor()
     await zipOptionsToggle.tap()
     const zipHintsOn = page.waitForResponse(response =>
       response.url().endsWith('/api/preferences') && response.request().method() === 'PATCH')
@@ -695,7 +695,7 @@ async function practiceGameGuides(browser, token) {
       'Minesweeper does not add flags or moves as extra metrics')
     await page.getByRole('heading', { name: 'Mine hit!' }).waitFor()
     await page.getByRole('button', { name: 'Back to menu', exact: true }).tap()
-    await page.getByRole('heading', { name: 'Minesweeper', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'Minesweeper', exact: true, level: 1 }).waitFor()
     // The menu is a same-document route change; give it a beat before a full
     // document navigation so a late route update cannot win the race.
     await page.waitForTimeout(500)
@@ -903,9 +903,8 @@ if (adminToken && playerToken) {
   }
   const retained = (await request('/api/progress', { headers: playerHeaders })).sessions
   const resumable = retained.filter(item => !item.archived && !item.data.completed)
-  assert.equal(resumable.length, 5)
-  assert.ok(resumable.some(item => item.id === savedGames.at(-1).id))
-  assert.equal(retained.find(item => item.id === savedGames[0].id).archived, true)
+  for (const saved of savedGames) assert.ok(resumable.some(item => item.id === saved.id))
+  assert.equal(retained.find(item => item.id === savedGames[0].id).archived, false)
   const newest = savedGames.at(-1)
   assert.equal((await push({ ...save(newest.data, 0), sessionId: newest.id, archived: true })).archived, true)
   assert.equal((await push({ ...save(newest.data, newest.revision), sessionId: newest.id })).archived, true)
@@ -932,7 +931,7 @@ const browser = await chromium.launch({ executablePath: process.env.AVIARIUM_CHR
 try {
   await syncPastRejectedSaves(browser, playbackToken)
   // Keep the guide and game checks on an account without the API fixtures'
-  // resumable saves; the save cap would otherwise be part of what is tested.
+  // resumable saves; those saves would otherwise fill the Continue row.
   await practiceGameGuides(browser, adminToken ?? playbackToken)
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
@@ -1605,15 +1604,16 @@ try {
     assert.equal(await deviceB.evaluate(() => caches.has('aviarium-game-sudoku')), false)
     assert.equal(await deviceB.getByRole('button', { name: 'Remove Sudoku download' }).count(), 0)
     await deviceB.getByRole('link', { name: 'Sudoku', exact: true }).click()
-    const savedRow = deviceB.getByRole('region', { name: 'Continue' }).getByRole('listitem').filter({ hasText: 'Quick Play' })
-    const savedCell = savedRow.first().locator('.saved-board .cell').nth(blank)
-    await savedCell.waitFor()
-    assert.equal((await savedCell.textContent()).trim(), '')
+    const savedRow = deviceB.getByRole('region', { name: 'Continue' }).getByRole('listitem').filter({ hasText: 'Medium' })
+    const savedCard = savedRow.first()
+    await savedCard.waitFor()
+    assert.equal((await savedCard.locator('.continue-card-title').innerText()).trim(), 'Sudoku')
+    assert.match(await savedCard.locator('.continue-card-detail').innerText(), /Classic\s+Medium/)
+    assert.ok(await savedCard.locator('.continue-card-art-image').count(), 'the saved card uses game artwork')
     assert.deepEqual(await deviceB.locator('.game-menu-page > section h2').evaluateAll(headings =>
       headings.map(heading => heading.textContent)), ['Continue', 'Quick Play'])
     assert.deepEqual(await deviceB.locator('.game-menu-destination').allTextContents(),
       ['Play a seed', 'Packs', 'Leaderboards', 'History', 'How to play'])
-    assert.match(await savedCell.getAttribute('class'), /entry/)
     await savedRow.getByRole('button', { name: 'Resume' }).first().click()
     await deviceB.getByRole('button', { name: label + digit, exact: true }).waitFor()
     await first.close()
@@ -1846,7 +1846,7 @@ try {
   await quickPlayPage.getByRole('button', { name: quickCell + 'empty', exact: true }).press(String(solutionValues[blank]))
   await quickPlayPage.getByRole('button', { name: 'Back', exact: true }).click()
   await quickPlayPage.getByRole('button', { name: 'Sudoku', exact: true }).click()
-  await quickPlayPage.getByRole('heading', { name: 'Sudoku', exact: true }).waitFor()
+  await quickPlayPage.getByRole('heading', { name: 'Sudoku', exact: true, level: 1 }).waitFor()
   await quickPlayPage.reload()
   await quickPlayPage.getByRole('button', { name: 'Resume', exact: true }).first().click()
   await quickPlayPage.getByRole('button', { name: quickCell + solutionValues[blank], exact: true }).waitFor()
@@ -1863,7 +1863,7 @@ try {
   const legacyQuickPlay = await request('/api/games/sudoku/quick-play', { method: 'POST', headers: playbackHeaders, body: descriptor })
   assert.equal(legacyQuickPlay.id, quickId)
   assert.equal(legacyQuickPlay.grid, quickGrid)
-  await quickPlayPage.getByRole('heading', { name: 'Sudoku', exact: true }).waitFor()
+  await quickPlayPage.getByRole('heading', { name: 'Sudoku', exact: true, level: 1 }).waitFor()
   await quickPlayContext.setOffline(true)
   await chooseBrand(quickPlayPage, 'Variation', '6')
   await quickPlayPage.getByRole('button', { name: 'Start puzzle', exact: true }).click()
@@ -2059,7 +2059,7 @@ try {
   await gameFits(nonogramPage, '15 × 15 Nonogram phone landscape 812x375', nonogramBoard)
   await nonogramPage.setViewportSize({ width: 390, height: 844 })
   await nonogramPage.getByRole('button', { name: 'Back' }).tap()
-  await nonogramPage.getByRole('heading', { name: 'Nonograms', exact: true }).waitFor()
+  await nonogramPage.getByRole('heading', { name: 'Nonograms', exact: true, level: 1 }).waitFor()
   await nonogramPage.reload()
   await nonogramPage.getByRole('button', { name: 'Resume', exact: true }).first().tap()
   assert.equal(await squares.first().getAttribute('data-mark'), '1')
@@ -2213,7 +2213,7 @@ try {
   await navigationPage.getByRole('heading', { name: 'Packs', exact: true }).waitFor()
   await navigationPage.getByRole('button', { name: 'Back Sudoku', exact: true }).waitFor()
   await navigationPage.goBack()
-  await navigationPage.getByRole('heading', { name: 'Sudoku', exact: true }).waitFor()
+  await navigationPage.getByRole('heading', { name: 'Sudoku', exact: true, level: 1 }).waitFor()
   await navigationPage.getByRole('button', { name: 'Library', exact: true }).waitFor()
   assert.equal(await navigationPage.locator('.header-account .account-trigger').isVisible(), true)
   await navigationPage.goBack()
@@ -2223,7 +2223,7 @@ try {
   await navigationPage.getByRole('button', { name: 'Resume', exact: true }).first().click()
   await navigationPage.getByLabel('Sudoku board', { exact: true }).waitFor()
   await navigationPage.getByRole('button', { name: 'Back', exact: true }).click()
-  await navigationPage.getByRole('heading', { name: 'Sudoku', exact: true }).waitFor()
+  await navigationPage.getByRole('heading', { name: 'Sudoku', exact: true, level: 1 }).waitFor()
   assert.equal(await navigationPage.getByRole('banner').count(), 1)
   await navigationPage.getByRole('button', { name: 'Library', exact: true }).click()
   await navigationPage.getByRole('heading', { name: 'Game library' }).waitFor()
@@ -2237,7 +2237,7 @@ try {
   await navigationPage.getByRole('button', { name: 'Back Sudoku' }).waitFor()
   assert.equal(await navigationPage.getByRole('banner').count(), 1)
   await navigationPage.goBack()
-  await navigationPage.getByRole('heading', { name: 'Sudoku', exact: true }).waitFor()
+  await navigationPage.getByRole('heading', { name: 'Sudoku', exact: true, level: 1 }).waitFor()
   await navigationPage.goBack()
   await navigationPage.getByRole('heading', { name: 'Game library' }).waitFor()
 

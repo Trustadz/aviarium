@@ -698,10 +698,9 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     return [{
       id: session.id,
       game: game.id,
-      title: level ? game.levelTitle(t, level) : game.title,
-      details: [game.title, level && game.packs?.detail(t, level), session.parentId && t("Conflict copy")].filter(Boolean).join(' · '),
-      progress: game.progress(t, session.data),
-      preview: game.preview(level, session.data, true),
+      title: game.title,
+      details: level ? (game.continueLabel?.(t, level) ?? game.levelTitle(t, level)) : '',
+      art: game.continueArt ?? game.cardArt,
       canResume: Boolean(level) && canPlay(game),
     }]
   })

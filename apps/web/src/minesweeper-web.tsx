@@ -23,6 +23,7 @@ import minesweeperCardArt from './art/game-menu/library-cards/minesweeper-card-a
 import minesweeperDarkCardArt from './art/game-menu/library-cards/minesweeper-card-art-dark.png'
 import minesweeperAppIcon from './art/game-menu/app-icons/minesweeper.png'
 import minesweeperDarkAppIcon from './art/game-menu/app-icons/minesweeper-dark.png'
+import minesweeperContinueArt from './art/game-menu/continue-cards/minesweeper.webp'
 import minesweeperMascot from './art/game-menu/mascots/minesweeper-mascot.png'
 
 function label(t: Translate, difficulty: MinesweeperDifficulty) {
@@ -95,7 +96,7 @@ function minesweeperTags(t: Translate, row: LeaderboardStanding) {
 export const minesweeperWeb: Omit<WebGame, 'url'> = {
   ...minesweeper,
   description: 'Clear the burrow without hitting a mine.',
-  theme: 'minesweeper-theme', mascot: minesweeperMascot, cardArt: minesweeperCardArt, darkCardArt: minesweeperDarkCardArt,
+  theme: 'minesweeper-theme', mascot: minesweeperMascot, continueArt: minesweeperContinueArt, cardArt: minesweeperCardArt, darkCardArt: minesweeperDarkCardArt,
   appIcon: minesweeperAppIcon, darkAppIcon: minesweeperDarkAppIcon,
   connectMessage: 'Connect to install Minesweeper on this device.',
   guide: [
