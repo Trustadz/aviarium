@@ -15,12 +15,15 @@ Sudoku's pack catalog and Budgies trail, and an authored-only game concept.
 | 2048 | [Amber macaw](design/game-menu/mascots/2048-mascot.svg) | [Merge tiles and macaw](design/game-menu/library-cards/2048-card-art.svg) |
 | Minesweeper | [Ember cockatoo](design/game-menu/mascots/minesweeper-mascot.png) | [Ember and tilted board](design/game-menu/library-cards/minesweeper-card-art.png) |
 
-Use the transparent, editable SVGs in the 184 px artwork panel at the top of
-each Library game card (`GameCatalog` and `.game-card-image`). Center the art
-within the panel and preserve its aspect ratio. The panel keeps its game-themed
-background and accessible game link. Keep the game name, description,
-favorites, tags, Play, and download management in the card body. The featured
-carousel (`LibraryHero`) and the Studio catalog retain their current art.
+Aviarium owns each Library game card (`GameCatalog` and `.game-card-image`):
+its panel background, height, layout, body and actions. The game supplies only
+the artwork file; Aviarium places it. Center the art within the 184 px panel and
+preserve its aspect ratio. Keep the game name, description, favorites, Play, and
+download management in the card body; the game does not supply card markup or
+CSS. The card body shows no game tags or e-reader badge; a beta game keeps its
+Beta badge on the artwork and four-column icon. The featured carousel
+(`LibraryHero`) and the Studio catalog are platform chrome too; a game may
+supply preview content inside them.
 
 Each game uses its own light and dark palette. At increased text sizes, let the
 card body reflow beneath the art. In the game menu, use the same title hierarchy
@@ -47,12 +50,15 @@ its edge. Place it so the letters stay legible and it clears the app header.
 
 ## Library app icons
 
-The Library's layout button beside Search cycles full cards, two columns, and
-four columns. Full cards stack on phones and sit side by side where space
-allows. The four-column grid uses a square icon and the game name. It
-keeps four columns on phones, with icons capped at 90 CSS pixels. Favorites
-sort first, then each group sorts alphabetically. The shared game menu offers
-the same favorite control as the card layouts and displays the game's tags.
+The search row has a favorites-first toggle beside the layout button. When it
+is on, favorite games sort first and each group stays alphabetical;
+non-favorites remain visible. The layout button cycles full cards, two columns
+and four columns. Full cards are one column on phones and two on desktop. The
+two-column layout is two-up on phones; on desktop it uses a flexible grid with a
+minimum card width so the artwork grows with the card. The four-column layout
+shows square icons with the game name: four columns on phones, and a wrapping
+flex row on desktop. Icons stay capped at 90 CSS pixels. The shared game menu
+offers the same favorite control as the card layouts.
 
 Use a square composition of the existing Library banner artwork. Keep its
 illustrated bird mascot, softly tinted background, and slightly tilted game
@@ -78,7 +84,7 @@ variants at their actual size in the four-column grid.
 
 A game declared with `meta.beta: true` is not fully tested. Add a small Beta
 badge to the upper corner of its Library card art and four-column icon, and a
-Beta tag in the card tags and game menu tags. Keep the badge clear of the
+Beta badge in the game menu. Keep the badge clear of the
 artwork's focal point and use readable text; reader mode uses an outlined badge.
 Account settings has **Show beta games**, off by default outside test mode and
 on by default with `TEST_ENVIRONMENT=true`, with the explainer that beta games

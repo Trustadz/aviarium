@@ -8,7 +8,6 @@ export const sokoban = {
   id: 'sokoban',
   title: 'Sokoban',
   description: 'Push every egg into a nest. Eggs never pull.',
-  tags: ['Logic', 'Spatial', 'Pushing'],
   eReader: true,
   input: ['keyboard', 'pointer', 'touch'],
   beta: true,

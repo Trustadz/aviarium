@@ -11,10 +11,10 @@ at runtime. Daily challenges derive `challengeGames` from
 adapters are gone. Effective pack rules now reach `leaderboard.result`; the dead game-specific
 server modules are deleted and the pack-content test uses the definition adapter.
 The compatibility adapter still wraps the legacy `ServerGame` shape. On the web, board identity, initial save creation and pack level materialization
-are now derived from the shared `GameDefinition` (`game-definitions.ts`), so
-`WebGame` no longer carries `leaderboards`, `createAttempt`, `history` or a
-pack-level materializer. The remaining `WebGame` surface is the player/studio/presentation plus pack
-presentation labels. Quick Play mutation extras now come from
+are now derived from the shared `GameDefinition` (`game-definitions.ts`). The
+remaining `WebGame` surface is the player, Studio and presentation surface plus
+pack presentation labels and the favorite, history and leaderboard-link
+capabilities the platform shell reads. Quick Play mutation extras now come from
 `GameDefinition.generation.describe`, the level catalog uses the generic
 `/api/games/:game/catalog`, and challenge replay uses the generic Quick Play
 endpoint instead of per-game code. J5 continues to shrink the presentation
@@ -30,7 +30,7 @@ platform supplies everything around it.
 
 `packages/game-sdk/src/game.ts` defines the contract. A `GameDefinition` has:
 
-- `id` and `meta` — title, description, tags, e-reader/input metadata.
+- `id` and `meta` — title, description, e-reader/input metadata.
 - `scoring` — the primary result measure's localization key, `time` or
   `number` format, and `lowerIsBetter` direction. This is the one main scoring
   model the result sheet uses; leaderboard registration remains separate and
@@ -77,27 +77,60 @@ platform supplies everything around it.
   challenge scheduler.
 
 The browser additionally supplies a `Player`, an optional level `Studio`
-component, a preview and presentation metadata; those are the gameplay/editor
-surface, not platform plumbing. A Quick Play-only game omits `Studio` and is
-hidden from authoring. The player submits a data-only result to Aviarium's
-[result sheet](result-sheet.md); it does not render the sheet, success panels,
-metrics, actions or celebration.
+component, a preview, artwork paths and presentation metadata; those are the
+gameplay/editor surface, not platform plumbing. A Quick Play-only game omits
+`Studio` and is hidden from authoring. The player submits a data-only result to
+Aviarium's [result sheet](result-sheet.md); it does not render the sheet,
+success panels, metrics, actions or celebration.
+
+## Presentation ownership
+
+Aviarium owns the shared player experience. Its markup, layout, CSS, responsive
+behaviour, focus, and reader/reduced-motion handling are platform code. This
+covers the Library and its cards, the Library hero, the game menu, Continue,
+the How to play page, the result sheet, leaderboards, Challenges, Studio and
+pack chrome, and the player shell (navigation, settings, and seed share). The
+player-facing Library card is rendered by Aviarium from the game's metadata and
+artwork; no game supplies a card component, card markup, or card CSS.
+
+A game supplies content and the game-wide data the platform renders: its id,
+title, description, artwork asset paths, theme palette tokens, its own player,
+preview and Studio content, guide examples, and the rule and result data in its
+`GameDefinition`. A preview or player may be a game React component because it
+is game content; Aviarium renders it inside a platform-owned container.
+
+A game's theme class may define palette custom properties, but it must not
+contain selectors for platform-owned elements or change platform layout. Game
+CSS may style only elements rendered by the game. It may use platform ancestors
+or state attributes as context (for example `.app.reader`), but it must not
+target shared chrome such as `.game-card`, `.game-menu-*`, `.continue-*`,
+`.hero-*`, `.game-guide-*`, `.result-sheet-*`, `.challenge-*`,
+`.leaderboard-*`, `.game-navigation`, or `.seed-share`, and it must not use
+`:has()` or ancestor selectors to reach them. If a platform surface needs
+per-game presentation beyond the documented artwork and palette tokens,
+implement it in platform CSS as a platform feature.
+
+The [result sheet](result-sheet.md#what-a-game-submits) is the model for a
+data-only platform surface: games submit facts and intent, and Aviarium renders
+the presentation.
 
 ## Game menu UX contract
 
 Use this layout for new games and for the shared menu redesign. The platform
-owns the layout and navigation. Each game supplies its title, light and dark
-themes, any supported e-reader presentation, a short
-[interactive How to play guide](interactive-game-guides.md), and a
-simplified saved-game thumbnail. A title mascot, when supplied, should use the
-game palette and have a distinct, recognizable silhouette. Keep the title
-legible at narrow widths with or without the artwork. See the
-[game menu and Library design reference](game-menu-design.md) for the current
-mascots, catalog-card artwork, and responsive checks.
+owns the layout, navigation, markup, and CSS. Each game supplies its title,
+artwork, light and dark palette tokens, any supported e-reader presentation, a
+short [interactive How to play guide](interactive-game-guides.md), and a
+simplified saved-game preview content. Aviarium applies the palette to the
+menu; the game does not supply menu selectors or layout. A title mascot, when
+supplied, should use the game palette and have a distinct, recognizable
+silhouette. Keep the title legible at narrow widths with or without the
+artwork. See the [game menu and Library design reference](game-menu-design.md)
+for the current mascots, catalog-card artwork, and responsive checks.
 
 Use one column in this order:
 
-1. **Title.** Use the game's theme throughout the menu and its related screens.
+1. **Title.** Aviarium applies the game's palette to the menu and its related
+   screens; the game does not supply their styling.
 2. **Continue.** Put saved games and the first unresolved daily challenge in
    one horizontally scrollable row. The daily challenge comes before the save
    list at the far left. Order saves by recency. Keep the challenge visually
@@ -154,7 +187,12 @@ unsupported-version, wrong-game and invalid-option codes fail closed.
 
 ## What the platform owns
 
-- Routing, navigation, library/catalog and the player shell.
+- Markup, layout, CSS, responsive behaviour, focus, and reader/reduced-motion
+  handling for the Library and its cards, the Library hero, the game menu,
+  Continue, the How to play page, the result sheet, leaderboards, Challenges,
+  Studio and pack chrome, and the player shell. See
+  [presentation ownership](#presentation-ownership).
+- Routing, navigation, library/catalog, the game menu, and the player shell.
 - Pack tables, revisions, ordering, artwork, publication, import/export and
   pack progress.
 - Leaderboard tables, board keys, cooldowns, moderation, avatars and the

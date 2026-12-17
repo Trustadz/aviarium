@@ -4,8 +4,10 @@ Challenges are a platform-owned, scheduled puzzle drop. **Challenges** is the
 menu and page; the daily challenge is the first (and currently only) challenge
 type. Aviarium owns the date, reset time, game selection, exact level
 persistence, one-attempt claim, leaderboard closure, history and replay. A game
-supplies its normal level generation and result interpretation; no game needs a
-challenge endpoint, scheduler, leaderboard or UI.
+supplies its normal level generation, result interpretation, approved artwork
+and palette tokens; no game needs a challenge endpoint, scheduler, leaderboard
+or UI. Aviarium renders the Challenges page, cards, labels and layout; game CSS
+does not style them. See [presentation ownership](game-contract.md#presentation-ownership).
 
 Admins configure a list of game selections in **Administration → Daily
 Challenge**; each selection picks a game, its generation choices, and any
@@ -60,8 +62,8 @@ selection; a stored rotation changes only when an admin adds a selection.
 - **Slot** (`challenge_slots`): one game in the occurrence. Exactly one slot per
   game per day. It stores the chosen options/choices, the slot seed, and the
   exact `published_levels` revision (`source='Challenge'`,
-  `catalog_visible=false`). Each slot appears as a compact card in the game's
-  colors, with the approved portrait artwork (or the game's mascot/icon for
+  `catalog_visible=false`). Aviarium renders each slot as a compact card in the
+  game's colors, with the approved portrait artwork (or the game's mascot/icon for
   other eligible games) beside the puzzle view. Completed slots move to a
   separate **Completed** section at the bottom. Cards show the game title,
   options, the top three inline standings, and the viewer's immediate

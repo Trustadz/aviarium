@@ -2,7 +2,6 @@ export interface GameMetadata {
   id: string
   title: string
   description: string
-  tags: readonly string[]
   eReader: boolean
   input: readonly ('keyboard' | 'pointer' | 'touch')[]
   /** The game is still being tested; the Library marks it and accounts may hide it. */

@@ -49,8 +49,7 @@ walks into it and the square beyond is free. Boxes are never pulled.
   frame: isolated walls keep a full leafy edge, while walls touching the outer
   hedge are drawn as a single clump attached to it. Nest rims stay clipped
   inside their cells and above the wall layer.
-  The Library card art and card body share `#ecddd3` in light mode and
-  `#594047` in dark mode. Motion is disabled by `prefers-reduced-motion`.
+  Motion is disabled by `prefers-reduced-motion`.
 - When the last egg lands, the board finishes the 350 ms movement and egg/nest
   settle, then waits 300 ms before the result overlay opens.
 

@@ -29,7 +29,7 @@ export const fixtureGame: GameDefinition<GameLevel, FixtureSave, Record<string, 
   contractVersion: gameContractVersion,
   id: 'fixture',
   meta: {
-    id: 'fixture', title: 'Fixture', description: 'A test-only game.', tags: ['Test'],
+    id: 'fixture', title: 'Fixture', description: 'A test-only game.',
     eReader: false, input: ['keyboard'],
   },
   scoring: { label: 'Time', format: 'time', lowerIsBetter: true },

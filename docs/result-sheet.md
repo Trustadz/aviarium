@@ -8,7 +8,9 @@ inline success panel, celebration animation, result buttons, or leaderboard rows
 
 Every current game uses the result sheet: Sudoku, Nonograms, 2048, Zip,
 Minesweeper, and Sokoban, including the beta games. Studio test play uses the
-same sheet with a trial context.
+same sheet with a trial context. It follows the platform
+[presentation ownership](game-contract.md#presentation-ownership) boundary:
+games supply facts and intent, never markup or CSS for a platform surface.
 
 ## The game's main scoring model
 

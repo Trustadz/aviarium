@@ -1,9 +1,3 @@
-@supports selector(:has(*)) {
-  /* The board is panned inside its own viewport; the page itself must never
-     grow when the controls wrap under a large board. */
-  .app:has(> .game-frame > .minesweeper-play) { height: 100dvh; overflow: hidden; }
-  .game-frame:has(> .minesweeper-play) { height: 100dvh; max-height: 100dvh; overflow: hidden; }
-}
 
 .minesweeper-play {
   display: flex;
@@ -286,19 +280,6 @@
 }
 
 
-/* Compact top-bar share: icon with a small caption underneath. */
-.minesweeper-play .seed-share.is-compact {
-  flex-direction: column;
-  gap: 0;
-  padding: 3px 6px;
-  font-size: .68rem;
-  line-height: 1.05;
-}
-.minesweeper-play .seed-share.is-compact .seed-share-label {
-  font-size: .6rem;
-  font-weight: 700;
-  letter-spacing: .02em;
-}
 .minesweeper-play .minesweeper-reset {
   flex-direction: column;
   gap: 0;

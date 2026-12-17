@@ -9,11 +9,31 @@
   user-select: none;
 }
 
+.game-card-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--muted);
+  font-size: 2rem;
+  font-weight: 800;
+}
+
+.game-card-image .sokoban-preview,
+.game-card-image .zip-preview,
+.game-card-image .twenty48-preview {
+  width: auto;
+  height: 150px;
+  max-width: 100%;
+}
+
 .game-card-image.zip-theme .game-card-art {
   position: absolute;
   inset: 0;
   object-fit: contain;
 }
+
+.library .catalog-heading { margin-bottom: 18px; }
 
 .catalog-search-tools {
   display: flex;
@@ -25,12 +45,12 @@
 .catalog-search-tools .search { min-width: 0; }
 .catalog-search-tools .search svg { flex: 0 0 auto; }
 .catalog-search-tools .search input { min-width: 0; }
-.library-layout-toggle.icon-button { flex: 0 0 44px; width: 44px; min-height: 44px; }
+.library-layout-toggle.icon-button,
+.library-favorites-toggle.icon-button { flex: 0 0 44px; width: 44px; min-height: 44px; }
 
 .library[data-library-layout="columns"] .game-list {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(8px, 2vw, 18px);
-  max-width: 840px;
 }
 
 .library[data-library-layout="columns"] .game-card-image {
@@ -41,12 +61,30 @@
 
 .library[data-library-layout="columns"] .game-card-body { padding: clamp(6px, 1.5vw, 14px); }
 .library[data-library-layout="columns"] .card-title h3 { font-size: 1rem; overflow-wrap: anywhere; }
-.library[data-library-layout="columns"] .card-footer { grid-template-columns: minmax(0, 1fr); padding-top: 6px; }
 .game-favorite.icon-button { flex: 0 0 auto; min-width: 44px; min-height: 44px; }
 
 .library[data-library-layout="icons"] .game-list {
   grid-template-columns: repeat(4, minmax(0, 108px));
   gap: 16px clamp(4px, 2vw, 16px);
+}
+
+@media (min-width: 900px) {
+  .library[data-library-layout="rows"] .game-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .library[data-library-layout="columns"] .game-list {
+    grid-template-columns: repeat(auto-fit, minmax(280px, 3fr));
+  }
+
+  .library[data-library-layout="icons"] .game-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .library[data-library-layout="icons"] .game-app-tile { flex: 0 0 108px; }
 }
 
 .game-app-tile {
@@ -75,8 +113,6 @@
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 22%;
-  background: var(--card-art, var(--tint));
-  box-shadow: inset 0 0 0 1px var(--border);
   font-size: 1.75rem;
 }
 
