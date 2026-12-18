@@ -13,7 +13,6 @@ import type { GameMenuContext, WebGameAdapter } from './game-web.js'
 import { QuickPlayCard } from './QuickPlay.js'
 import { displayTime } from './format-time.js'
 import { randomId } from './random.js'
-import { SokobanPreview } from './SokobanPreview.js'
 import { SokobanBlockedExample, SokobanPushExample, SokobanUndoExample } from './SokobanGuide.js'
 
 const difficultyKey = (profile: string) => 'aviarium:sokoban-difficulty:' + profile
@@ -116,9 +115,6 @@ export const sokobanWeb: WebGameAdapter = {
       return { tier: level.difficulty ?? 'Easy' }
     },
   },
-  sample: () => quickSokoban('preview', 'Easy'),
-  preview: (level, data, thumbnail) => <SokobanPreview level={level as SokobanLevel | undefined}
-    attempt={data as SokobanSave | undefined} thumbnail={thumbnail}/>,
   levelTitle: title,
   resultDetail: (t, _level, data) => displayTime(data.elapsedMs),
   progress: (t, data) => t('{count, plural, one {# move} other {# moves}}', { count: (data as SokobanSave).history.length }),

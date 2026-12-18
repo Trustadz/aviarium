@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { PresentationFacts } from './presentation.js'
 
 export const packImageBytes = 512 * 1024
 export const packLevelLimit = 30
@@ -52,6 +53,8 @@ export interface PackRevision<Data extends PackDocument = PackDocument> {
   revision: number
   builtIn: boolean
   data: Data
+  /** Data-only facts for shared pack surfaces; never authoritative game state. */
+  presentation?: PresentationFacts | null
   ownedByViewer?: boolean
   history?: PackPath[]
 }

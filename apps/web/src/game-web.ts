@@ -4,6 +4,7 @@ import type { LeaderboardStanding } from '../../../packages/game-sdk/src/leaderb
 import type { PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { GameAttempt, PlayOptions } from '../../../packages/game-sdk/src/progress.js'
 import type { GameOptionField, GameResultSubmission } from '../../../packages/game-sdk/src/game.js'
+import type { CartridgeLocaleResources, PresentationFactDeclaration } from '../../../packages/cartridge-sdk/src/manifest.js'
 import type { GameGuide } from './GameGuide.js'
 import type { PackPresentation } from './GamePacks.js'
 import type { Translate } from './i18n.js'
@@ -120,6 +121,11 @@ export interface WebGame extends GameMetadata {
   darkAppIcon?: string
   /** Player-owned presentation options exposed by Quick Play. */
   playOptions?: readonly GamePlayOption[]
+  /** Data-only declarations for facts rendered on shared surfaces. */
+  presentationFacts?: readonly PresentationFactDeclaration[]
+  /** Game-owned locale resources used for shared-surface labels. */
+  locales?: CartridgeLocaleResources
+  defaultLocale?: string
   /** Present when the game supports the shared seed review flow. */
   seed?: GameSeed
   guide?: Parameters<typeof GameGuide>[0]['sections']
@@ -130,8 +136,6 @@ export interface WebGame extends GameMetadata {
   packIsBeta?(pack: PackRevision): boolean
   Player: ComponentType<GamePlayerProps>
   menu?(context: GameMenuContext): ReactNode
-  sample?(packs: readonly PackRevision[]): GameLevel | undefined
-  preview(level?: GameLevel, attempt?: GameAttempt, thumbnail?: boolean): ReactNode
   levelTitle(t: Translate, level: GameLevel): string
   /** Short label under the game name in the Continue row; defaults to levelTitle. */
   continueLabel?(t: Translate, level: GameLevel): string | undefined
@@ -160,5 +164,6 @@ export type ManifestOwnedWebGameField =
   | 'theme' | 'mascot' | 'cardArt' | 'darkCardArt' | 'continueArt' | 'challengeArt'
   | 'hero' | 'wideArt' | 'darkWideArt' | 'wideArtMobile' | 'darkWideArtMobile'
   | 'appIcon' | 'darkAppIcon' | 'playOptions' | 'guide' | 'guideIntro'
+  | 'presentationFacts' | 'locales' | 'defaultLocale'
 
 export type WebGameAdapter = Omit<WebGame, ManifestOwnedWebGameField | 'url'>

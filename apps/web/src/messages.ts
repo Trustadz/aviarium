@@ -314,7 +314,7 @@ export const dutch = {
   "Pack": "Pakket",
   "Pack artwork must be a PNG, JPEG, or WebP no larger than 512 KB.": "Gebruik een PNG-, JPEG- of WebP-bestand van maximaal 512 KB voor de pakketafbeelding.",
   "Packs": "Pakketten",
-  "Pause": "Pauzeren",
+  "Pause": "Pauze",
   "Pick & choose": "Vrije volgorde",
   "Place {digit} in {cell}.": "Vul {digit} in op {cell}.",
   "Play": "Spelen",
@@ -530,7 +530,7 @@ export const dutch = {
   "{pack} · {level}": "{pack} · {level}",
   "Lives left": "Levens over",
   "Play again": "Opnieuw spelen",
-  "Auto solve": "Automatisch oplossen",
+  "Auto solve": "Auto oplos",
   "Celebration preview": "Viering bekijken",
   "Preview puzzle celebration": "Puzzelviering bekijken",
   "That challenge was not found.": "Die uitdaging is niet gevonden.",
@@ -968,7 +968,7 @@ export const dutch = {
   "The Flock Gathers": "De zwerm komt samen",
   "Home Together": "Samen thuis",
   "Undos": "Terugzettingen",
-  "Reset": "Herstellen",
+  "Reset": "Reset",
   "No undos": "Geen terugzettingen",
   "Start on 1.": "Begin op 1.",
   "Visit {number} next.": "Ga eerst naar {number}.",
@@ -1120,6 +1120,8 @@ export const dutch = {
   "Sokoban practice board for undo": "Sokoban-oefenbord om terug te zetten",
   "Connect to install Sokoban on this device.": "Maak verbinding om Sokoban op dit apparaat te installeren.",
   "Good push. Keep going.": "Goede duw. Ga zo door.",
+  "The game could not save your progress.": "Het spel kon je voortgang niet opslaan.",
+  "The game could not complete that action.": "Het spel kon die actie niet voltooien.",
 } as const satisfies Record<typeof apiMessages[keyof typeof apiMessages], string> & Record<string, string>
 
 export type Message = keyof typeof dutch | GameMessageKey

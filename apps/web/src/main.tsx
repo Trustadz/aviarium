@@ -11,6 +11,7 @@ import { ArrowLeft, BookOpen, CalendarDays, CircleHelp, History, KeyRound, LogIn
   Package, Trophy, Users, WifiOff } from 'lucide-react'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { GameResultSubmission } from '../../../packages/game-sdk/src/game.js'
+import type { PresentationFacts } from '../../../packages/game-sdk/src/presentation.js'
 import type { LeaderboardRemovalNotice } from '../../../packages/game-sdk/src/leaderboards.js'
 import { chapterProgress, packProgress, packStopAt, packTheme, upgradePackRevision, type PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { GameAttempt, PlayOptions } from '../../../packages/game-sdk/src/progress.js'
@@ -32,6 +33,9 @@ import type { CelebrationVariant } from './celebrations.js'
 import { ResultSheet, type ResultSheetPhase } from './ResultSheet.js'
 import { ResultLeaderboard } from './ResultLeaderboard.js'
 import { MilestoneCelebration } from './MilestoneCelebration.js'
+import { CartridgePlayer } from './CartridgePlayer.js'
+import { presentationFactTexts } from './presentation-facts.js'
+import { cartridgeLocales, cartridgeManifest, hasCartridgeRuntime } from './cartridge-runtime.js'
 import { registerOffline, useGameDownloads } from './offline.js'
 import { setSeedPoolAccount } from './seed-pool.js'
 import { randomId } from './random.js'
@@ -229,6 +233,10 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const [networkNotice, setNetworkNotice] = useState('')
   const [removalNotices, setRemovalNotices] = useState<LeaderboardRemovalNotice[]>([])
   const openGame = games.find(game => path === game.url || path.startsWith(game.url + '/'))
+  const packFacts = (facts: PresentationFacts | null | undefined) => openGame
+    ? presentationFactTexts(facts, openGame.presentationFacts, openGame.locales ?? {}, intl.locale,
+      openGame.defaultLocale ?? 'en', t)
+    : []
   // The library and a game's top-level menu show Continue; subpages do not.
   const continueMenu = path === '/' || Boolean(openGame && path === openGame.url)
   const { installed, remove, recordActivity } = useGameDownloads(openGame?.id, online)
@@ -422,7 +430,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault(); back(fallback)
   }
-  function record(attempt: NonNullable<typeof active>, data: GameAttempt) {
+  function record(attempt: NonNullable<typeof active>, data: GameAttempt, presentation?: PresentationFacts) {
     // Time checkpoints and other bookkeeping do not create a saved game. A
     // level opened by mistake stays absent from Continue and the roadmap.
     if (isUntouched(attempt.session.data, data)) return Promise.resolve()
@@ -432,14 +440,14 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         await saveLocal(attempt.head)
         attempt.persisted = true
       }
-      attempt.head = await writeAttempt(attempt.head, data)
+      attempt.head = await writeAttempt(attempt.head, data, presentation)
       if (attempt.head.id !== attempt.session.id) setNotice('This attempt changed in another tab or device. Your moves are saved in a separate copy.')
       if (data.completed && attempt.challenge) {
-        setChallengeRefresh(value => value + 1)
-        // A challenge closes at a fixed time, so post the verified completion
-        // now instead of waiting for navigation. This also lets the result sheet
-        // and its Leaderboard action show the result immediately.
-        await sync(profile, mutationExtras).catch(() => undefined)
+        // Post immediately so the server has the verified completion, but do
+        // not make local saves, results or navigation wait on the network.
+        // Screens that need server state (Challenges/Leaderboard) await a sync.
+        void sync(profile, mutationExtras).catch(() => undefined)
+          .finally(() => setChallengeRefresh(value => value + 1))
       }
     })
     saves.current = result
@@ -460,7 +468,9 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     if (!existing && pack && location && chapterId &&
         !packProgress(pack, completionEvents, chapterId).playable[location.chapterStop - 1])
       throw new Error('Solve the previous stop in this chapter first.')
-    const session = existing ?? { id: randomId(), revision: 0, data: await game.createAttempt(level, pack, options.playOptions),
+    const session = existing ?? { id: randomId(), revision: 0,
+      data: hasCartridgeRuntime(game.id) ? placeholderAttempt(game.id, level, options.playOptions)
+        : await game.createAttempt(level, pack, options.playOptions),
       archived: false, profile, updated: Date.now(), dirty: true }
     await cacheLevels([level])
     const parent = options.parent ?? (pack && chapterId ? chapterPath(pack, chapterId) : pack ? packPath(pack) : game.url)
@@ -479,7 +489,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   }
 
   async function openChallengeSession(session: LocalSession, level: GameLevel, game: WebGame,
-    options: { review?: boolean } = {}) {
+    options: { review?: boolean; persisted?: boolean } = {}) {
     const claim = session.challenge
     const occurrenceId = claim?.occurrenceId
     const slotId = claim?.slotId
@@ -501,7 +511,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     recordActivity(game.id)
     setNotice('')
     setActive({ game, session, level, head: session, parent: fromPath, playerPath, challenge, review,
-      from: { path: fromPath }, persisted: true })
+      from: { path: fromPath }, persisted: options.persisted ?? true })
     setPath(playerPath)
     if (!review) setChallengeRefresh(value => value + 1)
     window.scrollTo(0, 0)
@@ -538,15 +548,17 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       rules: response.slot.rules as Record<string, string | number | boolean | null>,
     }
     const existing = await db.sessions.get(response.sessionId)
+    const freshRuntime = hasCartridgeRuntime(game.id) && !existing && !response.save
     const session: LocalSession = existing
       ? { ...existing, challenge }
       : response.save
         ? { id: response.sessionId, revision: response.save.revision, data: response.save.data as GameAttempt,
             archived: response.save.archived, profile, updated: response.save.updatedAt ?? Date.now(), dirty: false, challenge }
-        : { id: response.sessionId, revision: 0, data: await game.createAttempt(level), archived: false,
-            profile, updated: Date.now(), dirty: true, challenge }
-    await saveLocal(session)
-    await openChallengeSession(session, level, game)
+        : { id: response.sessionId, revision: 0,
+            data: hasCartridgeRuntime(game.id) ? placeholderAttempt(game.id, level) : await game.createAttempt(level),
+            archived: false, profile, updated: Date.now(), dirty: true, challenge }
+    if (!freshRuntime) await saveLocal(session)
+    await openChallengeSession(session, level, game, { persisted: !freshRuntime })
   }
 
   /** Open a completed challenge attempt as a read-only finished puzzle. */
@@ -830,10 +842,24 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     : undefined
   useLayoutEffect(() => setBrowserTheme(immersive ? gameSurface.current : app.current, immersive ? '--game-page' : '--surface'),
     [reader, surface, theme, themeGame?.id, playTheme])
+  function leaveGame(attempt: NonNullable<typeof playing>) {
+    perform(async () => {
+      await saves.current.catch(() => undefined)
+      try { await refreshLocal() }
+      finally {
+        if (resultPhaseRef.current === 'folded') go(attempt.game.url)
+        else back(attempt.parent)
+      }
+    })
+  }
+  const playingCartridge = playing ? hasCartridgeRuntime(playing.game.id) : false
+  const playingManifest = playing && playingCartridge ? cartridgeManifest(playing.game.id) : undefined
+  const playingLocales = playing && playingCartridge ? cartridgeLocales(playing.game.id) : undefined
+  const playingPreferences = playing ? { ...prefs, ...playing.session.data.playOptions } : {}
   const bestMs = playing ? Math.min(...sessions.filter(item => item.id !== playing.session.id &&
     item.data.game === playing.game.id && item.data.level === playing.level.id &&
     item.data.levelRevision === playing.level.revision && item.data.completed).map(item => item.data.elapsedMs)) : Number.POSITIVE_INFINITY
-  const playedSeedCode = playing ? seedCode(playing.game, playing.level,
+  const playedSeedCode = playing && !hasCartridgeRuntime(playing.game.id) ? seedCode(playing.game, playing.level,
     { ...prefs, ...playing.session.data.playOptions }) : undefined
   const bestScore = playing ? sessions.reduce((best, item) => {
     if (item.id === playing.session.id || item.data.game !== playing.game.id || !item.data.completed) return best
@@ -905,8 +931,27 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       </>
       : inLeaderboards ? <LeaderboardCatalog games={visibleGames(games, showBetaGames)} showBetaGames={showBetaGames}
         sessions={sessions} accountId={account?.id} online={online} link={link}/>
+      : playing && playingManifest && playingLocales ? <CartridgePlayer key={playing.session.id + (playing.review ? ':review' : '')}
+        game={playing.game} manifest={playingManifest} locales={playingLocales}
+        session={playing.session} level={playing.level} pack={playing.pack}
+        preferences={playingPreferences} reader={reader} theme={theme}
+        testMode={Boolean(account?.testRole)} challenge={Boolean(playing.challenge)} replay={playing.replay}
+        bestMs={playing.challenge ? undefined : Number.isFinite(bestMs) ? bestMs : undefined}
+        bestScore={playing.challenge ? undefined : bestScore || undefined}
+        initialState={playing.review || playing.persisted ? playing.session.data : undefined}
+        review={playing.review}
+        reportResult={playing.review ? () => undefined : reportResult}
+        celebrateMilestone={playing.review ? undefined : celebrateMilestone}
+        persist={playing.review ? () => Promise.resolve() : (data, presentation) => record(playing, data, presentation)}
+        leave={() => leaveGame(playing)}
+        newGame={async (level, options) => {
+          await saves.current.catch(() => undefined)
+          try { await refreshLocal() } finally {
+            await open(playing.game, level, undefined, playing.pack, { playOptions: options })
+          }
+        }}/>
       : playing ? <playing.game.Player key={playing.session.id} session={playing.session} level={playing.level} pack={playing.pack}
-        preferences={{ ...prefs, ...playing.session.data.playOptions }} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode} compact={playing.game.id === 'minesweeper' || playing.game.id === 'zip'}/> : undefined}
+        preferences={playingPreferences} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode} compact={playing.game.id === 'minesweeper' || playing.game.id === 'zip'}/> : undefined}
         bestMs={playing.challenge ? undefined : Number.isFinite(bestMs) ? bestMs : undefined}
         bestScore={playing.challenge ? undefined : bestScore || undefined}
         testMode={Boolean(account?.testRole)} reportResult={playing.review ? () => undefined : reportResult} celebrateMilestone={playing.review ? undefined : celebrateMilestone} persist={playing.review ? () => Promise.resolve() : data => record(playing, data)}
@@ -922,14 +967,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
           rules: playing.challenge.rules } : undefined}
         replay={playing.replay}
         leaderboard={playingLeaderboardPath ? { open: () => viewLeaderboard(playingLeaderboardPath) } : undefined}
-        leave={() => perform(async () => {
-          await saves.current.catch(() => undefined)
-          try { await refreshLocal() }
-          finally {
-            if (resultPhaseRef.current === 'folded') go(playing.game.url)
-            else back(playing.parent)
-          }
-        })}
+        leave={() => leaveGame(playing)}
         finish={playing.challenge || playing.replay ? undefined : () => perform(async () => {
           await saves.current.catch(() => undefined)
           try { await refreshLocal() }
@@ -973,7 +1011,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       : openGame?.packs && path === openGame.url + '/packs' ? <PackCatalog gameTitle={openGame.title}
         presentation={openGame.packs} packs={packs.filter(pack => pack.data.game === openGame.id && packVisible(pack))}
         completed={completed} sessions={sessions} status={packStatuses[openGame.id] ?? 'loading'}
-        retry={() => setPackRetry(attempt => attempt + 1)} leave={() => back(openGame.url)}
+        retry={() => setPackRetry(attempt => attempt + 1)} leave={() => back(openGame.url)} facts={packFacts}
         open={pack => go(packPath(pack))}/>
       : openGame?.packs && path.startsWith(openGame.url + '/packs/') ? viewedPack && viewedChapterId &&
           path === chapterPath(viewedPack, viewedChapterId)
@@ -996,7 +1034,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         : viewedPack && path === packPath(viewedPack)
           ? <PackChapters presentation={openGame.packs} pack={viewedPack} completed={completed} sessions={sessions}
             navigation={packNavigation?.(t('Packs'), () => back(openGame.url))}
-            header={packHeading?.(openGame.packs.title(t, viewedPack))}
+            header={packHeading?.(openGame.packs.title(t, viewedPack))} facts={packFacts}
             leave={() => back(openGame.url)} open={chapterId => go(chapterPath(viewedPack, chapterId))}/>
           : <section className="catalog"><button className="text-button" onClick={() => back(openGame.url)}>{t(openGame.packs.menuLabel)}</button>
             <p role={packProblem ? 'alert' : 'status'}>{(packProblem && knownMessage(t, packProblem)) || t('Loading pack…')}</p></section>
@@ -1130,6 +1168,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         } : undefined,
         onShowChallenges: playing.challenge ? async () => {
           await saves.current.catch(() => undefined)
+          await sync(profile, mutationExtras).catch(() => undefined)
           await refreshLocal().catch(() => undefined)
           go('/challenges')
         } : undefined,
@@ -1158,6 +1197,13 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   </div>
 }
 
+
+function placeholderAttempt(gameId: string, level: GameLevel, playOptions?: PlayOptions): GameAttempt {
+  return {
+    game: gameId, level: level.id, levelRevision: level.revision, ruleset: level.ruleset, format: 1,
+    elapsedMs: 0, completed: false, ...(playOptions ? { playOptions } : {}),
+  } as GameAttempt
+}
 
 function resultBoardKey(gameId: string, playing: { level: GameLevel; challenge?: { slotId: string } }) {
   if (playing.challenge) return 'challenge:' + playing.challenge.slotId

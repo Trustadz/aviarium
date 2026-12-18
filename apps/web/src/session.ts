@@ -4,6 +4,7 @@ import { api, json, type SessionAccount } from './api.js'
 
 const sessionKey = 'aviarium:session'
 const localPlayKey = 'aviarium:local-play'
+const testEnvironmentKey = 'aviarium:test-environment'
 interface SessionStatus {
   user: SessionAccount | null
   signIn: boolean
@@ -12,6 +13,9 @@ interface SessionStatus {
 }
 
 function canPlayLocally() { return localStorage.getItem(localPlayKey) === 'true' }
+function cachedTestEnvironment() {
+  try { return localStorage.getItem(testEnvironmentKey) === 'true' } catch { return false }
+}
 const validUntil = (account: SessionAccount) => Date.parse(account.expiresAt)
 
 function cachedSession(): SessionAccount | undefined {
@@ -28,7 +32,7 @@ export function useSession() {
   const [checking, setChecking] = useState(true)
   const [online, setOnline] = useState(navigator.onLine)
   const [signIn, setSignIn] = useState<boolean>()
-  const [testEnvironment, setTestEnvironment] = useState(false)
+  const [testEnvironment, setTestEnvironment] = useState(cachedTestEnvironment)
   const request = useRef<AbortController | undefined>(undefined)
 
   const forget = useCallback(() => {
@@ -47,9 +51,12 @@ export function useSession() {
       const local = canPlayLocally()
       setLocalPlay(local)
       setAccount(local ? undefined : cachedSession())
+      setTestEnvironment(cachedTestEnvironment())
       setChecking(false)
       return
     }
+    let timedOut = false
+    const timeout = setTimeout(() => { timedOut = true; pending.abort() }, 4000)
     try {
       let result = await api<SessionStatus>('/me', { signal: pending.signal })
       if (result.testEnvironment && !result.user && !pending.signal.aborted) {
@@ -59,6 +66,7 @@ export function useSession() {
       if (pending.signal.aborted) return
       setSignIn(result.signIn)
       setTestEnvironment(Boolean(result.testEnvironment))
+      localStorage.setItem(testEnvironmentKey, String(Boolean(result.testEnvironment)))
       const local = !result.testEnvironment && result.loginEnabled === false
       setLocalPlay(local)
       if (local) localStorage.setItem(localPlayKey, 'true')
@@ -67,14 +75,23 @@ export function useSession() {
       if (verified) localStorage.setItem(sessionKey, JSON.stringify(verified))
       else localStorage.removeItem(sessionKey)
       setAccount(verified)
-    } catch {
-      if (!pending.signal.aborted) {
-        const local = !navigator.onLine && canPlayLocally()
-        setLocalPlay(local)
-        setAccount(navigator.onLine || local ? undefined : cachedSession())
+    } catch (error) {
+      if (!pending.signal.aborted || timedOut) {
+        const offline = timedOut || !navigator.onLine ||
+          error instanceof TypeError || (error instanceof DOMException && error.name === 'AbortError')
+        if (offline) {
+          setOnline(false)
+          const local = canPlayLocally()
+          setLocalPlay(local)
+          setAccount(local ? undefined : cachedSession())
+          setTestEnvironment(cachedTestEnvironment())
+        } else {
+          setAccount(undefined)
+        }
       }
     } finally {
-      if (!pending.signal.aborted) setChecking(false)
+      clearTimeout(timeout)
+      if (!pending.signal.aborted || timedOut) setChecking(false)
     }
   }, [])
 

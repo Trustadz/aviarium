@@ -16,7 +16,6 @@ import type { PackPresentation } from './GamePacks.js'
 import type { PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import { effectiveChapterRules, type PackChapter } from '../../../packages/game-sdk/src/packs.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
-import { NonogramsPreview } from './NonogramsPreview.js'
 import { displayTime } from './format-time.js'
 import { betaGamesEnabled } from '../../../packages/game-sdk/src/preferences.js'
 
@@ -207,8 +206,6 @@ export const nonogramsWeb: WebGameAdapter = {
       return board.size ? difficulty + ' · ' + board.size + ' × ' + board.size : difficulty
     },
   },
-  preview: (level, data, thumbnail) => <NonogramsPreview puzzle={(level as NonogramLevel | undefined)?.content}
-    marks={(data as NonogramSave | undefined)?.board} thumbnail={thumbnail}/>,
   levelTitle: title,
   continueLabel: (t, level) => {
     const nonogramLevel = level as NonogramLevel

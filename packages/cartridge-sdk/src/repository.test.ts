@@ -35,7 +35,6 @@ const frozenGameUiFiles = {
     "apps/web/src/Twenty48.tsx",
     "apps/web/src/Twenty48Board.tsx",
     "apps/web/src/Twenty48Guide.tsx",
-    "apps/web/src/Twenty48Preview.tsx",
     "apps/web/src/twenty48-web.tsx"
   ],
   "sudoku": [
@@ -54,7 +53,6 @@ const frozenGameUiFiles = {
     "apps/web/src/NonogramGuide.tsx",
     "apps/web/src/NonogramHintDrawer.tsx",
     "apps/web/src/Nonograms.tsx",
-    "apps/web/src/NonogramsPreview.tsx",
     "apps/web/src/nonogram-color.ts",
     "apps/web/src/nonogram-quick-worker.ts",
     "apps/web/src/nonograms-web.tsx"
@@ -63,7 +61,6 @@ const frozenGameUiFiles = {
     "apps/web/src/Zip.tsx",
     "apps/web/src/ZipBoard.tsx",
     "apps/web/src/ZipGuide.tsx",
-    "apps/web/src/ZipPreview.tsx",
     "apps/web/src/zip-client.ts",
     "apps/web/src/zip-web.tsx"
   ],
@@ -72,7 +69,6 @@ const frozenGameUiFiles = {
     "apps/web/src/MinesweeperBoard.tsx",
     "apps/web/src/MinesweeperGuide.tsx",
     "apps/web/src/MinesweeperMinimap.tsx",
-    "apps/web/src/MinesweeperPreview.tsx",
     "apps/web/src/minesweeper-web.tsx"
   ],
   "sokoban": [
@@ -80,7 +76,6 @@ const frozenGameUiFiles = {
     "apps/web/src/SokobanArt.tsx",
     "apps/web/src/SokobanBoard.tsx",
     "apps/web/src/SokobanGuide.tsx",
-    "apps/web/src/SokobanPreview.tsx",
     "apps/web/src/SokobanSprite.tsx",
     "apps/web/src/SokobanTerrain.tsx",
     "apps/web/src/sokoban-web.tsx"
@@ -202,8 +197,19 @@ function cssThemeTokens(): { selector: string; declarations: Map<string, string>
   return blocks
 }
 
+function resolveCssColours(value: string, declarations: ReadonlyMap<string, string>, seen = new Set<string>()): string {
+  return value.replace(/var\((--[a-z0-9-]+)(?:,[^)]*)?\)/gi, (match, name: string) => {
+    if (seen.has(name)) return match
+    const next = declarations.get(name.slice(2))
+    return next === undefined ? match : resolveCssColours(next, declarations, new Set([...seen, name]))
+  })
+}
+
 test('manifest theme palette tokens match the platform CSS that renders them', () => {
   const blocks = cssThemeTokens()
+  const platformDeclarations = new Map<string, string>()
+  for (const block of blocks.filter(block => block.selector === ':root' || block.selector === '.app'))
+    for (const [key, value] of block.declarations) platformDeclarations.set(key, value)
   const cssName: Record<string, string> = {
     surface: 'surface', text: 'text', muted: 'muted', accent: 'accent', accentStrong: 'accent-strong',
     buttonText: 'button-text', tint: 'tint', border: 'border', errorBackground: 'error-background',
@@ -215,13 +221,18 @@ test('manifest theme palette tokens match the platform CSS that renders them', (
       const matching = blocks.filter(block => block.selector.includes('.' + className) &&
         !block.selector.includes('reader') &&
         (mode === 'dark' ? block.selector.includes('data-theme=dark') : !block.selector.includes('data-theme=dark')))
+      const declarations = new Map<string, string>(platformDeclarations)
+      for (const block of matching) for (const [key, value] of block.declarations) declarations.set(key, value)
       const expected = palette[mode] as Record<string, string>
       for (const token of themeTokenNames) {
         const css = cssName[token]
         const declared = matching.map(block => block.declarations.get(css)).find(value => value !== undefined)
         if (declared === undefined && !(requiredThemeTokenNames as readonly string[]).includes(token)) continue
-        assert.equal(declared, expected[token],
+        const resolved = declared === undefined ? undefined : resolveCssColours(declared, declarations)
+        assert.equal(resolved, expected[token],
           entry.manifest.id + ' ' + mode + ' theme token ' + token + ' drifted from CSS')
+        assert.doesNotMatch(String(expected[token]), /var\(/,
+          entry.manifest.id + ' ' + mode + ' theme token ' + token + ' must be a concrete colour for platform surfaces')
       }
     }
   }

@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "dev": "vite --config apps/web/vite.config.ts",
-    "build": "npm run cartridges:check && vite build --config apps/web/vite.config.ts && tsc -p tsconfig.server.json",
+    "build": "npm run cartridges:check && npm run cartridges:build && vite build --config apps/web/vite.config.ts && tsc -p tsconfig.server.json",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test --test-isolation=none packages/*/src/*.test.ts apps/server/src/*.test.ts apps/web/src/*.test.ts scripts/*.test.mjs",
     "test:changelog": "node --test --test-isolation=none scripts/*.test.mjs",
@@ -26,7 +26,8 @@
     "seed:leaderboards": "node scripts/seed-leaderboards.mjs",
     "cartridges:generate": "node --import tsx scripts/generate-cartridges.ts",
     "cartridges:check": "node --import tsx scripts/generate-cartridges.ts --check",
-    "architecture:check": "node --import tsx scripts/check-architecture.ts"
+    "architecture:check": "node --import tsx scripts/check-architecture.ts",
+    "cartridges:build": "node --import tsx scripts/build-cartridges.ts"
   },
   "engines": {
     "node": ">=24"

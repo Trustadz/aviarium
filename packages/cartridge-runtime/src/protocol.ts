@@ -1,0 +1,294 @@
+import { z } from 'zod'
+import { optionalCapabilitiesSchema, runtimeModeSchema, standardControlsSchema, type OptionalCartridgeCapabilities, type RuntimeMode, type StandardControls } from '../../cartridge-sdk/src/manifest.js'
+import { presentationFactsSchema, type PresentationFacts } from '../../game-sdk/src/presentation.js'
+
+/**
+ * The runtime protocol is small, typed and versioned. The platform owns
+ * creation and lifecycle; the isolated runtime owns gameplay and game-specific
+ * computation. Game save data stays game-owned and is opaque to this layer.
+ */
+export const runtimeProtocolVersion = 1
+
+export const runtimeModeList = ['gameplay', 'review', 'seed-review', 'guide-demo'] as const
+
+const id = z.string().min(1).max(128)
+const requestId = z.string().min(1).max(64)
+const preferenceValue = z.union([z.boolean(), z.number().finite(), z.string().max(400), z.null()])
+export const runtimePreferencesSchema = z.record(z.string(), preferenceValue)
+export type RuntimePreferences = z.infer<typeof runtimePreferencesSchema>
+
+const playlistField = z.record(z.string(), preferenceValue)
+
+export const runtimeControlAvailabilitySchema = z.strictObject({
+  back: z.boolean(),
+  autoSolve: z.boolean(),
+  reset: z.boolean(),
+  share: z.boolean(),
+  pauseResume: z.boolean(),
+})
+export type RuntimeControlAvailability = z.infer<typeof runtimeControlAvailabilitySchema>
+
+export const runtimeResultSchema = z.strictObject({
+  title: z.string().min(1).max(200).optional(),
+  primary: z.number().finite(),
+  metrics: z.array(z.strictObject({
+    label: z.string().min(1).max(200),
+    value: z.number().finite(),
+    format: z.enum(['time', 'number']).optional(),
+  })).max(4).optional(),
+  celebrate: z.boolean(),
+  ranked: z.boolean(),
+  /** Ask the platform to start a new attempt after the result sheet closes. */
+  newGame: z.boolean().optional(),
+})
+export type RuntimeResult = z.infer<typeof runtimeResultSchema>
+
+export const runtimeSharePayloadSchema = z.strictObject({
+  kind: z.literal('seed'),
+  /** Game-owned, platform-displayed seed code. The platform never parses it. */
+  code: z.string().min(1).max(4000),
+})
+export type RuntimeSharePayload = z.infer<typeof runtimeSharePayloadSchema>
+
+export const runtimeSettingsSchema = z.strictObject({
+  preferences: runtimePreferencesSchema,
+  reader: z.boolean(),
+  reducedMotion: z.boolean(),
+  themeMode: z.enum(['light', 'dark']),
+  locale: z.string().min(2).max(16),
+})
+export type RuntimeSettings = z.infer<typeof runtimeSettingsSchema>
+
+/** Handshake before the private channel exists. Validated by source window identity. */
+export const runtimeHelloSchema = z.strictObject({
+  type: z.literal('hello'),
+  protocolVersion: z.literal(runtimeProtocolVersion),
+  packageId: z.string().min(1).max(64),
+  packageVersion: z.number().int().positive(),
+  contractVersion: z.number().int().positive(),
+  supportedContractVersions: z.array(z.number().int().positive()).min(1),
+  modes: z.array(runtimeModeSchema).min(2),
+})
+export type RuntimeHello = z.infer<typeof runtimeHelloSchema>
+
+export const runtimeInitSchema = z.strictObject({
+  type: z.literal('init'),
+  protocolVersion: z.literal(runtimeProtocolVersion),
+  instanceId: id,
+  attemptId: id,
+  mode: runtimeModeSchema,
+  gameId: z.string().min(1).max(64),
+  level: z.unknown(),
+  pack: z.unknown().optional(),
+  /** Existing game-owned save data; omitted for a new attempt. */
+  initialState: z.unknown().optional(),
+  preferences: runtimePreferencesSchema,
+  playOptions: playlistField,
+  reader: z.boolean(),
+  reducedMotion: z.boolean(),
+  themeMode: z.enum(['light', 'dark']),
+  /** Server-confirmed test-environment identity; never inferred from the URL. */
+  testMode: z.boolean(),
+  allowNewGame: z.boolean(),
+  capabilities: optionalCapabilitiesSchema,
+  controls: standardControlsSchema,
+  theme: z.strictObject({
+    className: z.string().min(1).max(64),
+    palette: z.strictObject({ light: z.record(z.string(), z.string()), dark: z.record(z.string(), z.string()) }),
+  }),
+  locale: z.string().min(2).max(16),
+  defaultLocale: z.string().min(2).max(16),
+  locales: z.record(z.string(), z.record(z.string(), z.string())),
+  platformLabels: z.record(z.string(), z.string()),
+  /** Declared resources of the current verified package only, as data URLs. */
+  resources: z.record(z.string(), z.string()).default({}),
+  /** Self-contained worker sources of the current package only. */
+  workers: z.record(z.string(), z.string()).default({}),
+  demoId: z.string().max(64).optional(),
+  seedInput: z.strictObject({ code: z.string().max(4000).optional(), board: z.record(z.string(), z.unknown()).optional() }).optional(),
+  challenge: z.boolean(),
+  replay: z.boolean(),
+  bestMs: z.number().finite().optional(),
+  bestScore: z.number().finite().optional(),
+})
+export type RuntimeInit = z.infer<typeof runtimeInitSchema>
+
+export const runtimeCommandActionSchema = z.enum([
+  'pause', 'resume', 'suspend', 'reset', 'testComplete', 'requestShare', 'checkpoint', 'newGame', 'shutdown',
+])
+export type RuntimeCommandAction = z.infer<typeof runtimeCommandActionSchema>
+
+export const runtimeCommandSchema = z.strictObject({
+  type: z.literal('command'),
+  id: requestId,
+  action: runtimeCommandActionSchema,
+})
+export type RuntimeCommand = z.infer<typeof runtimeCommandSchema>
+
+export const runtimeHostSettingsSchema = z.strictObject({
+  type: z.literal('settings'),
+  settings: runtimeSettingsSchema,
+})
+export type RuntimeHostSettings = z.infer<typeof runtimeHostSettingsSchema>
+
+export const runtimeAckSchema = z.strictObject({
+  type: z.literal('ack'),
+  kind: z.literal('checkpoint'),
+  requestId,
+  ok: z.boolean(),
+  error: z.string().max(400).optional(),
+})
+export type RuntimeAck = z.infer<typeof runtimeAckSchema>
+
+export const runtimeHostMessageSchema = z.union([
+  runtimeInitSchema, runtimeCommandSchema, runtimeHostSettingsSchema, runtimeAckSchema,
+])
+export type RuntimeHostMessage = z.infer<typeof runtimeHostMessageSchema>
+
+const runtimeMessageBase = {
+  instanceId: id,
+  attemptId: id,
+  seq: z.number().int().nonnegative(),
+}
+
+export const runtimeReadySchema = z.strictObject({
+  type: z.literal('ready'),
+  ...runtimeMessageBase,
+  protocolVersion: z.literal(runtimeProtocolVersion),
+  packageId: z.string().min(1).max(64),
+  packageVersion: z.number().int().positive(),
+  contractVersion: z.number().int().positive(),
+  supportedContractVersions: z.array(z.number().int().positive()).min(1),
+  modes: z.array(runtimeModeSchema).min(2),
+  capabilities: z.strictObject({ optional: optionalCapabilitiesSchema }),
+  controls: standardControlsSchema,
+})
+export type RuntimeReady = z.infer<typeof runtimeReadySchema>
+
+export const runtimeStatusSchema = z.strictObject({
+  type: z.literal('status'),
+  ...runtimeMessageBase,
+  controls: runtimeControlAvailabilitySchema,
+  completed: z.boolean(),
+})
+export type RuntimeStatus = z.infer<typeof runtimeStatusSchema>
+
+export const runtimeCheckpointSchema = z.strictObject({
+  type: z.literal('checkpoint'),
+  ...runtimeMessageBase,
+  requestId,
+  data: z.unknown(),
+  presentation: presentationFactsSchema.optional(),
+  completed: z.boolean(),
+})
+export type RuntimeCheckpoint = z.infer<typeof runtimeCheckpointSchema>
+
+export const runtimeResultMessageSchema = z.strictObject({
+  type: z.literal('result'),
+  ...runtimeMessageBase,
+  result: runtimeResultSchema,
+})
+export type RuntimeResultMessage = z.infer<typeof runtimeResultMessageSchema>
+
+export const runtimeMilestoneSchema = z.strictObject({
+  type: z.literal('milestone'),
+  ...runtimeMessageBase,
+  label: z.string().min(1).max(200).optional(),
+})
+export type RuntimeMilestone = z.infer<typeof runtimeMilestoneSchema>
+
+export const runtimeShareSchema = z.strictObject({
+  type: z.literal('share'),
+  ...runtimeMessageBase,
+  payload: runtimeSharePayloadSchema,
+})
+export type RuntimeShare = z.infer<typeof runtimeShareSchema>
+
+export const runtimeControlRequestSchema = z.strictObject({
+  type: z.literal('controlRequest'),
+  ...runtimeMessageBase,
+  action: z.enum(['back', 'reset', 'pause', 'resume', 'share', 'newGame']),
+})
+export type RuntimeControlRequest = z.infer<typeof runtimeControlRequestSchema>
+
+export const runtimeNewGameSchema = z.strictObject({
+  type: z.literal('newGame'),
+  ...runtimeMessageBase,
+  level: z.unknown(),
+  playOptions: playlistField.optional(),
+})
+export type RuntimeNewGame = z.infer<typeof runtimeNewGameSchema>
+
+export const runtimeErrorSchema = z.strictObject({
+  type: z.literal('error'),
+  ...runtimeMessageBase,
+  code: z.string().min(1).max(80),
+  message: z.string().max(1000),
+})
+export type RuntimeError = z.infer<typeof runtimeErrorSchema>
+
+export const runtimeClosedSchema = z.strictObject({
+  type: z.literal('closed'),
+  ...runtimeMessageBase,
+})
+export type RuntimeClosed = z.infer<typeof runtimeClosedSchema>
+
+export const runtimeMessageSchema = z.union([
+  runtimeReadySchema, runtimeStatusSchema, runtimeCheckpointSchema,
+  runtimeResultMessageSchema, runtimeMilestoneSchema, runtimeShareSchema, runtimeControlRequestSchema,
+  runtimeNewGameSchema, runtimeErrorSchema, runtimeClosedSchema,
+])
+export type RuntimeMessage = z.infer<typeof runtimeMessageSchema>
+
+/** Only gameplay may create or change saved attempts. Review and demo modes are inert. */
+export function modeAllowsStateChanges(mode: RuntimeMode): boolean {
+  return mode === 'gameplay'
+}
+
+/** Platform commands that a runtime mode may receive. */
+export function commandAllowedInMode(action: RuntimeCommandAction, mode: RuntimeMode): boolean {
+  switch (action) {
+    case 'testComplete':
+    case 'reset':
+    case 'checkpoint':
+    case 'newGame':
+      return mode === 'gameplay'
+    case 'pause':
+    case 'resume':
+    case 'suspend':
+      return mode === 'gameplay'
+    case 'requestShare':
+      return mode === 'gameplay' || mode === 'review'
+    case 'shutdown':
+      return true
+  }
+}
+
+/** Runtime control requests route through platform-owned actions. */
+export function controlRequestAllowedInMode(action: RuntimeControlRequest['action'], mode: RuntimeMode): boolean {
+  switch (action) {
+    case 'reset':
+      return mode === 'gameplay'
+    case 'pause':
+    case 'resume':
+    case 'newGame':
+      return mode === 'gameplay'
+    case 'share':
+      return mode === 'gameplay' || mode === 'review'
+    case 'back':
+      return true
+  }
+}
+
+export interface RuntimePackageMeta {
+  packageId: string
+  packageVersion: number
+  contractVersion: number
+  supportedContractVersions: readonly number[]
+  modes: readonly RuntimeMode[]
+  optionalCapabilities: OptionalCartridgeCapabilities
+  standardControls: StandardControls
+}
+
+export { presentationFactsSchema }
+export type { PresentationFacts }

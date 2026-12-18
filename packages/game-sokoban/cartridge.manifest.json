@@ -30,24 +30,24 @@
     "className": "sokoban-theme",
     "palette": {
       "light": {
-        "surface": "var(--sokoban-surface)",
-        "text": "var(--sokoban-ink)",
-        "muted": "var(--sokoban-muted)",
-        "accent": "var(--sokoban-brown)",
+        "surface": "#FFFAF6",
+        "text": "#402E29",
+        "muted": "#70584F",
+        "accent": "#6C5145",
         "accentStrong": "#5A4138",
         "buttonText": "#FFF8F1",
-        "tint": "var(--sokoban-accent-soft)",
-        "border": "var(--sokoban-line)"
+        "tint": "#EAD8CE",
+        "border": "#D6BFB3"
       },
       "dark": {
-        "surface": "var(--sokoban-surface)",
-        "text": "var(--sokoban-ink)",
-        "muted": "var(--sokoban-muted)",
-        "accent": "var(--sokoban-brown)",
+        "surface": "#3B2E30",
+        "text": "#FFF1EB",
+        "muted": "#D4B9B2",
+        "accent": "#6C5145",
         "accentStrong": "#806056",
         "buttonText": "#FFF8F1",
-        "tint": "var(--sokoban-accent-soft)",
-        "border": "var(--sokoban-line)"
+        "tint": "#5D4445",
+        "border": "#71565A"
       }
     }
   },
@@ -191,10 +191,16 @@
       "seed-review",
       "guide-demo"
     ],
-    "entry": "apps/web/src/Sokoban.tsx",
-    "workers": [],
+    "entry": "packages/game-sokoban/runtime/entry.tsx",
+    "workers": [
+      {
+        "name": "sokoban-solver",
+        "path": "packages/game-sokoban/runtime/worker/solver.ts"
+      }
+    ],
     "styles": [
-      "apps/web/src/sokoban.css"
+      "apps/web/src/sokoban.css",
+      "packages/game-sokoban/runtime/runtime.css"
     ],
     "resources": [
       {
@@ -267,5 +273,47 @@
       "undo"
     ]
   },
-  "order": 5
+  "order": 5,
+  "presentationFacts": [
+    {
+      "key": "moves",
+      "label": {
+        "source": "platform",
+        "key": "Moves"
+      },
+      "format": "number"
+    },
+    {
+      "key": "undos",
+      "label": {
+        "source": "platform",
+        "key": "Undos"
+      },
+      "format": "number"
+    },
+    {
+      "key": "difficulty",
+      "label": {
+        "source": "platform",
+        "key": "Difficulty"
+      },
+      "format": "text"
+    },
+    {
+      "key": "width",
+      "label": {
+        "source": "game",
+        "key": "Width"
+      },
+      "format": "number"
+    },
+    {
+      "key": "height",
+      "label": {
+        "source": "game",
+        "key": "Height"
+      },
+      "format": "number"
+    }
+  ]
 }

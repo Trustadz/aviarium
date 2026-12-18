@@ -137,7 +137,11 @@ function FeaturedCarousel({ packs, reader, open, openChallenges, slides, initial
   const canRotate = hasMultipleSlides && motionAllowed && !reader
   const rotating = canRotate && !hovering && !focused && !dragging
   const transitioning = canRotate && outgoing !== null
-  const cockatooPack = packs.find(pack => pack.builtIn && pack.data.game === 'nonograms')
+  // The pack list is title-sorted, so the colour pack can come first. The
+  // featured hero is the classic cockatoo campaign, not the colour pack.
+  const cockatooPack = packs.find(pack => pack.builtIn && pack.data.game === 'nonograms' &&
+    pack.data.title === 'Sulphur-crested Cockatoos') ??
+    packs.find(pack => pack.builtIn && pack.data.game === 'nonograms')
   const cockatooCover = (cockatooPack && packCover(cockatooPack)) ?? '/cockatoos-portrait.webp'
 
   function slideTitle(slide: FeaturedSlide) {
@@ -294,7 +298,7 @@ function FeaturedCarousel({ packs, reader, open, openChallenges, slides, initial
             </>
             : <img src={cover} alt="" draggable={false}/>}
         </div>
-        : <div className={'hero-art ' + game.theme} aria-hidden="true">{game.preview(game.sample?.(packs))}</div>}
+        : <div className={'hero-art ' + game.theme} aria-hidden="true"><img src={game.wideArt ?? game.cardArt} alt="" draggable={false}/></div>}
     </div>
   }
 

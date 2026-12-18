@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   createSokobanAttempt, quickSokoban, sokobanGame, sokobanLevelId, validateSokobanAttempt,
@@ -176,3 +177,17 @@ function findLegalMove(board: ReturnType<typeof sokobanBoard>, attempt: SokobanS
 function opposite(direction: SokobanDirection): SokobanDirection {
   return direction === 'up' ? 'down' : direction === 'down' ? 'up' : direction === 'left' ? 'right' : 'left'
 }
+
+
+test('generated level presentation facts use declared keys and the board dimensions', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../cartridge.manifest.json', import.meta.url), 'utf8')) as {
+    presentationFacts?: { key: string }[]
+  }
+  const level = quickSokoban('presentation-facts', 'Medium')
+  const facts = sokobanGame.presentation?.level?.(level)
+  assert.ok(facts)
+  const declared = new Set((manifest.presentationFacts ?? []).map(fact => fact.key))
+  for (const fact of facts.facts) assert.ok(declared.has(fact.key), 'undeclared presentation fact ' + fact.key)
+  assert.equal(facts.facts.find(fact => fact.key === 'width')?.value, level.content.width)
+  assert.equal(facts.facts.find(fact => fact.key === 'height')?.value, level.content.height)
+})

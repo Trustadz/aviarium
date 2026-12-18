@@ -8,6 +8,7 @@ import type { BoundaryConfig } from './boundary.js'
 
 const config: BoundaryConfig = {
   gamePackages: { 'game-a': 'a', 'game-b': 'b' },
+  gameRuntimePackages: { a: 'packages/game-a/runtime/' },
   gameUiFiles: { a: ['apps/web/src/a-ui.ts'] },
   allowedGameImporters: { a: ['apps/web/src/registration.ts'], b: ['apps/web/src/registration.ts'] },
   gameCss: { a: ['apps/web/src/a.css'] },
@@ -124,4 +125,49 @@ test('imports of generated dist output are not source boundary violations', () =
     'scripts/probe.mjs': "import { value } from '../dist/packages/example/src/index.js'\nexport const x = value\n",
   })
   assert.deepEqual(violations, [])
+})
+
+
+test('game runtime UI may use React and its own game logic but not platform or legacy UI', () => {
+  const root = fixture({
+    'packages/game-a/src/index.ts': 'export const a = 1\n',
+    'packages/game-a/src/helper.ts': 'export const helper = 1\n',
+    'packages/game-a/runtime/entry.tsx': [
+      "import React from 'react'",
+      "import { a } from '../src/index.js'",
+      "import { helper } from '../src/helper.js'",
+      "import { legacy } from '../../../apps/web/src/a-ui.ts'",
+      "import { shared } from '../../../apps/web/src/platform.ts'",
+      "export const runtime = [React, a, helper, legacy, shared]",
+    ].join('\n') + '\n',
+    'packages/game-b/src/index.ts': 'export const b = 1\n',
+    'apps/web/src/a-ui.ts': 'export const legacy = 1\n',
+    'apps/web/src/platform.ts': 'export const shared = 1\n',
+  })
+  try {
+    const violations = analyzeCartridgeBoundaries(root, config)
+    assert.ok(!violations.some(item => item.rule === 'game_framework_import' && item.file.includes('/runtime/')))
+    assert.ok(violations.some(item => item.rule === 'game_to_platform' &&
+      item.file === 'packages/game-a/runtime/entry.tsx'))
+    assert.ok(violations.some(item => item.rule === 'game_runtime_to_legacy_ui' &&
+      item.file === 'packages/game-a/runtime/entry.tsx'))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('game logic cannot import its own runtime or legacy browser UI, directly or indirectly', () => {
+  const direct = check({
+    'packages/game-a/src/index.ts': "import { runtime } from '../runtime/entry.js'\nexport const a = runtime\n",
+    'packages/game-a/runtime/entry.tsx': 'export const runtime = 1\n',
+  })
+  assert.ok(direct.some(item => item.rule === 'game_package_to_ui' &&
+    item.file === 'packages/game-a/src/index.ts'))
+
+  const legacy = check({
+    'packages/game-a/src/index.ts': "import { ui } from '../../../apps/web/src/a-ui.ts'\nexport const a = ui\n",
+    'apps/web/src/a-ui.ts': 'export const ui = 1\n',
+  })
+  assert.ok(legacy.some(item => item.rule === 'game_package_to_ui' &&
+    item.file === 'packages/game-a/src/index.ts'))
 })

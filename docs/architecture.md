@@ -239,50 +239,96 @@ an origin.
 
 The library, account permissions, and game workflows are modules inside the
 application. Adding a game contributes a data-only cartridge manifest, a
-browser adapter and a server definition, and declares its runtime assets. All
-game packages use these registration points.
+self-contained runtime entry, a server definition and the transitional legacy
+browser adapter for surfaces not yet migrated. All game packages use these
+registration points.
 
 - Declare a game in a data-only cartridge manifest under `packages/<game>/cartridge.manifest.json`, with its game-owned locale resources. The generated registration in [generated.ts](../packages/cartridge-sdk/src/generated.ts) is built by `npm run cartridges:generate`; do not hand-edit it. Aviarium assigns the `/games/<id>` route and derives library metadata, artwork, theme tokens, guides, options and capabilities from the manifest. See the provisional [cartridge contract](cartridge-contract.md).
-- Register the browser adapter in [registry.ts](../apps/web/src/registry.ts). The adapter still supplies the player, menu form, preview, seed bridge and guide demo components until that game's migration phase. It is looked up by manifest id, and its shared metadata is validated against the manifest. Aviarium owns the Library and card presentation, the game menu, result sheet, leaderboards, Challenges and pack chrome; games do not supply their markup or CSS. See [presentation ownership](game-contract.md#presentation-ownership).
+- Register the browser adapter in [registry.ts](../apps/web/src/registry.ts). For games not yet migrated, the adapter still supplies the player, menu form, seed bridge and guide demo components; preview content was removed in Phase 2. The proof game's gameplay runs in its isolated runtime while its remaining non-gameplay surfaces stay on this legacy bridge until Phase 3. It is looked up by manifest id, and its shared metadata is validated against the manifest. Aviarium owns the Library and card presentation, the game menu, result sheet, leaderboards, Challenges and pack chrome; games do not supply their markup or CSS. See [presentation ownership](game-contract.md#presentation-ownership).
 - Register the executable server definition through [cartridge-adapters.ts](../apps/server/src/cartridge-adapters.ts) and [games.ts](../apps/server/src/games.ts). The definition supplies content and save parsers, pack verification, optional generated-level resolution, optional leaderboard board grouping and result interpretation, and any game-specific routes. Shared pack routes are under `/api/games/:game/packs`.
-- The browser entry module and declared workers come from the manifest runtime metadata; [game-assets.ts](../apps/web/game-assets.ts) derives the offline list from the generated registration. The build follows the entry's static imports and includes the declared workers. The service worker uses the manifest to install and update assets and to recognize navigation for registered game IDs.
+- A game's self-contained runtime entry, workers, styles and declared resources are declared in the manifest and built by `scripts/build-cartridges.ts` when the entry lives under `packages/<game>/runtime/`. The production service worker caches each package generation and serves app-route requests from the cached shell while auth and other server routes remain network-only. Legacy game entries still use the manifest runtime metadata and [game-assets.ts](../apps/web/game-assets.ts) offline list until their migration phase.
 
 The shared types, pack progression rules, and attempt metadata live in `packages/game-sdk`. A game can supply a different puzzle and board representation. Sudoku keeps its existing flat save and pack fields. New games can store a published level's game-specific payload in the `content` column. Level and pack identifiers are unique across the library. Prefix new built-in and generated IDs with the game ID. Existing Sudoku IDs stay valid.
 
-## Cartridge architecture migration (Phase 1 in progress)
+## Cartridge architecture migration (Phase 2 implemented; awaiting acceptance)
 
 Aviarium is moving from an executable browser game registry to data-only
-cartridge manifests and generated registration. The approved architecture and
-phased plan are preserved in [the migration specification](cartridge-architecture.md);
+cartridge manifests, self-contained game packages and an isolated runtime host.
+The approved architecture and phased plan are preserved in
+[the migration specification](cartridge-architecture.md);
 [the Phase 0 report](cartridge-phase-0-report.md) records the browser mechanism
-evidence. Phase 1 establishes the baseline and data contracts without building
-the runtime host, the platform top bar or migrating players.
+evidence. Phase 1 established the data contracts. Phase 2 implements the
+platform-supplied opaque runtime host, protocol, packaging, production service
+worker integration, platform gameplay shell and the Sokoban proof. The
+mandatory Android/iOS installed-PWA gate remains outstanding before Phase 2
+approval and Phase 3.
 
 - `packages/cartridge-sdk` owns the manifest schema, capability and theme
   validation, the generated registry, the presentation-fact contract and the
   dependency boundary checker.
+- `packages/cartridge-runtime` owns protocol v1, the runtime client, the
+  message guard and package compatibility/data-URL helpers.
+- `packages/cartridge-design-system` owns shared control CSS, standard platform
+  label keys and the design-system version marker. It is bundled into each
+  cartridge runtime and its classes are shared with the platform top bar.
 - `packages/*/cartridge.manifest.json` describes each shipped game. It contains
   data only: metadata, artwork references, theme tokens, capabilities, standard
   controls, menu actions, Quick Play options, guide content with demo
   references, localization resources and runtime package metadata.
 - `packages/game-sdk` remains the shared executable game contract. The browser
-  and server registries join manifest ids to explicit adapter maps; adapters
-  are still the bridge until their game phase moves player code into a
-  cartridge runtime.
-- Presentation facts are optional versioned data on a save mutation, stored
-  separately in `saves.presentation` and `completions.presentation`. They do
-  not replace game state or server validation.
+  and server registries join manifest ids to explicit adapter maps. The Phase 2
+  proof game's gameplay lives in `packages/game-sokoban/runtime/`; the other
+  games and Sokoban's non-gameplay surfaces remain on the legacy adapters until
+  their phases. The game runtime UI may use permitted framework libraries (React)
+  and game-agnostic shared packages, but it may not import platform modules or
+  the legacy game UI. The shared game logic under `packages/<game>/src` remains
+  framework-free; the boundary checker classifies the runtime directory
+  separately.
+- `apps/web/src/cartridge-host.ts` creates the opaque-origin `sandbox="allow-scripts"`
+  iframe, verifies the package, supplies only declared resources and workers,
+  validates the private-port protocol and destroys the runtime on leave.
+  `apps/web/src/CartridgePlayer.tsx` owns the top bar, Pause/Resume, Reset,
+  Share, test-only Auto Solve, paused/dialog/overlay suspension and result/new
+  game integration. Neither module branches on a game id.
+- `scripts/build-cartridges.ts` emits self-contained main modules, workers,
+  bundled styles and declared resources with SHA-256 integrity metadata. The
+  production service worker caches the application shell and versioned package
+  generations; the host verifies compatibility/integrity and may fall back to a
+  previously downloaded compatible generation. The platform service worker does
+  not control the opaque runtime document.
+- The serving HTML carries a per-response CSP nonce. The platform CSP allows that
+  nonce and Blob workers; the child document has a stricter CSP with no network
+  connections, frames, objects, base changes or forms.
+- Presentation facts are optional versioned data on saves and completions
+  (`saves.presentation`, `completions.presentation`) and on individual level and
+  pack records (`published_levels.presentation`, `pack_revisions.presentation`,
+  migration `039-cartridge-level-pack-presentation.sql`). The generic
+  `GameDefinition.presentation` hooks and shared-surface renderer are in place;
+  each game phase supplies its own facts. Facts never replace game state or
+  server validation.
+- Platform-owned palette tokens are concrete colours in the manifest. Game CSS
+  may keep internal custom properties inside the runtime document; game CSS does
+  not enter the platform document. Shared surfaces use static manifest artwork;
+  the old game preview and sample adapter methods and preview components were
+  removed.
 - The import graph check in `packages/cartridge-sdk/src/boundary.ts` rejects
   game-to-game, game-to-platform, shared-package-to-game and undeclared
   platform-to-game imports, including re-exports, dynamic imports and indirect
-  routes. The shrinking legacy adapter list is explicit in
+  routes. It classifies declared runtime directories as game runtime UI:
+  framework libraries are allowed there, platform and legacy game UI imports
+  are not, and framework-free game logic may not import runtime or legacy UI.
+  The shrinking legacy adapter list and the runtime directories are explicit in
   `architecture-config.ts`.
 - The contract is provisional. Do not freeze it before the isolation mechanism
   and all six games are verified. Extensions require product-owner approval.
+  Phase 2's transitional legacy bridges are recorded in
+  [the deferred work record](cartridge-deferred-work.md).
 
 See [the cartridge contract](cartridge-contract.md),
 [the Phase 1 baseline](cartridge-baseline.md),
-[the deferred work record](cartridge-deferred-work.md) and
+[the deferred work record](cartridge-deferred-work.md),
+[the Phase 2 report](cartridge-phase-2-report.md),
+[the Phase 2 verification](cartridge-phase-2-verification.md) and
 [the Phase 1 report](cartridge-phase-1-report.md) for the current details.
 
 ## Levels and checks
@@ -323,7 +369,7 @@ The shared attempt identifies game, level ID and revision, ruleset, and save for
 
 Foreground sync runs when an authenticated player visits the library, returns to the foreground, or reconnects. Active play checkpoints locally until returning to the library or puzzle list. Account identity is checked on authorization-sensitive sync requests. Synced preferences merge field updates. Theme and e-reader mode are device-local. Games use the device's light or dark mode with their own palettes. Quick Play keeps the game's board settings visible and the presentation options (Sudoku's timer, hints, conflict highlighting and note aids; Nonograms' timer and hints) in an options disclosure. The selected options are stored with the generated attempt; pack and challenge rules still override aids they disable. The library and pack endpoints require an account. Saves and the synchronization queue are keyed by account ID.
 
-The production service worker caches the library shell and bundled artwork, and installs game assets when a game opens. Standalone mode suppresses browser pull-to-refresh where supported while the device reports that it is offline. An online reload checks for a service worker update on startup. Enable **Manage installs** in **Device settings** to reveal download removal on library cards. Removing a download preserves saves and their versioned puzzle references. Downloads are specific to the browser and are removed after 30 days of inactivity once the server is reachable. While offline, the browser can reopen downloaded games until its last verified session expires. Signing out clears the cached session. API and authentication traffic stay network-only.
+The production service worker caches the library shell and bundled artwork, and installs game assets when a game opens. The boot shell is installed independently of artwork so a failed image cannot leave the installed PWA without a worker; the shell is also addressable at `/`, missing boot assets and artwork are repaired on online checks, and the worker returns a fallback page rather than a network error when no shell exists. Standalone mode suppresses browser pull-to-refresh where supported while the device reports that it is offline. An online reload checks for a service worker update on startup. Enable **Manage installs** in **Device settings** to reveal download removal on library cards. Removing a download preserves saves and their versioned puzzle references. Downloads are specific to the browser and are removed after 30 days of inactivity once the server is reachable. While offline, the browser can reopen downloaded games until its last verified session expires. The initial session check times out and falls back to the cached session/offline mode when the request hangs, so an installed iOS PWA does not remain on the checking state. Signing out clears the cached session. API and authentication traffic stay network-only.
 
 ## Daily challenges
 
@@ -410,11 +456,15 @@ not opt into the pool.
 The shared game contract is documented in [game contract](game-contract.md) and
 the provisional data contract in [cartridge contract](cartridge-contract.md). A
 game supplies its level/attempt codecs, generation, pack materialization, its
-primary scoring model and data-only result submission; the platform owns
-routing, packs, leaderboards, saves, daily challenges and the result sheet. The Sudoku, Nonograms, 2048, Zip, Minesweeper, and Sokoban `GameDefinition` adapters, the
+primary scoring model, data-only result submission and optional level/pack
+presentation facts; the platform owns routing, packs, leaderboards, saves, daily
+challenges, the result sheet and the isolated runtime host. The Sudoku, Nonograms, 2048, Zip, Minesweeper, and Sokoban `GameDefinition` adapters, the
 runtime registry and a fake-game fixture are in place. The generated cartridge
 registry is built from their manifests and is the discovery source for the
-server and browser registries. The server compatibility map is
+server and browser registries. `packages/cartridge-runtime` carries the isolated
+protocol and `packages/cartridge-design-system` the shared platform controls.
+The Sokoban gameplay shell is the Phase 2 runtime proof; the remaining games
+continue on the legacy browser adapter until their phases. The server compatibility map is
 built from the definitions and injected into the platform registrations. Daily
 challenges now derive their registry from the same definitions, so a new game
 with `generation` and `leaderboard` is eligible without a challenge adapter. Game

@@ -961,6 +961,10 @@ Mandatory Phase 2 real-device acceptance gate:
 
 If the required devices are unavailable, provide the product owner with an appropriate test build and a concise manual verification checklist following the repository's deployment and approval rules. Do not treat the gate as passed and do not proceed to Phase 3.
 
+Owner decision for the Phase 2 gate: BOOX is deferred for now; the Android and
+iOS installed-PWA gate has been owner-confirmed. The owner approved Phase 2 on
+2026-12-18. Phase 3 has not begun and requires explicit owner authorization.
+
 Do not migrate all six games. Stop, report and wait. Phase 3 requires the real-device gate to pass and explicit product-owner approval of Phase 2.
 
 ### Phase 3 — Sokoban migration

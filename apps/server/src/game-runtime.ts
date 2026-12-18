@@ -5,6 +5,7 @@ import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { LeaderboardBoardKey, LeaderboardRecord } from '../../../packages/game-sdk/src/leaderboards.js'
 import type { BuiltInPack, PackDocument, PackRevision, ProgressionRules } from '../../../packages/game-sdk/src/packs.js'
 import type { AttemptMutation, GameAttempt } from '../../../packages/game-sdk/src/progress.js'
+import type { PresentationFacts } from '../../../packages/game-sdk/src/presentation.js'
 
 export interface LevelRecord extends GameLevel {
   grid?: string | null
@@ -36,6 +37,11 @@ export interface ServerGame {
   id: string
   beta?: boolean
   packs: GamePacks
+  /** Data-only facts for shared level and pack surfaces. */
+  presentation?: {
+    level?(level: LevelRecord): PresentationFacts | undefined
+    pack?(pack: PackRevision): PresentationFacts | undefined
+  }
   leaderboards?: GameLeaderboards
   preferences?: z.ZodObject
   routes?(app: FastifyInstance): void

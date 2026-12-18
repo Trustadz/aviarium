@@ -52,11 +52,35 @@ try {
     [digest(token), user.id])
 
   browser = await chromium.launch({ executablePath: process.env.AVIARIUM_CHROMIUM })
-  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } })
+  const context = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 390, height: 844 } })
   await context.addCookies([{ name: 'aviarium-test', value: token, url: origin }])
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
+
+  async function until(check, label, timeout = 10_000) {
+    const end = Date.now() + timeout
+    while (Date.now() < end) {
+      try { if (await check()) return } catch { /* retry */ }
+      await delay(50)
+    }
+    throw new Error('Timed out waiting for ' + label)
+  }
+
+  async function runtimeFrame() {
+    const handle = await page.waitForSelector('iframe.cartridge-frame', { state: 'attached', timeout: 20_000 })
+    const frame = await handle.contentFrame()
+    if (!frame) throw new Error('The Sokoban runtime frame is unavailable.')
+    await frame.locator('.sokoban-board').waitFor({ timeout: 20_000 })
+    return frame
+  }
+
+  async function resetGame() {
+    await page.getByRole('button', { name: 'Reset', exact: true }).click()
+    await page.locator('.cartridge-dialog').waitFor({ timeout: 5000 })
+    await page.locator('.cartridge-dialog').getByRole('button', { name: 'Reset', exact: true }).click()
+    await page.locator('.cartridge-dialog').waitFor({ state: 'detached', timeout: 5000 })
+  }
 
   async function openMenu() {
     await page.goto(origin + '/games/sokoban', { waitUntil: 'networkidle' })
@@ -68,13 +92,14 @@ try {
     await page.getByLabel('Seed code').fill(code)
     await page.getByRole('button', { name: 'Load seed' }).click()
     await page.getByRole('button', { name: 'Start puzzle' }).click()
-    await page.locator('.sokoban-board').waitFor()
+    return runtimeFrame()
   }
 
-  async function press(moves) {
-    await page.locator('.sokoban-board').focus()
+  async function press(frame, moves) {
+    const board = frame.locator('.sokoban-board')
+    await board.focus()
     for (const direction of moves) {
-      await page.keyboard.press(direction === 'up' ? 'ArrowUp' : direction === 'down' ? 'ArrowDown'
+      await board.press(direction === 'up' ? 'ArrowUp' : direction === 'down' ? 'ArrowDown'
         : direction === 'left' ? 'ArrowLeft' : 'ArrowRight')
     }
   }
@@ -83,13 +108,15 @@ try {
   await page.getByRole('combobox', { name: 'Difficulty' }).click()
   await page.getByRole('option', { name: 'Genius' }).click()
   await page.getByRole('button', { name: 'Start puzzle' }).click()
-  await page.locator('.sokoban-board').waitFor()
-  assert.match(await page.locator('.sokoban-heading').innerText(), /Genius/)
-  assert.equal(await page.locator('.sk-entity-egg').count(), 6)
-  assert.equal(await page.locator('.sk-entity-galah').count(), 1)
-  const fit = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, innerWidth }))
+  let frame = await runtimeFrame()
+  assert.match(await frame.locator('.sokoban-heading').innerText(), /Genius/)
+  assert.equal(await frame.locator('.sk-entity-egg').count(), 6)
+  assert.equal(await frame.locator('.sk-entity-galah').count(), 1)
+  const fit = await frame.evaluate(() => ({ width: document.documentElement.scrollWidth, innerWidth }))
   assert.equal(fit.width, fit.innerWidth, 'Sokoban play does not scroll horizontally on a phone')
-  const centered = await page.evaluate(() => {
+  const pageFit = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, innerWidth }))
+  assert.equal(pageFit.width, pageFit.innerWidth, 'the platform player fits the phone')
+  const centered = await frame.evaluate(() => {
     const center = selector => {
       const element = document.querySelector(selector)
       const rect = element?.getBoundingClientRect()
@@ -98,33 +125,33 @@ try {
     return { play: center('.sokoban-play'), dpad: center('.sokoban-dpad'), actions: center('.sokoban-actions') }
   })
   assert.ok(Math.abs(centered.dpad - centered.play) < 2, 'the D-pad is centered on a phone')
-  assert.ok(Math.abs(centered.actions - centered.play) < 2, 'the undo/reset row is centered on a phone')
+  assert.ok(Math.abs(centered.actions - centered.play) < 2, 'the undo row is centered on a phone')
 
   // Try every direction so this undo/reset check does not depend on the random
   // Genius start happening to allow both of two particular moves.
-  await press(['left', 'down', 'right', 'up'])
-  await page.getByRole('button', { name: 'Undo move', exact: true }).click()
-  await page.getByRole('button', { name: 'Reset', exact: true }).click()
+  await press(frame, ['left', 'down', 'right', 'up'])
+  await frame.getByRole('button', { name: 'Undo move', exact: true }).click()
+  await resetGame()
 
-  await startSeed(solveCode)
-  const resetButton = page.getByRole('button', { name: 'Reset', exact: true })
-  const liveMoves = page.locator('.sokoban-play .visually-hidden[aria-live="polite"]')
-  await page.locator('.sokoban-board').focus()
+  frame = await startSeed(solveCode)
+  let liveMoves = frame.locator('.sokoban-play .visually-hidden[aria-live="polite"]')
+  await frame.locator('.sokoban-board').focus()
   await page.keyboard.down('ArrowUp')
   await page.keyboard.down('ArrowUp')
   await page.keyboard.up('ArrowUp')
   assert.match(await liveMoves.innerText(), /\b1 moves?,/, 'holding an arrow makes only one move')
   await page.keyboard.press('ArrowUp')
   assert.match(await liveMoves.innerText(), /\b2 moves,/, 'pressing the same arrow again makes another move')
-  await resetButton.click()
+  await resetGame()
+  await until(async () => /\b0 moves,/.test(await liveMoves.innerText()), 'same-attempt reset')
 
-  await press(['left'])
+  await press(frame, ['left'])
   assert.match(await liveMoves.innerText(), /\b1 push(?:es)?\b/)
-  const approach = await page.locator('.sk-entity-galah .sk-motion-layer').evaluate(layer =>
-    layer.getAnimations()[0].effect.getKeyframes().map(frame => frame.transform))
+  const approach = await frame.locator('.sk-entity-galah .sk-motion-layer').evaluate(layer =>
+    layer.getAnimations()[0].effect.getKeyframes().map(item => item.transform))
   assert.notEqual(approach[1], approach[2], 'the galah keeps moving through contact')
-  await page.keyboard.press('u')
-  const rewind = await page.locator('.sokoban-board').evaluate(board => {
+  await frame.locator('.sokoban-board').press('u')
+  const rewind = await frame.locator('.sokoban-board').evaluate(board => {
     const direction = selector => Array.from(board.querySelectorAll(selector)).flatMap(layer =>
       layer.getAnimations().map(animation => animation.effect.getTiming().direction))
     return {
@@ -138,7 +165,7 @@ try {
   assert.match(await liveMoves.innerText(), /\b0 moves,/, 'undo restores the starting position')
 
   // The board recognizes a swipe before release and only moves once.
-  const swipeBoard = await page.locator('.sokoban-board').boundingBox()
+  const swipeBoard = await frame.locator('.sokoban-board').boundingBox()
   const swipeX = swipeBoard.x + swipeBoard.width / 2
   const swipeY = swipeBoard.y + swipeBoard.height / 2
   await page.mouse.move(swipeX, swipeY)
@@ -148,26 +175,28 @@ try {
   await page.mouse.move(swipeX, swipeY - 80)
   await page.mouse.up()
   assert.match(await liveMoves.innerText(), /\b1 moves?,/)
-  await resetButton.click()
-  assert.match(await liveMoves.innerText(), /\b0 moves,/)
+  await resetGame()
+  await until(async () => /\b0 moves,/.test(await liveMoves.innerText()), 'board-swipe reset')
 
-  // A swipe beginning on Reset must move the player instead of resetting.
-  const resetBox = await resetButton.boundingBox()
-  // A real touch swipe that starts over a button must move, not reset.
+  // A swipe beginning on a game control must move the player instead of
+  // triggering the control. The platform Reset is outside the runtime and is
+  // not game content; the in-runtime control is Undo.
+  const undoButton = frame.getByRole('button', { name: 'Undo move', exact: true })
+  const undoBox = await undoButton.boundingBox()
   const touch = await context.newCDPSession(page)
-  const startX = resetBox.x + resetBox.width / 2
-  const startY = resetBox.y + resetBox.height / 2
+  const startX = undoBox.x + undoBox.width / 2
+  const startY = undoBox.y + undoBox.height / 2
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y: startY }] })
   await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: startX - 90, y: startY }] })
-  assert.match(await liveMoves.innerText(), /\b1 moves?,/, 'a swipe over Reset moves before the finger lifts')
+  assert.match(await liveMoves.innerText(), /\b1 moves?,/, 'a swipe over Undo moves before the finger lifts')
   await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: startX - 115, y: startY }] })
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  assert.match(await liveMoves.innerText(), /\b1 moves?,/, 'one swipe sends one move without clicking Reset')
-  await resetButton.click()
+  assert.match(await liveMoves.innerText(), /\b1 moves?,/, 'one swipe sends one move without clicking Undo')
+  await undoButton.click()
   assert.match(await liveMoves.innerText(), /\b0 moves,/, 'a new tap works immediately after swiping')
 
   // A touch swipe that starts on the board and leaves it still sends one move.
-  const edgeBoard = await page.locator('.sokoban-board').boundingBox()
+  const edgeBoard = await frame.locator('.sokoban-board').boundingBox()
   const edgeX = edgeBoard.x + edgeBoard.width / 2
   const edgeY = edgeBoard.y + edgeBoard.height - 6
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: edgeX, y: edgeY }] })
@@ -177,19 +206,20 @@ try {
   await page.waitForTimeout(120)
   assert.match(await liveMoves.innerText(), /\b1 moves?,/,
     'a swipe that leaves the board still moves once without pointer capture')
-  await resetButton.click()
-  assert.match(await liveMoves.innerText(), /\b0 moves,/)
+  await resetGame()
+  await until(async () => /\b0 moves,/.test(await liveMoves.innerText()), 'edge-swipe reset')
   await touch.detach()
   await page.waitForTimeout(400)
-  await page.mouse.move(resetBox.x + resetBox.width / 2, resetBox.y + resetBox.height / 2)
+  await page.mouse.move(undoBox.x + undoBox.width / 2, undoBox.y + undoBox.height / 2)
   await page.mouse.down()
-  await page.mouse.move(resetBox.x + resetBox.width / 2 - 90, resetBox.y + resetBox.height / 2, { steps: 6 })
+  await page.mouse.move(undoBox.x + undoBox.width / 2 - 90, undoBox.y + undoBox.height / 2, { steps: 6 })
   await page.mouse.up()
   await page.waitForTimeout(500)
-  assert.match(await page.locator('.sokoban-play .visually-hidden[aria-live="polite"]').innerText(), /1 move/)
-  assert.equal(await page.locator('.sk-entity-galah .sk-galah').first().getAttribute('data-galah'), 'left')
-  await resetButton.click()
-  await press(solveMoves)
+  assert.match(await liveMoves.innerText(), /1 move/)
+  assert.equal(await frame.locator('.sk-entity-galah .sk-galah').first().getAttribute('data-galah'), 'left')
+  await resetGame()
+  await until(async () => /\b0 moves,/.test(await liveMoves.innerText()), 'mouse-swipe reset')
+  await press(frame, solveMoves)
   await page.waitForTimeout(415)
   assert.equal(await page.getByRole('heading', { name: 'Puzzle solved!' }).count(), 0,
     'the result waits for the final egg animation and the 300 ms beat')
@@ -242,7 +272,7 @@ try {
     'a swipe on a guide practice board moves')
 
   assert.deepEqual(errors, [])
-  console.log('Passed Sokoban phone controls, seed replay, result and guide.')
+  console.log('Passed Sokoban runtime controls, seed replay, result and guide.')
 } finally {
   await browser?.close()
   if (app.exitCode === null && app.signalCode === null) {
