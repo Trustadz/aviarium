@@ -1,4 +1,5 @@
 import { BrandSelect } from './BrandSelect.js'
+import { generatedCartridges } from '../../../packages/cartridge-sdk/src/generated.js'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { createIntl, createIntlCache, IntlProvider, useIntl } from 'react-intl'
 import { isLocale, languageNames, locales, type Locale } from '../../../packages/game-sdk/src/locales.js'
@@ -6,8 +7,11 @@ import { dutch, type Message } from './messages.js'
 
 const localeKey = 'aviarium:locale'
 const enabledKey = 'aviarium:enabled-locales'
-const english = Object.fromEntries(Object.keys(dutch).map(message => [message, message]))
-const messages = { en: english, nl: dutch }
+const gameEnglish: Record<string, string> = Object.assign({}, ...generatedCartridges.map(entry => entry.locales.en))
+const gameDutch: Record<string, string> = Object.assign({}, ...generatedCartridges.map(entry => entry.locales.nl))
+const allMessageIds = new Set([...Object.keys(dutch), ...Object.keys(gameEnglish)])
+const english = Object.assign(Object.fromEntries([...allMessageIds].map(message => [message, message])), gameEnglish)
+const messages = { en: english, nl: { ...dutch, ...gameDutch } }
 const cache = createIntlCache()
 const languageContext = createContext<{ enabled: readonly Locale[]; setLocale: (locale: Locale) => void }>({
   enabled: locales, setLocale: () => undefined,
@@ -74,7 +78,7 @@ export function formatMessage(message: Message, values: Record<string, string> =
 }
 
 export function knownMessage(t: Translate, message: string) {
-  return Object.hasOwn(dutch, message) ? t(message as Message) : message
+  return allMessageIds.has(message) ? t(message as Message) : message
 }
 
 function DocumentLanguage() {

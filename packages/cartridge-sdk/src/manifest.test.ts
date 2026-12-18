@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { generatedCartridges } from './generated.js'
+import type { GeneratedCartridge } from './manifest.js'
+import { CartridgeContractError, validateCartridgeManifest, validateCartridgeRegistry } from './validation.js'
+
+const entries = generatedCartridges as unknown as GeneratedCartridge[]
+
+function clone<T>(value: T): T {
+  return structuredClone(value)
+}
+
+function rejection(fn: () => unknown, pattern: RegExp) {
+  assert.throws(fn, (error: unknown) => {
+    assert.ok(error instanceof CartridgeContractError)
+    assert.match(error.message, pattern)
+    return true
+  })
+}
+
+test('the generated registry passes the contract and has no duplicate ids', () => {
+  assert.doesNotThrow(() => validateCartridgeRegistry(entries))
+  assert.deepEqual(entries.map(entry => entry.manifest.id), ['sudoku', 'nonograms', '2048', 'zip', 'minesweeper', 'sokoban'])
+})
+
+test('capability declarations match the approved target baseline', () => {
+  const expected: Record<string, {
+    reset: boolean; seedSharing: boolean; playSeed: boolean; hints: string; milestones: boolean
+    packs: boolean; guide: boolean; readerMode: boolean; leaderboards: boolean; dailyChallenges: boolean
+  }> = {
+    sudoku: { guide: true, reset: true, seedSharing: true, playSeed: true, hints: 'strategic', milestones: false, packs: true, readerMode: true, leaderboards: true, dailyChallenges: true },
+    nonograms: { guide: true, reset: true, seedSharing: true, playSeed: true, hints: 'strategic', milestones: false, packs: true, readerMode: true, leaderboards: true, dailyChallenges: true },
+    '2048': { guide: true, reset: false, seedSharing: false, playSeed: false, hints: 'none', milestones: true, packs: false, readerMode: true, leaderboards: true, dailyChallenges: true },
+    zip: { guide: true, reset: true, seedSharing: true, playSeed: true, hints: 'next-step', milestones: false, packs: false, readerMode: true, leaderboards: true, dailyChallenges: true },
+    minesweeper: { guide: true, reset: false, seedSharing: true, playSeed: true, hints: 'none', milestones: false, packs: false, readerMode: true, leaderboards: true, dailyChallenges: true },
+    sokoban: { guide: true, reset: true, seedSharing: true, playSeed: true, hints: 'none', milestones: false, packs: false, readerMode: true, leaderboards: true, dailyChallenges: true },
+  }
+  for (const entry of entries) {
+    const manifest = entry.manifest
+    assert.deepEqual(manifest.capabilities.optional, expected[manifest.id])
+    assert.deepEqual(manifest.capabilities.mandatory, {
+      pauseResume: true, testCompletion: true, saveRestore: true,
+      completionReporting: true, theme: true, sharedControls: true,
+    })
+    assert.equal(manifest.standardControls.autoSolve, true)
+    assert.equal(manifest.standardControls.pauseResume, true)
+    assert.equal(manifest.standardControls.reset, expected[manifest.id].reset)
+    assert.equal(manifest.standardControls.share, expected[manifest.id].seedSharing)
+  }
+})
+
+test('duplicate identifiers and orders are rejected', () => {
+  rejection(() => validateCartridgeRegistry([entries[0], clone(entries[0])]), /duplicate cartridge/)
+  const duplicateOrder = clone(entries[1])
+  duplicateOrder.manifest.order = entries[0].manifest.order
+  rejection(() => validateCartridgeRegistry([entries[0], duplicateOrder]), /duplicate cartridge order/)
+})
+
+test('mandatory capabilities and capability-dependent declarations cannot be omitted or contradicted', () => {
+  const noPause = clone(entries[0])
+  ;(noPause.manifest.capabilities.mandatory as { pauseResume: boolean }).pauseResume = false
+  rejection(() => validateCartridgeManifest(noPause.manifest, noPause.locales), /pauseResume/)
+
+  const unknownCapability = clone(entries[0])
+  ;(unknownCapability.manifest.capabilities.optional as Record<string, unknown>).toolbar = true
+  rejection(() => validateCartridgeManifest(unknownCapability.manifest, unknownCapability.locales), /Unrecognized key|toolbar/)
+
+  const resetMismatch = clone(entries[0])
+  resetMismatch.manifest.standardControls.reset = false
+  rejection(() => validateCartridgeManifest(resetMismatch.manifest, resetMismatch.locales), /reset control/)
+
+  const seedMode = clone(entries[0])
+  seedMode.manifest.runtime.modes = seedMode.manifest.runtime.modes.filter(mode => mode !== 'seed-review')
+  rejection(() => validateCartridgeManifest(seedMode.manifest, seedMode.locales), /seed-review/)
+
+  const missingAction = clone(entries[0])
+  missingAction.manifest.menuActions = missingAction.manifest.menuActions.filter(action => action.id !== 'play-seed')
+  rejection(() => validateCartridgeManifest(missingAction.manifest, missingAction.locales), /play-seed menu action/)
+})
+
+test('guide demos, option schemas and localization keys are validated', () => {
+  const unknownDemo = clone(entries[0])
+  unknownDemo.manifest.guide!.sections[0].demo = 'missing'
+  rejection(() => validateCartridgeManifest(unknownDemo.manifest, unknownDemo.locales), /undeclared demo/)
+
+  const unusedDemo = clone(entries[0])
+  unusedDemo.manifest.guide!.demos = [...(unusedDemo.manifest.guide!.demos ?? []), 'unused']
+  rejection(() => validateCartridgeManifest(unusedDemo.manifest, unusedDemo.locales), /unused demo/)
+
+  const duplicateOption = clone(entries[0])
+  duplicateOption.manifest.options.quickPlay.fields.push(clone(duplicateOption.manifest.options.quickPlay.fields[0]))
+  rejection(() => validateCartridgeManifest(duplicateOption.manifest, duplicateOption.locales), /duplicate Quick Play option/)
+
+  const badDefault = clone(entries[0])
+  badDefault.manifest.options.quickPlay.defaults = { size: 999 }
+  rejection(() => validateCartridgeManifest(badDefault.manifest, badDefault.locales), /not a choice/)
+
+  const rawKey = clone(entries.find(entry => entry.manifest.id === 'nonograms')!)
+  delete rawKey.locales.nl[rawKey.manifest.description.key]
+  rejection(() => validateCartridgeManifest(rawKey.manifest, rawKey.locales), /no nl resource/)
+})
+
+test('theme tokens reject markup, URLs and arbitrary CSS', () => {
+  for (const value of ['url(https://example.com/x)', 'red; background: black', '<script>']) {
+    const invalid = clone(entries[0])
+    invalid.manifest.theme.palette.light.surface = value
+    rejection(() => validateCartridgeManifest(invalid.manifest, invalid.locales), /Theme token|manifest/)
+  }
+})
+
+test('incompatible manifest, runtime and package versions fail closed', () => {
+  rejection(() => validateCartridgeRegistry(entries, { supportedRuntimeContractVersions: [2] }), /runtime contract version/)
+  rejection(() => validateCartridgeRegistry(entries, { manifestVersion: 99 }), /manifest version/)
+  rejection(() => validateCartridgeRegistry(entries, { packageFormatVersion: 99 }), /package format version/)
+})
+
+test('asset and runtime paths stay inside the repository and are declared uniquely', () => {
+  const duplicateResource = clone(entries.find(entry => entry.manifest.id === 'sokoban')!)
+  duplicateResource.manifest.runtime.resources.push(clone(duplicateResource.manifest.runtime.resources[0]))
+  rejection(() => validateCartridgeManifest(duplicateResource.manifest, duplicateResource.locales), /duplicate runtime resource/)
+
+  const duplicateWorker = clone(entries[0])
+  duplicateWorker.manifest.runtime.workers.push(clone(duplicateWorker.manifest.runtime.workers[0]))
+  rejection(() => validateCartridgeManifest(duplicateWorker.manifest, duplicateWorker.locales), /duplicate runtime worker/)
+
+  const outside = clone(entries[0])
+  outside.manifest.artwork.cardArt = '../secret.png'
+  rejection(() => validateCartridgeManifest(outside.manifest, outside.locales), /artwork.cardArt|Invalid string/)
+})

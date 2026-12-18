@@ -1,0 +1,264 @@
+{
+  "schemaVersion": 1,
+  "id": "zip",
+  "title": {
+    "source": "game",
+    "key": "Zip"
+  },
+  "description": {
+    "source": "game",
+    "key": "Draw one unbroken line through every square and every number in order."
+  },
+  "input": [
+    "keyboard",
+    "pointer",
+    "touch"
+  ],
+  "artwork": {
+    "mascot": "apps/web/src/art/game-menu/mascots/zip-mascot.webp",
+    "cardArt": "apps/web/src/art/game-menu/library-cards/zip-card-art.png",
+    "appIcon": "apps/web/src/art/game-menu/app-icons/zip.png",
+    "darkAppIcon": "apps/web/src/art/game-menu/app-icons/zip-dark.png",
+    "continueArt": "apps/web/src/art/game-menu/continue-cards/zip.webp",
+    "wideArt": "apps/web/src/art/game-menu/feature/zip.webp",
+    "challenge": "apps/web/src/art/challenges/zip.webp"
+  },
+  "theme": {
+    "className": "zip-theme",
+    "palette": {
+      "light": {
+        "surface": "#fffcff",
+        "text": "#292342",
+        "muted": "#5e5671",
+        "accent": "#51489e",
+        "accentStrong": "#423779",
+        "buttonText": "#fffcff",
+        "tint": "#e6e0f7",
+        "border": "#bab0d6",
+        "errorBackground": "#fbe4dc",
+        "errorText": "#8f3022",
+        "feedback": "#423779"
+      },
+      "dark": {
+        "surface": "#27213d",
+        "text": "#f8f0ff",
+        "muted": "#d4c9e6",
+        "accent": "#bba5ff",
+        "accentStrong": "#ddd1ff",
+        "buttonText": "#18152a",
+        "tint": "#3a2f55",
+        "border": "#665981",
+        "errorBackground": "#4a2822",
+        "errorText": "#ffc6b4",
+        "feedback": "#ddd1ff"
+      }
+    }
+  },
+  "capabilities": {
+    "mandatory": {
+      "pauseResume": true,
+      "testCompletion": true,
+      "saveRestore": true,
+      "completionReporting": true,
+      "theme": true,
+      "sharedControls": true
+    },
+    "optional": {
+      "reset": true,
+      "seedSharing": true,
+      "playSeed": true,
+      "hints": "next-step",
+      "milestones": false,
+      "packs": false,
+      "guide": true,
+      "readerMode": true,
+      "leaderboards": true,
+      "dailyChallenges": true
+    }
+  },
+  "standardControls": {
+    "back": true,
+    "autoSolve": true,
+    "reset": true,
+    "share": true,
+    "pauseResume": true
+  },
+  "menuActions": [
+    {
+      "id": "quick-play",
+      "label": {
+        "source": "platform",
+        "key": "Quick Play"
+      }
+    },
+    {
+      "id": "play-seed",
+      "label": {
+        "source": "platform",
+        "key": "Play a seed"
+      }
+    },
+    {
+      "id": "leaderboards",
+      "label": {
+        "source": "platform",
+        "key": "Leaderboards"
+      }
+    },
+    {
+      "id": "history",
+      "label": {
+        "source": "platform",
+        "key": "History"
+      }
+    },
+    {
+      "id": "how-to-play",
+      "label": {
+        "source": "platform",
+        "key": "How to play"
+      }
+    }
+  ],
+  "options": {
+    "quickPlay": {
+      "fields": [
+        {
+          "key": "difficulty",
+          "label": {
+            "source": "platform",
+            "key": "Difficulty"
+          },
+          "choices": [
+            {
+              "value": "Easy",
+              "label": {
+                "source": "platform",
+                "key": "Easy"
+              }
+            },
+            {
+              "value": "Medium",
+              "label": {
+                "source": "platform",
+                "key": "Medium"
+              }
+            },
+            {
+              "value": "Hard",
+              "label": {
+                "source": "platform",
+                "key": "Hard"
+              }
+            },
+            {
+              "value": "Extreme",
+              "label": {
+                "source": "platform",
+                "key": "Extreme"
+              }
+            },
+            {
+              "value": "Genius",
+              "label": {
+                "source": "platform",
+                "key": "Genius"
+              }
+            }
+          ]
+        }
+      ],
+      "defaults": {
+        "difficulty": "Medium"
+      }
+    },
+    "playOptions": [
+      {
+        "key": "zipHints",
+        "label": {
+          "source": "platform",
+          "key": "Hints"
+        },
+        "default": true
+      },
+      {
+        "key": "zipTimer",
+        "label": {
+          "source": "platform",
+          "key": "Show timer"
+        },
+        "default": true
+      }
+    ]
+  },
+  "localization": {
+    "default": "en",
+    "locales": {
+      "en": "locales/en.json",
+      "nl": "locales/nl.json"
+    }
+  },
+  "runtime": {
+    "contractVersion": 1,
+    "supportedContractVersions": [
+      1
+    ],
+    "packageFormatVersion": 1,
+    "packageVersion": 1,
+    "modes": [
+      "gameplay",
+      "review",
+      "seed-review",
+      "guide-demo"
+    ],
+    "entry": "apps/web/src/Zip.tsx",
+    "workers": [],
+    "styles": [
+      "apps/web/src/zip.css"
+    ],
+    "resources": []
+  },
+  "guide": {
+    "sections": [
+      {
+        "title": {
+          "source": "game",
+          "key": "Fill the board"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Start at 1 and draw one line through every square. Go through the numbers in order and make the highest number your last square."
+          },
+          {
+            "source": "game",
+            "key": "Move up, down, left, or right. Go around walls and leave any square you’ve already used alone."
+          }
+        ],
+        "demo": "board"
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Draw and correct the line"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Drag from the tip of the line, or tap a square next to it, to keep drawing."
+          },
+          {
+            "source": "game",
+            "key": "Changed your mind? Drag back along the line or tap an earlier square to erase everything after it. Use Undo to take back one move or Reset to start over."
+          }
+        ],
+        "demo": "correction"
+      }
+    ],
+    "demos": [
+      "board",
+      "correction"
+    ]
+  },
+  "order": 3
+}

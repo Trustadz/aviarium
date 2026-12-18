@@ -238,15 +238,52 @@ an origin.
 ## Application and game registration
 
 The library, account permissions, and game workflows are modules inside the
-application. Adding a game contributes a browser definition and a server
-definition, and declares its offline assets. All game packages use these
-registration points.
+application. Adding a game contributes a data-only cartridge manifest, a
+browser adapter and a server definition, and declares its runtime assets. All
+game packages use these registration points.
 
-- Register the [browser definition](../apps/web/src/game-web.ts) in [registry.ts](../apps/web/src/registry.ts). Aviarium assigns the game its `/games/<id>` route. A game contributes its metadata, artwork, previews, player, attempt creation, and an [interactive How to play guide](interactive-game-guides.md). Settings, menu actions, pack presentation, history, and the leaderboard link depend on the capabilities the game supports. Aviarium owns the Library and card presentation, the game menu, result sheet, leaderboards, Challenges, and pack chrome; games do not supply their markup or CSS. See [presentation ownership](game-contract.md#presentation-ownership).
-- Register the [server definition](../apps/server/src/game-runtime.ts) in [games.ts](../apps/server/src/games.ts). It supplies content and save parsers, pack verification, optional generated-level resolution, optional leaderboard board grouping and result interpretation, and any game-specific routes. Shared pack routes are under `/api/games/:game/packs`. The existing Sudoku pack routes remain available to installed clients.
-- Declare the browser entry modules and any separately emitted workers in [game-assets.ts](../apps/web/game-assets.ts). The build follows the entries' static imports and includes the declared workers. The service worker uses the manifest to install and update assets and to recognize navigation for registered game IDs.
+- Declare a game in a data-only cartridge manifest under `packages/<game>/cartridge.manifest.json`, with its game-owned locale resources. The generated registration in [generated.ts](../packages/cartridge-sdk/src/generated.ts) is built by `npm run cartridges:generate`; do not hand-edit it. Aviarium assigns the `/games/<id>` route and derives library metadata, artwork, theme tokens, guides, options and capabilities from the manifest. See the provisional [cartridge contract](cartridge-contract.md).
+- Register the browser adapter in [registry.ts](../apps/web/src/registry.ts). The adapter still supplies the player, menu form, preview, seed bridge and guide demo components until that game's migration phase. It is looked up by manifest id, and its shared metadata is validated against the manifest. Aviarium owns the Library and card presentation, the game menu, result sheet, leaderboards, Challenges and pack chrome; games do not supply their markup or CSS. See [presentation ownership](game-contract.md#presentation-ownership).
+- Register the executable server definition through [cartridge-adapters.ts](../apps/server/src/cartridge-adapters.ts) and [games.ts](../apps/server/src/games.ts). The definition supplies content and save parsers, pack verification, optional generated-level resolution, optional leaderboard board grouping and result interpretation, and any game-specific routes. Shared pack routes are under `/api/games/:game/packs`.
+- The browser entry module and declared workers come from the manifest runtime metadata; [game-assets.ts](../apps/web/game-assets.ts) derives the offline list from the generated registration. The build follows the entry's static imports and includes the declared workers. The service worker uses the manifest to install and update assets and to recognize navigation for registered game IDs.
 
 The shared types, pack progression rules, and attempt metadata live in `packages/game-sdk`. A game can supply a different puzzle and board representation. Sudoku keeps its existing flat save and pack fields. New games can store a published level's game-specific payload in the `content` column. Level and pack identifiers are unique across the library. Prefix new built-in and generated IDs with the game ID. Existing Sudoku IDs stay valid.
+
+## Cartridge architecture migration (Phase 1 in progress)
+
+Aviarium is moving from an executable browser game registry to data-only
+cartridge manifests and generated registration. The approved architecture and
+phased plan are preserved in [the migration specification](cartridge-architecture.md);
+[the Phase 0 report](cartridge-phase-0-report.md) records the browser mechanism
+evidence. Phase 1 establishes the baseline and data contracts without building
+the runtime host, the platform top bar or migrating players.
+
+- `packages/cartridge-sdk` owns the manifest schema, capability and theme
+  validation, the generated registry, the presentation-fact contract and the
+  dependency boundary checker.
+- `packages/*/cartridge.manifest.json` describes each shipped game. It contains
+  data only: metadata, artwork references, theme tokens, capabilities, standard
+  controls, menu actions, Quick Play options, guide content with demo
+  references, localization resources and runtime package metadata.
+- `packages/game-sdk` remains the shared executable game contract. The browser
+  and server registries join manifest ids to explicit adapter maps; adapters
+  are still the bridge until their game phase moves player code into a
+  cartridge runtime.
+- Presentation facts are optional versioned data on a save mutation, stored
+  separately in `saves.presentation` and `completions.presentation`. They do
+  not replace game state or server validation.
+- The import graph check in `packages/cartridge-sdk/src/boundary.ts` rejects
+  game-to-game, game-to-platform, shared-package-to-game and undeclared
+  platform-to-game imports, including re-exports, dynamic imports and indirect
+  routes. The shrinking legacy adapter list is explicit in
+  `architecture-config.ts`.
+- The contract is provisional. Do not freeze it before the isolation mechanism
+  and all six games are verified. Extensions require product-owner approval.
+
+See [the cartridge contract](cartridge-contract.md),
+[the Phase 1 baseline](cartridge-baseline.md),
+[the deferred work record](cartridge-deferred-work.md) and
+[the Phase 1 report](cartridge-phase-1-report.md) for the current details.
 
 ## Levels and checks
 
@@ -370,11 +407,14 @@ not opt into the pool.
 
 ## Game contract
 
-The shared game contract is documented in [game contract](game-contract.md). A
+The shared game contract is documented in [game contract](game-contract.md) and
+the provisional data contract in [cartridge contract](cartridge-contract.md). A
 game supplies its level/attempt codecs, generation, pack materialization, its
 primary scoring model and data-only result submission; the platform owns
 routing, packs, leaderboards, saves, daily challenges and the result sheet. The Sudoku, Nonograms, 2048, Zip, Minesweeper, and Sokoban `GameDefinition` adapters, the
-runtime registry and a fake-game fixture are in place. The server compatibility map is
+runtime registry and a fake-game fixture are in place. The generated cartridge
+registry is built from their manifests and is the discovery source for the
+server and browser registries. The server compatibility map is
 built from the definitions and injected into the platform registrations. Daily
 challenges now derive their registry from the same definitions, so a new game
 with `generation` and `leaderboard` is eligible without a challenge adapter. Game

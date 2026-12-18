@@ -1,6 +1,11 @@
 # Game contract
 
-Status: the shared `GameDefinition`, the Sudoku and Nonograms adapters, the game
+Status: **provisional during the cartridge migration.** The executable
+`GameDefinition` remains the bridge for gameplay, generation, save validation,
+packs and results. Its data-only discovery surface is the cartridge manifest
+described in [the cartridge contract](cartridge-contract.md); the approved
+architecture is [the migration specification](cartridge-architecture.md). The
+shared `GameDefinition`, the Sudoku and Nonograms adapters, the game
 registry and a fake third-game fixture are implemented on `agent/game-platform`,
 and merged with daily challenges on `agent/integration`. The server builds its
 compatibility `serverGames` map from the registry and injects it into progress,
@@ -226,15 +231,23 @@ challenge board.
 
 1. Create the game package with its level and attempt codecs, rules, and the
    supported content and result capabilities.
-2. Add the `GameDefinition` (see `packages/sudoku/src/game.ts` for the adapter
+2. Add a data-only `cartridge.manifest.json` and its game-owned locale
+   resources under the package. Declare its capabilities, theme tokens, options,
+   guide content, artwork and runtime metadata. Run
+   `npm run cartridges:generate`; do not hand-edit the generated registration.
+3. Add the `GameDefinition` (see `packages/sudoku/src/game.ts` for the adapter
    pattern). Keep existing save formats, level ids, board keys and puzzle
    digests so old attempts and leaderboard rows stay valid.
-3. Add the browser `Player`, preview and presentation metadata. Apply the
+4. Add the browser `Player`, preview and seed bridge. Apply the
    [game menu UX contract](#game-menu-ux-contract) to the capabilities the game
-   supplies.
-4. Register the definition in the server `GameRegistry` and the browser
-   `GameRegistry`; add the offline asset entries.
-5. Run the game-contract tests, the parity tests and the browser suite.
+   supplies. The shared surfaces read presentation data from the manifest.
+5. Add the definition to the server and browser adapter maps, and add the
+   browser presentation adapter to the browser registry. Do not add a platform
+   game-id branch, offline asset entry or game import outside the declared
+   adapter.
+6. Run the cartridge checks, game-contract tests, parity tests and browser
+   suite. The provisional data contract is in
+   [cartridge-contract.md](cartridge-contract.md).
 
 No pack, leaderboard, resume, routing or challenge file should need a game-id
 branch. If one does, the contract is missing a hook.

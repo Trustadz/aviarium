@@ -1,27 +1,8 @@
-import { sudoku } from '../../packages/sudoku/src/metadata.js'
+import { generatedCartridges } from '../../packages/cartridge-sdk/src/generated.js'
 
-export const offlineGames = [{
-  id: sudoku.id,
-  entries: ['/src/Player.tsx'],
-  workers: ['quick-play-worker'],
-}, {
-  id: 'nonograms',
-  entries: ['/src/Nonograms.tsx'],
-  workers: [],
-}, {
-  id: '2048',
-  entries: ['/src/Twenty48.tsx'],
-  workers: [],
-}, {
-  id: 'zip',
-  entries: ['/src/Zip.tsx'],
-  workers: [],
-}, {
-  id: 'minesweeper',
-  entries: ['/src/Minesweeper.tsx'],
-  workers: [],
-}, {
-  id: 'sokoban',
-  entries: ['/src/Sokoban.tsx'],
-  workers: [],
-}] as const
+/** Offline entries and workers come from the generated cartridge manifests. */
+export const offlineGames = generatedCartridges.map(entry => ({
+  id: entry.manifest.id,
+  entries: [entry.manifest.runtime.entry.replace(/^apps\/web/, '')],
+  workers: entry.manifest.runtime.workers.map(worker => worker.name),
+}))

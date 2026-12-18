@@ -11,7 +11,7 @@ import {
 import { errorMessage } from './api.js'
 import type { GamePlayerProps } from './game-web.js'
 import { knownMessage, useT } from './i18n.js'
-import { displayTime } from './SudokuMenu.js'
+import { displayTime } from './format-time.js'
 import { randomId } from './random.js'
 import { handleTwenty48Key, Twenty48Board, useTwenty48Tiles } from './Twenty48Board.js'
 

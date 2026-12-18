@@ -22,12 +22,17 @@ teaches and how its practice board works.
 
 ## Register the guide
 
-- Add game-owned example components alongside the game's browser code.
-  Register the guide as `guide` on its
-  [`WebGame` definition](../apps/web/src/game-web.ts).
-- Use [`GuideSection`](../apps/web/src/GameGuide.tsx) for each section. It takes
-  a localized message key for the `title`, message keys for `paragraphs`, and an
-  optional `Example` component. Text-only sections can cover supporting rules.
+- Add structured guide sections to the game's
+  [`cartridge.manifest.json`](cartridge-contract.md). Each section has
+  a localized title, localized paragraphs and an optional demo id. Declare the
+  demo ids in the manifest's `guide.demos`.
+- Add game-owned example components alongside the game's browser adapter and
+  export them through its demo map (for example `sudokuDemos`). The repository
+  test checks that manifest demo references and adapter exports match exactly.
+- Add game-owned English and Dutch guide copy to the package's locale resources.
+  Use `{ source: 'game', key }` references in the manifest; platform standard
+  labels stay in the platform messages. The platform merges game resources into
+  its translation catalog.
 - Aviarium renders the sections in order and exposes **How to play** from the
   game menu at `/games/<id>/how-to`. Reuse the
   [shared guide styles](../apps/web/src/game-guide.css) for example layout,
@@ -35,9 +40,9 @@ teaches and how its practice board works.
 - The shared guide header shows the game's Library card art by default. A game
   can provide `wideArt` for a wider composition in the guide and any Featured
   slide. Keep the subject readable in the compact mobile crop.
-- Add guide copy, control names, and status messages to the English and Dutch
-  entries in [`messages.ts`](../apps/web/src/messages.ts). Translate through
-  `useT()`.
+- Guide demo components execute in the isolated demo runtime after the runtime
+  migration. Until then they remain adapter components; they must not create
+  attempts, saves, completions, leaderboard entries or Challenge claims.
 
 ## Match supported inputs and presentation modes
 

@@ -1,0 +1,364 @@
+{
+  "schemaVersion": 1,
+  "id": "nonograms",
+  "title": {
+    "source": "game",
+    "key": "Nonograms"
+  },
+  "description": {
+    "source": "game",
+    "key": "Use row and column clues to reveal a picture, in monochrome or color."
+  },
+  "input": [
+    "keyboard",
+    "pointer",
+    "touch"
+  ],
+  "artwork": {
+    "mascot": "apps/web/src/art/game-menu/mascots/nonograms-mascot.svg",
+    "cardArt": "apps/web/src/art/game-menu/library-cards/nonograms-card-art.svg",
+    "appIcon": "apps/web/src/art/game-menu/app-icons/nonograms.svg",
+    "darkAppIcon": "apps/web/src/art/game-menu/app-icons/nonograms-dark.svg",
+    "continueArt": "apps/web/src/art/game-menu/continue-cards/nonograms.webp",
+    "challenge": "apps/web/src/art/challenges/nonograms.webp"
+  },
+  "theme": {
+    "className": "nonogram-theme",
+    "palette": {
+      "light": {
+        "surface": "#fffbf0",
+        "text": "#17374b",
+        "muted": "#455c6d",
+        "accent": "#24536c",
+        "accentStrong": "#143f55",
+        "buttonText": "#fffbf0",
+        "tint": "#d8e6ef",
+        "border": "#758fa0",
+        "errorBackground": "#f8e5dc",
+        "errorText": "#8a3827",
+        "feedback": "#743b2c"
+      },
+      "dark": {
+        "surface": "#1a3345",
+        "text": "#fff4de",
+        "muted": "#becedc",
+        "accent": "#accfe4",
+        "accentStrong": "#cce6f5",
+        "buttonText": "#132938",
+        "tint": "#2b495e",
+        "border": "#607f95",
+        "errorBackground": "#593b35",
+        "errorText": "#ffd4c6",
+        "feedback": "#f5b49c"
+      }
+    }
+  },
+  "capabilities": {
+    "mandatory": {
+      "pauseResume": true,
+      "testCompletion": true,
+      "saveRestore": true,
+      "completionReporting": true,
+      "theme": true,
+      "sharedControls": true
+    },
+    "optional": {
+      "reset": true,
+      "seedSharing": true,
+      "playSeed": true,
+      "hints": "strategic",
+      "milestones": false,
+      "packs": true,
+      "guide": true,
+      "readerMode": true,
+      "leaderboards": true,
+      "dailyChallenges": true
+    }
+  },
+  "standardControls": {
+    "back": true,
+    "autoSolve": true,
+    "reset": true,
+    "share": true,
+    "pauseResume": true
+  },
+  "menuActions": [
+    {
+      "id": "quick-play",
+      "label": {
+        "source": "platform",
+        "key": "Quick Play"
+      }
+    },
+    {
+      "id": "play-seed",
+      "label": {
+        "source": "platform",
+        "key": "Play a seed"
+      }
+    },
+    {
+      "id": "packs",
+      "label": {
+        "source": "platform",
+        "key": "Packs"
+      }
+    },
+    {
+      "id": "leaderboards",
+      "label": {
+        "source": "platform",
+        "key": "Leaderboards"
+      }
+    },
+    {
+      "id": "history",
+      "label": {
+        "source": "platform",
+        "key": "History"
+      }
+    },
+    {
+      "id": "how-to-play",
+      "label": {
+        "source": "platform",
+        "key": "How to play"
+      }
+    }
+  ],
+  "options": {
+    "quickPlay": {
+      "fields": [
+        {
+          "key": "variation",
+          "label": {
+            "source": "platform",
+            "key": "Variation"
+          },
+          "choices": [
+            {
+              "value": "classic",
+              "label": {
+                "source": "platform",
+                "key": "Classic"
+              }
+            },
+            {
+              "value": "color",
+              "label": {
+                "source": "platform",
+                "key": "Color"
+              }
+            }
+          ]
+        },
+        {
+          "key": "difficulty",
+          "label": {
+            "source": "platform",
+            "key": "Difficulty"
+          },
+          "choices": [
+            {
+              "value": "Easy",
+              "label": {
+                "source": "platform",
+                "key": "Easy"
+              }
+            },
+            {
+              "value": "Medium",
+              "label": {
+                "source": "platform",
+                "key": "Medium"
+              }
+            },
+            {
+              "value": "Hard",
+              "label": {
+                "source": "platform",
+                "key": "Hard"
+              }
+            },
+            {
+              "value": "Extreme",
+              "label": {
+                "source": "platform",
+                "key": "Extreme"
+              }
+            },
+            {
+              "value": "Genius",
+              "label": {
+                "source": "platform",
+                "key": "Genius"
+              }
+            }
+          ]
+        },
+        {
+          "key": "size",
+          "label": {
+            "source": "platform",
+            "key": "Grid size"
+          },
+          "choices": [
+            {
+              "value": 5
+            },
+            {
+              "value": 10
+            },
+            {
+              "value": 15
+            }
+          ]
+        }
+      ],
+      "defaults": {
+        "variation": "classic",
+        "difficulty": "Medium",
+        "size": 10
+      }
+    },
+    "playOptions": [
+      {
+        "key": "nonogramHints",
+        "label": {
+          "source": "platform",
+          "key": "Hints"
+        },
+        "default": true
+      },
+      {
+        "key": "nonogramTimer",
+        "label": {
+          "source": "platform",
+          "key": "Show timer"
+        },
+        "default": true
+      }
+    ]
+  },
+  "localization": {
+    "default": "en",
+    "locales": {
+      "en": "locales/en.json",
+      "nl": "locales/nl.json"
+    }
+  },
+  "runtime": {
+    "contractVersion": 1,
+    "supportedContractVersions": [
+      1
+    ],
+    "packageFormatVersion": 1,
+    "packageVersion": 1,
+    "modes": [
+      "gameplay",
+      "review",
+      "seed-review",
+      "guide-demo"
+    ],
+    "entry": "apps/web/src/Nonograms.tsx",
+    "workers": [
+      {
+        "name": "nonogram-quick-worker",
+        "path": "apps/web/src/nonogram-quick-worker.ts"
+      }
+    ],
+    "styles": [
+      "apps/web/src/nonograms.css"
+    ],
+    "resources": []
+  },
+  "guide": {
+    "sections": [
+      {
+        "title": {
+          "source": "game",
+          "key": "The goal"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Reveal a picture by filling some squares and leaving the others blank. The numbers beside a row or above a column tell you how many filled squares go together."
+          },
+          {
+            "source": "game",
+            "key": "Read row clues from left to right and column clues from top to bottom. A clue of 2 1 means two filled squares together, then at least one blank, then one filled square. A 0 means every square in that line is blank."
+          },
+          {
+            "source": "game",
+            "key": "A check appears in the row or column status rail once its filled squares form exactly the groups it asks for. That confirms the line is fulfilled, not that the squares are part of the picture."
+          }
+        ],
+        "demo": "goal"
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Use the controls"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Choose Fill to draw the picture, Mark blank to put an × where you know a square stays empty, or Erase to clear either mark. The picture is solved as soon as the filled squares match all clues. Marking blanks is optional."
+          },
+          {
+            "source": "game",
+            "key": "Drag across the grid to mark several squares. Start on a matching mark to clear those marks. Fill and Mark blank preserve each other’s marks. Use Erase to clear either kind. Undo reverses one stroke."
+          },
+          {
+            "source": "game",
+            "key": "With a keyboard, use the arrow keys to move between squares, Space to use the selected tool, and X to mark a blank."
+          }
+        ]
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Use hints"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Hint opens a panel that points out a row or column. Ask it to highlight the squares the clues force, then reveal one square you can fill or cross out. The hint stays open while you mark squares, so you can re-read it. Each step has its own eight-second cooldown, and some packs turn them off."
+          },
+          {
+            "source": "game",
+            "key": "Hints are informational: they are saved with the puzzle and shown when you finish, but they never change your leaderboard rank."
+          }
+        ]
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Color Nonograms"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Some puzzles use several colors. Every clue has a number and a color, and a filled square must have the color of its run."
+          },
+          {
+            "source": "game",
+            "key": "Different colors may touch, so a color change ends one run and starts another without a blank square. Two runs of the same color still need at least one blank between them."
+          },
+          {
+            "source": "game",
+            "key": "Choose a color from the palette, then fill squares with it. Mark blank and Erase work as before. The board is solved when every line’s colored runs match its clues."
+          },
+          {
+            "source": "game",
+            "key": "Quick Play can generate a Color puzzle too. Easy uses two colors, Medium three, and Hard up to four."
+          }
+        ]
+      }
+    ],
+    "demos": [
+      "goal"
+    ]
+  },
+  "order": 1
+}

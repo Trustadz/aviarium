@@ -20,7 +20,7 @@ import type { Message } from './messages.js'
 import { MinesweeperBoard, type MinesweeperView } from './MinesweeperBoard.js'
 import { MinesweeperMinimap } from './MinesweeperMinimap.js'
 import { randomId } from './random.js'
-import { displayTime } from './SudokuMenu.js'
+import { displayTime } from './format-time.js'
 import './minesweeper.css'
 
 function stateOf(save: MinesweeperSave): MinesweeperState {

@@ -69,11 +69,17 @@ try {
     body: { difficulty: 'normal', seed: 'fixture-smoke' } })
   assert.equal(quick.id, 'fixture-fixture-smoke')
   assert.equal(quick.source, 'Generated')
+  const presentationSession = randomUUID()
+  const presentation = { version: 1, facts: [{ key: 'score', value: 1234 }, { key: 'difficulty', value: 'normal' }] }
   await request('/api/progress', { method: 'POST', body: {
-    sessionId: randomUUID(), mutationId: randomUUID(), baseRevision: 0, archived: false, updatedAt: Date.now(),
+    sessionId: presentationSession, mutationId: randomUUID(), baseRevision: 0, archived: false, updatedAt: Date.now(),
     data: { game: 'fixture', level: quick.id, levelRevision: quick.revision, ruleset: quick.ruleset, format: 1,
       elapsedMs: 1234, completed: true },
+    presentation,
   } })
+  const progress = await request('/api/progress')
+  assert.deepEqual(progress.sessions.find(session => session.id === presentationSession)?.presentation, presentation)
+  assert.deepEqual(progress.completions.find(item => item.level === quick.id && item.revision === quick.revision)?.presentation, presentation)
   const board = await request('/api/leaderboards/games/fixture/boards/' + encodeURIComponent('level:' + quick.id + ':1'))
   assert.equal(board.total, 1)
   assert.equal(board.you.value, 1234)
@@ -95,7 +101,7 @@ try {
   const challengeBoard = await request('/api/challenges/' + day.occurrence.id + '/slots/fixture/board')
   assert.equal(challengeBoard.board.kind, 'challenge')
   assert.equal(challengeBoard.you.rank, 1)
-  console.log('Platform fixture checks passed: third-game quick-play, save, leaderboard, challenge slot and challenge board.')
+  console.log('Platform fixture checks passed: third-game quick-play, save, presentation facts, leaderboard, challenge slot and challenge board.')
 } finally {
   if (db) await db.end().catch(() => undefined)
   if (app) await app.close().catch(() => undefined)

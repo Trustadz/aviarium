@@ -1,0 +1,363 @@
+{
+  "schemaVersion": 1,
+  "id": "sudoku",
+  "title": {
+    "source": "game",
+    "key": "Sudoku"
+  },
+  "description": {
+    "source": "game",
+    "key": "Fill the grid so each row, column, and box contains the digits 1–9."
+  },
+  "input": [
+    "keyboard",
+    "pointer",
+    "touch"
+  ],
+  "artwork": {
+    "mascot": "apps/web/src/art/game-menu/mascots/sudoku-mascot.svg",
+    "cardArt": "apps/web/src/art/game-menu/library-cards/sudoku-card-art.svg",
+    "appIcon": "apps/web/src/art/game-menu/app-icons/sudoku.svg",
+    "darkAppIcon": "apps/web/src/art/game-menu/app-icons/sudoku-dark.svg",
+    "continueArt": "apps/web/src/art/game-menu/continue-cards/sudoku.webp",
+    "challenge": "apps/web/src/art/challenges/sudoku.webp"
+  },
+  "theme": {
+    "className": "sudoku-theme",
+    "palette": {
+      "light": {
+        "surface": "var(--sudoku-paper)",
+        "text": "#19372e",
+        "muted": "#455f56",
+        "accent": "#2c5948",
+        "accentStrong": "#214838",
+        "buttonText": "var(--sudoku-paper)",
+        "tint": "var(--sudoku-mist)",
+        "border": "#b8d1c8",
+        "errorBackground": "#fce6e1",
+        "errorText": "#963c30",
+        "feedback": "#285545"
+      },
+      "dark": {
+        "surface": "#1b3028",
+        "text": "var(--sudoku-paper)",
+        "muted": "var(--sudoku-mist)",
+        "accent": "var(--sudoku-moss)",
+        "accentStrong": "var(--sudoku-mist)",
+        "buttonText": "#101f1a",
+        "tint": "#29473b",
+        "border": "#436154",
+        "errorBackground": "#522d33",
+        "errorText": "#ffbfc4",
+        "feedback": "var(--sudoku-mist)"
+      }
+    }
+  },
+  "capabilities": {
+    "mandatory": {
+      "pauseResume": true,
+      "testCompletion": true,
+      "saveRestore": true,
+      "completionReporting": true,
+      "theme": true,
+      "sharedControls": true
+    },
+    "optional": {
+      "reset": true,
+      "seedSharing": true,
+      "playSeed": true,
+      "hints": "strategic",
+      "milestones": false,
+      "packs": true,
+      "guide": true,
+      "readerMode": true,
+      "leaderboards": true,
+      "dailyChallenges": true
+    }
+  },
+  "standardControls": {
+    "back": true,
+    "autoSolve": true,
+    "reset": true,
+    "share": true,
+    "pauseResume": true
+  },
+  "menuActions": [
+    {
+      "id": "quick-play",
+      "label": {
+        "source": "platform",
+        "key": "Quick Play"
+      }
+    },
+    {
+      "id": "play-seed",
+      "label": {
+        "source": "platform",
+        "key": "Play a seed"
+      }
+    },
+    {
+      "id": "packs",
+      "label": {
+        "source": "platform",
+        "key": "Packs"
+      }
+    },
+    {
+      "id": "leaderboards",
+      "label": {
+        "source": "platform",
+        "key": "Leaderboards"
+      }
+    },
+    {
+      "id": "history",
+      "label": {
+        "source": "platform",
+        "key": "History"
+      }
+    },
+    {
+      "id": "how-to-play",
+      "label": {
+        "source": "platform",
+        "key": "How to play"
+      }
+    }
+  ],
+  "options": {
+    "quickPlay": {
+      "fields": [
+        {
+          "key": "size",
+          "label": {
+            "source": "platform",
+            "key": "Variation"
+          },
+          "choices": [
+            {
+              "value": 9,
+              "label": {
+                "source": "platform",
+                "key": "Classic"
+              }
+            },
+            {
+              "value": 6,
+              "label": {
+                "source": "game",
+                "key": "Mini Sudoku"
+              }
+            }
+          ]
+        },
+        {
+          "key": "difficulty",
+          "label": {
+            "source": "platform",
+            "key": "Difficulty"
+          },
+          "choices": [
+            {
+              "value": "Easy",
+              "label": {
+                "source": "platform",
+                "key": "Easy"
+              }
+            },
+            {
+              "value": "Medium",
+              "label": {
+                "source": "platform",
+                "key": "Medium"
+              }
+            },
+            {
+              "value": "Hard",
+              "label": {
+                "source": "platform",
+                "key": "Hard"
+              }
+            },
+            {
+              "value": "Extreme",
+              "label": {
+                "source": "platform",
+                "key": "Extreme"
+              }
+            },
+            {
+              "value": "Genius",
+              "label": {
+                "source": "platform",
+                "key": "Genius"
+              }
+            }
+          ]
+        }
+      ],
+      "defaults": {
+        "size": 9,
+        "difficulty": "Medium"
+      }
+    },
+    "playOptions": [
+      {
+        "key": "hints",
+        "label": {
+          "source": "platform",
+          "key": "Hints"
+        },
+        "default": true
+      },
+      {
+        "key": "autoNotes",
+        "label": {
+          "source": "platform",
+          "key": "Auto notes"
+        },
+        "default": true
+      },
+      {
+        "key": "autoNoteDeletion",
+        "label": {
+          "source": "platform",
+          "key": "Remove conflicting notes"
+        },
+        "default": true
+      },
+      {
+        "key": "mistakes",
+        "label": {
+          "source": "platform",
+          "key": "Highlight conflicts"
+        },
+        "default": true
+      },
+      {
+        "key": "timer",
+        "label": {
+          "source": "platform",
+          "key": "Show timer"
+        },
+        "default": true
+      }
+    ]
+  },
+  "localization": {
+    "default": "en",
+    "locales": {
+      "en": "locales/en.json",
+      "nl": "locales/nl.json"
+    }
+  },
+  "runtime": {
+    "contractVersion": 1,
+    "supportedContractVersions": [
+      1
+    ],
+    "packageFormatVersion": 1,
+    "packageVersion": 1,
+    "modes": [
+      "gameplay",
+      "review",
+      "seed-review",
+      "guide-demo"
+    ],
+    "entry": "apps/web/src/Player.tsx",
+    "workers": [
+      {
+        "name": "quick-play-worker",
+        "path": "apps/web/src/quick-play-worker.ts"
+      }
+    ],
+    "styles": [],
+    "resources": []
+  },
+  "guide": {
+    "sections": [
+      {
+        "title": {
+          "source": "game",
+          "key": "The goal"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Fill the empty squares with digits from 1 to 9. Every row across, column down, and outlined 3 × 3 box must contain each digit exactly once."
+          },
+          {
+            "source": "game",
+            "key": "In Mini Sudoku each row, column, and 2 × 3 box contains the digits 1 through 6 exactly once."
+          },
+          {
+            "source": "game",
+            "key": "The numbers already on the board are fixed. Choose Row, Column, or Box in the example to see which squares belong together."
+          }
+        ],
+        "demo": "groups"
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Find your first number"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Start with a nearly full row. This row has one empty square. Which digit from 1 to 9 is missing?"
+          },
+          {
+            "source": "game",
+            "key": "In a game, select an empty square and tap a number or type it. When more than one number is missing, check the square’s row, column, and box to rule out digits already there."
+          }
+        ],
+        "demo": "first-move"
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Hold a number to place it again"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Press and hold 7 on the number pad, then let go. Aviarium keeps 7 selected and highlights matching numbers. Now tap the two outlined empty squares to place a 7 in each."
+          },
+          {
+            "source": "game",
+            "key": "Tap the held number again to release it. In a game, tapping a different number also releases it."
+          }
+        ],
+        "demo": "held-digit"
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Use the controls"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Turn on Notes to pencil in possible digits. Auto notes fills candidates based on the numbers already on the board. You can change automatic note deletion in the Quick Play options."
+          },
+          {
+            "source": "game",
+            "key": "Hint opens a panel that suggests a solving technique. Ask it to highlight the relevant squares, then reveal what to enter or which candidate to remove. Hints cool down for 10 seconds between uses. Some packs limit which aids you can use."
+          },
+          {
+            "source": "game",
+            "key": "Undo and Redo step through your moves. Pause hides the board and stops the timer. Reset puzzle clears your entries and notes while keeping the current attempt and its elapsed time."
+          }
+        ]
+      }
+    ],
+    "demos": [
+      "groups",
+      "first-move",
+      "held-digit"
+    ]
+  },
+  "order": 0
+}

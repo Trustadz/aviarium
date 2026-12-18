@@ -1,0 +1,13 @@
+{
+  "2048": "2048",
+  "Slide tiles, merge equal numbers, and reach 2048.": "Schuif tegels, voeg gelijke getallen samen en bereik 2048.",
+  "The goal": "Het doel",
+  "Slide all the tiles together. When equal tiles meet, they merge and double in value. Keep merging until you make a 2048 tile.": "Schuif alle tegels tegelijk. Wanneer tegels met hetzelfde getal elkaar raken, worden ze één tegel met de dubbele waarde. Voeg tegels samen tot je een 2048-tegel maakt.",
+  "Score and time": "Punten en tijd",
+  "Every merge adds the new tile value to your score. The best score is your highest completed run. The time to your first 2048 tile is recorded for the goal celebration.": "Elke samensmelting voegt de nieuwe tegelwaarde aan je score toe. De beste score is je hoogste voltooide ronde. De tijd tot je eerste tegel van 2048 wordt bewaard voor de viering van het doel.",
+  "Reaching 2048 does not end the run. Keep going for a higher score. The run ends when the board is full and no neighbouring tiles can merge.": "2048 bereiken beëindigt de ronde niet. Speel door voor een hogere score. De ronde eindigt als het bord vol is en geen buurtegels meer kunnen samensmelten.",
+  "Use the controls": "De bediening gebruiken",
+  "Use the arrow keys or W A S D, or swipe on the board. A new tile appears after every move that changes the board.": "Gebruik de pijltjestoetsen of W A S D, of veeg over het bord. Na elke zet die het bord verandert verschijnt een nieuwe tegel.",
+  "Use Continue from the game menu to resume an unfinished run. Moves are permanent.": "Kies Verder spelen in het spelmenu om een onvoltooide ronde te hervatten. Elke zet is definitief.",
+  "Choose Play a seed to use a shared starting board. The same seed and the same moves produce the same new tiles.": "Kies Speel een seed om dezelfde beginopstelling als een andere speler te gebruiken. Met dezelfde startcode en zetten verschijnen dezelfde nieuwe tegels."
+}

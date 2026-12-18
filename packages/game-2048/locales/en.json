@@ -1,0 +1,13 @@
+{
+  "2048": "2048",
+  "Slide tiles, merge equal numbers, and reach 2048.": "Slide tiles, merge equal numbers, and reach 2048.",
+  "The goal": "The goal",
+  "Slide all the tiles together. When equal tiles meet, they merge and double in value. Keep merging until you make a 2048 tile.": "Slide all the tiles together. When equal tiles meet, they merge and double in value. Keep merging until you make a 2048 tile.",
+  "Score and time": "Score and time",
+  "Every merge adds the new tile value to your score. The best score is your highest completed run. The time to your first 2048 tile is recorded for the goal celebration.": "Every merge adds the new tile value to your score. The best score is your highest completed run. The time to your first 2048 tile is recorded for the goal celebration.",
+  "Reaching 2048 does not end the run. Keep going for a higher score. The run ends when the board is full and no neighbouring tiles can merge.": "Reaching 2048 does not end the run. Keep going for a higher score. The run ends when the board is full and no neighbouring tiles can merge.",
+  "Use the controls": "Use the controls",
+  "Use the arrow keys or W A S D, or swipe on the board. A new tile appears after every move that changes the board.": "Use the arrow keys or W A S D, or swipe on the board. A new tile appears after every move that changes the board.",
+  "Use Continue from the game menu to resume an unfinished run. Moves are permanent.": "Use Continue from the game menu to resume an unfinished run. Moves are permanent.",
+  "Choose Play a seed to use a shared starting board. The same seed and the same moves produce the same new tiles.": "Choose Play a seed to use a shared starting board. The same seed and the same moves produce the same new tiles."
+}

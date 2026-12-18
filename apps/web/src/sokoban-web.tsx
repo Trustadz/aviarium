@@ -1,5 +1,4 @@
 import { lazy, useState } from 'react'
-import { sokoban } from '../../../packages/game-sokoban/src/metadata.js'
 import {
   createSokobanAttempt, quickSokoban, sokobanGeneratorVersion, sokobanTierSchema, sokobanTiers,
   type SokobanLevel, type SokobanSave,
@@ -10,22 +9,12 @@ import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { LeaderboardStanding } from '../../../packages/game-sdk/src/leaderboards.js'
 import { knownMessage, useT, type Translate } from './i18n.js'
 import type { Message } from './messages.js'
-import type { GameMenuContext, WebGame } from './game-web.js'
+import type { GameMenuContext, WebGameAdapter } from './game-web.js'
 import { QuickPlayCard } from './QuickPlay.js'
-import { displayTime } from './SudokuMenu.js'
+import { displayTime } from './format-time.js'
 import { randomId } from './random.js'
 import { SokobanPreview } from './SokobanPreview.js'
 import { SokobanBlockedExample, SokobanPushExample, SokobanUndoExample } from './SokobanGuide.js'
-import sokobanCardArt from './art/game-menu/library-cards/sokoban-banner-light.png'
-import sokobanDarkCardArt from './art/game-menu/library-cards/sokoban-banner-dark.png'
-import sokobanAppIcon from './art/game-menu/app-icons/sokoban.png'
-import sokobanDarkAppIcon from './art/game-menu/app-icons/sokoban-dark.png'
-import sokobanContinueArt from './art/game-menu/continue-cards/sokoban.webp'
-import sokobanMascot from './art/game-menu/mascots/sokoban-mascot.png'
-import sokobanWideArt from './art/game-menu/feature/sokoban-hero-desktop-light.png'
-import sokobanDarkWideArt from './art/game-menu/feature/sokoban-hero-desktop-dark.png'
-import sokobanWideArtMobile from './art/game-menu/feature/sokoban-hero-light.png'
-import sokobanDarkWideArtMobile from './art/game-menu/feature/sokoban-hero-dark.png'
 
 const difficultyKey = (profile: string) => 'aviarium:sokoban-difficulty:' + profile
 
@@ -104,36 +93,14 @@ function tags(t: Translate, row: LeaderboardStanding) {
   ]
 }
 
-export const sokobanWeb: Omit<WebGame, 'url'> = {
-  ...sokoban,
-  description: 'Push every egg into a nest. Eggs never pull.',
-  theme: 'sokoban-theme', mascot: sokobanMascot, continueArt: sokobanContinueArt, cardArt: sokobanCardArt, darkCardArt: sokobanDarkCardArt,
-  appIcon: sokobanAppIcon, darkAppIcon: sokobanDarkAppIcon, wideArt: sokobanWideArt,
-  darkWideArt: sokobanDarkWideArt,
-  wideArtMobile: sokobanWideArtMobile,
-  darkWideArtMobile: sokobanDarkWideArtMobile,
+export const sokobanDemos = {
+  push: SokobanPushExample, blocked: SokobanBlockedExample, undo: SokobanUndoExample,
+} as const
+
+export const sokobanWeb: WebGameAdapter = {
   connectMessage: 'Connect to install Sokoban on this device.',
-  guideIntro: 'Push every egg into a nest.',
-  guide: [
-    {
-      title: 'Push an egg',
-      paragraphs: ['Push the egg right into its nest.'],
-      Example: SokobanPushExample,
-    },
-    {
-      title: 'Blocked push',
-      paragraphs: ['Try pushing right with a hedge in the way.'],
-      Example: SokobanBlockedExample,
-    },
-    {
-      title: 'Undo a move',
-      paragraphs: ['Push right, then undo the move.'],
-      Example: SokobanUndoExample,
-    },
-  ],
   Player: lazy(() => import('./Sokoban.js')),
   menu: context => <SokobanMenu {...context}/>,
-  playOptions: [],
   seed: {
     generate: async (seed, board) => {
       const parsed = sokobanTierSchema.safeParse(board.difficulty)

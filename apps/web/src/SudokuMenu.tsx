@@ -97,11 +97,6 @@ function gradeRange(t: Translate, chapters: readonly GradedChapter[]) {
   return min === max ? t(difficulties[min]) : t(difficulties[min]) + '–' + t(difficulties[max])
 }
 
-export function displayTime(elapsedMs: number) {
-  const seconds = Math.floor(elapsedMs / 1000)
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-}
-
 function ruleLabels(t: Translate, rules: PackRules) {
   return [t(rules.inOrder ? 'In order' : 'Pick & choose'), !rules.hints && t('No hints'),
     !rules.autoNotes && t('No Auto notes'), rules.lives && t('{count, plural, one {# life} other {# lives}}', { count: rules.lives }),

@@ -5,6 +5,7 @@ import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { LeaderboardBoardKey, LeaderboardRecord } from '../../../packages/game-sdk/src/leaderboards.js'
 import type { PackDocument, PackRevision, ProgressionRules } from '../../../packages/game-sdk/src/packs.js'
 import { challengeMutationField, mutationIdentity, mutationStatus, type AttemptMutation, type GameAttempt } from '../../../packages/game-sdk/src/progress.js'
+import { presentationFactsSchema } from '../../../packages/game-sdk/src/presentation.js'
 import { HttpError } from './auth.js'
 import type { LevelRecord, ServerGame } from './game-runtime.js'
 import { createGeneratedLevel } from './generated-level.js'
@@ -41,6 +42,7 @@ export function serverGameFromDefinition(
     data: definition.play.save.schema,
     ...mutationStatus,
     ...challengeMutationField,
+    presentation: presentationFactsSchema.optional(),
     // This descriptor is only a fallback for a missing level. A stale
     // generator version cannot invalidate a save against a published board.
     ...(definition.generation?.quickPlay ? { quickPlay: definition.generation.quickPlay.optional().catch(undefined) } : {}),

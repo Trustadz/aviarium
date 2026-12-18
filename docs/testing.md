@@ -2,6 +2,41 @@
 
 Run `npm run typecheck`, `npm test`, and `npm run build`. Core tests cover the solver outcomes, difficulty, generated puzzle reproducibility, move rules, leaderboard board grouping and cooldowns, and backup settings. Nonogram tests also cover Classic and Color clue derivation, touching colors and same-color gaps, format 2 save validation, Color hints, deterministic random Color generation, separate Classic/Color quick boards, and verification of all six Painted Aviary boards. `npm test` also runs the changelog compiler and pull-request diff-rule tests in `scripts/*.test.mjs`; `npm run changelog:check` validates the actual fragments. The separate **Changelog** workflow runs on pull requests and pushes to `main` without the browser suite.
 
+## Cartridge data contracts and boundaries
+
+Run `npm run cartridges:check` after changing a manifest or its locale
+resources. It discovers the manifests, validates capabilities, versions,
+options, guides, localization keys and referenced files, and fails when the
+committed `packages/cartridge-sdk/src/generated.ts` is stale. `npm run build`
+runs the same check before Vite. `npm run cartridges:generate` refreshes the
+generated registration.
+
+`npm test` includes the cartridge contract tests in `packages/cartridge-sdk`:
+manifest and registry validation, duplicate and incompatible versions, missing
+localization, guide demo references, theme token validation, presentation
+facts, build-time generation failures, and the repository boundary check. The
+boundary check follows static imports, re-exports and dynamic imports through a
+TypeScript-aware graph and fails on game-to-game, game-to-platform,
+shared-package-to-game and undeclared platform-to-game edges, game CSS entering
+platform code, indirect routes and unresolved local imports. The explicit,
+shrinking legacy adapter list lives in
+`packages/cartridge-sdk/src/architecture-config.ts`.
+
+Run `npm run architecture:check` to print the same boundary report without the
+rest of the test suite. The boundary tests build temporary repositories containing deliberate
+violations and assert that each is reported; they are not only a check that the
+current tree passes. A repository test also rejects new game-id branches in
+generic platform modules (the three existing marketing/share/cache exceptions
+are named and must be removed with their owning migration phases), compares
+manifest theme tokens with the rendering CSS, compares manifest demo references
+with adapter exports, and verifies the generated registration is data-only.
+
+The build no longer discovers game entries from a hand-written list:
+`apps/web/game-assets.ts` uses manifest runtime metadata. The executable game
+definitions and browser adapters are still verified against the generated
+manifests. Phase 1 does not claim isolation, pause-suspension, network or visual
+enforcement; those checks belong to Phase 2 and later phases.
+
 For a local Compose smoke test, install Chromium or run `npx playwright install chromium`. Set `AVIARIUM_CHROMIUM` if using a system Chromium executable. Set `AVIARIUM_TEST_URL` to the local running app. The script defaults to `http://localhost:4183`. Point it at a disposable deployment. It creates saves and exercises packs and Quick Play when administrator and player fixtures are supplied.
 
 `npm run test:smoke` tests the signed-out gate, touch and keyboard controls, undo/redo, pause, e-reader, offline reload, and starting random or seeded Quick Play puzzles offline and syncing them on reconnect. Its Nonogram section checks that Color and the Painted Aviary pack stay hidden without the beta preference, enables beta games, then opens the pack, checks the palette and a colored fill, verifies the darkened completed clues and the conflict shake, starts a random Color Quick Play, and verifies that the color play surface fits a phone viewport. Set `AVIARIUM_TEST_PLAYER` or `AVIARIUM_TEST_ADMIN` to a raw session cookie for a test account. Supply both for server permissions and privileged-browser coverage. Set `AVIARIUM_TEST_BACKUPS=1` to also exercise Run now and rolling retention in a smoke subfolder. `AVIARIUM_SCREENSHOTS` can name an existing directory for browser screenshots.

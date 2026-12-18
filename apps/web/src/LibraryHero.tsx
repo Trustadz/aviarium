@@ -1,12 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type Ref } from 'react'
 import { ArrowRight, X } from 'lucide-react'
 import { packCover, type PackRevision } from '../../../packages/game-sdk/src/packs.js'
-import { starterPack } from '../../../packages/nonograms/src/puzzles.js'
 import challengeArt from './art/daily-challenges.webp'
-import minesweeperHeroLight from './art/minesweeper-hero-light.png'
-import minesweeperHeroDark from './art/minesweeper-hero-dark.png'
-import minesweeperHeroMobileLight from './art/minesweeper-hero-mobile-light.png'
-import minesweeperHeroMobileDark from './art/minesweeper-hero-mobile-dark.png'
 import type { WebGame } from './game-web.js'
 import { useT } from './i18n.js'
 import type { Message } from './messages.js'
@@ -142,7 +137,7 @@ function FeaturedCarousel({ packs, reader, open, openChallenges, slides, initial
   const canRotate = hasMultipleSlides && motionAllowed && !reader
   const rotating = canRotate && !hovering && !focused && !dragging
   const transitioning = canRotate && outgoing !== null
-  const cockatooPack = packs.find(pack => pack.id === 'nonograms-' + starterPack.id)
+  const cockatooPack = packs.find(pack => pack.builtIn && pack.data.game === 'nonograms')
   const cockatooCover = (cockatooPack && packCover(cockatooPack)) ?? '/cockatoos-portrait.webp'
 
   function slideTitle(slide: FeaturedSlide) {
@@ -278,11 +273,11 @@ function FeaturedCarousel({ packs, reader, open, openChallenges, slides, initial
           </button>
         </div>
       </div>
-      {slide.game === 'minesweeper' ? <div className="hero-minesweeper-art" aria-hidden="true">
-        <img className="hero-minesweeper-light" src={minesweeperHeroLight} alt="" draggable={false}/>
-        <img className="hero-minesweeper-dark" src={minesweeperHeroDark} alt="" draggable={false}/>
-        <img className="hero-minesweeper-mobile-light" src={minesweeperHeroMobileLight} alt="" draggable={false}/>
-        <img className="hero-minesweeper-mobile-dark" src={minesweeperHeroMobileDark} alt="" draggable={false}/>
+      {game?.hero ? <div className="hero-minesweeper-art" aria-hidden="true">
+        <img className="hero-minesweeper-light" src={game.hero.light} alt="" draggable={false}/>
+        <img className="hero-minesweeper-dark" src={game.hero.dark} alt="" draggable={false}/>
+        {game.hero.mobileLight && <img className="hero-minesweeper-mobile-light" src={game.hero.mobileLight} alt="" draggable={false}/>}
+        {game.hero.mobileDark && <img className="hero-minesweeper-mobile-dark" src={game.hero.mobileDark} alt="" draggable={false}/>}
       </div>
         : !game ? <img className="hero-challenge-art" src={challengeArt} alt="" draggable={false}/>
         : cover ? <div className="hero-cover" aria-hidden="true">

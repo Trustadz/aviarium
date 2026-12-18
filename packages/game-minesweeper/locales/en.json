@@ -1,0 +1,18 @@
+{
+  "Minesweeper": "Minesweeper",
+  "Clear the burrow without hitting a mine.": "Clear the burrow without hitting a mine.",
+  "The goal": "The goal",
+  "Clear every safe square without setting off a mine. The number on an open square counts the mines in the eight squares around it.": "Clear every safe square without setting off a mine. The number on an open square counts the mines in the eight squares around it.",
+  "A blank square has no neighbouring mines, so it opens its neighbours too. Use the numbers to work out where the mines must be.": "A blank square has no neighbouring mines, so it opens its neighbours too. Use the numbers to work out where the mines must be.",
+  "Your first square is safe": "Your first square is safe",
+  "Your first reveal always opens a 3 × 3 area around the square you choose. If a mine was hiding there, it moves elsewhere on the board.": "Your first reveal always opens a 3 × 3 area around the square you choose. If a mine was hiding there, it moves elsewhere on the board.",
+  "That means you can start anywhere. After the first click, a mine ends the run and the board is revealed.": "That means you can start anywhere. After the first click, a mine ends the run and the board is revealed.",
+  "Flag and chord": "Flag and chord",
+  "Flag a hidden square when you believe a mine is there. The mine counter goes down, but flags are only your notes; a wrong flag does not end the run.": "Flag a hidden square when you believe a mine is there. The mine counter goes down, but flags are only your notes; a wrong flag does not end the run.",
+  "When a revealed number has exactly that many flagged neighbours, open the number again to chord. Every other hidden neighbour opens at once, which is the fastest way to finish a board.": "When a revealed number has exactly that many flagged neighbours, open the number again to chord. Every other hidden neighbour opens at once, which is the fastest way to finish a board.",
+  "Use the controls": "Use the controls",
+  "Tap or click to reveal. Long-press on a touch screen or right-click to flag. Turn on Flag mode when you want every tap to place or remove a flag.": "Tap or click to reveal. Long-press on a touch screen or right-click to flag. Turn on Flag mode when you want every tap to place or remove a flag.",
+  "With a keyboard, use the arrow keys to move, Space or Enter to reveal, F to flag, and C to chord. Tap a revealed number with the right flags to chord on touch.": "With a keyboard, use the arrow keys to move, Space or Enter to reveal, F to flag, and C to chord. Tap a revealed number with the right flags to chord on touch.",
+  "Try the board": "Try the board",
+  "Open the middle square first. Then read the numbers and flag a mine. Reset the example whenever you want a fresh start.": "Open the middle square first. Then read the numbers and flag a mine. Reset the example whenever you want a fresh start."
+}

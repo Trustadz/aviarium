@@ -40,6 +40,8 @@ jobs:
             exit 1
           fi
       - run: npm ci
+      - name: Cartridge manifest and architecture checks
+        run: npm run cartridges:check && npm run architecture:check
       - run: npm run typecheck && npm test && npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser

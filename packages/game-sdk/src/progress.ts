@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { presentationFactsSchema, type PresentationFacts } from './presentation.js'
 
 export const attemptIdentity = {
   level: z.string().min(1).max(64),
@@ -32,6 +33,8 @@ export interface SavedAttempt<Attempt extends GameAttempt = GameAttempt> {
   parentId?: string
   archived: boolean
   updatedAt?: number | null
+  /** Optional data-only facts for platform surfaces; never authoritative gameplay state. */
+  presentation?: PresentationFacts | null
   /** Present when this save belongs to a daily-challenge claim. */
   challenge?: {
     attemptId: string
@@ -59,7 +62,9 @@ export const challengeMutationField = {
   /** Daily-challenge claim; absent for normal practice/Quick Play. */
   challenge: z.object({ attemptId: z.uuid() }).optional(),
 }
-export const mutationHeader = z.object({ ...mutationIdentity, data: attemptHeader, ...mutationStatus, ...challengeMutationField })
+export const mutationHeader = z.object({ ...mutationIdentity, data: attemptHeader, ...mutationStatus, ...challengeMutationField,
+  /** Data-only facts for shared surfaces, kept separate from game-owned save data. */
+  presentation: presentationFactsSchema.optional() })
 export type AttemptMutation<Attempt extends GameAttempt = GameAttempt> =
   Omit<z.infer<typeof mutationHeader>, 'data'> & { data: Attempt }
 

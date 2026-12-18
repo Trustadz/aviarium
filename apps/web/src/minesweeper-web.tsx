@@ -1,5 +1,4 @@
 import { lazy, useEffect, useState } from 'react'
-import { minesweeper } from '../../../packages/game-minesweeper/src/metadata.js'
 import {
   createMinesweeperAttempt, difficultyLabel, difficultySchema, levelDifficulty, normalizeMinesweeperSeed,
   quickMinesweeper, quickPlayVersion, seedForTier,
@@ -12,19 +11,13 @@ import {
 import type { LeaderboardStanding } from '../../../packages/game-sdk/src/leaderboards.js'
 import { randomId } from './random.js'
 import { knownMessage, useT, type Translate } from './i18n.js'
-import type { GameMenuContext, WebGame } from './game-web.js'
+import type { GameMenuContext, WebGameAdapter } from './game-web.js'
 import type { Message } from './messages.js'
 import { QuickPlayCard } from './QuickPlay.js'
 import { MinesweeperPreview } from './MinesweeperPreview.js'
 import { MinesweeperExample } from './MinesweeperGuide.js'
 import { lookupSeedRating, pickPoolSeed, poolSeeds, reportSeedPlayed } from './seed-pool.js'
-import { displayTime } from './SudokuMenu.js'
-import minesweeperCardArt from './art/game-menu/library-cards/minesweeper-card-art.png'
-import minesweeperDarkCardArt from './art/game-menu/library-cards/minesweeper-card-art-dark.png'
-import minesweeperAppIcon from './art/game-menu/app-icons/minesweeper.png'
-import minesweeperDarkAppIcon from './art/game-menu/app-icons/minesweeper-dark.png'
-import minesweeperContinueArt from './art/game-menu/continue-cards/minesweeper.webp'
-import minesweeperMascot from './art/game-menu/mascots/minesweeper-mascot.png'
+import { displayTime } from './format-time.js'
 
 function label(t: Translate, difficulty: MinesweeperDifficulty) {
   return t(minesweeperPresets[difficulty].label)
@@ -93,36 +86,12 @@ function minesweeperTags(t: Translate, row: LeaderboardStanding) {
     : { label: t('{count, plural, one {# flag} other {# flags}}', { count: aids.flags }), tone: 'muted' as const }]
 }
 
-export const minesweeperWeb: Omit<WebGame, 'url'> = {
-  ...minesweeper,
-  description: 'Clear the burrow without hitting a mine.',
-  theme: 'minesweeper-theme', mascot: minesweeperMascot, continueArt: minesweeperContinueArt, cardArt: minesweeperCardArt, darkCardArt: minesweeperDarkCardArt,
-  appIcon: minesweeperAppIcon, darkAppIcon: minesweeperDarkAppIcon,
+export const minesweeperDemos = { example: MinesweeperExample } as const
+
+export const minesweeperWeb: WebGameAdapter = {
   connectMessage: 'Connect to install Minesweeper on this device.',
-  guide: [
-    { title: 'The goal', paragraphs: [
-      'Clear every safe square without setting off a mine. The number on an open square counts the mines in the eight squares around it.',
-      'A blank square has no neighbouring mines, so it opens its neighbours too. Use the numbers to work out where the mines must be.',
-    ] },
-    { title: 'Your first square is safe', paragraphs: [
-      'Your first reveal always opens a 3 × 3 area around the square you choose. If a mine was hiding there, it moves elsewhere on the board.',
-      'That means you can start anywhere. After the first click, a mine ends the run and the board is revealed.',
-    ] },
-    { title: 'Flag and chord', paragraphs: [
-      'Flag a hidden square when you believe a mine is there. The mine counter goes down, but flags are only your notes; a wrong flag does not end the run.',
-      'When a revealed number has exactly that many flagged neighbours, open the number again to chord. Every other hidden neighbour opens at once, which is the fastest way to finish a board.',
-    ] },
-    { title: 'Use the controls', paragraphs: [
-      'Tap or click to reveal. Long-press on a touch screen or right-click to flag. Turn on Flag mode when you want every tap to place or remove a flag.',
-      'With a keyboard, use the arrow keys to move, Space or Enter to reveal, F to flag, and C to chord. Tap a revealed number with the right flags to chord on touch.',
-    ] },
-    { title: 'Try the board', paragraphs: [
-      'Open the middle square first. Then read the numbers and flag a mine. Reset the example whenever you want a fresh start.',
-    ], Example: MinesweeperExample },
-  ],
   Player: lazy(() => import('./Minesweeper.js')),
   menu: context => <QuickPlay {...context}/>,
-  playOptions: [],
   seed: {
     generate: async (seed, board) => {
       const parsed = difficultySchema.safeParse(board.difficulty)
