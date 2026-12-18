@@ -235,6 +235,8 @@ async function testEnvironmentFlow(origin) {
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.locator('.cartridge-dialog').waitFor({ state: 'detached', timeout: 5000 })
 
+  await until(() => page.getByRole('button', { name: 'Reset', exact: true }).isEnabled(),
+    'the runtime reports resumed after closing the share dialog')
   await frame.locator('.sokoban-board').focus()
   await frame.locator('.sokoban-board').press('r')
   assert.equal(await frame.evaluate(() => document.body.dataset.input), 'keyboard')
