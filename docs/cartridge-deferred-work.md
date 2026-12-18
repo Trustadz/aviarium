@@ -1,10 +1,12 @@
 # Cartridge migration deferred work
 
-Status: tracking record for requirements intentionally deferred beyond Phase 1.
-The authoritative source remains
+Status: tracking record for requirements intentionally deferred beyond Phase 1,
+updated with the Phase 2 implementation. The authoritative source remains
 [the migration specification](cartridge-architecture.md). This file records
 where each deferred architectural requirement is completed; it does not add,
-remove or reinterpret a requirement.
+remove or reinterpret a requirement. Phase 2 implementation is complete on its
+local branch and awaits product-owner review and the mandatory Android/iOS
+installed-PWA gate before Phase 2 approval and the start of Phase 3.
 
 The preserved specification is byte-identical to the supplied original except
 for the repository provenance note at its top. The Phase 0 report is
@@ -13,9 +15,12 @@ byte-identical to the supplied evidence. No deferred requirement was removed.
 Phase 1 completed the baseline, data-only manifests, generated registration,
 game-owned locale resources, guide/demo references, theme declarations,
 presentation-fact schema for saves/completions, dependency enforcement and
-temporary adapter boundaries. The items below are the remaining obligations.
+temporary adapter boundaries. Phase 2 implements the shared isolated runtime
+mechanism and the Sokoban gameplay-shell proof; the remaining obligations are the
+real-device acceptance gate, the proof game's non-gameplay legacy surfaces and
+the later game/cleanup phases.
 
-## Phase 2 — Isolated runtime host and gameplay-shell proof
+## Phase 2 — Isolated runtime host and gameplay-shell proof (implemented)
 
 Phase 2 owns the shared platform mechanism and the proof game. It is responsible
 for:
@@ -74,9 +79,9 @@ for:
   Phase 1 deferral identified in section 3.7;
 - the deliberately misbehaving runtime and isolation/network negative tests,
   including the documented browser self-navigation limitation;
-- the mandatory Android and iOS installed-PWA acceptance gate, BOOX and other
-  documented device expectations, and baseline startup, memory and package-size
-  measurements using the production build and service worker;
+- the mandatory Android and iOS installed-PWA acceptance gate (owner-confirmed),
+  BOOX deferred by the owner for now, and baseline startup, memory and
+  package-size measurements using the production build and service worker;
 - proof that the platform can add a compliant game without generic platform
   changes, the platform cannot read game document internals, game CSS/JS does
   not enter platform documents, inactive runtimes are destroyed, suspended
@@ -85,8 +90,32 @@ for:
 - removal of the legacy compact seed-share game-id branch in `main.tsx` when the
   platform player shell replaces it.
 
-Phase 2 must stop for product-owner approval and the real-device gate. Phase 3
-must not start before that approval.
+The implementation obligations above are complete in the Phase 2 branch. The
+measurements in the final bullet were recorded in
+[the Phase 2 verification record](cartridge-phase-2-verification.md). The owner
+has confirmed the Android and iOS installed-PWA gate; BOOX is deferred by the
+owner for now. The owner approved Phase 2 on 2026-12-18. The branch is pushed and
+draft PR #106 is open. Phase 3 has not begun and must not start without
+explicit owner authorization.
+
+Remaining transitional items after the Phase 2 implementation:
+
+- The proof game's non-gameplay surfaces remain on its pre-existing legacy
+  browser adapter until Phase 3: Quick Play menu/form and browser-side level
+  generation, Play Seed/seed review, guide demo components, the legacy player
+  chunk and legacy continue/result labels, leaderboard board-key/tag computation
+  and mutation extras. No new exception was added; the Phase 2 preview/sample
+  exceptions were removed.
+- The legacy compact seed-share game-id branch in `main.tsx` remains only for
+  the other legacy players (Minesweeper and Zip); the proof gameplay shell uses
+  the platform share sheet and does not use it. It is scheduled for the final
+  legacy cleanup.
+- BOOX expectations and per-device performance remain outstanding; the Android
+  and iOS installed-PWA gate and cache persistence across full termination were
+  owner-confirmed.
+- Phase 3 completes the Sokoban migration and removes its legacy browser code;
+  phases 4–8 migrate the remaining games; phase 9 completes cleanup and final
+  enforcement.
 
 ## Phases 3–8 — game migrations
 
@@ -97,7 +126,7 @@ approval. In addition to the per-game items in the specification:
 
 | Phase | Game | Deferred requirements completed |
 | --- | --- | --- |
-| 3 | Sokoban | Migrate to the common runtime; add platform Pause/Resume and test completion; Reset/share/theme/guide/localization/result/leaderboard/Challenge/offline/accessibility verification; remove Sokoban's legacy browser files; supply Quick Play presentation facts |
+| 3 | Sokoban | Complete the migration started by the Phase 2 gameplay-shell proof: move the remaining guide/seed/menu/legacy surfaces into the runtime; verify Pause/Resume, test completion, Reset, share, theme, guide, localization, result, leaderboard, Challenge, offline, teardown and accessibility; remove Sokoban's legacy browser files; supply its remaining presentation facts |
 | 4 | Sudoku | Migrate; workers and online/offline generation; packs and historical saves; seed sharing/review; guide demos; localization/reader/accessibility; results/leaderboards/Challenges/offline; Pause/Resume; test completion; Reset; Share; keyboard forwarding; shared strategic hint presentation and pause-aware hint cooldown; level/pack presentation facts; verify Sokoban compatibility; remove Sudoku's legacy browser files |
 | 5 | Nonograms | Migrate; Pause/Resume; test completion; Reset; Share; shared strategic hint presentation; packs; guide demos; localization; result/leaderboard/Challenge/offline/teardown; level/pack presentation facts; remove Nonograms' legacy browser files |
 | 6 | 2048 | Migrate; Pause/Resume (new); test completion (new); no Reset/Share/Play Seed/Hints; score and time boards; milestone flow; internal deterministic generation and seeds; historical saves; guide accuracy and removal of seed-sharing references (the Phase 1 manifest still preserves the legacy guide text until this phase); remove all user-facing seed-code surfaces and exact-board replay; preserve seed data/Challenges/validation/tests; remove 2048's legacy browser files |

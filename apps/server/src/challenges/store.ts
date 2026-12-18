@@ -5,6 +5,8 @@ import type {
   ChallengeSelection, ChallengeSeriesView, ChallengeSlotRecipe, ChallengeSlotStatus,
 } from '../../../../packages/game-sdk/src/challenges.js'
 import type { ChallengeGameRuntime } from './types.js'
+import type { LevelRecord } from '../game-runtime.js'
+import { presentationFactsSchema } from '../../../../packages/game-sdk/src/presentation.js'
 import { challengeChoicesFor, validChallengeSelection } from './options.js'
 import { occurrenceFor } from './time.js'
 
@@ -269,14 +271,24 @@ export function challengeLevelId(periodKey: string, gameId: string, seed: string
   return ('challenge-' + periodKey.replaceAll('-', '') + '-' + gameId + '-' + digest(seed).slice(0, 10)).slice(0, 64)
 }
 
-async function persistLevel(db: PoolClient, levelId: string, gameId: string, seed: string, generated: ChallengeGeneratedLevel) {
+async function persistLevel(db: PoolClient, levelId: string, game: ChallengeGameRuntime, seed: string,
+  generated: ChallengeGeneratedLevel) {
+  const level: LevelRecord = {
+    id: levelId, revision: 1, ruleset: generated.ruleset, title: generated.title, source: 'Challenge', seed,
+    generatorVersion: generated.generatorVersion,
+    ...(generated.difficulty ? { difficulty: generated.difficulty } : {}),
+    ...(generated.grid ? { grid: generated.grid } : {}),
+    ...(generated.content !== undefined ? { content: generated.content } : {}),
+  }
+  const facts = game.presentation?.level?.(level)
+  const presentation = facts === undefined ? undefined : presentationFactsSchema.parse(facts)
   await db.query(`INSERT INTO published_levels(id,revision,ruleset,title,grid,difficulty,source,seed,generator_version,
-      validation,catalog_visible,game_id,content,rules)
-    VALUES($1,1,$2,$3,$4,$5,'Challenge',$6,$7,'unique',false,$8,$9,$10)
+      validation,catalog_visible,game_id,content,rules,presentation)
+    VALUES($1,1,$2,$3,$4,$5,'Challenge',$6,$7,'unique',false,$8,$9,$10,$11)
     ON CONFLICT(id,revision) DO NOTHING`,
   [levelId, generated.ruleset, generated.title, generated.grid ?? null, generated.difficulty ?? null,
-    seed, generated.generatorVersion, gameId, generated.content === undefined ? null : JSON.stringify(generated.content),
-    JSON.stringify(generated.rules ?? {})])
+    seed, generated.generatorVersion, game.id, generated.content === undefined ? null : JSON.stringify(generated.content),
+    JSON.stringify(generated.rules ?? {}), presentation === undefined ? null : JSON.stringify(presentation)])
 }
 
 /**
@@ -332,7 +344,7 @@ export async function prepareOccurrence(db: Pool, occurrence: OccurrenceRow, gam
           const generated = await game.generate(recipe)
           await game.verify?.(generated)
           const levelId = challengeLevelId(occurrence.period_key, game.id, slot.seed)
-          await persistLevel(client, levelId, game.id, slot.seed, generated)
+          await persistLevel(client, levelId, game, slot.seed, generated)
           await client.query(`UPDATE challenge_slots SET level_id=$1,level_revision=1,generator_version=$2,
             rules=$3,status='ready',failure_code=NULL,updated_at=now() WHERE id=$4`,
           [levelId, generated.generatorVersion, JSON.stringify(generated.rules ?? {}), slot.id])

@@ -7,5 +7,7 @@
   "Blocked push": "Blocked push",
   "Try pushing right with a hedge in the way.": "Try pushing right with a hedge in the way.",
   "Undo a move": "Undo a move",
-  "Push right, then undo the move.": "Push right, then undo the move."
+  "Push right, then undo the move.": "Push right, then undo the move.",
+  "Width": "Width",
+  "Height": "Height"
 }

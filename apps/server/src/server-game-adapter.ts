@@ -5,7 +5,7 @@ import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { LeaderboardBoardKey, LeaderboardRecord } from '../../../packages/game-sdk/src/leaderboards.js'
 import type { PackDocument, PackRevision, ProgressionRules } from '../../../packages/game-sdk/src/packs.js'
 import { challengeMutationField, mutationIdentity, mutationStatus, type AttemptMutation, type GameAttempt } from '../../../packages/game-sdk/src/progress.js'
-import { presentationFactsSchema } from '../../../packages/game-sdk/src/presentation.js'
+import { presentationFactsSchema, type PresentationFacts } from '../../../packages/game-sdk/src/presentation.js'
 import { HttpError } from './auth.js'
 import type { LevelRecord, ServerGame } from './game-runtime.js'
 import { createGeneratedLevel } from './generated-level.js'
@@ -34,6 +34,9 @@ function defaultParseBoard(key: string): LeaderboardBoardKey | undefined {
 export function serverGameFromDefinition(
   definition: GameDefinition<any, any, any, any>,
 ): ServerGame {
+  function facts(value: PresentationFacts | undefined) {
+    return value === undefined ? undefined : presentationFactsSchema.parse(value)
+  }
   const boardKey = (level: LevelRecord) =>
     definition.leaderboard?.board?.(level as GameLevel) ?? defaultBoard(level)
   const extraResults = definition.leaderboard?.extraResults
@@ -52,6 +55,10 @@ export function serverGameFromDefinition(
     id: definition.id,
     beta: definition.meta.beta,
     preferences: definition.preferences,
+    ...(definition.presentation ? { presentation: {
+      level: level => facts(definition.presentation?.level?.(level as never)),
+      pack: pack => facts(definition.presentation?.pack?.(pack as never)),
+    } } : {}),
     packs: {
       readManifest: input => definition.packs.schemas.manifest.parse(input),
       readDraft: input => definition.packs.schemas.draft.parse(input),

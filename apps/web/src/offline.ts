@@ -64,10 +64,25 @@ export function useGameDownloads(game: string | undefined, online: boolean, enab
   return { installed, remove, recordActivity }
 }
 
+/** Ask the active service worker to install or refresh one game package. */
+export async function openGameDownload(game: string) {
+  if (!('serviceWorker' in navigator)) throw new Error('Offline storage is unavailable.')
+  const registration = await navigator.serviceWorker.ready
+  const worker = registration.active ?? navigator.serviceWorker.controller
+  if (!worker) throw new Error('Offline storage is not ready.')
+  return offlineRequest(worker, 'open', game)
+}
+
 export async function registerOffline(onUpdate: (activate: () => void) => void, signal: AbortSignal) {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
   const registration = await navigator.serviceWorker.register('/sw.js')
   if (signal.aborted) return
+
+  if (!navigator.serviceWorker.controller) {
+    void navigator.serviceWorker.ready.then(ready => {
+      if (!navigator.serviceWorker.controller) ready.active?.postMessage('claim')
+    }).catch(() => undefined)
+  }
 
   const announce = () => {
     if (!registration.waiting || !navigator.serviceWorker.controller) return

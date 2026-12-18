@@ -1,0 +1,39 @@
+/* Platform-supplied shared control primitives. Colour follows the game theme. */
+.cds, .cds * { box-sizing: border-box; }
+.cds { color: var(--text, #222); font-family: inherit; }
+.cds-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
+  min-height: 44px; min-width: 44px; padding: .45rem .85rem;
+  border: 1px solid var(--border, #c9c9c9); border-radius: 12px;
+  background: var(--surface, #fff); color: var(--text, #222);
+  font: inherit; font-size: .95rem; line-height: 1.1; cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+.cds-button:hover:not(:disabled) { background: var(--tint, #f1f1f1); }
+.cds-button:active:not(:disabled) { transform: translateY(1px); }
+.cds-button:focus-visible { outline: 3px solid var(--accent, #2c5948); outline-offset: 2px; }
+.cds-button:disabled { opacity: .48; cursor: default; }
+.cds-button--primary { background: var(--accent, #2c5948); border-color: var(--accent-strong, var(--accent, #2c5948)); color: var(--button-text, #fff); }
+.cds-button--primary:hover:not(:disabled) { background: var(--accent-strong, #214838); }
+.cds-button--quiet { border-color: transparent; background: transparent; }
+.cds-button--icon { padding: .4rem; }
+.cds-button--stacked {
+  flex-direction: column;
+  gap: 2px;
+  min-width: 50px;
+  min-height: 52px;
+  padding: .32rem .4rem;
+}
+.cds-button--stacked .cds-button-label {
+  font-size: .6rem;
+  font-weight: 650;
+  line-height: 1.05;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+.cds-card { border: 1px solid var(--border, #c9c9c9); border-radius: 16px; background: var(--surface, #fff); padding: 1rem; }
+.reader .cds-button { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cds-button { transition: none; }
+  .cds-button:active:not(:disabled) { transform: none; }
+}

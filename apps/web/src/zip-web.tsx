@@ -15,7 +15,6 @@ import type { Message } from './messages.js'
 import type { GameMenuContext, WebGameAdapter } from './game-web.js'
 import { QuickPlayCard } from './QuickPlay.js'
 import { displayTime } from './format-time.js'
-import { ZipPreview, zipPreviewSample } from './ZipPreview.js'
 import { ZipCorrectionExample, ZipExample } from './ZipGuide.js'
 import { pickPoolSeed, warmPool, lookupSeedRating, reportSeedPlayed } from './seed-pool.js'
 import { clientZipForTier, poolZipLevel, zipPoolMinimum } from './zip-client.js'
@@ -135,9 +134,6 @@ export const zipWeb: WebGameAdapter = {
     },
     played: async seed => reportSeedPlayed('zip', seed, zipGeneratorVersion),
   },
-  sample: () => zipPreviewSample(),
-  preview: (level, data, thumbnail) => <ZipPreview level={level as ZipLevel | undefined}
-    attempt={data as ZipSave | undefined} thumbnail={thumbnail}/>,
   levelTitle: title,
   resultDetail: (t, _level, data) => displayTime(data.elapsedMs),
   progress: (t, data) => {

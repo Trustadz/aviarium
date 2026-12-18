@@ -1,17 +1,23 @@
 const version = '__VERSION__'
 const shellCache = 'aviarium-' + version
 const gameAssets = __GAME_ASSETS__
+const cartridgePackages = __CARTRIDGE_PACKAGES__
 const shellAssets = new Set(['/index.html', '/manifest.webmanifest', ...__SHELL_ASSETS__])
+const shellImages = new Set([...shellAssets].filter(path => /\.(avif|gif|jpe?g|png|svg|webp)$/i.test(path)))
+const shellCore = [...shellAssets].filter(path => !shellImages.has(path))
 function shellRoute(path) {
   const route = path.replace(/\/$/, '')
-  if (['', '/about', '/leaderboards', '/admin'].includes(route)) return true
+  if (['', '/index.html', '/about', '/leaderboards', '/admin'].includes(route)) return true
   if (route === '/challenges' || route.startsWith('/challenges/')) return true
   const game = /^\/games\/([a-z0-9-]+)(?:\/|$)/.exec(route)?.[1]
-  return Boolean(game && Object.hasOwn(gameAssets, game))
+  return Boolean(game && (Object.hasOwn(gameAssets, game) || Object.hasOwn(cartridgePackages, game)))
 }
 const lastPlayedKey = '/__aviarium/last-played'
+const packageKey = '/__cartridge-package'
 const maxIdle = 30 * 24 * 60 * 60 * 1000
 const gameCache = game => 'aviarium-game-' + game
+const packagePrefix = game => 'aviarium-game-' + game + '-'
+const packageCache = (game, generation) => packagePrefix(game) + generation
 const retiredShell = name => name !== shellCache && /^aviarium-[a-f0-9]{12}$/.test(name)
 const legacyPlayer = request => /\/assets\/Player-[^/]+\.js$/.test(new URL(request.url).pathname)
 let operations = Promise.resolve()
@@ -21,7 +27,7 @@ async function lastPlayed(cache) {
   return entry ? Number(await entry.text()) : undefined
 }
 
-async function installGame(game, playedAt) {
+async function installLegacyGame(game, playedAt) {
   const cache = await caches.open(gameCache(game))
   const assets = gameAssets[game]
   try {
@@ -37,9 +43,52 @@ async function installGame(game, playedAt) {
   }
 }
 
+async function installPackagedGame(game, playedAt) {
+  const packageInfo = cartridgePackages[game]
+  const cache = await caches.open(packageCache(game, packageInfo.generation))
+  // Fetch every file before writing any of them. If the update is interrupted
+  // the previously working package cache is left untouched.
+  const responses = []
+  for (const file of packageInfo.files) {
+    const response = await fetch(new Request(file.url, { cache: 'no-store' }))
+    if (!response.ok) throw new Error('Could not download ' + file.url)
+    responses.push([file.url, response])
+  }
+  try {
+    for (const [url, response] of responses) await cache.put(url, response.clone())
+    await cache.put(packageKey, new Response(JSON.stringify(packageInfo)))
+    await cache.put(lastPlayedKey, new Response(String(playedAt)))
+  } catch (error) {
+    if (await lastPlayed(cache) === undefined) await caches.delete(packageCache(game, packageInfo.generation))
+    throw error
+  }
+}
+
+async function installGame(game, playedAt) {
+  if (Object.hasOwn(cartridgePackages, game)) return installPackagedGame(game, playedAt)
+  return installLegacyGame(game, playedAt)
+}
+
 async function gameIsCurrent(game) {
+  if (Object.hasOwn(cartridgePackages, game)) {
+    const packageInfo = cartridgePackages[game]
+    const cache = await caches.open(packageCache(game, packageInfo.generation))
+    const files = await Promise.all(packageInfo.files.map(file => cache.match(file.url)))
+    return files.every(Boolean)
+  }
   const assets = await Promise.all(gameAssets[game].map(asset => caches.match(asset, { cacheName: gameCache(game) })))
   return assets.every(Boolean)
+}
+
+async function packagedInstalls(game) {
+  const prefix = packagePrefix(game)
+  const found = []
+  for (const name of (await caches.keys()).filter(key => key.startsWith(prefix))) {
+    const cache = await caches.open(name)
+    const playedAt = await lastPlayed(cache)
+    if (playedAt !== undefined) found.push({ name, playedAt })
+  }
+  return found
 }
 
 async function installedGames() {
@@ -50,11 +99,76 @@ async function installedGames() {
     const playedAt = await lastPlayed(await caches.open(gameCache(game)))
     if (playedAt !== undefined) installed[game] = playedAt
   }
+  for (const game of Object.keys(cartridgePackages)) {
+    const entries = await packagedInstalls(game)
+    if (entries.length) installed[game] = Math.max(...entries.map(entry => entry.playedAt))
+  }
   return installed
 }
 
+function shellFallback() {
+  return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Aviarium</title><style>body{font-family:system-ui,sans-serif;margin:2rem;line-height:1.5;background:#fffdf2;color:#29221e}main{max-width:34rem;margin:4rem auto}h1{font-size:1.4rem}</style><main><h1>Aviarium</h1><p>The app shell is not available offline on this device yet. Reconnect once to finish the offline copy, then reopen the app.</p></main></html>', {
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+  })
+}
+
+async function cacheShellIndexAlias(cache) {
+  const index = await cache.match('/index.html')
+  if (index) await cache.put('/', index.clone())
+}
+
+async function serveShell(request) {
+  try {
+    const cache = await caches.open(shellCache)
+    const current = await cache.match('/index.html') || await cache.match('/')
+    if (current) return current
+    const older = await caches.match('/index.html') || await caches.match('/')
+    if (older) return older
+    return await fetch(request, { cache: 'no-store' })
+  } catch {
+    return shellFallback()
+  }
+}
+
+async function refreshShellCore() {
+  const cache = await caches.open(shellCache)
+  for (const url of shellCore) {
+    if (await cache.match(url)) continue
+    try {
+      const response = await fetch(new Request(url, { cache: 'no-store' }))
+      if (response.ok) await cache.put(url, response)
+    } catch {
+      // The next online check retries the missing boot asset.
+    }
+  }
+  await cacheShellIndexAlias(cache)
+}
+
+async function refreshShellImages() {
+  if (!shellImages.size) return
+  const cache = await caches.open(shellCache)
+  const missing = []
+  for (const url of shellImages) {
+    if (!(await cache.match(url))) missing.push(url)
+  }
+  if (!missing.length) return
+  await Promise.allSettled(missing.map(async url => {
+    const response = await fetch(url)
+    if (response.ok) await cache.put(url, response)
+  }))
+}
+
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(shellCache).then(cache => cache.addAll([...shellAssets])))
+  event.waitUntil((async () => {
+    const cache = await caches.open(shellCache)
+    await cache.addAll(shellCore.map(url => new Request(url, { cache: 'no-store' })))
+    await cacheShellIndexAlias(cache)
+    // Artwork is optional for boot: a failed image must not discard the whole
+    // app shell and leave an installed PWA without a service worker.
+    await Promise.allSettled([...shellImages].map(async url => {
+      if (!(await cache.match(url))) await cache.add(url)
+    }))
+  })())
 })
 
 self.addEventListener('activate', event => {
@@ -81,27 +195,69 @@ async function retireShells(names, installed) {
   }
 }
 
-async function manageDownloads({ operation, game }) {
-  const installed = await installedGames()
-  if (operation === 'open') {
-    if (!Object.hasOwn(gameAssets, game)) throw new Error('Unknown game')
-    if (Object.hasOwn(installed, game) && await gameIsCurrent(game)) {
-      await (await caches.open(gameCache(game))).put(lastPlayedKey, new Response(String(Date.now())))
-    } else {
-      await installGame(game, Date.now())
+async function touchGame(game) {
+  if (Object.hasOwn(cartridgePackages, game)) {
+    for (const entry of await packagedInstalls(game)) {
+      await (await caches.open(entry.name)).put(lastPlayedKey, new Response(String(Date.now())))
     }
-  } else if (operation === 'touch' && Object.hasOwn(installed, game)) {
-    await (await caches.open(gameCache(game))).put(lastPlayedKey, new Response(String(Date.now())))
-  } else if (operation === 'remove' && Object.hasOwn(gameAssets, game)) {
-    await caches.delete(gameCache(game))
-    if (game === 'sudoku') {
-      for (const name of (await caches.keys()).filter(retiredShell)) {
-        const cache = await caches.open(name)
-        for (const entry of await cache.keys()) {
-          if (legacyPlayer(entry)) await cache.delete(entry)
-        }
+    return
+  }
+  if (Object.hasOwn(gameAssets, game)) {
+    const cache = await caches.open(gameCache(game))
+    if (await lastPlayed(cache) !== undefined) await cache.put(lastPlayedKey, new Response(String(Date.now())))
+  }
+}
+
+async function removeGame(game) {
+  if (Object.hasOwn(cartridgePackages, game)) {
+    for (const name of (await caches.keys()).filter(key => key.startsWith(packagePrefix(game))))
+      await caches.delete(name)
+    return
+  }
+  await caches.delete(gameCache(game))
+  if (game === 'sudoku') {
+    for (const name of (await caches.keys()).filter(retiredShell)) {
+      const cache = await caches.open(name)
+      for (const entry of await cache.keys()) {
+        if (legacyPlayer(entry)) await cache.delete(entry)
       }
     }
+  }
+}
+
+async function expirePackages() {
+  for (const game of Object.keys(cartridgePackages)) {
+    const entries = await packagedInstalls(game)
+    if (!entries.length) continue
+    const newest = Math.max(...entries.map(entry => entry.playedAt))
+    for (const entry of entries) {
+      if (entry.playedAt !== newest && Date.now() - entry.playedAt >= maxIdle) await caches.delete(entry.name)
+    }
+    if (Date.now() - newest >= maxIdle) {
+      for (const entry of entries) await caches.delete(entry.name)
+    }
+  }
+}
+
+async function manageDownloads({ operation, game }) {
+  const known = Object.hasOwn(gameAssets, game) || Object.hasOwn(cartridgePackages, game)
+  const installed = await installedGames()
+  if (operation === 'open') {
+    if (!known) throw new Error('Unknown game')
+    if (Object.hasOwn(installed, game) && await gameIsCurrent(game)) {
+      await touchGame(game)
+    } else {
+      try {
+        await installGame(game, Date.now())
+      } catch (error) {
+        // A failed update must not discard a working downloaded package.
+        if (!Object.hasOwn(installed, game)) throw error
+      }
+    }
+  } else if (operation === 'touch') {
+    if (Object.hasOwn(installed, game)) await touchGame(game)
+  } else if (operation === 'remove' && known) {
+    await removeGame(game)
   } else if (operation === 'check') {
     const expired = Object.keys(installed).filter(id => Date.now() - installed[id] >= maxIdle)
     const updates = []
@@ -113,8 +269,9 @@ async function manageDownloads({ operation, game }) {
       const live = await fetch('/health/ready', { cache: 'no-store', signal: AbortSignal.timeout(5000) }).catch(() => undefined)
       if (live?.ok && (await live.json().catch(() => undefined))?.status === 'ok') {
         await retireShells(retired, installed)
-        await Promise.all(expired.map(id => caches.delete(gameCache(id))))
+        for (const id of expired) await removeGame(id)
         await Promise.allSettled(updates.map(id => installGame(id, installed[id])))
+        await expirePackages()
       }
     }
   }
@@ -124,7 +281,10 @@ async function manageDownloads({ operation, game }) {
 self.addEventListener('message', event => {
   if (event.data === 'activate') {
     event.waitUntil(self.skipWaiting())
+  } else if (event.data === 'claim') {
+    event.waitUntil(self.clients.claim())
   } else if (event.ports[0] && ['open', 'touch', 'remove', 'check', 'list'].includes(event.data?.operation)) {
+    if (event.data.operation === 'check') event.waitUntil(Promise.all([refreshShellCore(), refreshShellImages()]))
     const result = operations.then(() => manageDownloads(event.data))
     operations = result.catch(() => {})
     event.waitUntil(result.then(
@@ -137,8 +297,8 @@ self.addEventListener('message', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url)
   if (url.origin !== self.location.origin || event.request.method !== 'GET') return
-  if (event.request.mode === 'navigate' && shellRoute(url.pathname)) {
-    event.respondWith(caches.open(shellCache).then(cache => cache.match('/index.html')).then(hit => hit || fetch(event.request)))
+  if (shellRoute(url.pathname)) {
+    event.respondWith(serveShell(event.request))
   } else if (shellAssets.has(url.pathname) || url.pathname.startsWith('/assets/')) {
     event.respondWith((async () => {
       const shell = await caches.match(url.pathname, { cacheName: shellCache })
@@ -149,7 +309,12 @@ self.addEventListener('fetch', event => {
           if (hit) return hit
         }
       }
-      return fetch(event.request, { cache: 'no-store' })
+      const response = await fetch(event.request, { cache: 'no-store' })
+      if (response.ok && shellImages.has(url.pathname)) {
+        const cache = await caches.open(shellCache)
+        await cache.put(url.pathname, response.clone())
+      }
+      return response
     })())
   }
 })

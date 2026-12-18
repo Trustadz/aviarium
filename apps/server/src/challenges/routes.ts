@@ -80,8 +80,8 @@ async function loadLevel(slot: SlotRow) {
   if (!slot.level_id || !slot.level_revision) return
   const { rows: [level] } = await pool.query<{
     id: string; revision: number; ruleset: number; title: string; source: string;
-    difficulty: string | null; grid: string | null; content: unknown; game: string;
-  }>(`SELECT id,revision,ruleset,title,source,difficulty,grid,content,game_id AS game
+    difficulty: string | null; grid: string | null; content: unknown; game: string; presentation: unknown;
+  }>(`SELECT id,revision,ruleset,title,source,difficulty,grid,content,game_id AS game,presentation
     FROM published_levels WHERE id=$1 AND revision=$2`, [slot.level_id, slot.level_revision])
   return level
 }

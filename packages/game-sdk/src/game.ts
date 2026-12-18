@@ -19,6 +19,7 @@ import type { GameLevel, GameMetadata } from './index.js'
 import type { GameAttempt, PlayOptions } from './progress.js'
 import type { LeaderboardBoardKey, LeaderboardValueUnit } from './leaderboards.js'
 import type { BuiltInPack, PackDocument, PackRevision } from './packs.js'
+import type { PresentationFacts } from './presentation.js'
 
 export const gameContractVersion = 1
 
@@ -259,6 +260,18 @@ export interface GameLeaderboard<Level extends GameLevel, Attempt extends GameAt
   extraResults?(level: Level, attempt: Attempt, rules: Rules): readonly GameBoardResult[]
 }
 
+/**
+ * Game-owned presentation facts for shared surfaces. Values are data only;
+ * the platform stores and renders them, and game phases declare their keys in
+ * the cartridge manifest's presentationFacts list.
+ */
+export interface GamePresentation<Level extends GameLevel = GameLevel> {
+  /** Facts for one generated, built-in or pack level. */
+  level?(level: Level): PresentationFacts | undefined
+  /** Facts for one pack revision. */
+  pack?(pack: PackRevision): PresentationFacts | undefined
+}
+
 export interface GameDefinition<
   Level extends GameLevel = GameLevel,
   Attempt extends GameAttempt = GameAttempt,
@@ -274,6 +287,8 @@ export interface GameDefinition<
   /** Optional: a game with no generator can still ship packs and saves. */
   generation?: GameGeneration<Options, Level>
   packs: GamePacks<Level, Rules>
+  /** Optional data-only facts for level and pack surfaces. */
+  presentation?: GamePresentation<Level>
   /** Optional: default elapsedMs, lower-is-better, level boards. */
   leaderboard?: GameLeaderboard<Level, Attempt, Rules>
   preferences?: z.ZodObject

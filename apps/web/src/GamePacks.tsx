@@ -4,6 +4,7 @@ import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import { chapterProgress, packCover, packLevelCount, packProgress, packTheme,
   type PackChapter, type PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
+import type { PresentationFacts } from '../../../packages/game-sdk/src/presentation.js'
 import { knownMessage, type Translate, useT } from './i18n.js'
 import { packLevels } from './game-definitions.js'
 import type { Message } from './messages.js'
@@ -45,10 +46,11 @@ function solvedText(t: Translate, solved: number, total: number) {
  * The Packs destination. Each pack is one illustrated row that carries its
  * cover, its grade range, and the player's progress into the catalog.
  */
-export function PackCatalog({ gameTitle, presentation, packs, completed, sessions, status, retry, leave, open }: {
+export function PackCatalog({ gameTitle, presentation, packs, completed, sessions, status, retry, leave, open, facts }: {
   gameTitle: string; presentation: PackPresentation; packs: PackRevision[]; completed: ReadonlySet<string>
   sessions: readonly SavedAttempt[]; status: 'loading' | 'ready' | 'failed'
   retry: () => void; leave: () => void; open: (pack: PackRevision) => void
+  facts?: (facts: PresentationFacts | null | undefined) => string[]
 }) {
   const t = useT()
   const completions = packCompletionEvents(completed, sessions)
@@ -63,7 +65,7 @@ export function PackCatalog({ gameTitle, presentation, packs, completed, session
         const solved = packProgress(pack, completions).solved.filter(Boolean).length
         const complete = total > 0 && solved === total
         const cover = packCover(pack)
-        const details = [presentation.details(t, pack),
+        const details = [presentation.details(t, pack), ...(facts?.(pack.presentation) ?? []),
           t('{count, plural, one {# chapter} other {# chapters}}', { count: pack.data.chapters.length })]
           .filter(Boolean).join(' · ')
         return <li className={`pack-catalog-item pack-${packTheme(pack)}` + (complete ? ' is-complete' : '')} key={pack.id}>
@@ -118,15 +120,17 @@ export function PacksPrimary({ gameTitle, packs, status, retry, open }: {
   </section>
 }
 
-export function PackChapters({ presentation, pack, completed, sessions, leave, open, header, navigation }: {
+export function PackChapters({ presentation, pack, completed, sessions, leave, open, header, navigation, facts }: {
   presentation: PackPresentation; pack: PackRevision; completed: ReadonlySet<string>; sessions: readonly SavedAttempt[]
   leave: () => void; open?: (chapterId: string) => void; header?: ReactNode; navigation?: ReactNode
+  facts?: (facts: PresentationFacts | null | undefined) => string[]
 }) {
   const t = useT()
   const completions = packCompletionEvents(completed, sessions)
   const total = packLevelCount(pack)
   const solved = packProgress(pack, completions).solved.filter(Boolean).length
   const description = presentation.description(t, pack)
+  const factTexts = facts?.(pack.presentation) ?? []
   const complete = total > 0 && solved === total
   const progressText = complete ? t('Completed') : solvedText(t, solved, total)
   return <section className={`catalog pack-roadmap pack-chapters pack-destination pack-${packTheme(pack)}` + (complete ? ' is-complete' : '')}>
@@ -136,6 +140,7 @@ export function PackChapters({ presentation, pack, completed, sessions, leave, o
     {header}
     <div className="pack-overview-summary">
       {description && <p className="pack-overview-description">{description}</p>}
+      {factTexts.length > 0 && <p className="pack-overview-details">{factTexts.join(' · ')}</p>}
       <p className="pack-overview-progress">
         <span className="pack-progress-track" aria-hidden="true">
           <span style={{ width: total ? solved / total * 100 + '%' : '0%' }}/>

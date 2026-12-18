@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import Fastify from 'fastify'
@@ -23,6 +25,20 @@ import { runLegacyNonogramBoardMigration } from './nonogram-boards.js'
 import { registerSeedPoolRoutes } from './seed-pool-routes.js'
 import type { GameRegistry } from '../../../packages/game-sdk/src/game.js'
 
+const indexTemplate = () => readFileSync(fileURLToPath(new URL('../../../../dist/web/index.html', import.meta.url)), 'utf8')
+let cachedIndexTemplate: string | undefined
+const requestNonces = new WeakMap<object, string>()
+
+function requestNonce(request: object) {
+  return requestNonces.get(request)
+}
+
+function renderIndex(request: object) {
+  cachedIndexTemplate ??= indexTemplate()
+  const nonce = requestNonce(request)
+  return nonce ? cachedIndexTemplate.replace('__CSP_NONCE__', nonce) : cachedIndexTemplate
+}
+
 export async function makeApp(registry: GameRegistry = gameRegistry) {
   configureSeedPoolRegistry(registry)
   const serverGames = createServerGames(registry)
@@ -39,8 +55,10 @@ export async function makeApp(registry: GameRegistry = gameRegistry) {
   })
   await app.register(cookie)
   app.addHook('onRequest', async (request, reply) => {
+    const nonce = randomBytes(16).toString('base64url')
+    requestNonces.set(request, nonce)
     reply.header('X-Content-Type-Options', 'nosniff').header('Referrer-Policy', 'same-origin')
-    reply.header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:" + (pocketAvatarOrigin ? ' ' + pocketAvatarOrigin : '') + "; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+    reply.header('Content-Security-Policy', "default-src 'self'; script-src 'self' 'nonce-" + nonce + "'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" + (pocketAvatarOrigin ? ' ' + pocketAvatarOrigin : '') + "; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
     if (request.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store')
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && request.headers.origin !== origin)
       throw new HttpError(403, 'origin_denied')
@@ -78,8 +96,11 @@ export async function makeApp(registry: GameRegistry = gameRegistry) {
   registerLeaderboards(app, serverGames)
   registerChallenges(app, serverGames, challengeGames)
   registerBackups(app)
+  app.get('/', async (request, reply) => reply.type('text/html; charset=utf-8').send(renderIndex(request)))
+  app.get('/index.html', async (request, reply) => reply.type('text/html; charset=utf-8').send(renderIndex(request)))
   await app.register(staticFiles, {
     root: fileURLToPath(new URL('../../../../dist/web/', import.meta.url)),
+    index: false,
     setHeaders(res, path) {
       res.header('Cache-Control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache')
     },
@@ -90,7 +111,7 @@ export async function makeApp(registry: GameRegistry = gameRegistry) {
     const standalonePage = ['', '/about', '/leaderboards', '/admin'].includes(path)
     const challengePage = path === '/challenges' || path.startsWith('/challenges/')
     if (request.method === 'GET' && (standalonePage || challengePage || (game && serverGames.has(game))))
-      return reply.sendFile('index.html')
+      return reply.type('text/html; charset=utf-8').send(renderIndex(request))
     return reply.code(404).send({ error: apiMessages.not_found, code: 'not_found' })
   })
   return app

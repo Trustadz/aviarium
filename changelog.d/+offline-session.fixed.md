@@ -1,0 +1,1 @@
+**Offline session recovery.** Cold-starting the installed PWA offline no longer remains on “Checking session”: the initial session check now times out and falls back to the cached session/offline mode. Dutch runtime top-bar actions use shorter labels (`Auto oplos`, `Reset`, `Delen`, `Pauze`) so the controls stay on one row on iPhone.

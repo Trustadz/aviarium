@@ -42,7 +42,7 @@ export function registerGameRoutes(app: FastifyInstance, registry: GameRegistry 
     if (!registry.get(game)) throw new HttpError(404, 'not_found')
     if (loginEnabled || testEnvironment) await requireUser(request)
     const { rows } = await pool.query(`SELECT id,revision,ruleset,title,grid,content,pack,difficulty,source,seed,
-        generator_version AS "generatorVersion"
+        generator_version AS "generatorVersion",presentation
       FROM (SELECT DISTINCT ON (id) * FROM published_levels WHERE game_id=$1 ORDER BY id,revision DESC) latest
       WHERE catalog_visible AND pack IS NULL
         AND NOT EXISTS (SELECT 1 FROM hidden_levels h WHERE h.level_id=latest.id)
@@ -56,7 +56,7 @@ export function registerGameRoutes(app: FastifyInstance, registry: GameRegistry 
     if (!registry.get(game)) throw new HttpError(404, 'not_found')
     if (loginEnabled || testEnvironment) await requireUser(request)
     const { rows: [level] } = await pool.query<LevelRecord>(`SELECT l.id,l.revision,l.ruleset,l.title,l.grid,l.content,l.pack,l.difficulty,
-      l.source,l.seed,l.generator_version AS "generatorVersion" FROM published_levels l
+      l.source,l.seed,l.generator_version AS "generatorVersion",l.presentation FROM published_levels l
       WHERE l.id=$1 AND l.revision=$2 AND l.game_id=$3
         AND NOT EXISTS (SELECT 1 FROM hidden_levels h WHERE h.level_id=l.id)`, [id, revision, game])
     if (!level) throw new HttpError(404, 'puzzle_revision_unavailable')

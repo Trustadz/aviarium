@@ -20,20 +20,6 @@ function cellClasses(cell: number, selected: number, given: boolean, size: Sudok
   ].filter(Boolean).join(' ')
 }
 
-export function SudokuPreview({ grid, entries, thumbnail = false }: {
-  grid?: string; entries?: readonly number[]; thumbnail?: boolean
-}) {
-  const previewGivens = Array.from(grid ?? '', Number)
-  const previewSelection = thumbnail || entries ? -1 : previewGivens.indexOf(0)
-  const size = sudokuSize((entries ?? previewGivens).length)
-  const classes = ['board', entries && 'saved-board', thumbnail && 'board-thumbnail'].filter(Boolean).join(' ')
-  return <div className={classes} data-size={size} aria-hidden="true">
-    {(entries ?? previewGivens).map((value, cell) =>
-      <span key={cell} className={cellClasses(cell, previewSelection, Boolean(previewGivens[cell]), size, !entries) +
-        (thumbnail && value ? ' filled' : '')}>{thumbnail ? '' : value || ''}</span>)}
-  </div>
-}
-
 export function Grid({ entries, givens, notes, selected, select, enter, activate = select, highlightedDigit, heldDigit,
   hintCell, hintCells, errors, disabled, related = true, diagonal = false, completionWave }: GridProps) {
   const t = useT()

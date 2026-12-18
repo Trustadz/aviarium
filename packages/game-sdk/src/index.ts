@@ -1,3 +1,5 @@
+import type { PresentationFacts } from './presentation.js'
+
 export interface GameMetadata {
   id: string
   title: string
@@ -35,6 +37,8 @@ export interface GameLevel {
   seed?: string | null
   generatorVersion?: number | null
   pack?: { id: string; revision: number; stop: number; chapter?: string; legacyStandalone?: boolean }
+  /** Data-only facts for platform surfaces; never authoritative gameplay state. */
+  presentation?: PresentationFacts | null
 }
 
 export interface SaveEnvelope {
@@ -70,7 +74,7 @@ export {
 } from './game.js'
 export type {
   GameBoardResult, GameDefinition, GameGeneration, GameLeaderboard, GameOptionField, GameOptionGroup, GamePacks,
-  GamePlay, GameRegistry, GameResult, GameResultFormat, GameResultMetric, GameResultSubmission, GameRuleValues,
+  GamePlay, GamePresentation, GameRegistry, GameResult, GameResultFormat, GameResultMetric, GameResultSubmission, GameRuleValues,
   GameScoring, GeneratedContent, RegisteredGame, SaveContext, StoredLevel,
 } from './game.js'
 

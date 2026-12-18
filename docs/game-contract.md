@@ -78,10 +78,11 @@ packs**. The platform supplies everything around it.
   `generation` and a `leaderboard` is what makes the game eligible for the
   challenge scheduler.
 
-The browser additionally supplies a `Player`, a preview, artwork paths and
-presentation metadata; those are the gameplay surface, not platform plumbing.
-A Quick Play-only game omits `packs` presentation. The player submits a
-data-only result to Aviarium's [result sheet](result-sheet.md); it does not
+The browser additionally supplies a self-contained runtime entry for the
+gameplay surface, plus artwork and presentation metadata from the manifest. A
+game still on the transitional legacy path supplies its legacy `Player` and the
+remaining menu/seed/guide bridges until its migration phase. The runtime submits
+data-only results to Aviarium's [result sheet](result-sheet.md); it does not
 render the sheet, success panels, metrics, actions or celebration.
 
 ## Presentation ownership
@@ -90,25 +91,28 @@ Aviarium owns the shared player experience. Its markup, layout, CSS, responsive
 behaviour, focus, and reader/reduced-motion handling are platform code. This
 covers the Library and its cards, the Library hero, the game menu, Continue,
 the How to play page, the result sheet, leaderboards, Challenges, pack chrome,
-and the player shell (navigation, settings, and seed share). The
+and the gameplay top bar, pause presentation, dialogs and share sheet. The
 player-facing Library card is rendered by Aviarium from the game's metadata and
 artwork; no game supplies a card component, card markup, or card CSS.
 
 A game supplies content and the game-wide data the platform renders: its id,
-title, description, artwork asset paths, theme palette tokens, its own player,
-preview content, guide examples, and the rule and result data in its
-`GameDefinition`. A preview or player may be a game React component because it
-is game content; Aviarium renders it inside a platform-owned container.
+title, description, artwork asset paths, concrete theme palette tokens for
+platform surfaces, its isolated runtime content, guide examples, and the rule
+and result data in its `GameDefinition`. The runtime is game content rendered
+inside a platform-owned opaque surface; it may use shared platform-independent
+design-system components but not platform internals. Live preview components are
+not part of the contract: shared surfaces use static manifest artwork.
 
-A game's theme class may define palette custom properties, but it must not
-contain selectors for platform-owned elements or change platform layout. Game
-CSS may style only elements rendered by the game. It may use platform ancestors
-or state attributes as context (for example `.app.reader`), but it must not
-target shared chrome such as `.game-card`, `.game-menu-*`, `.continue-*`,
-`.hero-*`, `.game-guide-*`, `.result-sheet-*`, `.challenge-*`,
-`.leaderboard-*`, `.game-navigation`, or `.seed-share`, and it must not use
-`:has()` or ancestor selectors to reach them. If a platform surface needs
-per-game presentation beyond the documented artwork and palette tokens,
+Manifest palette tokens consumed by platform-owned surfaces must be concrete
+colours; they may not depend on CSS custom properties that exist only in game
+CSS. The platform top bar, pause presentation and dialogs use those tokens
+directly. Game CSS may define its own internal custom properties inside the
+isolated runtime document and may use platform state attributes as context (for
+example `.app.reader`), but game CSS does not enter the platform document and
+must not target platform chrome such as `.game-card`, `.game-menu-*`,
+`.continue-*`, `.hero-*`, `.game-guide-*`, `.result-sheet-*`, `.challenge-*`,
+`.leaderboard-*`, `.game-navigation`, or `.seed-share`. If a platform surface
+needs per-game presentation beyond the documented artwork and palette tokens,
 implement it in platform CSS as a platform feature.
 
 The [result sheet](result-sheet.md#what-a-game-submits) is the model for a
@@ -119,10 +123,10 @@ the presentation.
 
 Use this layout for new games and for the shared menu redesign. The platform
 owns the layout, navigation, markup, and CSS. Each game supplies its title,
-artwork, light and dark palette tokens, any supported e-reader presentation, a
-short [interactive How to play guide](interactive-game-guides.md), and a
-simplified saved-game preview content. Aviarium applies the palette to the
-menu; the game does not supply menu selectors or layout. A title mascot, when
+artwork, concrete light and dark palette tokens, any supported e-reader
+presentation, a short [interactive How to play guide](interactive-game-guides.md),
+and declared presentation facts for shared surfaces. Aviarium applies the
+palette to the menu; the game does not supply menu selectors or layout. A title mascot, when
 supplied, should use the game palette and have a distinct, recognizable
 silhouette. Keep the title legible at narrow widths with or without the
 artwork. See the [game menu and Library design reference](game-menu-design.md)
@@ -159,10 +163,10 @@ Use one column in this order:
    generated play, make Packs the primary starting action for pack content. The same menu works with Quick Play,
    Play a seed and the generated Daily Challenge tile omitted.
 
-Use thumbnails for recognition. Show Sudoku givens and player entries as
-different fills, Nonogram marks without numeric clues, and 2048 tiles without
-numbers. Keep the puzzle name, progress, and action in readable text outside the
-thumbnail. Give any future game a similarly simplified preview.
+Use static manifest artwork for recognition on shared surfaces. Live
+saved-game preview components were removed in Phase 2; the platform does not
+start a game component to render a thumbnail. Keep the puzzle name, progress,
+and action in readable text beside the artwork.
 
 ## Quick Play options and shared seeds
 
@@ -238,13 +242,15 @@ challenge board.
 3. Add the `GameDefinition` (see `packages/sudoku/src/game.ts` for the adapter
    pattern). Keep existing save formats, level ids, board keys and puzzle
    digests so old attempts and leaderboard rows stay valid.
-4. Add the browser `Player`, preview and seed bridge. Apply the
+4. Add the self-contained runtime entry under `packages/<game>/runtime/` and
+   declare it with any workers/styles/resources in the manifest. Add the
+   remaining menu/seed/guide bridge only for surfaces not yet moved. Apply the
    [game menu UX contract](#game-menu-ux-contract) to the capabilities the game
-   supplies. The shared surfaces read presentation data from the manifest.
+   supplies. Shared surfaces read manifest data and declared presentation facts.
 5. Add the definition to the server and browser adapter maps, and add the
-   browser presentation adapter to the browser registry. Do not add a platform
-   game-id branch, offline asset entry or game import outside the declared
-   adapter.
+   transitional browser adapter/registration where the legacy surfaces remain.
+   Do not add a platform game-id branch, offline asset entry or game import
+   outside the declared adapter.
 6. Run the cartridge checks, game-contract tests, parity tests and browser
    suite. The provisional data contract is in
    [cartridge-contract.md](cartridge-contract.md).
@@ -264,8 +270,10 @@ branch. If one does, the contract is missing a hook.
 - The generic Quick Play/level endpoints are used by the web, tests and old-client
   replacements. The legacy `/api/sudoku/quick-play`, `/api/sudoku/level/*`,
   `/api` pack aliases and old Sudoku authoring routes are removed.
-- The web still consumes `WebGame` for player/presentation and pack
-  presentation labels; board identity, saves, pack levels, catalog and Quick Play
-  extras are platform/definition-owned.
+- The web still consumes `WebGame` for the transitional legacy player and
+  menu/seed/guide bridges for games not yet migrated. Sokoban's gameplay shell is
+  now the Phase 2 runtime proof; its remaining non-gameplay surfaces and the
+  other five games are migrated in later phases. Board identity, saves, pack
+  levels, catalog and Quick Play extras remain platform/definition-owned.
 - J6 turns the fixture into a package-backed proof and adds a source-scan test
   that no platform module names a game id.

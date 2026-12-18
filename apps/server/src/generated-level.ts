@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg'
 import type { GameDefinition, StoredLevel } from '../../../packages/game-sdk/src/game.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { LevelRecord } from './game-runtime.js'
+import { presentationFactsSchema } from '../../../packages/game-sdk/src/presentation.js'
 
 type Db = Pool | PoolClient
 
@@ -35,13 +36,17 @@ export async function createGeneratedLevel(
         ...(content.content !== undefined ? { content: content.content } : {}),
         ...(content.difficulty ? { difficulty: content.difficulty } : {}),
       } as GameLevel
+  const presentation = definition.presentation?.level?.(level as never)
+  const parsedPresentation = presentation === undefined ? undefined : presentationFactsSchema.parse(presentation)
+  if (parsedPresentation !== undefined) level.presentation = parsedPresentation
   await db.query(`INSERT INTO published_levels(id,revision,ruleset,title,grid,difficulty,source,seed,
-      generator_version,validation,catalog_visible,game_id,content)
-    VALUES($1,$2,$3,$4,$5,$6,'Generated',$7,$8,'unique',false,$9,$10)
+      generator_version,validation,catalog_visible,game_id,content,presentation)
+    VALUES($1,$2,$3,$4,$5,$6,'Generated',$7,$8,'unique',false,$9,$10,$11)
     ON CONFLICT (id,revision) DO NOTHING`,
   [level.id, level.revision, level.ruleset, level.title,
     (level as StoredLevel).grid ?? null, (level as StoredLevel).difficulty ?? null,
     (level as StoredLevel).seed ?? seed, (level as StoredLevel).generatorVersion ?? content.generatorVersion,
-    definition.id, (level as StoredLevel).content === undefined ? null : JSON.stringify((level as StoredLevel).content)])
+    definition.id, (level as StoredLevel).content === undefined ? null : JSON.stringify((level as StoredLevel).content),
+    parsedPresentation === undefined ? null : JSON.stringify(parsedPresentation)])
   return level as LevelRecord
 }

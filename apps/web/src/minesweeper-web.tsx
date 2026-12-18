@@ -14,7 +14,6 @@ import { knownMessage, useT, type Translate } from './i18n.js'
 import type { GameMenuContext, WebGameAdapter } from './game-web.js'
 import type { Message } from './messages.js'
 import { QuickPlayCard } from './QuickPlay.js'
-import { MinesweeperPreview } from './MinesweeperPreview.js'
 import { MinesweeperExample } from './MinesweeperGuide.js'
 import { lookupSeedRating, pickPoolSeed, poolSeeds, reportSeedPlayed } from './seed-pool.js'
 import { displayTime } from './format-time.js'
@@ -119,9 +118,6 @@ export const minesweeperWeb: WebGameAdapter = {
       return rating ? { tier: difficultyLabel(rating.tier) } : undefined
     },
   },
-  sample: () => quickMinesweeper('preview', 'easy', quickPlayVersion),
-  preview: (level, data, thumbnail) => <MinesweeperPreview level={level as MinesweeperLevel | undefined}
-    attempt={data as MinesweeperSave | undefined} thumbnail={thumbnail}/>,
   levelTitle: (t, level) => knownMessage(t, difficultyLabel((level as MinesweeperLevel).difficulty) as Message),
   resultDetail: (t, _level, data) => t('Cleared in {time}', { time: displayTime(data.elapsedMs) }),
   progress: (t, data) => {

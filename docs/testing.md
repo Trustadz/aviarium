@@ -31,15 +31,59 @@ are named and must be removed with their owning migration phases), compares
 manifest theme tokens with the rendering CSS, compares manifest demo references
 with adapter exports, and verifies the generated registration is data-only.
 
-The build no longer discovers game entries from a hand-written list:
-`apps/web/game-assets.ts` uses manifest runtime metadata. The executable game
-definitions and browser adapters are still verified against the generated
-manifests. Phase 1 does not claim isolation, pause-suspension, network or visual
-enforcement; those checks belong to Phase 2 and later phases.
+For Phase 2, `npm run cartridges:build` packages a game whose manifest runtime
+entry lives under `packages/<game>/runtime/` into
+`dist/cartridges/<id>/<generation>/`. It emits a self-contained main module,
+declared workers, bundled styles and declared resources, with SHA-256 integrity
+and byte metadata in `dist/cartridges/cartridges.json`. The Vite production
+build embeds the package catalog as the shell asset `/cartridge-packages.json`
+and copies the package files under `dist/web/cartridges/`; the service worker
+caches versioned package generations. Legacy games still use the manifest
+runtime metadata and `apps/web/game-assets.ts` offline list until their phases.
+
+`npm test` includes the Phase 2 protocol, package, host-fallback and
+presentation-fact tests. The browser suite runs two additional scripts against
+the production build and actual service worker:
+
+- `tests/cartridge-isolation.mjs` builds a deliberately misbehaving runtime in a
+  sandboxed CSP document. It asserts the sandbox attribute, opaque frame, denied
+  platform document/storage/style access, denied IndexedDB/Cache Storage/service
+  worker APIs, blocked same-origin and external fetches, blocked same-origin
+  workers/images, working Blob worker and data images, blocked popups/top
+  navigation, cross-runtime document isolation and the documented unauthenticated
+  self-navigation limit. It needs Chromium, not a database.
+- `tests/cartridge-runtime-smoke.mjs` starts two disposable test/production
+  servers and uses persistent browser profiles. It verifies the platform top bar
+  order, manifest theme colours, dark runtime page colours, the transparent
+  no-border top bar, the full-size Back, compact stacked action controls, the
+  equal Pause treatment, the reduced top gap, the removed stage border, pointer-
+  only focus suppression, English/Dutch labels, reader mode, reduced motion,
+  Pause and automatic visibility pause, reset confirmation and same-attempt
+  reset, the keyboard reset shortcut, share payload, test-mode Auto Solve worker,
+  result/new-game integration, cached package contents, closing and reopening
+  the browser offline at `/` and `/index.html` to restore saved progress and
+  shell artwork, an offline app-route fetch, the root shell alias, a missing
+  active `/index.html` served from the alias, an aborted artwork response during
+  shell install, queued offline sync with the test-environment identity, and
+  absence of test completion in production. Run it with
+  `AVIARIUM_CARTRIDGE_TEST_DATABASE_URL` and
+  `AVIARIUM_CARTRIDGE_PROD_DATABASE_URL` pointing at two disposable databases;
+  `npm run test:browser` creates them automatically. The default ports are 4371
+  and 4372.
+
+The existing `tests/sokoban-smoke.mjs` now runs gameplay through the runtime and
+keeps its motion, gesture, seed, result and guide checks. The regular smoke suite
+asserts that the Nonogram featured hero uses the classic cockatoo pack cover, not
+the colour pack.
+
+These are desktop Chromium checks against the production build. They do not
+replace the mandatory Android/iOS installed-PWA real-device gate (BOOX was deferred by the owner for now), which
+must pass before Phase 2 approval and Phase 3. Browser-level offline close/reopen
+is not proof of an installed PWA surviving a complete app termination.
 
 For a local Compose smoke test, install Chromium or run `npx playwright install chromium`. Set `AVIARIUM_CHROMIUM` if using a system Chromium executable. Set `AVIARIUM_TEST_URL` to the local running app. The script defaults to `http://localhost:4183`. Point it at a disposable deployment. It creates saves and exercises packs and Quick Play when administrator and player fixtures are supplied.
 
-`npm run test:smoke` tests the signed-out gate, touch and keyboard controls, undo/redo, pause, e-reader, offline reload, and starting random or seeded Quick Play puzzles offline and syncing them on reconnect. Its Nonogram section checks that Color and the Painted Aviary pack stay hidden without the beta preference, enables beta games, then opens the pack, checks the palette and a colored fill, verifies the darkened completed clues and the conflict shake, starts a random Color Quick Play, and verifies that the color play surface fits a phone viewport. Set `AVIARIUM_TEST_PLAYER` or `AVIARIUM_TEST_ADMIN` to a raw session cookie for a test account. Supply both for server permissions and privileged-browser coverage. Set `AVIARIUM_TEST_BACKUPS=1` to also exercise Run now and rolling retention in a smoke subfolder. `AVIARIUM_SCREENSHOTS` can name an existing directory for browser screenshots.
+The localization smoke also verifies that a hanging `/api/me` cold-start request falls back to the cached session and Library, covering the iOS offline session-check case. `npm run test:smoke` tests the signed-out gate, touch and keyboard controls, undo/redo, pause, e-reader, offline reload, and starting random or seeded Quick Play puzzles offline and syncing them on reconnect. Its Nonogram section checks that Color and the Painted Aviary pack stay hidden without the beta preference, enables beta games, then opens the pack, checks the palette and a colored fill, verifies the darkened completed clues and the conflict shake, starts a random Color Quick Play, and verifies that the color play surface fits a phone viewport. Set `AVIARIUM_TEST_PLAYER` or `AVIARIUM_TEST_ADMIN` to a raw session cookie for a test account. Supply both for server permissions and privileged-browser coverage. Set `AVIARIUM_TEST_BACKUPS=1` to also exercise Run now and rolling retention in a smoke subfolder. `AVIARIUM_SCREENSHOTS` can name an existing directory for browser screenshots.
 
 For the result sheet, complete a run and confirm that only the primary
 measurement is visible during the platform celebration, that the sheet expands

@@ -148,6 +148,17 @@ export const sokobanGame: GameDefinition<SokobanLevel, SokobanSave, Record<strin
       verifyContent(content.content, (content as SokobanGeneratedContent).solution)
     },
   },
+  presentation: {
+    level(level) {
+      return {
+        version: 1,
+        facts: [
+          { key: 'width', value: level.content.width, format: 'number' },
+          { key: 'height', value: level.content.height, format: 'number' },
+        ],
+      }
+    },
+  },
   packs: emptyPacks(),
   leaderboard: {
     quickBoards: sokobanQuickBoards,

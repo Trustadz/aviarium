@@ -2,12 +2,11 @@ import type { PublishedLevel } from '../../../packages/sudoku/src/contracts.js'
 import { lazy } from 'react'
 import { defaults, quickPlayVersion, type SudokuSave } from '../../../packages/sudoku/src/contracts.js'
 import { difficulties, type Difficulty } from '../../../packages/game-sdk/src/index.js'
-import { effectivePackRules, packLevels, type PublishedPack } from '../../../packages/sudoku/src/packs.js'
+import { effectivePackRules, type PublishedPack } from '../../../packages/sudoku/src/packs.js'
 import { sudokuBoardKey } from '../../../packages/sudoku/src/leaderboards.js'
 import { SudokuGroups, SudokuFirstMove, SudokuHeldDigit } from './SudokuGuide.js'
 import type { GamePlayerProps, WebGameAdapter } from './game-web.js'
 import { knownMessage } from './i18n.js'
-import { SudokuPreview } from './Grid.js'
 import { levelTitle, sudokuResultTags } from './sudoku-copy.js'
 import { QuickPlay, sudokuPackPresentation } from './SudokuMenu.js'
 import { displayTime } from './format-time.js'
@@ -50,12 +49,6 @@ export const sudokuWeb: WebGameAdapter = {
       board.size === 6 ? 6 : undefined),
     summary: (t, board) => t(board.difficulty as Difficulty),
   },
-  sample: packs => {
-    const pack = packs.find(pack => pack.builtIn && pack.data.game === 'sudoku')
-    return pack ? packLevels(pack as PublishedPack)[0] : undefined
-  },
-  preview: (level, data, thumbnail) => level || data ? <SudokuPreview grid={(level as PublishedLevel | undefined)?.grid}
-    entries={(data as SudokuSave | undefined)?.board.entries} thumbnail={thumbnail}/> : null,
   levelTitle: (t, level) => levelTitle(t, level as PublishedLevel),
   continueLabel: (t, level) => {
     const sudokuLevel = level as PublishedLevel

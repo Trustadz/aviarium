@@ -22,8 +22,8 @@ preserve its aspect ratio. Keep the game name, description, favorites, Play, and
 download management in the card body; the game does not supply card markup or
 CSS. The card body shows no game tags or e-reader badge; a beta game keeps its
 Beta badge on the artwork and four-column icon. The featured carousel
-(`LibraryHero`) is platform chrome too; a game may supply preview content inside
-it.
+(`LibraryHero`) is platform chrome too; it uses the game's static manifest
+artwork (`wideArt`/`cardArt`), not a game preview component.
 
 Each game uses its own light and dark palette. At increased text sizes, let the
 card body reflow beneath the art. In the game menu, use the same title hierarchy

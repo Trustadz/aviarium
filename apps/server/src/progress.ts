@@ -177,7 +177,7 @@ export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<
       pool.query('SELECT level_id AS level,level_revision AS revision,presentation FROM completions WHERE owner_id=$1', [user.id]),
       pool.query('SELECT revision,data FROM preferences WHERE owner_id=$1', [user.id]),
       pool.query(`SELECT DISTINCT l.id,l.revision,l.ruleset,l.title,l.grid,l.difficulty,l.source,l.pack,l.content,l.game_id AS game,
-        l.seed,l.generator_version AS "generatorVersion"
+        l.seed,l.generator_version AS "generatorVersion",l.presentation
         FROM saves s JOIN published_levels l ON l.id=s.data->>'level' AND l.revision=(s.data->>'levelRevision')::int
         WHERE s.owner_id=$1 AND (NOT s.archived OR s.data->>'completed'='true')`, [user.id]),
     ])

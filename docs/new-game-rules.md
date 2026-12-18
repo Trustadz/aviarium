@@ -10,7 +10,11 @@ Read [the game contract](game-contract.md),
 [the result sheet](result-sheet.md), and
 [the architecture](architecture.md#application-and-game-registration) first.
 The contract is the interface; this document is the working agreement around
-it.
+it. The cartridge migration is in progress: the target gameplay path is a
+self-contained runtime entry packaged by `scripts/build-cartridges.ts`. The
+legacy browser `Player`/preview path described in older checkpoints is being
+removed game by game; new games must use the runtime path and static manifest
+artwork, not add a live preview.
 
 ## 1. Identity and registration
 
@@ -32,8 +36,8 @@ it.
   3. `apps/server/src/cartridge-adapters.ts` adds the definition to the server
      adapter map.
   4. `apps/web/src/cartridge-definitions.ts` adds it to the browser definition
-     adapter map, and `apps/web/src/registry.ts` joins its `WebGame` adapter to
-     the manifest id.
+     adapter map, and `apps/web/src/registry.ts` joins its transitional
+     `WebGame` adapter to the manifest id until the legacy surfaces are removed.
   5. Do not hand-edit `packages/cartridge-sdk/src/generated.ts`. The boundary
      test rejects new platform imports outside the declared adapters.
 - Supply square Library icons based on the game's banner art for both themes.
@@ -57,9 +61,12 @@ it.
   that key to display and update the same favorite. The Library's favorites-first
   toggle orders favorites first without hiding other games; the game supplies
   only the favorite key.
-- Add its browser entry to `apps/web/game-assets.ts`. The Vite build follows
-  static imports and emits the offline asset list. Add a worker there only if
-  the game actually has one.
+- Put the self-contained runtime entry at
+  `packages/<game>/runtime/entry.ts` (and workers under the same package) and
+  declare it in the manifest runtime metadata. `npm run cartridges:build` emits
+  the package; the production service worker caches its generation. The legacy
+  `apps/web/game-assets.ts` entry is only for a game that still uses a legacy
+  browser entry; the runtime package does not use it.
 - No platform module may name the game id. If a shared route or service needs a
   game-specific branch, add a contract hook or a flag instead.
 
@@ -76,10 +83,13 @@ The game supplies:
 - optional leaderboard interpretation;
 - optional challenge defaults and option groups;
 - pack schemas, even when the game has no packs;
-- browser `Player`, preview content, presentation copy, and
-  an [interactive How to play guide](interactive-game-guides.md). The
-  player-facing Library card is platform-rendered from metadata and artwork,
-  not supplied by the game.
+- a self-contained runtime entry (gameplay surface) that imports shared
+  game-agnostic packages, permitted framework libraries and its own code, but
+  not platform modules or the legacy game UI, plus the manifest's presentation copy,
+  optional level/pack presentation-fact hooks, and an
+  [interactive How to play guide](interactive-game-guides.md). The player-facing
+  Library card is platform-rendered from metadata and static artwork, not
+  supplied by the game; live preview components are not part of the contract.
 
 The platform supplies:
 
@@ -258,11 +268,12 @@ per-game challenge route.
 
 ## 9. Presentation and theme
 
-- The game's `theme` string identifies its palette. Define a light palette, a
-  dark palette, and a reader-mode fallback as custom properties under the theme
-  class in `apps/web/src/styles.css` (or a game CSS file imported by the player).
-  Aviarium applies that palette to its own surfaces. The theme class may not
-  contain selectors for platform-owned elements; see
+- The manifest's `theme.palette` supplies concrete light and dark colours to
+  platform-owned surfaces (the gameplay top bar, pause presentation and dialogs).
+  It may not reference custom properties that exist only in game CSS. The game
+  runtime CSS supplies its own internal custom properties, including a
+  reader-mode fallback, inside the isolated runtime document. The theme class may
+  not contain selectors for platform-owned elements; see
   [presentation ownership](game-contract.md#presentation-ownership).
 - Game CSS may style only elements the game renders. It may use platform
   ancestors or state attributes as context (for example `.app.reader`), but it
@@ -286,11 +297,11 @@ per-game challenge route.
 - Every new user-visible string goes in `apps/web/src/messages.ts` with English
   and Dutch entries. Use the shared `Message` type; do not hardcode English in
   a component if it needs translation.
-- A game may supply a preview content component and a `sample` for content
-  slots such as Continue and the Library hero fallback. The
-  player-facing Library card is rendered by Aviarium from `cardArt`, `appIcon`
-  and metadata; a game does not supply card markup, CSS, a live card preview,
-  or its own card background.
+- Shared surfaces use static manifest artwork (`cardArt`, `appIcon`,
+  `continueArt`, `wideArt`). A game does not supply a live preview component,
+  preview-generation helper, card markup, CSS or its own card background. The
+  player-facing Library card is rendered by Aviarium from the manifest artwork
+  and metadata.
 - Library cards share one image field height. Artwork must fit that field
   instead of making its card taller. The Play action is pinned to the
   bottom-right and sits on the card's lowest row. Aviarium owns the field
@@ -299,8 +310,12 @@ per-game challenge route.
 
 ## 10. Offline and sync
 
-- The service worker installs a game when it is opened. Add the player entry to
-  `apps/web/game-assets.ts`; the build emits the asset list.
+- The service worker installs a game when it is opened. For the cartridge path,
+  declare the runtime entry and resources in the manifest and run
+  `npm run cartridges:build`; the build emits a self-contained package and the
+  service worker caches its versioned generation. Legacy games still use the
+  `apps/web/game-assets.ts` list. The runtime document does not require the
+  service worker to control it.
 - Offline play uses the same save schema and the same generator. Do not add a
   second offline-only state model.
 - A completion may sync later. The server verifies it with the same rules. If a
@@ -325,6 +340,10 @@ Before requesting review, a new game must have:
   game over, new best, leaderboard link, offline reopen, and reader mode;
 - a browser check of the [interactive guide](interactive-game-guides.md#verification)
   from the shared game menu;
+- protocol/package/isolation coverage for the runtime path: the runtime entry is
+  packaged and verified, the top bar and pause/reset/share/test-completion shell
+  work, offline close/reopen and queued sync are verified, and test completion is
+  absent in production;
 - `npm run typecheck`, `npm test`, `npm run build`, and the browser suite for
   application changes;
 - a changelog fragment under `changelog.d/` for the user-visible game;

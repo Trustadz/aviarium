@@ -63,6 +63,7 @@ export function challengeGameFromDefinition(
   return {
     id: definition.id,
     label: definition.meta.title,
+    presentation: definition.presentation,
     optionGroups,
     validateOptions(options) {
       return generation.options.schema.safeParse(options).success

@@ -95,13 +95,27 @@ try {
   assert.equal(remoteLocale, 'en')
   assert.equal((await (await player.request.get(origin + '/api/progress')).json()).prefs.data.locale, undefined)
 
+  await page.goto(origin)
+  await page.getByRole('heading', { name: 'Game library', exact: true }).waitFor()
+  let hungSessionChecks = 0
+  await page.route('**/api/me', () => {
+    hungSessionChecks += 1
+    return new Promise(() => {})
+  })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.locator('.library').waitFor({ timeout: 8000 })
+  assert.ok(hungSessionChecks > 0, 'the reload attempted the session check')
+  assert.equal(await page.getByRole('status').filter({ hasText: 'Checking session' }).count(), 0,
+    'a hanging session check falls back to the cached session')
+  await page.unroute('**/api/me')
+
   const anotherDevice = await browser.newContext({ locale: 'nl-NL',
     storageState: { cookies: await admin.cookies(), origins: [] } })
   const anotherPage = await anotherDevice.newPage()
   await anotherPage.goto(origin)
   await anotherPage.getByRole('heading', { name: 'Game library', exact: true }).waitFor()
   assert.equal(await anotherPage.locator('html').getAttribute('lang'), 'en')
-  console.log('Passed offline language switching, localized guide content, and synced language preference.')
+  console.log('Passed offline language switching, localized guide content, synced language preference, and a hanging session check falling back to the cached session.')
 } finally {
   await Promise.allSettled([app?.close(), browser?.close()])
   await pool.end()

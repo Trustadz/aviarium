@@ -100,7 +100,7 @@ export async function saveLocal(session: LocalSession) {
 }
 
 // Compare against the snapshot the player actually opened, including same-device edits.
-export function writeAttempt(expected: LocalSession, data: LocalSession['data']) {
+export function writeAttempt(expected: LocalSession, data: LocalSession['data'], presentation?: PresentationFacts | null) {
   return db.transaction('rw', db.sessions, async () => {
     const current = await db.sessions.get(expected.id)
     if (!current || current.profile !== expected.profile || current.archived)
@@ -114,8 +114,10 @@ export function writeAttempt(expected: LocalSession, data: LocalSession['data'])
     const dirty = expected.profile !== localProfile && !retired
     const next: LocalSession = concurrent
       ? { ...expected, id: randomId(), parentId: expected.id, revision: 0, sent: undefined,
-          updated: Date.now(), data, dirty, retired, archived: false }
-      : { ...current, sent: current.sent, updated: Math.max(Date.now(), current.updated + 1), data, dirty, retired }
+          updated: Date.now(), data, dirty, retired, archived: false,
+          presentation: presentation ?? current.presentation }
+      : { ...current, sent: current.sent, updated: Math.max(Date.now(), current.updated + 1), data, dirty, retired,
+          presentation: presentation ?? current.presentation }
     await db.sessions.put(next)
     return next
   })
@@ -187,6 +189,7 @@ async function synchronize(profile: string, extras: MutationExtras) {
       const mutation: QueuedMutation = { sessionId: current.id, mutationId: randomId(),
         baseRevision: current.revision, data: current.data, archived: current.archived, updatedAt: current.updated,
         archiveIfUnchanged: current.expired, ...extras(current.data.game, stored?.level),
+        ...(current.presentation ? { presentation: current.presentation } : {}),
         ...(current.challenge ? { challenge: { attemptId: current.challenge.attemptId } } : {}) }
       await db.sessions.put({ ...current, sent: mutation, dirty: false })
       return mutation

@@ -922,6 +922,13 @@ try {
   await session.detach()
   await featured.getByRole('heading', { name: 'Nonograms' }).waitFor()
   await featured.locator('.hero-slide[data-active] .hero-cover img').evaluate(image => image.decode())
+  const header = { Cookie: 'aviarium=' + playbackToken }
+  const nonogramHeroPacks = await request('/api/games/nonograms/packs', { headers: header })
+  const heroCockatoos = nonogramHeroPacks.find(pack => pack.id === 'nonograms-sulphur-crested-cockatoos')
+  const heroColor = nonogramHeroPacks.find(pack => pack.id === 'nonograms-color-aviary')
+  const heroCover = await featured.locator('.hero-slide[data-active] .hero-cover img').getAttribute('src')
+  assert.equal(heroCover, heroCockatoos?.data.cover, 'the Nonograms hero uses the classic cockatoo pack cover')
+  assert.notEqual(heroCover, heroColor?.data.cover, 'the Nonograms hero does not use the colour pack cover')
   const featuredMinHeight = await featured.evaluate(slider => getComputedStyle(slider).minHeight)
   await featured.press('ArrowLeft')
   await featured.getByRole('heading', { name: 'Daily challenges' }).waitFor()

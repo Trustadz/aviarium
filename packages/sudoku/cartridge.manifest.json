@@ -7,7 +7,7 @@
   },
   "description": {
     "source": "game",
-    "key": "Fill the grid so each row, column, and box contains the digits 1–9."
+    "key": "Fill the grid so each row, column, and box contains the digits 1\u20139."
   },
   "input": [
     "keyboard",
@@ -26,13 +26,13 @@
     "className": "sudoku-theme",
     "palette": {
       "light": {
-        "surface": "var(--sudoku-paper)",
+        "surface": "#f6fff8",
         "text": "#19372e",
         "muted": "#455f56",
         "accent": "#2c5948",
         "accentStrong": "#214838",
-        "buttonText": "var(--sudoku-paper)",
-        "tint": "var(--sudoku-mist)",
+        "buttonText": "#f6fff8",
+        "tint": "#cce3de",
         "border": "#b8d1c8",
         "errorBackground": "#fce6e1",
         "errorText": "#963c30",
@@ -40,16 +40,16 @@
       },
       "dark": {
         "surface": "#1b3028",
-        "text": "var(--sudoku-paper)",
-        "muted": "var(--sudoku-mist)",
-        "accent": "var(--sudoku-moss)",
-        "accentStrong": "var(--sudoku-mist)",
+        "text": "#f6fff8",
+        "muted": "#cce3de",
+        "accent": "#a4c3b2",
+        "accentStrong": "#cce3de",
         "buttonText": "#101f1a",
         "tint": "#29473b",
         "border": "#436154",
         "errorBackground": "#522d33",
         "errorText": "#ffbfc4",
-        "feedback": "var(--sudoku-mist)"
+        "feedback": "#cce3de"
       }
     }
   },
@@ -285,11 +285,11 @@
         "paragraphs": [
           {
             "source": "game",
-            "key": "Fill the empty squares with digits from 1 to 9. Every row across, column down, and outlined 3 × 3 box must contain each digit exactly once."
+            "key": "Fill the empty squares with digits from 1 to 9. Every row across, column down, and outlined 3 \u00d7 3 box must contain each digit exactly once."
           },
           {
             "source": "game",
-            "key": "In Mini Sudoku each row, column, and 2 × 3 box contains the digits 1 through 6 exactly once."
+            "key": "In Mini Sudoku each row, column, and 2 \u00d7 3 box contains the digits 1 through 6 exactly once."
           },
           {
             "source": "game",
@@ -310,7 +310,7 @@
           },
           {
             "source": "game",
-            "key": "In a game, select an empty square and tap a number or type it. When more than one number is missing, check the square’s row, column, and box to rule out digits already there."
+            "key": "In a game, select an empty square and tap a number or type it. When more than one number is missing, check the square\u2019s row, column, and box to rule out digits already there."
           }
         ],
         "demo": "first-move"

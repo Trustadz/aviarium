@@ -95,6 +95,12 @@ try {
     AVIARIUM_SOKOBAN_TEST_DATABASE_URL: await isolatedDatabase(),
     AVIARIUM_CHROMIUM: process.env.AVIARIUM_CHROMIUM,
   })
+  await run('tests/cartridge-isolation.mjs', { AVIARIUM_CHROMIUM: process.env.AVIARIUM_CHROMIUM })
+  await run('tests/cartridge-runtime-smoke.mjs', {
+    AVIARIUM_CARTRIDGE_TEST_DATABASE_URL: await isolatedDatabase(),
+    AVIARIUM_CARTRIDGE_PROD_DATABASE_URL: await isolatedDatabase(),
+    AVIARIUM_CHROMIUM: process.env.AVIARIUM_CHROMIUM,
+  })
 } finally {
   await stopApp()
   try {

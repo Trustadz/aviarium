@@ -9,6 +9,8 @@ export type BoundaryRule =
   | 'platform_to_game'
   | 'shared_package_to_game'
   | 'game_css_in_platform'
+  | 'game_package_to_ui'
+  | 'game_runtime_to_legacy_ui'
   | 'unresolved_local_import'
 
 export interface BoundaryViolation {
@@ -22,6 +24,8 @@ export interface BoundaryViolation {
 export interface BoundaryConfig {
   /** Repository-relative game package directory to stable game id. */
   gamePackages: Readonly<Record<string, string>>
+  /** Self-contained cartridge runtime directories, classified as game runtime UI. */
+  gameRuntimePackages?: Readonly<Record<string, string>>
   /**
    * Legacy game-owned browser UI currently co-located under apps/web. These
    * files are game implementation, not platform code, until their game phase
@@ -175,12 +179,16 @@ function externalPackage(specifier: string): string | undefined {
 
 export type ModuleOwner =
   | { kind: 'game-package'; id: string }
+  | { kind: 'game-runtime'; id: string }
   | { kind: 'game-ui'; id: string }
   | { kind: 'platform' }
   | { kind: 'shared' }
   | { kind: 'tooling' }
 
 export function moduleOwner(file: string, config: BoundaryConfig): ModuleOwner {
+  for (const [id, directory] of Object.entries(config.gameRuntimePackages ?? {})) {
+    if (file.startsWith(directory)) return { kind: 'game-runtime', id }
+  }
   for (const [directory, id] of Object.entries(config.gamePackages)) {
     if (file.startsWith('packages/' + directory + '/')) return { kind: 'game-package', id }
   }
@@ -190,14 +198,15 @@ export function moduleOwner(file: string, config: BoundaryConfig): ModuleOwner {
   for (const [id, files] of Object.entries(config.gameCss)) {
     if (files.includes(file)) return { kind: 'game-ui', id }
   }
-  if (file.startsWith('packages/game-sdk/') || file.startsWith('packages/cartridge-sdk/')) return { kind: 'shared' }
+  if (file.startsWith('packages/game-sdk/') || file.startsWith('packages/cartridge-sdk/') ||
+      file.startsWith('packages/cartridge-runtime/') || file.startsWith('packages/cartridge-design-system/')) return { kind: 'shared' }
   if (file.startsWith('scripts/')) return { kind: 'tooling' }
   if (file.startsWith('apps/') || file.startsWith('packages/')) return { kind: 'platform' }
   return { kind: 'tooling' }
 }
 
-function gameKind(owner: ModuleOwner): owner is { kind: 'game-package' | 'game-ui'; id: string } {
-  return owner.kind === 'game-package' || owner.kind === 'game-ui'
+function gameKind(owner: ModuleOwner): owner is { kind: 'game-package' | 'game-runtime' | 'game-ui'; id: string } {
+  return owner.kind === 'game-package' || owner.kind === 'game-runtime' || owner.kind === 'game-ui'
 }
 
 function allowedImporter(config: BoundaryConfig, gameId: string, file: string): boolean {
@@ -239,10 +248,22 @@ export function analyzeCartridgeBoundaries(root: string, config: BoundaryConfig,
           message: node.file + ' (game ' + from.id + ') imports game ' + to.id + ' implementation',
         })
       }
-      if (from.kind === 'game-package' && to.kind === 'platform') {
+      if ((from.kind === 'game-package' || from.kind === 'game-runtime') && to.kind === 'platform') {
         violations.push({
           rule: 'game_to_platform', file: node.file, specifier: edge.specifier, target,
           message: node.file + ' (game ' + from.id + ') imports platform module ' + target,
+        })
+      }
+      if (from.kind === 'game-package' && gameKind(to) && from.id === to.id && (to.kind === 'game-ui' || to.kind === 'game-runtime')) {
+        violations.push({
+          rule: 'game_package_to_ui', file: node.file, specifier: edge.specifier, target,
+          message: node.file + ' (game ' + from.id + ' logic) imports browser UI ' + target,
+        })
+      }
+      if (from.kind === 'game-runtime' && gameKind(to) && from.id === to.id && to.kind === 'game-ui') {
+        violations.push({
+          rule: 'game_runtime_to_legacy_ui', file: node.file, specifier: edge.specifier, target,
+          message: node.file + ' (game ' + from.id + ' runtime) imports legacy browser UI ' + target,
         })
       }
       if (from.kind === 'shared' && gameKind(to)) {
@@ -261,12 +282,12 @@ export function analyzeCartridgeBoundaries(root: string, config: BoundaryConfig,
     }
   }
 
-  // Indirect dependencies: a game package must not reach another game through
-  // any helper, and a shared package must not reach a game at all.
+  // Indirect dependencies: a game must not reach another game or legacy UI
+  // through any helper; shared packages must not reach games at all.
   for (const node of graph.nodes.values()) {
     const from = moduleOwner(node.file, config)
-    if (from.kind !== 'game-package' && from.kind !== 'shared') continue
-    const reached = new Map<string, string[]>()
+    if (from.kind !== 'game-package' && from.kind !== 'game-runtime' && from.kind !== 'shared') continue
+    const reached = new Map<string, { target: string; path: string[]; rule: BoundaryRule }>()
     const visited = new Set<string>()
     const queue: { file: string; path: string[] }[] = []
     for (const edge of node.imports) {
@@ -277,9 +298,20 @@ export function analyzeCartridgeBoundaries(root: string, config: BoundaryConfig,
       if (visited.has(current.file)) continue
       visited.add(current.file)
       const owner = moduleOwner(current.file, config)
-      if (gameKind(owner) && (from.kind === 'shared' || owner.id !== from.id)) {
-        if (!reached.has(owner.id)) reached.set(owner.id, current.path)
-        continue
+      let rule: BoundaryRule | undefined
+      if (gameKind(owner)) {
+        if (from.kind === 'shared') rule = 'shared_package_to_game'
+        else if (owner.id !== from.id) rule = 'game_to_game'
+        else if (from.kind === 'game-package' && (owner.kind === 'game-ui' || owner.kind === 'game-runtime')) {
+          rule = 'game_package_to_ui'
+        } else if (from.kind === 'game-runtime' && owner.kind === 'game-ui') {
+          rule = 'game_runtime_to_legacy_ui'
+        }
+        if (rule) {
+          const key = owner.kind + ':' + owner.id
+          if (!reached.has(key)) reached.set(key, { target: owner.id, path: current.path, rule })
+          continue
+        }
       }
       if (owner.kind === 'platform' && from.kind === 'shared') continue
       const next = graph.nodes.get(current.file)
@@ -290,20 +322,14 @@ export function analyzeCartridgeBoundaries(root: string, config: BoundaryConfig,
         }
       }
     }
-    for (const [gameId, path] of reached) {
-      if (from.kind === 'shared') {
-        if (violations.some(item => item.file === node.file && item.rule === 'shared_package_to_game')) continue
-        violations.push({
-          rule: 'shared_package_to_game', file: node.file, specifier: '(indirect)', target: gameId,
-          message: node.file + ' reaches game ' + gameId + ' through ' + path.join(' -> '),
-        })
-      } else if (gameId !== from.id) {
-        if (violations.some(item => item.file === node.file && item.rule === 'game_to_game')) continue
-        violations.push({
-          rule: 'game_to_game', file: node.file, specifier: '(indirect)', target: gameId,
-          message: node.file + ' (game ' + from.id + ') reaches game ' + gameId + ' through ' + path.join(' -> '),
-        })
-      }
+    for (const { target, path, rule } of reached.values()) {
+      if (violations.some(item => item.file === node.file && item.rule === rule)) continue
+      const message = rule === 'shared_package_to_game'
+        ? node.file + ' reaches game ' + target + ' through ' + path.join(' -> ')
+        : rule === 'game_to_game'
+          ? node.file + ' (game ' + (from.kind === 'shared' ? '?' : from.id) + ') reaches game ' + target + ' through ' + path.join(' -> ')
+          : node.file + ' (game ' + (from.kind === 'shared' ? '?' : from.id) + ') reaches browser UI ' + target + ' through ' + path.join(' -> ')
+      violations.push({ rule, file: node.file, specifier: '(indirect)', target, message })
     }
   }
 

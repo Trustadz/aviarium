@@ -16,7 +16,7 @@ import { digest, HttpError, requireUser, type User } from './auth.js'
 import { pool, testEnvironment, transaction } from './config.js'
 import type { LevelRecord, ServerGame } from './game-runtime.js'
 
-const levelFields = `l.id,l.revision,l.ruleset,l.title,l.grid,l.difficulty,l.source,l.pack,l.content,
+const levelFields = `l.id,l.revision,l.ruleset,l.title,l.grid,l.difficulty,l.source,l.pack,l.content,l.presentation,
   l.game_id AS game,l.seed,l.generator_version AS "generatorVersion"`
 const summaryLimit = 3
 const gameParam = z.string().regex(/^[a-z0-9-]{1,64}$/)

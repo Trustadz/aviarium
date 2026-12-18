@@ -11,7 +11,6 @@ import { randomId } from './random.js'
 import { knownMessage, useT, type Translate } from './i18n.js'
 import type { GameMenuContext, WebGameAdapter } from './game-web.js'
 import { QuickPlayCard } from './QuickPlay.js'
-import { Twenty48Preview } from './Twenty48Preview.js'
 
 function title(t: Translate, level: GameLevel) {
   return level.source === 'Generated' || level.source === 'Challenge'
@@ -55,9 +54,6 @@ export const twenty48Web: WebGameAdapter = {
     generate: async seed => quickTwenty48(seed, quickPlayVersion),
     summary: (t) => t('Classic'),
   },
-  sample: () => quickTwenty48('preview', quickPlayVersion),
-  preview: (level, data, thumbnail) => <Twenty48Preview level={level as Twenty48Level | undefined}
-    attempt={data as Twenty48Save | undefined} thumbnail={thumbnail}/>,
   levelTitle: title,
   resultDetail: (t, _level, data) => t('Score {score}', { score: (data as Twenty48Save).score }),
   progress: (t, data) => {

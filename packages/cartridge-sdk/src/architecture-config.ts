@@ -20,6 +20,9 @@ export const architectureConfig: BoundaryConfig = {
     'game-sokoban': 'sokoban',
     'game-fixture': 'fixture',
   },
+  gameRuntimePackages: {
+    sokoban: 'packages/game-sokoban/runtime/',
+  },
   gameUiFiles: {
     sudoku: [
       'apps/web/src/Grid.tsx', 'apps/web/src/HintDrawer.tsx', 'apps/web/src/Player.tsx',
@@ -29,24 +32,24 @@ export const architectureConfig: BoundaryConfig = {
     ],
     nonograms: [
       'apps/web/src/NonogramGuide.tsx', 'apps/web/src/NonogramHintDrawer.tsx', 'apps/web/src/Nonograms.tsx',
-      'apps/web/src/NonogramsPreview.tsx', 'apps/web/src/nonogram-color.ts', 'apps/web/src/nonogram-quick-worker.ts',
+      'apps/web/src/nonogram-color.ts', 'apps/web/src/nonogram-quick-worker.ts',
       'apps/web/src/nonograms-web.tsx',
     ],
     '2048': [
       'apps/web/src/Twenty48.tsx', 'apps/web/src/Twenty48Board.tsx', 'apps/web/src/Twenty48Guide.tsx',
-      'apps/web/src/Twenty48Preview.tsx', 'apps/web/src/twenty48-web.tsx',
+      'apps/web/src/twenty48-web.tsx',
     ],
     zip: [
       'apps/web/src/Zip.tsx', 'apps/web/src/ZipBoard.tsx', 'apps/web/src/ZipGuide.tsx',
-      'apps/web/src/ZipPreview.tsx', 'apps/web/src/zip-client.ts', 'apps/web/src/zip-web.tsx',
+      'apps/web/src/zip-client.ts', 'apps/web/src/zip-web.tsx',
     ],
     minesweeper: [
       'apps/web/src/Minesweeper.tsx', 'apps/web/src/MinesweeperBoard.tsx', 'apps/web/src/MinesweeperGuide.tsx',
-      'apps/web/src/MinesweeperMinimap.tsx', 'apps/web/src/MinesweeperPreview.tsx', 'apps/web/src/minesweeper-web.tsx',
+      'apps/web/src/MinesweeperMinimap.tsx', 'apps/web/src/minesweeper-web.tsx',
     ],
     sokoban: [
       'apps/web/src/Sokoban.tsx', 'apps/web/src/SokobanArt.tsx', 'apps/web/src/SokobanBoard.tsx',
-      'apps/web/src/SokobanGuide.tsx', 'apps/web/src/SokobanPreview.tsx', 'apps/web/src/SokobanSprite.tsx',
+      'apps/web/src/SokobanGuide.tsx', 'apps/web/src/SokobanSprite.tsx',
       'apps/web/src/SokobanTerrain.tsx', 'apps/web/src/sokoban-web.tsx',
     ],
   },
@@ -77,7 +80,7 @@ export const architectureConfig: BoundaryConfig = {
     '2048': ['apps/web/src/twenty48.css'],
     zip: ['apps/web/src/zip.css'],
     minesweeper: ['apps/web/src/minesweeper.css'],
-    sokoban: ['apps/web/src/sokoban.css'],
+    sokoban: ['apps/web/src/sokoban.css', 'packages/game-sokoban/runtime/runtime.css'],
   },
   forbiddenGameRuntimeImports: ['react', 'react-dom', 'fastify', 'pg'],
 }

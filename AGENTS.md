@@ -26,9 +26,13 @@ it specifies a narrower scope or a different workflow.
 - Read [the migration specification](docs/cartridge-architecture.md) and the
   provisional [cartridge contract](docs/cartridge-contract.md) before changing
   game registration, shared surfaces, manifests or the runtime host. The
-  current phase baseline is [the Phase 1 baseline](docs/cartridge-baseline.md)
-  and the phase-by-phase deferred work record is
-  [cartridge-deferred-work.md](docs/cartridge-deferred-work.md).
+  current implementation baseline is the
+  [Phase 2 report](docs/cartridge-phase-2-report.md) and
+  [verification](docs/cartridge-phase-2-verification.md); the historical
+  [Phase 1 baseline](docs/cartridge-baseline.md) and the phase-by-phase
+  deferred work record in
+  [cartridge-deferred-work.md](docs/cartridge-deferred-work.md) remain the
+  migration record.
 - Game metadata, artwork, theme tokens, capabilities, options, menu actions,
   guide content and localization for shared surfaces come from data-only
   `packages/<game>/cartridge.manifest.json` files. The generated registry is
@@ -51,8 +55,13 @@ it specifies a narrower scope or a different workflow.
   unrelated saves, completions, published levels and other history.
 - Run `npm run cartridges:check` with typecheck, tests and build. Phase-specific
   architecture checks and the browser suite must keep passing; do not weaken or
-  bypass them. Phase 2 cannot start without explicit approval and the mandatory
-  Android/iOS installed-PWA gate.
+  bypass them. Phase 2 requires explicit product-owner approval to begin. The
+  mandatory Android/iOS installed-PWA acceptance gate is a prerequisite for
+  approving Phase 2 and starting Phase 3; it is not a prerequisite for beginning
+  Phase 2 implementation. The owner approved Phase 2 on 2026-12-18 after the
+  Android/iOS gate. The Phase 2 branch is pushed and draft PR #106 is open.
+  Phase 3 has not begun and must not start without explicit owner
+  authorization.
 
 ## Beta games
 
