@@ -94,8 +94,9 @@ The implementation obligations above are complete in the Phase 2 branch. The
 measurements in the final bullet were recorded in
 [the Phase 2 verification record](cartridge-phase-2-verification.md). The owner
 has confirmed the Android and iOS installed-PWA gate; BOOX is deferred by the
-owner for now. The owner approved Phase 2 on 2026-12-18. The branch is in PR review; Phase 3
-has not begun and must not start without explicit owner authorization.
+owner for now. The owner approved Phase 2 on 2026-12-18. The branch is committed
+locally; the push and PR are pending GitHub authentication. Phase 3 has not
+begun and must not start without explicit owner authorization.
 
 Remaining transitional items after the Phase 2 implementation:
 

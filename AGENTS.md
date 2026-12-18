@@ -59,8 +59,9 @@ it specifies a narrower scope or a different workflow.
   mandatory Android/iOS installed-PWA acceptance gate is a prerequisite for
   approving Phase 2 and starting Phase 3; it is not a prerequisite for beginning
   Phase 2 implementation. The owner approved Phase 2 on 2026-12-18 after the
-  Android/iOS gate. The Phase 2 PR is in review; Phase 3 has not begun and must
-  not start without explicit owner authorization.
+  Android/iOS gate. The Phase 2 branch is committed locally; the push and PR are
+  pending GitHub authentication. Phase 3 has not begun and must not start
+  without explicit owner authorization.
 
 ## Beta games
 
