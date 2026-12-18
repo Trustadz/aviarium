@@ -2,9 +2,9 @@
 
 Status: **Phase 2 approved by the owner on 2026-12-18**. The work is on branch
 `agent/cartridge-phase2` in `worktrees/cartridge-phase2`, based on `main` at
-`056ac6c` (the Phase 1 merge). The approved branch is committed locally; the
-push and draft PR are pending because GitHub authentication is invalid. Nothing
-has been merged or published, and Phase 3 has not started. The owner confirmed the mandatory Android and iOS installed-PWA gate:
+`056ac6c` (the Phase 1 merge). The approved branch is pushed and draft PR #106
+is open against `main`; nothing has been merged or published, and Phase 3 has
+not started. The owner confirmed the mandatory Android and iOS installed-PWA gate:
 Android cold offline works, and iOS continues from the brief session check to
 the offline Library. BOOX is out of scope for this gate by owner decision for
 now.
@@ -470,9 +470,8 @@ Gate checklist exercised by the owner:
 6. Record what was verified, what was emulated, and what was unavailable.
 
 The real-device gate is owner-confirmed, and the owner approved Phase 2 on
-2026-12-18. The branch is committed locally; the push and draft PR are pending
-GitHub authentication. Phase 3 has not begun and must not start without
-explicit owner authorization.
+2026-12-18. The branch is pushed and draft PR #106 is open against `main`. Phase
+3 has not begun and must not start without explicit owner authorization.
 
 ## Manual real-device testing results
 
@@ -501,9 +500,8 @@ automated browser checks.
 
 - The owner confirmed the Android and iOS installed-PWA gate and approved Phase
   2 on 2026-12-18; BOOX is deferred by the owner for now.
-- The approved branch is committed locally; the push and draft PR are pending
-  because GitHub authentication is invalid. Nothing has been merged or
-  published.
+- The approved branch is pushed and draft PR #106 is open. Nothing has been
+  merged or published.
 - Phase 3 has not begun and must not start without explicit owner
   authorization. No production deployment or permanent test infrastructure was
   introduced.

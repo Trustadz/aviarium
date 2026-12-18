@@ -3,9 +3,9 @@
 Status: Phase 2 implementation verification record. The work is on branch
 `agent/cartridge-phase2` in `worktrees/cartridge-phase2`, based on `main` at
 `056ac6c`. The owner has confirmed the mandatory Android and iOS installed-PWA
-gate and approved Phase 2 on 2026-12-18. The approved branch is committed
-locally; the push and draft PR are pending because GitHub authentication is
-invalid. Nothing has been merged or published, and Phase 3 has not started. BOOX is
+gate and approved Phase 2 on 2026-12-18. The approved branch is pushed and draft
+PR #106 is open; nothing has been merged or published, and Phase 3 has not
+started. BOOX is
 out of scope for this gate by owner decision for now.
 
 ## Environment
