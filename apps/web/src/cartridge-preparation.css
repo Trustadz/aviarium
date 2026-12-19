@@ -1,0 +1,33 @@
+/* Platform layout for the seed-review/preparation and guide-demo surfaces. */
+.cartridge-preparer,
+.cartridge-guide-example {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+.cartridge-preparer-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: .9rem;
+  font-weight: 600;
+}
+.cartridge-preparer-status.error { color: var(--error-text, #8a3827); }
+.cartridge-preparer-frame,
+.cartridge-guide-frame {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--game-page, var(--surface));
+}
+.cartridge-preparer-frame { height: clamp(240px, 68vw, 360px); }
+.cartridge-guide-frame {
+  height: clamp(360px, 82vw, 440px);
+  border: 0;
+  border-radius: 10px;
+}
+.cartridge-preparer-frame iframe,
+.cartridge-guide-frame iframe { display: block; }

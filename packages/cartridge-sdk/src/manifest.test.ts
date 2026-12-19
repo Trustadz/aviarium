@@ -73,6 +73,11 @@ test('mandatory capabilities and capability-dependent declarations cannot be omi
   seedMode.manifest.runtime.modes = seedMode.manifest.runtime.modes.filter(mode => mode !== 'seed-review')
   rejection(() => validateCartridgeManifest(seedMode.manifest, seedMode.locales), /seed-review/)
 
+  // Internal level preparation is independent of user-facing Play Seed and Share.
+  const internalPrepare = clone(entries.find(entry => entry.manifest.id === '2048')!)
+  internalPrepare.manifest.runtime.modes.push('seed-review')
+  assert.doesNotThrow(() => validateCartridgeManifest(internalPrepare.manifest, internalPrepare.locales))
+
   const missingAction = clone(entries[0])
   missingAction.manifest.menuActions = missingAction.manifest.menuActions.filter(action => action.id !== 'play-seed')
   rejection(() => validateCartridgeManifest(missingAction.manifest, missingAction.locales), /play-seed menu action/)
@@ -109,7 +114,7 @@ test('theme tokens reject markup, URLs and arbitrary CSS', () => {
 })
 
 test('incompatible manifest, runtime and package versions fail closed', () => {
-  rejection(() => validateCartridgeRegistry(entries, { supportedRuntimeContractVersions: [2] }), /runtime contract version/)
+  rejection(() => validateCartridgeRegistry(entries, { supportedRuntimeContractVersions: [1] }), /runtime contract version/)
   rejection(() => validateCartridgeRegistry(entries, { manifestVersion: 99 }), /manifest version/)
   rejection(() => validateCartridgeRegistry(entries, { packageFormatVersion: 99 }), /package format version/)
 })

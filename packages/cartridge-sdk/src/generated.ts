@@ -344,9 +344,9 @@ export const generatedCartridges = [
         }
       },
       "runtime": {
-        "contractVersion": 1,
+        "contractVersion": 2,
         "supportedContractVersions": [
-          1
+          2
         ],
         "packageFormatVersion": 1,
         "packageVersion": 1,
@@ -748,9 +748,9 @@ export const generatedCartridges = [
         }
       },
       "runtime": {
-        "contractVersion": 1,
+        "contractVersion": 2,
         "supportedContractVersions": [
-          1
+          2
         ],
         "packageFormatVersion": 1,
         "packageVersion": 1,
@@ -1003,9 +1003,9 @@ export const generatedCartridges = [
         }
       },
       "runtime": {
-        "contractVersion": 1,
+        "contractVersion": 2,
         "supportedContractVersions": [
-          1
+          2
         ],
         "packageFormatVersion": 1,
         "packageVersion": 1,
@@ -1296,9 +1296,9 @@ export const generatedCartridges = [
         }
       },
       "runtime": {
-        "contractVersion": 1,
+        "contractVersion": 2,
         "supportedContractVersions": [
-          1
+          2
         ],
         "packageFormatVersion": 1,
         "packageVersion": 1,
@@ -1613,9 +1613,9 @@ export const generatedCartridges = [
         }
       },
       "runtime": {
-        "contractVersion": 1,
+        "contractVersion": 2,
         "supportedContractVersions": [
-          1
+          2
         ],
         "packageFormatVersion": 1,
         "packageVersion": 1,
@@ -1902,22 +1902,6 @@ export const generatedCartridges = [
       },
       "presentationFacts": [
         {
-          "key": "moves",
-          "label": {
-            "source": "platform",
-            "key": "Moves"
-          },
-          "format": "number"
-        },
-        {
-          "key": "undos",
-          "label": {
-            "source": "platform",
-            "key": "Undos"
-          },
-          "format": "number"
-        },
-        {
           "key": "difficulty",
           "label": {
             "source": "platform",
@@ -1940,6 +1924,30 @@ export const generatedCartridges = [
             "key": "Height"
           },
           "format": "number"
+        },
+        {
+          "key": "moves",
+          "label": {
+            "source": "platform",
+            "key": "Moves"
+          },
+          "format": "number"
+        },
+        {
+          "key": "pushes",
+          "label": {
+            "source": "game",
+            "key": "Pushes"
+          },
+          "format": "number"
+        },
+        {
+          "key": "undos",
+          "label": {
+            "source": "platform",
+            "key": "Undos"
+          },
+          "format": "number"
         }
       ],
       "localization": {
@@ -1950,12 +1958,12 @@ export const generatedCartridges = [
         }
       },
       "runtime": {
-        "contractVersion": 1,
+        "contractVersion": 2,
         "supportedContractVersions": [
-          1
+          2
         ],
         "packageFormatVersion": 1,
-        "packageVersion": 1,
+        "packageVersion": 2,
         "modes": [
           "gameplay",
           "review",
@@ -1970,7 +1978,7 @@ export const generatedCartridges = [
           }
         ],
         "styles": [
-          "apps/web/src/sokoban.css",
+          "packages/game-sokoban/runtime/sokoban.css",
           "packages/game-sokoban/runtime/runtime.css"
         ],
         "resources": [
@@ -2004,7 +2012,26 @@ export const generatedCartridges = [
         "Undo a move": "Undo a move",
         "Push right, then undo the move.": "Push right, then undo the move.",
         "Width": "Width",
-        "Height": "Height"
+        "Height": "Height",
+        "Pushes": "Pushes",
+        "Puzzle status": "Puzzle status",
+        "Eggs home": "Eggs home",
+        "Sokoban board": "Sokoban board",
+        "The hedge stops the egg. Walk around it and try another direction.": "The hedge stops the egg. Walk around it and try another direction.",
+        "No room behind the egg.": "No room behind the egg.",
+        "The egg is in its nest. A push needs a free square beyond the egg.": "The egg is in its nest. A push needs a free square beyond the egg.",
+        "Now press Undo. The egg and the player return to where they were.": "Now press Undo. The egg and the player return to where they were.",
+        "Undo puts the egg back and steps the player back.": "Undo puts the egg back and steps the player back.",
+        "The egg has not moved yet.": "The egg has not moved yet.",
+        "The player is beside the egg.": "The player is beside the egg.",
+        "Stepped back one move.": "Stepped back one move.",
+        "Good push. Keep going.": "Good push. Keep going.",
+        "{home} of {count} eggs in nests.": "{home} of {count} eggs in nests.",
+        "{moves} moves, {pushes} pushes.": "{moves} moves, {pushes} pushes.",
+        "Player at row {row}, column {column}. Eggs: {eggs}. Nests: {nests}.": "Player at row {row}, column {column}. Eggs: {eggs}. Nests: {nests}.",
+        "Sokoban practice board": "Sokoban practice board",
+        "Sokoban practice board for a blocked push": "Sokoban practice board for a blocked push",
+        "Sokoban practice board for undo": "Sokoban practice board for undo"
       },
       "nl": {
         "Sokoban": "Sokoban",
@@ -2017,10 +2044,29 @@ export const generatedCartridges = [
         "Undo a move": "Zet een zet terug",
         "Push right, then undo the move.": "Duw naar rechts en zet de zet dan terug.",
         "Width": "Breedte",
-        "Height": "Hoogte"
+        "Height": "Hoogte",
+        "Pushes": "Duwen",
+        "Puzzle status": "Puzzelstatus",
+        "Eggs home": "Eieren thuis",
+        "Sokoban board": "Sokoban-bord",
+        "The hedge stops the egg. Walk around it and try another direction.": "De heg stopt het ei. Loop eromheen en probeer een andere richting.",
+        "No room behind the egg.": "Geen ruimte achter het ei.",
+        "The egg is in its nest. A push needs a free square beyond the egg.": "Het ei ligt in het nest. Een duw heeft een vrij vakje achter het ei nodig.",
+        "Now press Undo. The egg and the player return to where they were.": "Kies nu Zet terug. Het ei en de speler keren terug naar hun plek.",
+        "Undo puts the egg back and steps the player back.": "Met Zet terug schuif je het ei terug en zet je de speler een stap terug.",
+        "The egg has not moved yet.": "Het ei is nog niet verschoven.",
+        "The player is beside the egg.": "De speler staat naast het ei.",
+        "Stepped back one move.": "Eén zet teruggezet.",
+        "Good push. Keep going.": "Goede duw. Ga zo door.",
+        "{home} of {count} eggs in nests.": "{home} van {count} eieren in nesten.",
+        "{moves} moves, {pushes} pushes.": "{moves} zetten, {pushes} duwen.",
+        "Player at row {row}, column {column}. Eggs: {eggs}. Nests: {nests}.": "Speler op rij {row}, kolom {column}. Eieren: {eggs}. Nesten: {nests}.",
+        "Sokoban practice board": "Sokoban-oefenbord",
+        "Sokoban practice board for a blocked push": "Sokoban-oefenbord voor een geblokkeerde duw",
+        "Sokoban practice board for undo": "Sokoban-oefenbord om terug te zetten"
       }
     }
   }
 ] as const satisfies readonly GeneratedCartridge[]
 
-export type GameMessageKey = "2048" | "A blank square has no neighbouring mines, so it opens its neighbours too. Use the numbers to work out where the mines must be." | "A check appears in the row or column status rail once its filled squares form exactly the groups it asks for. That confirms the line is fulfilled, not that the squares are part of the picture." | "Blocked push" | "Changed your mind? Drag back along the line or tap an earlier square to erase everything after it. Use Undo to take back one move or Reset to start over." | "Choose Fill to draw the picture, Mark blank to put an × where you know a square stays empty, or Erase to clear either mark. The picture is solved as soon as the filled squares match all clues. Marking blanks is optional." | "Choose Play a seed to use a shared starting board. The same seed and the same moves produce the same new tiles." | "Choose a color from the palette, then fill squares with it. Mark blank and Erase work as before. The board is solved when every line’s colored runs match its clues." | "Clear every safe square without setting off a mine. The number on an open square counts the mines in the eight squares around it." | "Clear the burrow without hitting a mine." | "Color Nonograms" | "Different colors may touch, so a color change ends one run and starts another without a blank square. Two runs of the same color still need at least one blank between them." | "Drag across the grid to mark several squares. Start on a matching mark to clear those marks. Fill and Mark blank preserve each other’s marks. Use Erase to clear either kind. Undo reverses one stroke." | "Drag from the tip of the line, or tap a square next to it, to keep drawing." | "Draw and correct the line" | "Draw one unbroken line through every square and every number in order." | "Every merge adds the new tile value to your score. The best score is your highest completed run. The time to your first 2048 tile is recorded for the goal celebration." | "Fill the board" | "Fill the empty squares with digits from 1 to 9. Every row across, column down, and outlined 3 × 3 box must contain each digit exactly once." | "Fill the grid so each row, column, and box contains the digits 1–9." | "Find your first number" | "Flag a hidden square when you believe a mine is there. The mine counter goes down, but flags are only your notes; a wrong flag does not end the run." | "Flag and chord" | "Height" | "Hint opens a panel that points out a row or column. Ask it to highlight the squares the clues force, then reveal one square you can fill or cross out. The hint stays open while you mark squares, so you can re-read it. Each step has its own eight-second cooldown, and some packs turn them off." | "Hint opens a panel that suggests a solving technique. Ask it to highlight the relevant squares, then reveal what to enter or which candidate to remove. Hints cool down for 10 seconds between uses. Some packs limit which aids you can use." | "Hints are informational: they are saved with the puzzle and shown when you finish, but they never change your leaderboard rank." | "Hold a number to place it again" | "In Mini Sudoku each row, column, and 2 × 3 box contains the digits 1 through 6 exactly once." | "In a game, select an empty square and tap a number or type it. When more than one number is missing, check the square’s row, column, and box to rule out digits already there." | "Minesweeper" | "Mini Sudoku" | "Move up, down, left, or right. Go around walls and leave any square you’ve already used alone." | "Nonograms" | "Open the middle square first. Then read the numbers and flag a mine. Reset the example whenever you want a fresh start." | "Press and hold 7 on the number pad, then let go. Aviarium keeps 7 selected and highlights matching numbers. Now tap the two outlined empty squares to place a 7 in each." | "Push an egg" | "Push every egg into a nest." | "Push every egg into a nest. Eggs never pull." | "Push right, then undo the move." | "Push the egg right into its nest." | "Quick Play can generate a Color puzzle too. Easy uses two colors, Medium three, and Hard up to four." | "Reaching 2048 does not end the run. Keep going for a higher score. The run ends when the board is full and no neighbouring tiles can merge." | "Read row clues from left to right and column clues from top to bottom. A clue of 2 1 means two filled squares together, then at least one blank, then one filled square. A 0 means every square in that line is blank." | "Reveal a picture by filling some squares and leaving the others blank. The numbers beside a row or above a column tell you how many filled squares go together." | "Score and time" | "Slide all the tiles together. When equal tiles meet, they merge and double in value. Keep merging until you make a 2048 tile." | "Slide tiles, merge equal numbers, and reach 2048." | "Sokoban" | "Some puzzles use several colors. Every clue has a number and a color, and a filled square must have the color of its run." | "Start at 1 and draw one line through every square. Go through the numbers in order and make the highest number your last square." | "Start with a nearly full row. This row has one empty square. Which digit from 1 to 9 is missing?" | "Sudoku" | "Tap or click to reveal. Long-press on a touch screen or right-click to flag. Turn on Flag mode when you want every tap to place or remove a flag." | "Tap the held number again to release it. In a game, tapping a different number also releases it." | "That means you can start anywhere. After the first click, a mine ends the run and the board is revealed." | "The goal" | "The numbers already on the board are fixed. Choose Row, Column, or Box in the example to see which squares belong together." | "Try pushing right with a hedge in the way." | "Try the board" | "Turn on Notes to pencil in possible digits. Auto notes fills candidates based on the numbers already on the board. You can change automatic note deletion in the Quick Play options." | "Undo a move" | "Undo and Redo step through your moves. Pause hides the board and stops the timer. Reset puzzle clears your entries and notes while keeping the current attempt and its elapsed time." | "Use Continue from the game menu to resume an unfinished run. Moves are permanent." | "Use hints" | "Use row and column clues to reveal a picture, in monochrome or color." | "Use the arrow keys or W A S D, or swipe on the board. A new tile appears after every move that changes the board." | "Use the controls" | "When a revealed number has exactly that many flagged neighbours, open the number again to chord. Every other hidden neighbour opens at once, which is the fastest way to finish a board." | "Width" | "With a keyboard, use the arrow keys to move between squares, Space to use the selected tool, and X to mark a blank." | "With a keyboard, use the arrow keys to move, Space or Enter to reveal, F to flag, and C to chord. Tap a revealed number with the right flags to chord on touch." | "Your first reveal always opens a 3 × 3 area around the square you choose. If a mine was hiding there, it moves elsewhere on the board." | "Your first square is safe" | "Zip"
+export type GameMessageKey = "2048" | "A blank square has no neighbouring mines, so it opens its neighbours too. Use the numbers to work out where the mines must be." | "A check appears in the row or column status rail once its filled squares form exactly the groups it asks for. That confirms the line is fulfilled, not that the squares are part of the picture." | "Blocked push" | "Changed your mind? Drag back along the line or tap an earlier square to erase everything after it. Use Undo to take back one move or Reset to start over." | "Choose Fill to draw the picture, Mark blank to put an × where you know a square stays empty, or Erase to clear either mark. The picture is solved as soon as the filled squares match all clues. Marking blanks is optional." | "Choose Play a seed to use a shared starting board. The same seed and the same moves produce the same new tiles." | "Choose a color from the palette, then fill squares with it. Mark blank and Erase work as before. The board is solved when every line’s colored runs match its clues." | "Clear every safe square without setting off a mine. The number on an open square counts the mines in the eight squares around it." | "Clear the burrow without hitting a mine." | "Color Nonograms" | "Different colors may touch, so a color change ends one run and starts another without a blank square. Two runs of the same color still need at least one blank between them." | "Drag across the grid to mark several squares. Start on a matching mark to clear those marks. Fill and Mark blank preserve each other’s marks. Use Erase to clear either kind. Undo reverses one stroke." | "Drag from the tip of the line, or tap a square next to it, to keep drawing." | "Draw and correct the line" | "Draw one unbroken line through every square and every number in order." | "Eggs home" | "Every merge adds the new tile value to your score. The best score is your highest completed run. The time to your first 2048 tile is recorded for the goal celebration." | "Fill the board" | "Fill the empty squares with digits from 1 to 9. Every row across, column down, and outlined 3 × 3 box must contain each digit exactly once." | "Fill the grid so each row, column, and box contains the digits 1–9." | "Find your first number" | "Flag a hidden square when you believe a mine is there. The mine counter goes down, but flags are only your notes; a wrong flag does not end the run." | "Flag and chord" | "Good push. Keep going." | "Height" | "Hint opens a panel that points out a row or column. Ask it to highlight the squares the clues force, then reveal one square you can fill or cross out. The hint stays open while you mark squares, so you can re-read it. Each step has its own eight-second cooldown, and some packs turn them off." | "Hint opens a panel that suggests a solving technique. Ask it to highlight the relevant squares, then reveal what to enter or which candidate to remove. Hints cool down for 10 seconds between uses. Some packs limit which aids you can use." | "Hints are informational: they are saved with the puzzle and shown when you finish, but they never change your leaderboard rank." | "Hold a number to place it again" | "In Mini Sudoku each row, column, and 2 × 3 box contains the digits 1 through 6 exactly once." | "In a game, select an empty square and tap a number or type it. When more than one number is missing, check the square’s row, column, and box to rule out digits already there." | "Minesweeper" | "Mini Sudoku" | "Move up, down, left, or right. Go around walls and leave any square you’ve already used alone." | "No room behind the egg." | "Nonograms" | "Now press Undo. The egg and the player return to where they were." | "Open the middle square first. Then read the numbers and flag a mine. Reset the example whenever you want a fresh start." | "Player at row {row}, column {column}. Eggs: {eggs}. Nests: {nests}." | "Press and hold 7 on the number pad, then let go. Aviarium keeps 7 selected and highlights matching numbers. Now tap the two outlined empty squares to place a 7 in each." | "Push an egg" | "Push every egg into a nest." | "Push every egg into a nest. Eggs never pull." | "Push right, then undo the move." | "Push the egg right into its nest." | "Pushes" | "Puzzle status" | "Quick Play can generate a Color puzzle too. Easy uses two colors, Medium three, and Hard up to four." | "Reaching 2048 does not end the run. Keep going for a higher score. The run ends when the board is full and no neighbouring tiles can merge." | "Read row clues from left to right and column clues from top to bottom. A clue of 2 1 means two filled squares together, then at least one blank, then one filled square. A 0 means every square in that line is blank." | "Reveal a picture by filling some squares and leaving the others blank. The numbers beside a row or above a column tell you how many filled squares go together." | "Score and time" | "Slide all the tiles together. When equal tiles meet, they merge and double in value. Keep merging until you make a 2048 tile." | "Slide tiles, merge equal numbers, and reach 2048." | "Sokoban" | "Sokoban board" | "Sokoban practice board" | "Sokoban practice board for a blocked push" | "Sokoban practice board for undo" | "Some puzzles use several colors. Every clue has a number and a color, and a filled square must have the color of its run." | "Start at 1 and draw one line through every square. Go through the numbers in order and make the highest number your last square." | "Start with a nearly full row. This row has one empty square. Which digit from 1 to 9 is missing?" | "Stepped back one move." | "Sudoku" | "Tap or click to reveal. Long-press on a touch screen or right-click to flag. Turn on Flag mode when you want every tap to place or remove a flag." | "Tap the held number again to release it. In a game, tapping a different number also releases it." | "That means you can start anywhere. After the first click, a mine ends the run and the board is revealed." | "The egg has not moved yet." | "The egg is in its nest. A push needs a free square beyond the egg." | "The goal" | "The hedge stops the egg. Walk around it and try another direction." | "The numbers already on the board are fixed. Choose Row, Column, or Box in the example to see which squares belong together." | "The player is beside the egg." | "Try pushing right with a hedge in the way." | "Try the board" | "Turn on Notes to pencil in possible digits. Auto notes fills candidates based on the numbers already on the board. You can change automatic note deletion in the Quick Play options." | "Undo a move" | "Undo and Redo step through your moves. Pause hides the board and stops the timer. Reset puzzle clears your entries and notes while keeping the current attempt and its elapsed time." | "Undo puts the egg back and steps the player back." | "Use Continue from the game menu to resume an unfinished run. Moves are permanent." | "Use hints" | "Use row and column clues to reveal a picture, in monochrome or color." | "Use the arrow keys or W A S D, or swipe on the board. A new tile appears after every move that changes the board." | "Use the controls" | "When a revealed number has exactly that many flagged neighbours, open the number again to chord. Every other hidden neighbour opens at once, which is the fastest way to finish a board." | "Width" | "With a keyboard, use the arrow keys to move between squares, Space to use the selected tool, and X to mark a blank." | "With a keyboard, use the arrow keys to move, Space or Enter to reveal, F to flag, and C to chord. Tap a revealed number with the right flags to chord on touch." | "Your first reveal always opens a 3 × 3 area around the square you choose. If a mine was hiding there, it moves elsewhere on the board." | "Your first square is safe" | "Zip" | "{home} of {count} eggs in nests." | "{moves} moves, {pushes} pushes."

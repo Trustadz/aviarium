@@ -1,10 +1,10 @@
 # Cartridge migration Phase 2 report
 
-Status: **Phase 2 approved by the owner on 2026-12-18**. The work is on branch
-`agent/cartridge-phase2` in `worktrees/cartridge-phase2`, based on `main` at
-`056ac6c` (the Phase 1 merge). The approved branch is pushed and draft PR #106
-is open against `main`; nothing has been merged or published, and Phase 3 has
-not started. The owner confirmed the mandatory Android and iOS installed-PWA gate:
+Status: **Phase 2 approved by the owner on 2026-12-18 and merged into `main`
+through PR #106**. The work was on branch `agent/cartridge-phase2` in
+`worktrees/cartridge-phase2`, based on `main` at `056ac6c` (the Phase 1 merge).
+Phase 3 is authorized. The owner confirmed the mandatory Android and iOS
+installed-PWA gate:
 Android cold offline works, and iOS continues from the brief session check to
 the offline Library. BOOX is out of scope for this gate by owner decision for
 now.
@@ -470,8 +470,7 @@ Gate checklist exercised by the owner:
 6. Record what was verified, what was emulated, and what was unavailable.
 
 The real-device gate is owner-confirmed, and the owner approved Phase 2 on
-2026-12-18. The branch is pushed and draft PR #106 is open against `main`. Phase
-3 has not begun and must not start without explicit owner authorization.
+2026-12-18. PR #106 was merged into `main`. Phase 3 is authorized.
 
 ## Manual real-device testing results
 
@@ -494,14 +493,12 @@ automated browser checks.
 - **BOOX:** deferred by the owner for this Phase 2 gate; not tested now.
 - **Final outcome:** the owner confirmed the Android and iOS real-device
   blockers were done and approved Phase 2 on 2026-12-18. The approved scope is
-  Sokoban's isolated runtime migration; Phase 3 has not begun.
+  Sokoban's isolated runtime migration; Phase 3 is authorized separately.
 
 ## Approval state
 
 - The owner confirmed the Android and iOS installed-PWA gate and approved Phase
   2 on 2026-12-18; BOOX is deferred by the owner for now.
-- The approved branch is pushed and draft PR #106 is open. Nothing has been
-  merged or published.
-- Phase 3 has not begun and must not start without explicit owner
-  authorization. No production deployment or permanent test infrastructure was
-  introduced.
+- Phase 2 was merged into `main` through PR #106.
+- Phase 3 is authorized separately. No production deployment or permanent test
+  infrastructure was introduced.

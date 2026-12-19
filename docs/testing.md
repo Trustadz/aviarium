@@ -77,8 +77,10 @@ asserts that the Nonogram featured hero uses the classic cockatoo pack cover, no
 the colour pack.
 
 These are desktop Chromium checks against the production build. They do not
-replace the mandatory Android/iOS installed-PWA real-device gate (BOOX was deferred by the owner for now), which
-must pass before Phase 2 approval and Phase 3. Browser-level offline close/reopen
+replace the mandatory Android/iOS installed-PWA real-device gate (BOOX was
+deferred by the owner for now). The Phase 2 gate was owner-confirmed; Phase 3
+has its owner manual preview and device play-testing checklist in the
+[Phase 3 report](cartridge-phase-3-report.md). Browser-level offline close/reopen
 is not proof of an installed PWA surviving a complete app termination.
 
 For a local Compose smoke test, install Chromium or run `npx playwright install chromium`. Set `AVIARIUM_CHROMIUM` if using a system Chromium executable. Set `AVIARIUM_TEST_URL` to the local running app. The script defaults to `http://localhost:4183`. Point it at a disposable deployment. It creates saves and exercises packs and Quick Play when administrator and player fixtures are supplied.

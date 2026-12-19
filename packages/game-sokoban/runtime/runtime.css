@@ -14,3 +14,35 @@ body[data-input="pointer"] .sokoban-actions .cds-button:focus-visible {
 }
 .sokoban-runtime .sokoban-actions { grid-template-columns: 1fr; }
 .sokoban-runtime .sokoban-play { min-height: 100%; }
+
+/* Seed-review preview and guide-demo surfaces in the isolated runtime. */
+.sokoban-runtime-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  box-sizing: border-box;
+}
+.sokoban-runtime-preview .sokoban-board-wrap {
+  width: 100%;
+  height: 100%;
+  max-width: 320px;
+}
+.sokoban-runtime-preview .sokoban-board { pointer-events: none; }
+.sokoban-guide-runtime {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  justify-content: safe center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+  box-sizing: border-box;
+  overflow: auto;
+}
+.sokoban-guide-runtime .guide-sokoban { width: min(100%, 220px); }
+.sokoban-guide-runtime .sokoban-guide-buttons { width: min(100%, 300px); }

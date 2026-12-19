@@ -250,7 +250,7 @@ registration points.
 
 The shared types, pack progression rules, and attempt metadata live in `packages/game-sdk`. A game can supply a different puzzle and board representation. Sudoku keeps its existing flat save and pack fields. New games can store a published level's game-specific payload in the `content` column. Level and pack identifiers are unique across the library. Prefix new built-in and generated IDs with the game ID. Existing Sudoku IDs stay valid.
 
-## Cartridge architecture migration (Phase 2 implemented; awaiting acceptance)
+## Cartridge architecture migration (Phase 2 complete; Phase 3 implemented pending review)
 
 Aviarium is moving from an executable browser game registry to data-only
 cartridge manifests, self-contained game packages and an isolated runtime host.
@@ -259,9 +259,14 @@ The approved architecture and phased plan are preserved in
 [the Phase 0 report](cartridge-phase-0-report.md) records the browser mechanism
 evidence. Phase 1 established the data contracts. Phase 2 implements the
 platform-supplied opaque runtime host, protocol, packaging, production service
-worker integration, platform gameplay shell and the Sokoban proof. The
-mandatory Android/iOS installed-PWA gate remains outstanding before Phase 2
-approval and Phase 3.
+worker integration, platform gameplay shell and the Sokoban proof. Phase 2 was
+approved by the product owner on 2026-12-18 after the mandatory Android/iOS
+installed-PWA gate and merged into `main`. Phase 3 is the Sokoban migration; its
+implementation is complete on the Phase 3 branch and awaits product-owner
+review. Contract changes follow
+[the cartridge contract governance](cartridge-contract.md#contract-governance);
+approval of a game migration, a new game, a phase or a PR does not authorize
+one.
 
 - `packages/cartridge-sdk` owns the manifest schema, capability and theme
   validation, the generated registry, the presentation-fact contract and the

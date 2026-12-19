@@ -78,7 +78,7 @@ test('2048 records its time result before the run is completed', async () => {
   assert.equal(insert.params[17], true)
   assert.deepEqual(JSON.parse(String(insert.params[5])),
     { difficulty: 'Classic', size: 4, label: 'Time to 2048' })
-  assert.equal(insert.params[22], 'active')
+  assert.equal(insert.params[23], 'active')
 })
 
 test('2048 does not post a time result before the milestone', async () => {

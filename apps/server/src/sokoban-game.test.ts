@@ -87,4 +87,15 @@ test('the server adapter validates a Sokoban solution and resolves its generated
   } as never)
   assert.equal(resolved?.id, (level as { id: string }).id)
   assert.equal(rows.length, 1)
+
+  // Browser-side generation no longer derives descriptors. The server derives
+  // the same quick-play recipe from the supplied level using the definition.
+  const fromLevel = adapter.readMutation({
+    mutationId: crypto.randomUUID(), sessionId: crypto.randomUUID(), baseRevision: 0, archived: false,
+    data: attempt, level,
+  } as never) as unknown as { quickPlay?: unknown }
+  assert.deepEqual(fromLevel.quickPlay, { seed, version: 1, difficulty: 'Medium' })
+  const resolvedFromLevel = await adapter.resolveGeneratedLevel!(db as unknown as PoolClient, fromLevel as never)
+  assert.equal(resolvedFromLevel?.id, (level as { id: string }).id)
+  assert.equal(rows.length, 2)
 })

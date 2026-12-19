@@ -73,8 +73,11 @@ export function validateCartridgeManifest(input: unknown, locales: CartridgeLoca
   if (!modes.has('gameplay') || !modes.has('review'))
     fail('missing_runtime_mode', prefix + 'every game must support gameplay and review runtime modes')
   const guideDemos = manifest.guide?.sections.some(section => Boolean(section.demo)) ?? false
-  if (optional.playSeed !== modes.has('seed-review'))
-    fail('runtime_mode_capability_mismatch', prefix + 'seed-review runtime mode must match the playSeed capability')
+  // The seed-review mode is the generic level-preparation surface. It does
+  // not imply user-facing Play Seed or Share; those capabilities remain
+  // separate declarations. A game with Play Seed still needs the mode.
+  if (optional.playSeed && !modes.has('seed-review'))
+    fail('runtime_mode_capability_mismatch', prefix + 'playSeed requires the seed-review runtime mode')
   if (guideDemos !== modes.has('guide-demo'))
     fail('runtime_mode_capability_mismatch', prefix + 'guide-demo runtime mode must match guide demo examples')
   if (guideDemos && !modes.has('guide-demo'))

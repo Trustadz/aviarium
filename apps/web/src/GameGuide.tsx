@@ -4,12 +4,22 @@ import { useEffect, useRef, type ComponentType, type MouseEvent } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import './game-guide.css'
 
-export type GuideSection = { title: Message; paragraphs: readonly Message[]; Example?: ComponentType }
+export interface GuideExampleProps {
+  theme: 'light' | 'dark'
+  reader: boolean
+}
 
-export function GameGuide({ game, menuUrl, sections, cardArt, wideArt, intro, leave }: {
+export type GuideSection = {
+  title: Message
+  paragraphs: readonly Message[]
+  Example?: ComponentType<GuideExampleProps>
+}
+
+export function GameGuide({ game, menuUrl, sections, cardArt, wideArt, intro, theme, reader, leave }: {
   game: string; menuUrl: string; sections: readonly GuideSection[]
   intro?: Message
   cardArt?: string; wideArt?: string
+  theme: 'light' | 'dark'; reader: boolean
   leave: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
   const t = useT()
@@ -32,7 +42,7 @@ export function GameGuide({ game, menuUrl, sections, cardArt, wideArt, intro, le
         <h2>{t(title)}</h2>
         {paragraphs.map(paragraph => <p key={paragraph}>{t(paragraph)}</p>)}
       </div>
-      {Example && <div className="guide-example"><Example/></div>}
+      {Example && <div className="guide-example"><Example theme={theme} reader={reader}/></div>}
     </section>)}
     <a className="primary" href={menuUrl} onClick={leave}>{t('Back to menu')} <ArrowRight size={17} aria-hidden="true"/></a>
   </article>

@@ -1,16 +1,21 @@
 # Cartridge migration deferred work
 
 Status: tracking record for requirements intentionally deferred beyond Phase 1,
-updated with the Phase 2 implementation. The authoritative source remains
+updated with the Phase 2 implementation and the Phase 3 implementation. Phase 3
+is complete on its local branch and awaits product-owner review; Phase 4 must
+not start without explicit approval. The authoritative source remains
 [the migration specification](cartridge-architecture.md). This file records
 where each deferred architectural requirement is completed; it does not add,
-remove or reinterpret a requirement. Phase 2 implementation is complete on its
-local branch and awaits product-owner review and the mandatory Android/iOS
-installed-PWA gate before Phase 2 approval and the start of Phase 3.
+remove or reinterpret a requirement. Phase 2 was approved by the product owner
+on 2026-12-18 after the mandatory Android/iOS installed-PWA gate and merged
+into `main`. Phase 3 was authorized; its implementation is described below and
+has not been pushed or opened for review.
 
-The preserved specification is byte-identical to the supplied original except
-for the repository provenance note at its top. The Phase 0 report is
-byte-identical to the supplied evidence. No deferred requirement was removed.
+The preserved specification body is unchanged except that section 3.20 was
+strengthened by product-owner direction in Phase 3 to record the permanent
+contract-governance rules; the top provenance note records this. The Phase 0
+report is byte-identical to the supplied evidence. No deferred requirement was
+removed.
 
 Phase 1 completed the baseline, data-only manifests, generated registration,
 game-owned locale resources, guide/demo references, theme declarations,
@@ -94,30 +99,57 @@ The implementation obligations above are complete in the Phase 2 branch. The
 measurements in the final bullet were recorded in
 [the Phase 2 verification record](cartridge-phase-2-verification.md). The owner
 has confirmed the Android and iOS installed-PWA gate; BOOX is deferred by the
-owner for now. The owner approved Phase 2 on 2026-12-18. The branch is pushed and
-draft PR #106 is open. Phase 3 has not begun and must not start without
-explicit owner authorization.
+owner for now. The owner approved Phase 2 on 2026-12-18. Phase 2 was merged
+into `main` through PR #106.
 
-Remaining transitional items after the Phase 2 implementation:
+## Phase 3 — Sokoban migration (implemented; awaiting owner review)
 
-- The proof game's non-gameplay surfaces remain on its pre-existing legacy
-  browser adapter until Phase 3: Quick Play menu/form and browser-side level
-  generation, Play Seed/seed review, guide demo components, the legacy player
-  chunk and legacy continue/result labels, leaderboard board-key/tag computation
-  and mutation extras. No new exception was added; the Phase 2 preview/sample
-  exceptions were removed.
+The Phase 3 implementation on branch `agent/cartridge-phase3` completes
+Sokoban's migration. The product owner approved the prepared-level handoff and
+runtime contract/protocol v2 change before implementation, with the amendment
+that internal level preparation is independent of Play Seed and Share. The
+implementation follows that approval:
+
+- Sokoban's Quick Play menu/form, seed review and preview, guide demos, menu,
+  result standings and leaderboard annotations run through the platform's
+  generic surfaces and the isolated runtime. The remaining browser-only
+  Sokoban modules and their architecture exceptions are removed; the server
+  adapter is the only platform import of the Sokoban game package.
+- `prepared` is accepted only from `seed-review`; `seedInput` carries a shared
+  seed code or a raw seed with generator version and game options. Existing
+  approved level data is passed through without unnecessary regeneration. The
+  mechanism is not tied to Play Seed or Share.
+- The server derives quick-play descriptors from runtime-generated levels,
+  resolves board keys through `/api/games/:game/leaderboard-key`, and retains
+  presentation facts on leaderboard results for generic annotations.
+- Runtime game metadata and platform theme CSS are generated at build time from
+  the existing game definition and manifest, so the browser does not import a
+  game definition for Sokoban. Vite development serves the same verified
+  package shape through Cache Storage.
+
+The evidence is in [the Phase 3 report](cartridge-phase-3-report.md) and
+[verification record](cartridge-phase-3-verification.md). Automated checks pass;
+the owner's manual preview and play-testing review is pending. No Phase 4 work
+has started and no push or PR has been created.
+
+Remaining transitional items after Phase 3:
+
+- The other five games' non-gameplay surfaces remain on their legacy browser
+  adapters until their phases: Quick Play menu/forms and browser-side level
+  generation, Play Seed/seed review, guide demo components, legacy player
+  chunks and labels, leaderboard board-key/tag computation and mutation extras.
+  No new exception was added.
 - The legacy compact seed-share game-id branch in `main.tsx` remains only for
-  the other legacy players (Minesweeper and Zip); the proof gameplay shell uses
-  the platform share sheet and does not use it. It is scheduled for the final
-  legacy cleanup.
+  the other legacy players (Minesweeper and Zip); the migrated gameplay shell
+  uses the platform share sheet and does not use it. It is scheduled for the
+  final legacy cleanup.
 - BOOX expectations and per-device performance remain outstanding; the Android
   and iOS installed-PWA gate and cache persistence across full termination were
-  owner-confirmed.
-- Phase 3 completes the Sokoban migration and removes its legacy browser code;
-  phases 4–8 migrate the remaining games; phase 9 completes cleanup and final
+  owner-confirmed for Phase 2.
+- Phases 4–8 migrate the remaining games; phase 9 completes cleanup and final
   enforcement.
 
-## Phases 3–8 — game migrations
+## Phases 4–8 — remaining game migrations
 
 Each game phase migrates its game completely, removes its legacy browser
 presentation, verifies its gameplay and shared surfaces, supplies its
@@ -126,7 +158,6 @@ approval. In addition to the per-game items in the specification:
 
 | Phase | Game | Deferred requirements completed |
 | --- | --- | --- |
-| 3 | Sokoban | Complete the migration started by the Phase 2 gameplay-shell proof: move the remaining guide/seed/menu/legacy surfaces into the runtime; verify Pause/Resume, test completion, Reset, share, theme, guide, localization, result, leaderboard, Challenge, offline, teardown and accessibility; remove Sokoban's legacy browser files; supply its remaining presentation facts |
 | 4 | Sudoku | Migrate; workers and online/offline generation; packs and historical saves; seed sharing/review; guide demos; localization/reader/accessibility; results/leaderboards/Challenges/offline; Pause/Resume; test completion; Reset; Share; keyboard forwarding; shared strategic hint presentation and pause-aware hint cooldown; level/pack presentation facts; verify Sokoban compatibility; remove Sudoku's legacy browser files |
 | 5 | Nonograms | Migrate; Pause/Resume; test completion; Reset; Share; shared strategic hint presentation; packs; guide demos; localization; result/leaderboard/Challenge/offline/teardown; level/pack presentation facts; remove Nonograms' legacy browser files |
 | 6 | 2048 | Migrate; Pause/Resume (new); test completion (new); no Reset/Share/Play Seed/Hints; score and time boards; milestone flow; internal deterministic generation and seeds; historical saves; guide accuracy and removal of seed-sharing references (the Phase 1 manifest still preserves the legacy guide text until this phase); remove all user-facing seed-code surfaces and exact-board replay; preserve seed data/Challenges/validation/tests; remove 2048's legacy browser files |
@@ -184,11 +215,13 @@ Phase 9 completes the remaining platform/enforcement work:
 
 ## Contract governance
 
-The Phase 1 contract remains provisional. After the baseline is accepted,
-every extension requires explicit product-owner approval, must document purpose,
-scope, compatibility and why the existing contract is insufficient, and must
-keep existing games compatible. No phase may silently expand, bypass or
-circumvent the contract or add game-specific exceptions to generic platform
+Contract changes follow
+[the cartridge contract governance](cartridge-contract.md#contract-governance).
+The Phase 2 baseline is accepted, so every addition, removal or semantic change
+requires explicit product-owner approval before implementation, including
+optional and backwards-compatible extensions. Approval of a migration or a new
+game does not authorize a contract change. No phase may silently expand, bypass
+or circumvent the contract or add game-specific exceptions to generic platform
 infrastructure.
 
 ## Deliberately completed in Phase 1 (not deferred)

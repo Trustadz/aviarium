@@ -185,9 +185,9 @@
     }
   },
   "runtime": {
-    "contractVersion": 1,
+    "contractVersion": 2,
     "supportedContractVersions": [
-      1
+      2
     ],
     "packageFormatVersion": 1,
     "packageVersion": 1,

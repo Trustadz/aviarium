@@ -38,8 +38,8 @@ function makePackage(generation: string, overrides: Record<string, unknown> = {}
       mediaType: 'text/css', role: 'style' },
   ]
   return {
-    id: 'sokoban', generation, packageVersion: 1, contractVersion: 1, packageFormatVersion: 1,
-    supportedContractVersions: [1], modes: ['gameplay', 'review'],
+    id: 'sokoban', generation, packageVersion: 1, contractVersion: 2, packageFormatVersion: 1,
+    supportedContractVersions: [2], modes: ['gameplay', 'review'],
     entry: base + 'main.js', entryIntegrity: integrity(main), workers: {}, styles: [base + 'style.css'],
     resources: {}, files,
     ...overrides,

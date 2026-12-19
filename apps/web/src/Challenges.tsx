@@ -9,7 +9,6 @@ import type { LeaderboardStanding } from '../../../packages/game-sdk/src/leaderb
 import { formatLeaderboardValue } from '../../../packages/game-sdk/src/leaderboards.js'
 import { api, errorMessage } from './api.js'
 import { Avatar } from './Avatar.js'
-import { gameDefinition } from './game-definitions.js'
 import { findGame } from './registry.js'
 import { knownMessage, useT } from './i18n.js'
 import dancingParrot from './art/dancing-parrot.webp'
@@ -150,7 +149,7 @@ function detailText(t: ReturnType<typeof useT>, slot: ChallengeSlotView) {
 }
 
 function scoringLabel(t: ReturnType<typeof useT>, gameId: string, fallbackUnit?: LeaderboardStanding['unit']) {
-  const scoring = gameDefinition(gameId)?.scoring
+  const scoring = findGame(gameId)?.scoring
   if (scoring) return knownMessage(t, scoring.label)
   return t(fallbackUnit === 'score' ? 'Score' : 'Time')
 }

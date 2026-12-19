@@ -33,6 +33,7 @@ interface SummaryRow {
   level_revision: number
   seed_code: string | null
   aids: unknown
+  presentation?: unknown
   rank: number
   position?: number
   total: number
@@ -76,6 +77,8 @@ function standing(row: SummaryRow, viewer: string, level?: LevelRecord): Leaderb
     you: row.owner_id === viewer,
     avatarUrl: row.avatar ? '/api/users/' + row.owner_id + '/avatar' : undefined,
     level, seedCode: row.seed_code, aids: row.aids,
+    presentation: row.presentation && typeof row.presentation === 'object'
+      ? row.presentation as LeaderboardStanding['presentation'] : null,
   }
 }
 
@@ -94,7 +97,7 @@ export async function boardSummaries(db: Pool | PoolClient, game: ServerGame, ke
   if (!unique.length) return new Map<string, Summary>()
   const { rows } = await db.query<SummaryRow>(`WITH best AS (
       SELECT DISTINCT ON (board_key, owner_id) board_key, owner_id, score_value, value_unit, completed_at, id,
-        recorded_at, level_id, level_revision, seed_code, aids, rank_value
+        recorded_at, level_id, level_revision, seed_code, aids, presentation, rank_value
       FROM leaderboard_results
       WHERE game_id=$1 AND status='active' AND board_key = ANY($2::text[])
       ORDER BY board_key, owner_id, rank_value, completed_at, id
@@ -105,7 +108,7 @@ export async function boardSummaries(db: Pool | PoolClient, game: ServerGame, ke
       FROM best
     )
     SELECT ranked.board_key, ranked.owner_id, ranked.score_value, ranked.value_unit, ranked.completed_at, ranked.id,
-      ranked.recorded_at, ranked.level_id, ranked.level_revision, ranked.seed_code, ranked.aids, ranked.rank,
+      ranked.recorded_at, ranked.level_id, ranked.level_revision, ranked.seed_code, ranked.aids, ranked.presentation, ranked.rank,
       ranked.position, ranked.total,
       COALESCE(u.display_name,u.name) AS name, COALESCE(u.custom_avatar,u.pocket_avatar) AS avatar
     FROM ranked JOIN users u ON u.id=ranked.owner_id
@@ -140,7 +143,7 @@ export async function boardWindows(db: Pool | PoolClient, game: ServerGame, keys
   if (!unique.length) return new Map<string, LeaderboardStanding[]>()
   const { rows } = await db.query<SummaryRow>(`WITH best AS (
       SELECT DISTINCT ON (board_key, owner_id) board_key, owner_id, score_value, value_unit,
-        completed_at, recorded_at, id, rank_value
+        completed_at, recorded_at, id, presentation, rank_value
       FROM leaderboard_results
       WHERE game_id=$1 AND status='active' AND board_key=ANY($2::text[])
       ORDER BY board_key, owner_id, rank_value, completed_at, id
@@ -307,16 +310,18 @@ async function writeLeaderboardResult(db: PoolClient, user: User, game: ServerGa
   const completedAt = new Date(Number.isFinite(reported) && reported > 0 ? Math.min(reported, now) : now)
   const recordedAt = testEnvironment && mutation.seedRecordedAt
     ? new Date(Math.min(mutation.seedRecordedAt, now)) : null
+  const presentation = mutation.presentation ?? saved.presentation ?? null
   await db.query(`INSERT INTO leaderboard_results(save_id,owner_id,game_id,board_key,board_kind,board_meta,
     level_id,level_revision,pack_id,pack_revision,pack_stop,level_title,pack_title,seed_code,puzzle_key,
-    score_value,value_unit,lower_is_better,aids,rules_version,completed_at,recorded_at,status)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,COALESCE($22::timestamptz,now()),$23)
+    score_value,value_unit,lower_is_better,aids,presentation,rules_version,completed_at,recorded_at,status)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,COALESCE($23::timestamptz,now()),$24)
     ON CONFLICT (save_id, board_key) DO NOTHING`,
   [saved.id, user.id, game.id, record.boardKey, record.boardKind, JSON.stringify(record.boardMeta),
     level.id, level.revision, level.pack?.id ?? null, level.pack?.revision ?? null, level.pack?.stop ?? null,
     level.title, record.packTitle ?? null, record.seedCode ?? null, puzzleKey,
     record.value, record.unit, record.lowerIsBetter,
     record.aids === undefined || record.aids === null ? null : JSON.stringify(record.aids),
+    presentation === null ? null : JSON.stringify(presentation),
     record.rulesVersion, completedAt, recordedAt, repeat ? 'cooldown' : 'active'])
 }
 
@@ -380,13 +385,14 @@ export async function recordChallengeResult(db: PoolClient, user: User, game: Se
   }
   await db.query(`INSERT INTO leaderboard_results(save_id,owner_id,game_id,board_key,board_kind,board_meta,
       level_id,level_revision,pack_id,pack_revision,pack_stop,level_title,pack_title,seed_code,puzzle_key,
-      score_value,value_unit,lower_is_better,aids,rules_version,completed_at,recorded_at,status,
+      score_value,value_unit,lower_is_better,aids,presentation,rules_version,completed_at,recorded_at,status,
       challenge_slot_id,challenge_attempt_id)
-    VALUES($1,$2,$3,$4,'challenge',$5,$6,$7,NULL,NULL,NULL,$8,NULL,NULL,$9,$10,$11,$12,$13,$14,$15,now(),'active',$16,$17)
+    VALUES($1,$2,$3,$4,'challenge',$5,$6,$7,NULL,NULL,NULL,$8,NULL,NULL,$9,$10,$11,$12,$13,$14,$15,$16,now(),'active',$17,$18)
     ON CONFLICT (save_id, board_key) DO NOTHING`,
   [saved.id, user.id, game.id, boardKey, JSON.stringify(boardMeta), level.id, level.revision, level.title,
     puzzleKey, record.value, record.unit, record.lowerIsBetter,
     record.aids === undefined || record.aids === null ? null : JSON.stringify(record.aids),
+    saved.presentation === null || saved.presentation === undefined ? null : JSON.stringify(saved.presentation),
     record.rulesVersion, now, context.slotId, context.attemptId ?? null])
 
   const leaderboards = game.leaderboards
@@ -401,14 +407,15 @@ export async function recordChallengeResult(db: PoolClient, user: User, game: Se
   const generalPuzzleKey = digest(game.id + '|' + general.puzzleContent)
   await db.query(`INSERT INTO leaderboard_results(save_id,owner_id,game_id,board_key,board_kind,board_meta,
       level_id,level_revision,pack_id,pack_revision,pack_stop,level_title,pack_title,seed_code,puzzle_key,
-      score_value,value_unit,lower_is_better,aids,rules_version,completed_at,recorded_at,status)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,now(),'active')
+      score_value,value_unit,lower_is_better,aids,presentation,rules_version,completed_at,recorded_at,status)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,now(),'active')
     ON CONFLICT (save_id, board_key) DO NOTHING`,
   [saved.id, user.id, game.id, general.boardKey, general.boardKind, JSON.stringify(general.boardMeta),
     level.id, level.revision, level.pack?.id ?? null, level.pack?.revision ?? null, level.pack?.stop ?? null,
     general.levelTitle, general.packTitle ?? null, general.seedCode ?? null, generalPuzzleKey,
     general.value, general.unit, general.lowerIsBetter,
     general.aids === undefined || general.aids === null ? null : JSON.stringify(general.aids),
+    saved.presentation === null || saved.presentation === undefined ? null : JSON.stringify(saved.presentation),
     general.rulesVersion, now])
 }
 
@@ -488,7 +495,7 @@ export function registerLeaderboards(app: FastifyInstance, serverGames: Readonly
     const params = [game.id, query.board, user.id, value, query.unit, rankValue]
     const { rows: [bestRow] } = await pool.query<SummaryRow & { owner_id: string }>(`WITH best AS (
       SELECT DISTINCT ON (owner_id) board_key, owner_id, score_value, value_unit, completed_at, recorded_at, id,
-        level_id, level_revision, seed_code, aids, rank_value
+        level_id, level_revision, seed_code, aids, presentation, rank_value
       FROM leaderboard_results
       WHERE game_id=$1 AND board_key=$2 AND status='active'
       ORDER BY owner_id, rank_value, completed_at, id
@@ -502,17 +509,17 @@ export function registerLeaderboards(app: FastifyInstance, serverGames: Readonly
     WHERE ranked.owner_id=$3`, params.slice(0, 3))
     const { rows } = await pool.query<SummaryRow & { owner_id: string; position: number }>(`WITH best AS (
       SELECT DISTINCT ON (owner_id) owner_id, score_value, value_unit, completed_at, recorded_at, id,
-        level_id, level_revision, seed_code, aids, rank_value
+        level_id, level_revision, seed_code, aids, presentation, rank_value
       FROM leaderboard_results
       WHERE game_id=$1 AND board_key=$2 AND status='active'
       ORDER BY owner_id, rank_value, completed_at, id
     ), simulated AS (
       SELECT owner_id, score_value, value_unit, completed_at, recorded_at, id, level_id, level_revision,
-        seed_code, aids, rank_value
+        seed_code, aids, presentation, rank_value
       FROM best WHERE owner_id <> $3
       UNION ALL
       SELECT $3::uuid, $4::bigint, $5::text, now(), now(), NULL::uuid, NULL::text, NULL::integer,
-        NULL::text, NULL::jsonb, $6::bigint
+        NULL::text, NULL::jsonb, NULL::jsonb, $6::bigint
     ), ranked AS (
       SELECT *, rank() OVER (ORDER BY rank_value)::int AS rank,
         row_number() OVER (ORDER BY rank_value, completed_at, id)::int AS position,
@@ -533,6 +540,8 @@ export function registerLeaderboards(app: FastifyInstance, serverGames: Readonly
       completedAt: iso(row.completed_at), recordedAt: iso(row.recorded_at), you: row.owner_id === user.id,
       avatarUrl: row.avatar ? '/api/users/' + row.owner_id + '/avatar' : undefined,
       seedCode: row.seed_code ?? undefined, aids: row.aids,
+      presentation: row.presentation && typeof row.presentation === 'object'
+        ? row.presentation as LeaderboardStanding['presentation'] : null,
     })
     const around = rows.map(standing)
     const current = around.find(row => row.you)

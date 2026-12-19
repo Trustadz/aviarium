@@ -1,11 +1,10 @@
 # Cartridge migration Phase 2 verification
 
-Status: Phase 2 implementation verification record. The work is on branch
+Status: Phase 2 implementation verification record. The work was on branch
 `agent/cartridge-phase2` in `worktrees/cartridge-phase2`, based on `main` at
-`056ac6c`. The owner has confirmed the mandatory Android and iOS installed-PWA
-gate and approved Phase 2 on 2026-12-18. The approved branch is pushed and draft
-PR #106 is open; nothing has been merged or published, and Phase 3 has not
-started. BOOX is
+`056ac6c`. The owner confirmed the mandatory Android and iOS installed-PWA gate
+and approved Phase 2 on 2026-12-18. Phase 2 was merged into `main` through PR
+#106; Phase 3 is authorized. BOOX is
 out of scope for this gate by owner decision for now.
 
 ## Environment
@@ -333,7 +332,8 @@ test environment.
   the owner accepted this. The Dutch top bar labels fit on one row on iPhone.
 - **BOOX:** deferred by the owner for this gate.
 - **Final outcome:** the owner approved Phase 2 on 2026-12-18 after confirming
-  the Android/iOS blockers were done. Phase 3 has not begun.
+  the Android/iOS blockers were done. Phase 2 was merged into `main` through PR
+  #106; Phase 3 is authorized.
 
 ## Not verified / limits
 

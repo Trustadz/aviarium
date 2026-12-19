@@ -7,9 +7,9 @@ import { presentationFactKeyPattern } from '../../game-sdk/src/presentation.js'
  * callbacks, imports, game logic or executable presentation.
  */
 export const cartridgeManifestVersion = 1
-export const cartridgeRuntimeContractVersion = 1
+export const cartridgeRuntimeContractVersion = 2
 export const cartridgePackageFormatVersion = 1
-export const supportedRuntimeContractVersions = [1] as const
+export const supportedRuntimeContractVersions = [2] as const
 
 export const cartridgeIdPattern = /^[a-z0-9-]{1,64}$/
 export const cartridgeCssClassPattern = /^[a-z][a-z0-9-]{0,63}$/

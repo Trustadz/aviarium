@@ -8,9 +8,8 @@ import type { PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { GameAttempt, PlayOptions } from '../../../packages/game-sdk/src/progress.js'
 import type { PresentationFacts } from '../../../packages/game-sdk/src/presentation.js'
 import type { RuntimeControlAvailability, RuntimeSharePayload } from '../../../packages/cartridge-runtime/src/index.js'
-import { standardPlatformLabelKeys } from '../../../packages/cartridge-design-system/src/index.js'
 import { useT } from './i18n.js'
-import { dutch } from './messages.js'
+import { usePlatformLabels } from './platform-labels.js'
 import type { WebGame } from './game-web.js'
 import type { LocalSession, ProfilePreferences } from './storage.js'
 import { CartridgeHost, cartridgeNonce } from './cartridge-host.js'
@@ -87,8 +86,7 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
   overlayPausedRef.current = overlayPaused
   shuttingDownRef.current = shuttingDown
 
-  const platformLabels = useMemo(() => Object.fromEntries(standardPlatformLabelKeys.map(key =>
-    [key, locale === 'nl' ? (dutch as Record<string, string>)[key] ?? key : key])), [locale])
+  const platformLabels = usePlatformLabels()
   const runtimePreferences = useMemo(() => Object.fromEntries(Object.entries(preferences)
     .filter(([, value]) => value !== undefined)) as Record<string, string | number | boolean | null>, [preferences])
   const reducedMotion = typeof window !== 'undefined' &&
@@ -254,6 +252,7 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
         setShareCopied(false)
         setOverlay('share')
       },
+      onPrepared: () => undefined,
       onControlRequest: action => { actionsRef.current?.controlRequest(action) },
       onNewGame: async (nextLevel, playOptions) => {
         await callbacksRef.current.newGame(nextLevel as GameLevel, playOptions as PlayOptions | undefined)

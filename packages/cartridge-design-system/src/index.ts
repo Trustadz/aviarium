@@ -15,15 +15,12 @@ export const designSystemVersion = 1
  */
 export const standardPlatformLabelKeys = [
   'Back', 'Close', 'Copied', 'Loading…', 'Pause', 'Resume', 'Game paused', 'Resume game',
-  'Time', 'Moves', 'Undos', 'Undo', 'Undo move', 'Reset', 'Puzzle status', 'Eggs home', 'Move',
-  'Movement', 'Move up', 'Move down', 'Move left', 'Move right', 'Sokoban board',
-  'Daily challenge', 'Quick Play', 'Share', 'Share seed', 'Puzzle solved!',
+  'Time', 'Moves', 'Undos', 'Undo', 'Undo move', 'Reset', 'Move',
+  'Movement', 'Move up', 'Move down', 'Move left', 'Move right',
+  'Daily challenge', 'Quick Play', 'Share', 'Share seed', 'Puzzle solved!', 'Practice controls',
   'Easy', 'Medium', 'Hard', 'Extreme', 'Genius',
   'row {row}, column {column}',
-  'Player at row {row}, column {column}. Eggs: {eggs}. Nests: {nests}.',
   '{mode} · {difficulty} · {width} × {height}',
-  '{home} of {count} eggs in nests.',
-  '{moves} moves, {pushes} pushes.',
 ] as const
 export type StandardPlatformLabelKey = typeof standardPlatformLabelKeys[number]
 

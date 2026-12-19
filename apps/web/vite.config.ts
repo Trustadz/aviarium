@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { cpSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -26,6 +26,35 @@ export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   plugins: [react(), {
     name: 'aviarium-offline',
+    configureServer(server) {
+      const types: Record<string, string | undefined> = {
+        '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+        '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.wasm': 'application/wasm',
+        '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+      }
+      server.middlewares.use('/cartridge-packages.json', (_request, response) => {
+        response.setHeader('Content-Type', 'application/json; charset=utf-8')
+        response.setHeader('Cache-Control', 'no-store')
+        response.end(JSON.stringify({ version: 1, packages: Object.values(cartridgePackages()) }))
+      })
+      server.middlewares.use('/cartridges', (request, response, next) => {
+        try {
+          const base = new URL('../../dist/cartridges/', import.meta.url)
+          const relative = decodeURIComponent((request.url ?? '').split('?')[0] ?? '').replace(/^\/+/, '')
+          const target = new URL(relative, base)
+          if (!target.pathname.startsWith(base.pathname) || !existsSync(target) || !statSync(target).isFile()) {
+            next()
+            return
+          }
+          response.setHeader('Content-Type', types[target.pathname.slice(target.pathname.lastIndexOf('.'))] ??
+            'application/octet-stream')
+          response.setHeader('Cache-Control', 'no-store')
+          createReadStream(target).pipe(response)
+        } catch {
+          next()
+        }
+      })
+    },
     generateBundle(_, bundle) {
       const names = Object.keys(bundle).sort()
       const packages = cartridgePackages()

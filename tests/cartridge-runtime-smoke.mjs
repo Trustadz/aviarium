@@ -60,7 +60,7 @@ async function until(check, label, timeoutMs = 20_000) {
 }
 
 async function runtimeFrame(page) {
-  const handle = await page.waitForSelector('iframe.cartridge-frame', { state: 'attached', timeout: 20_000 })
+  const handle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame', { state: 'attached', timeout: 20_000 })
   const frame = await handle.contentFrame()
   if (!frame) throw new Error('The cartridge frame is unavailable.')
   await frame.locator('.sokoban-board').waitFor({ timeout: 20_000 })

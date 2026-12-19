@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "dev": "vite --config apps/web/vite.config.ts",
+    "predev": "npm run cartridges:generate && npm run cartridges:build",
     "build": "npm run cartridges:check && npm run cartridges:build && vite build --config apps/web/vite.config.ts && tsc -p tsconfig.server.json",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test --test-isolation=none packages/*/src/*.test.ts apps/server/src/*.test.ts apps/web/src/*.test.ts scripts/*.test.mjs",

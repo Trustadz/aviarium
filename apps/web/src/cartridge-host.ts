@@ -8,6 +8,7 @@ import {
   type RuntimeInit, type RuntimeMessage, type RuntimeResult, type RuntimeSharePayload,
 } from '../../../packages/cartridge-runtime/src/index.js'
 import { openGameDownload } from './offline.js'
+import { downloadDevPackage } from './dev-package.js'
 
 export interface LoadedCartridgePackage {
   package: CartridgePackage
@@ -21,6 +22,7 @@ export interface CartridgeHostCallbacks {
   onResult(result: RuntimeResult): void
   onMilestone(label?: string): Promise<void>
   onShare(payload: RuntimeSharePayload): void
+  onPrepared(level: unknown): void
   onControlRequest(action: 'back' | 'reset' | 'pause' | 'resume' | 'share' | 'newGame'): void
   onNewGame(level: unknown, playOptions?: Record<string, unknown>): Promise<void>
   onError(error: { code: string; message: string; fatal: boolean }): void
@@ -98,7 +100,10 @@ async function readVerifiedPackage(cache: Cache, packageInfo: CartridgePackage, 
  * Resolve a verified package from platform Cache Storage. An older compatible
  * package remains playable when a newer update is unavailable or interrupted.
  */
-export async function loadVerifiedPackage(gameId: string, requestDownload = openGameDownload): Promise<LoadedCartridgePackage> {
+const devPackageDownload = Boolean((import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV)
+
+export async function loadVerifiedPackage(gameId: string,
+  requestDownload = devPackageDownload ? downloadDevPackage : openGameDownload): Promise<LoadedCartridgePackage> {
   const find = async () => {
     let preferred: string | undefined
     try {
@@ -127,11 +132,16 @@ export async function loadVerifiedPackage(gameId: string, requestDownload = open
       right.package.packageVersion - left.package.packageVersion ||
       right.playedAt - left.playedAt || right.package.generation.localeCompare(left.package.generation))[0]
   }
+  if (requestDownload === downloadDevPackage) {
+    try { await requestDownload(gameId) } catch { /* An existing cached package remains usable. */ }
+  }
   const existing = await find()
   if (existing) return { package: existing.package, files: existing.files }
-  try {
-    if ('serviceWorker' in navigator) await requestDownload(gameId)
-  } catch { /* The fallback below reports whether a verified package is available. */ }
+  if (requestDownload !== downloadDevPackage) {
+    try {
+      if ('serviceWorker' in navigator) await requestDownload(gameId)
+    } catch { /* The fallback below reports whether a verified package is available. */ }
+  }
   const downloaded = await find()
   if (downloaded) return { package: downloaded.package, files: downloaded.files }
   throw new Error('cartridge_unavailable')
@@ -338,6 +348,7 @@ export class CartridgeHost {
       case 'result': this.options.onResult(message.result); break
       case 'milestone': void this.handleMilestone(message.label); break
       case 'share': this.options.onShare(message.payload); break
+      case 'prepared': this.options.onPrepared(message.level); break
       case 'controlRequest': this.options.onControlRequest(message.action); break
       case 'newGame': void this.handleNewGame(message.level, message.playOptions); break
       case 'error':

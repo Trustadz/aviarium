@@ -1,0 +1,132 @@
+# Cartridge migration Phase 3 verification
+
+Status: Phase 3 implementation verification. The work is on branch
+`agent/cartridge-phase3` in `worktrees/cartridge-phase3`, based on `main` at
+`c70d457`. It has not been pushed and no pull request has been opened. Phase 4
+has not started.
+
+## Environment
+
+- Linux development VM, Node v24.22.3, npm 11.19.1.
+- Google Chrome 159.0.8154.107, headless for automated runs.
+- PostgreSQL 15.20 disposable container, separate per-test databases.
+- Production build from this worktree: `dist/web`, `dist/apps/server` and
+  `dist/cartridges`.
+
+## Commands and results
+
+| Command | Result |
+| --- | --- |
+| `npm run typecheck` | Passed, no diagnostics. Runtime `.tsx` files are now included in the check. |
+| `npm test` | 348 tests passed, 0 failed. |
+| `npm run cartridges:generate` | Passed: generated registry, game metadata and runtime theme CSS written. |
+| `npm run cartridges:check` | Passed: generated registry current for all six games. |
+| `npm run build` | Passed: cartridge check/build, Vite production build and server TypeScript build. |
+| `npm run architecture:check` | Passed: 255 files, 1,250 imports. |
+| `npm run changelog:check` | Passed: 34 fragments valid. |
+| `npm run test:browser` | Full suite passed. |
+
+The browser suite ran with
+`AVIARIUM_CHROMIUM=/usr/bin/google-chrome` and
+`AVIARIUM_BROWSER_TEST_DATABASE_URL` pointing at the disposable PostgreSQL
+server. It creates and drops its own databases. The run covered the existing
+pack migration, OIDC, localization, beta test-environment, smoke, leaderboards,
+challenge and platform-fixture tests, plus the Sokoban, cartridge-isolation and
+cartridge-runtime tests. The Sokoban and browser checks are described below.
+
+## Focused evidence
+
+### Approved preparation mechanism
+
+- `packages/game-sokoban/src/runtime.test.ts` verifies that existing approved
+  level data is reused without regeneration, raw seeds and seed codes generate
+  with the supplied version and board options, a player board override wins,
+  random Quick Play creates a new seed, unsupported versions and invalid options
+  fail, and guide demos resolve their fixed content.
+- `packages/cartridge-runtime/src/protocol.test.ts` covers protocol v2, the
+  `prepared` message, its seed-review-only guard and the extended `seedInput`.
+- `apps/web/src/cartridge-preparation.test.ts` verifies that an existing level
+  goes straight to gameplay/review and only a missing level starts runtime
+  preparation.
+- `apps/server/src/sokoban-game.test.ts` verifies that the server derives the
+  generation descriptor from the supplied level and resolves it without trusting
+  a browser-side descriptor.
+- The existing rejected-save smoke check preserves the raw quick-play descriptor
+  for beta retirement while using the server-derived descriptor for runtime
+  levels.
+
+### Browser verification
+
+`tests/sokoban-smoke.mjs` passed. It covers:
+
+- the shared Quick Play menu and Difficulty form;
+- gameplay controls, keyboard, touch, swipe, reset, undo and result timing;
+- invalid, wrong-game, unsupported-version and invalid-option seed codes;
+- seed preview, board settings, board override and Start puzzle;
+- shared-code replay, the result sheet and server-backed result standings;
+- the full leaderboard board with the player's declared Difficulty, Moves,
+  Pushes and Undos annotations;
+- all three isolated guide examples, including blocked-push animation and swipe
+  handling.
+
+`tests/cartridge-runtime-smoke.mjs` passed its test-environment and production
+flows: package, shell, pause, reset, share, worker, new game, offline restore,
+queued sync and production non-exposure. `tests/cartridge-isolation.mjs` passed
+the sandbox, CSP, storage, worker, asset, popup, navigation and cross-runtime
+probes. The existing smoke, leaderboard, challenge, platform-fixture,
+localization, OIDC, download, local-play and beta tests also passed.
+
+The browser suite uses desktop Chromium. It does not replace an installed-PWA
+device check.
+
+### Development package serving
+
+`npm run dev` ran `predev` (cartridge generation and package build) and the Vite
+development server. A Playwright check opened the Sokoban Quick Play runtime and
+the guide examples through the served package metadata and verified cache
+download path with no browser console errors. This was a manual check, not a
+separate automated suite test.
+
+## Verification-driven fixes
+
+- Preserved the raw quick-play descriptor for beta retirement so older
+  Minesweeper saves still receive the intended `level_version_retired` response,
+  while runtime-generated levels use the server-derived descriptor.
+- Wrapped runtime init and command handlers so a synchronous seed-preparation
+  failure becomes a protocol error instead of an uncaught page error.
+- Passed platform labels as templates rather than formatting placeholder messages
+  without values; this removed the missing-value errors in development and kept
+  runtime substitution correct.
+- Added runtime `.tsx` files to TypeScript checking and fixed the two
+  parameterless React 19 `useRef` declarations it exposed.
+- Guarded the seed-review summary against an empty unloaded state and passed the
+  required translate prop to the runtime guide board.
+
+## Preview
+
+A production-build, test-mode preview server was started from this worktree on
+the VM's loopback test port with a disposable database. Its local
+`/health/ready` endpoint returned `{"status":"ok"}` and the game route returned
+HTTP 200. The test-role endpoint returned HTTP 204 with the configured public
+HTTPS origin, so the test-mode flow is configured for that origin. The public
+HTTPS test route still depends on
+the host-side relay; that relay was not running in this VM session and the VM
+has no host-shell credential. The public URL itself therefore could not be
+verified from here. The preview route information is in the handoff message,
+not in this repository file.
+
+When opened directly on the VM loopback, the page showed the test-mode login
+gate instead of the test user because the configured origin is the public HTTPS
+origin. Use the public test URL for the owner review once the host relay is
+running.
+
+## Not verified / limits
+
+- No installed-PWA real-device pass was run for Phase 3 in this VM session.
+  The owner's manual preview and device play-testing checklist is the human gate.
+- The public HTTPS preview URL was not reachable without the host relay.
+- BOOX remains deferred by the owner from the Phase 2 gate.
+- No new performance or memory baseline was measured for Phase 3; the Phase 2
+  measurements remain the recorded baseline.
+- The other five games remain on their legacy browser adapters, and the final
+  cleanup phases remain scheduled. No Phase 4 work was started.

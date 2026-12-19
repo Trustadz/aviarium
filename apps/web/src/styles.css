@@ -2046,9 +2046,6 @@ button.challenge-calendar-day[aria-current=date] { background: var(--accent); co
    stylesheets must not target these platform elements. */
 
 /* Sokoban */
-.game-frame > .play-page.sokoban-play { max-width: 1280px; }
-.sokoban-play .game-navigation { margin-bottom: 2px; }
-.sokoban-play .back, .sokoban-play .game-nav-tools { color: var(--sokoban-ink); }
 .hero.hero-sokoban,
 .hero-slide.hero-sokoban {
   --hero-base: #ECDDD3;
@@ -2088,28 +2085,6 @@ button.challenge-calendar-day[aria-current=date] { background: var(--accent); co
   .hero-slide.hero-sokoban .hero-cover::after { background: none; }
 }
 .hero-slide.hero-sokoban .hero-content > p:not(.hero-kicker) { max-width: 62%; }
-.sokoban-theme .game-guide-art { display: none; }
-.sokoban-theme .game-guide-intro { margin: 4px 0 0; color: var(--sokoban-muted); font-size: 15px; }
-.sokoban-theme .game-guide-section {
-  background: var(--sokoban-surface);
-  border-color: var(--sokoban-line);
-  border-radius: 18px;
-}
-.sokoban-theme .game-guide-section h2 { color: var(--sokoban-ink); }
-.continue-games .continue-thumb:has(.sokoban-preview) { display: none; }
-@media (orientation: landscape) and (max-height: 540px) {
-  .game-frame > .play-page.sokoban-play {
-    display: grid;
-    grid-template-columns: minmax(130px, .55fr) minmax(0, 1.4fr) minmax(210px, .75fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 10px 14px;
-    max-width: none;
-  }
-  .sokoban-play .game-navigation { grid-column: 1 / -1; }
-}
-@media (orientation: portrait) {
-  html:has(.sokoban-play), body:has(.sokoban-play) { overflow: hidden; }
-}
 
 /* Zip */
 @media (orientation: landscape) and (max-height: 540px) {

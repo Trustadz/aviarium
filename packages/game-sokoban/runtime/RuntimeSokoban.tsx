@@ -66,7 +66,7 @@ export const RuntimeSokoban = forwardRef<RuntimeSokobanHandle, RuntimeSokobanPro
   const pausedRef = useRef(paused)
   const solvingRef = useRef(solving)
   const boardRef = useRef<HTMLDivElement>(null)
-  const started = useRef<number | undefined>()
+  const started = useRef<number | undefined>(undefined)
   const touched = useRef(init.initialState !== undefined || initialSave.completed)
   const reported = useRef(false)
   const resultScheduled = useRef(false)
