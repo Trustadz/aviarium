@@ -164,12 +164,13 @@ verified package to receive these changes.
 
 ## Not verified / limits
 
-- No installed-PWA real-device pass was run for Phase 3 in this VM session.
-  The owner's manual preview and device play-testing checklist is the human gate.
+- No real-device pass was run in this VM session. The owner reported the
+  Android installed-PWA and desktop manual pass good; the iPhone PWA remains to
+  be tested.
 - The Android installed-PWA Quick Play hang was not reproduced in this VM.
   The fix is covered by host/package tests, the production/offline browser flows
-  and the prepared timeout; the owner must reload/update the installed PWA and
-  retest on the Android device.
+  and the prepared timeout; the owner's Android retest was good. The iPhone PWA
+  still needs the PWA-specific pass.
 - The public test route was verified in a fresh browser; an installed PWA may
   still hold its previous shell/service worker and need to be refreshed or
   cleared.

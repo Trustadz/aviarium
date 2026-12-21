@@ -2,7 +2,9 @@
 
 Status: **Phase 3 implementation is complete on the local branch
 `agent/cartridge-phase3` and awaits product-owner review**. It has not been
-pushed and no pull request has been opened. Phase 4 has not started.
+pushed and no pull request has been opened. Phase 4 has not started. The
+owner's manual Android installed-PWA and desktop pass was good; the iPhone PWA
+check is still outstanding.
 
 Owner review of the preview requested removal of the preparation previews, a
 fix for the Android installed-PWA preparation path, and background consistency
@@ -274,14 +276,14 @@ and use a phone-sized viewport for at least one pass.
 
 ## Limitations
 
-- No real-device installed-PWA pass was run for Phase 3 in this VM session. The
-  automated desktop checks are not a substitute for the owner's manual device
-  review.
+- No real-device pass was run in this VM session. The owner's manual Android
+  installed-PWA and desktop pass was good; the iPhone PWA remains to be tested.
+  The automated desktop checks are not a substitute for a device review.
 - The Android installed-PWA Quick Play hang was not reproduced in the
   development VM. The fix targets the prepared-message ordering, indefinite
   wait, and stale-package update paths and is covered by host/package tests and
-  the production/offline browser flows. The owner must reload/update the
-  installed PWA and retest on the Android device.
+  the production/offline browser flows. The owner's Android retest was good;
+  the iPhone PWA still needs the PWA-specific pass.
 - The public HTTPS preview route still depends on the host-side relay. The
   relay was started for verification and a fresh browser loaded the current
   shell; an installed PWA may still hold the previous shell/service worker and
