@@ -75,7 +75,8 @@ cartridge-runtime tests. The Sokoban and browser checks are described below.
 - borderless top-bar action buttons;
 - immediate Back, repeated Quick Play after Back, and leaving the game menu
   while Quick Play prepares without opening the puzzle later;
-- shared-code replay, the result sheet and server-backed result standings;
+- shared-code replay, the result sheet over the still-visible board/header
+  (transparent overlay) and server-backed result standings;
 - the full leaderboard board with the player's declared Difficulty, Moves,
   Pushes and Undos annotations;
 - all three isolated guide examples, including blocked-push animation and swipe
@@ -169,12 +170,13 @@ verified package to receive these changes.
 ## Not verified / limits
 
 - No real-device pass was run in this VM session. The owner reported the
-  Android installed-PWA and desktop manual pass good; the iPhone PWA remains to
-  be tested.
+  Android installed-PWA and desktop manual pass good. A partial iPhone PWA
+  happy-path pass was good apart from the fixed result-sheet overlay; the full
+  PWA-specific iPhone checklist remains outstanding.
 - The Android installed-PWA Quick Play hang was not reproduced in this VM.
   The fix is covered by host/package tests, the production/offline browser flows
   and the prepared timeout; the owner's Android retest was good. The iPhone PWA
-  still needs the PWA-specific pass.
+  happy path was good; the full PWA-specific pass is still outstanding.
 - The public test route was verified in a fresh browser; an installed PWA may
   still hold its previous shell/service worker and need to be refreshed or
   cleared.

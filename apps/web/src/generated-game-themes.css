@@ -16,7 +16,6 @@
   --tint: #EAD8CE;
   --border: #D6BFB3;
   --game-page: #FFFAF6;
-  background: var(--game-page);
   color: var(--text);
 }
 .app[data-theme=dark]:not(.reader) .sokoban-theme,
@@ -31,6 +30,11 @@
   --tint: #5D4445;
   --border: #71565A;
   --game-page: #3B2E30;
-  background: var(--game-page);
   color: var(--text);
+}
+.app:not(.reader):has(> .game-theme.sokoban-theme) {
+  background: var(--game-page);
+}
+.app[data-theme=dark]:not(.reader):has(> .game-theme.sokoban-theme) {
+  background: var(--game-page);
 }

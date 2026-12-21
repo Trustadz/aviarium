@@ -3,7 +3,10 @@
 Status: **Phase 3 implementation is complete on branch
 `agent/cartridge-phase3` and a pull request is open for product-owner review**.
 Phase 4 has not started. The owner's manual Android installed-PWA and desktop
-pass was good; the iPhone PWA check is still outstanding.
+pass was good. A partial iPhone PWA happy-path pass found the result-sheet
+overlay regression (fixed below) and accepted the text-input zoom, cold-start
+session check and offline indicator behavior; the full PWA-specific iPhone
+checklist remains outstanding.
 
 Owner review of the preview requested removal of the preparation previews, a
 fix for the Android installed-PWA preparation path, and background consistency
@@ -96,7 +99,9 @@ surfaces.
   keeps the Aviarium theme. The shared runtime base paints the surface, so the
   embedded game never shows the browser's default white iframe canvas. The
   top-bar action buttons are borderless. The repository and browser tests cover
-  the game theme and the transparent stage.
+  the game theme and the transparent stage. The generated game background is
+  scoped to the app/game route, not game-themed overlays: the result sheet
+  remains translucent, leaving the board and header visible behind its scrim.
 - **Navigation and reload.** Back returns immediately. The runtime shutdown
   checkpoint is best-effort and the platform's pending save chain continues
   after the game surface unmounts. Pending opens are cancelled when navigation
@@ -284,13 +289,16 @@ and use a phone-sized viewport for at least one pass.
 ## Limitations
 
 - No real-device pass was run in this VM session. The owner's manual Android
-  installed-PWA and desktop pass was good; the iPhone PWA remains to be tested.
-  The automated desktop checks are not a substitute for a device review.
+  installed-PWA and desktop pass was good. A partial iPhone PWA happy-path pass
+  was good apart from the fixed result-sheet overlay; the full PWA-specific
+  iPhone checklist remains outstanding. The automated desktop checks are not a
+  substitute for a device review.
 - The Android installed-PWA Quick Play hang was not reproduced in the
   development VM. The fix targets the prepared-message ordering, indefinite
   wait, and stale-package update paths and is covered by host/package tests and
   the production/offline browser flows. The owner's Android retest was good;
-  the iPhone PWA still needs the PWA-specific pass.
+  the iPhone PWA happy path was good, and the full PWA-specific iPhone pass is
+  still outstanding.
 - The public HTTPS preview route still depends on the host-side relay. The
   relay was started for verification and a fresh browser loaded the current
   shell; an installed PWA may still hold the previous shell/service worker and

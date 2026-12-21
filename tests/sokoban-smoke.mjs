@@ -284,6 +284,12 @@ try {
   assert.match(resultText, /UNDOS/)
   assert.doesNotMatch(resultText, /PUSHES/)
   await page.locator('.result-leaderboard').waitFor({ timeout: 8000 })
+  assert.equal(await page.locator('.result-sheet-overlay').evaluate(element => getComputedStyle(element).backgroundColor),
+    'rgba(0, 0, 0, 0)', 'the result overlay leaves the board visible behind its scrim')
+  assert.equal(await page.locator('.cartridge-stage').evaluate(element => getComputedStyle(element).visibility),
+    'visible', 'the game board remains visible while the result sheet is open')
+  assert.equal(await page.locator('.cartridge-topbar').evaluate(element => getComputedStyle(element).visibility),
+    'visible', 'the game header row remains visible while the result sheet is open')
   await page.getByRole('button', { name: 'Back to menu' }).click()
   await page.goto(origin + '/games/sokoban/leaderboards/board/' + encodeURIComponent('quick:easy'),
     { waitUntil: 'networkidle' })
