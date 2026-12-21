@@ -7,6 +7,8 @@
   min-height: 0;
   color: var(--text);
 }
+.cartridge-topbar .cds-button { border-color: transparent; }
+
 .cartridge-topbar {
   display: flex;
   align-items: center;
@@ -26,7 +28,7 @@
   border: 0;
   border-radius: 18px;
   overflow: hidden;
-  background: var(--game-page, var(--surface));
+  background: transparent;
 }
 .cartridge-frame-host { position: absolute; inset: 0; }
 .cartridge-frame-host[data-hidden='true'] { visibility: hidden; }

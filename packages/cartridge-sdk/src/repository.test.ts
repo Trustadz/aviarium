@@ -21,7 +21,10 @@ const adapterSources: Record<string, { file: string; demos: string }> = {
   '2048': { file: 'apps/web/src/twenty48-web.tsx', demos: 'twenty48Demos' },
   zip: { file: 'apps/web/src/zip-web.tsx', demos: 'zipDemos' },
   minesweeper: { file: 'apps/web/src/minesweeper-web.tsx', demos: 'minesweeperDemos' },
-  sokoban: { file: 'apps/web/src/sokoban-web.tsx', demos: 'sokobanDemos' },
+}
+
+const runtimeDemoSources: Record<string, { file: string; demos: string }> = {
+  sokoban: { file: 'packages/game-sokoban/runtime/helpers.ts', demos: 'guideDemoContent' },
 }
 
 
@@ -70,15 +73,6 @@ const frozenGameUiFiles = {
     "apps/web/src/MinesweeperGuide.tsx",
     "apps/web/src/MinesweeperMinimap.tsx",
     "apps/web/src/minesweeper-web.tsx"
-  ],
-  "sokoban": [
-    "apps/web/src/Sokoban.tsx",
-    "apps/web/src/SokobanArt.tsx",
-    "apps/web/src/SokobanBoard.tsx",
-    "apps/web/src/SokobanGuide.tsx",
-    "apps/web/src/SokobanSprite.tsx",
-    "apps/web/src/SokobanTerrain.tsx",
-    "apps/web/src/sokoban-web.tsx"
   ]
 }
 
@@ -110,8 +104,6 @@ const frozenAllowedGameImporters = {
     "apps/server/src/cartridge-adapters.ts"
   ],
   "sokoban": [
-    "apps/web/src/registry.ts",
-    "apps/web/src/cartridge-definitions.ts",
     "apps/server/src/cartridge-adapters.ts"
   ]
 }
@@ -128,11 +120,13 @@ test('the committed generated registry is current and validated', () => {
 })
 
 test('the generated registration contains data only, no executable values or imports', () => {
-  const source = readFileSync(join(root, 'packages/cartridge-sdk/src/generated.ts'), 'utf8')
-  const imports = source.split('\n').filter(line => line.startsWith('import'))
-  assert.equal(imports.length, 1)
-  assert.match(imports[0], /^import type /)
-  assert.doesNotMatch(source, /function\s|=>\s*\{|\.map\(|\.filter\(/)
+  for (const path of ['packages/cartridge-sdk/src/generated.ts', 'packages/cartridge-sdk/src/generated-game-meta.ts']) {
+    const source = readFileSync(join(root, path), 'utf8')
+    const imports = source.split('\n').filter(line => line.startsWith('import'))
+    assert.ok(imports.length >= 1)
+    for (const line of imports) assert.match(line, /^import type /)
+    assert.doesNotMatch(source, /function\s|=>\s*\{|\.map\(|\.filter\(/)
+  }
   function walk(value: unknown) {
     if (typeof value === 'function') assert.fail('generated registry contains a function')
     if (Array.isArray(value)) value.forEach(walk)
@@ -163,28 +157,34 @@ test('every local import resolves and the platform/game dependency boundary hold
   assert.ok(report.edges > 500)
 })
 
-test('every guide demo reference resolves to an exported adapter component', () => {
+test('every guide demo reference resolves to a game-owned component or runtime demo map', () => {
   for (const entry of entries) {
     const manifest = entry.manifest
     const adapter = adapterSources[manifest.id]
-    assert.ok(adapter, 'missing adapter mapping for ' + manifest.id)
-    const source = readFileSync(join(root, adapter.file), 'utf8')
-    const match = source.match(new RegExp('export const ' + adapter.demos + ' = \\{([\\s\\S]*?)\\} as const'))
-    assert.ok(match, adapter.file + ' does not export ' + adapter.demos)
+    const runtime = runtimeDemoSources[manifest.id]
+    assert.ok(adapter || runtime, 'missing guide demo mapping for ' + manifest.id)
+    const mapping = adapter ?? runtime!
+    const source = readFileSync(join(root, mapping.file), 'utf8')
+    const match = source.match(runtime
+      ? new RegExp('export const ' + mapping.demos + '[^=]*= \\{([\\s\\S]*?)\\n\\}')
+      : new RegExp('export const ' + mapping.demos + ' = \\{([\\s\\S]*?)\\} as const'))
+    assert.ok(match, mapping.file + ' does not export ' + mapping.demos)
     const keys = new Set<string>()
-    for (const key of match[1].matchAll(/(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*))\s*:/g)) {
+    const pattern = runtime
+      ? /(?:^|\n)\s*(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*))\s*:/g
+      : /(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*))\s*:/g
+    for (const key of match[1].matchAll(pattern)) {
       keys.add(key[1] ?? key[2] ?? key[3]!)
     }
     assert.deepEqual([...keys].sort(), [...(manifest.guide?.demos ?? [])].sort(),
-      manifest.id + ' guide demos and adapter components differ')
+      manifest.id + ' guide demos and ' + mapping.demos + ' differ')
   }
 })
 
-function cssThemeTokens(): { selector: string; declarations: Map<string, string> }[] {
-  const directory = join(root, 'apps/web/src')
+function cssThemeBlocks(files: readonly string[]): { selector: string; declarations: Map<string, string> }[] {
   const blocks: { selector: string; declarations: Map<string, string> }[] = []
-  for (const file of readdirSync(directory).filter(name => name.endsWith('.css'))) {
-    const source = readFileSync(join(directory, file), 'utf8')
+  for (const file of files) {
+    const source = readFileSync(join(root, file), 'utf8')
     for (const match of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       const selector = match[1].trim()
       const declarations = new Map<string, string>()
@@ -195,6 +195,50 @@ function cssThemeTokens(): { selector: string; declarations: Map<string, string>
     }
   }
   return blocks
+}
+
+function cssThemeTokens(): { selector: string; declarations: Map<string, string> }[] {
+  return cssThemeBlocks(readdirSync(join(root, 'apps/web/src'))
+    .filter(name => name.endsWith('.css')).map(name => 'apps/web/src/' + name))
+}
+
+function isReaderSelector(selector: string) {
+  return selector.replace(/:not\(\.reader\)/g, '').includes('reader')
+}
+
+const themeCssName: Record<string, string> = {
+  surface: 'surface', text: 'text', muted: 'muted', accent: 'accent', accentStrong: 'accent-strong',
+  buttonText: 'button-text', tint: 'tint', border: 'border', errorBackground: 'error-background',
+  errorText: 'error-text', feedback: 'feedback',
+}
+
+function assertThemeTokens(id: string, blocks: readonly { selector: string; declarations: Map<string, string> }[],
+  declarations: Map<string, string>, className: string, palette: Record<string, Record<string, string>>,
+  checkGamePage = false) {
+  for (const mode of ['light', 'dark'] as const) {
+    const matching = blocks.filter(block => block.selector.includes('.' + className) &&
+      !isReaderSelector(block.selector) &&
+      (mode === 'dark' ? block.selector.includes('data-theme=dark') : !block.selector.includes('data-theme=dark')))
+    const scoped = new Map<string, string>(declarations)
+    for (const block of matching) for (const [key, value] of block.declarations) scoped.set(key, value)
+    const expected = palette[mode]!
+    for (const token of themeTokenNames) {
+      const css = themeCssName[token]!
+      const declared = matching.map(block => block.declarations.get(css)).find(value => value !== undefined)
+      if (declared === undefined && !(requiredThemeTokenNames as readonly string[]).includes(token)) continue
+      const resolved = declared === undefined ? undefined : resolveCssColours(declared, scoped)
+      assert.equal(resolved, expected[token],
+        id + ' ' + mode + ' theme token ' + token + ' drifted from CSS')
+      assert.doesNotMatch(String(expected[token]), /var\(/,
+        id + ' ' + mode + ' theme token ' + token + ' must be a concrete colour for platform surfaces')
+    }
+    if (checkGamePage) {
+      const declared = matching.map(block => block.declarations.get('game-page')).find(value => value !== undefined)
+      const resolved = declared === undefined ? undefined : resolveCssColours(declared, scoped)
+      assert.equal(resolved, expected.surface,
+        id + ' ' + mode + ' game-page theme token must match the manifest surface')
+    }
+  }
 }
 
 function resolveCssColours(value: string, declarations: ReadonlyMap<string, string>, seen = new Set<string>()): string {
@@ -210,31 +254,19 @@ test('manifest theme palette tokens match the platform CSS that renders them', (
   const platformDeclarations = new Map<string, string>()
   for (const block of blocks.filter(block => block.selector === ':root' || block.selector === '.app'))
     for (const [key, value] of block.declarations) platformDeclarations.set(key, value)
-  const cssName: Record<string, string> = {
-    surface: 'surface', text: 'text', muted: 'muted', accent: 'accent', accentStrong: 'accent-strong',
-    buttonText: 'button-text', tint: 'tint', border: 'border', errorBackground: 'error-background',
-    errorText: 'error-text', feedback: 'feedback',
-  }
   for (const entry of entries) {
-    const { className, palette } = entry.manifest.theme
-    for (const mode of ['light', 'dark'] as const) {
-      const matching = blocks.filter(block => block.selector.includes('.' + className) &&
-        !block.selector.includes('reader') &&
-        (mode === 'dark' ? block.selector.includes('data-theme=dark') : !block.selector.includes('data-theme=dark')))
-      const declarations = new Map<string, string>(platformDeclarations)
-      for (const block of matching) for (const [key, value] of block.declarations) declarations.set(key, value)
-      const expected = palette[mode] as Record<string, string>
-      for (const token of themeTokenNames) {
-        const css = cssName[token]
-        const declared = matching.map(block => block.declarations.get(css)).find(value => value !== undefined)
-        if (declared === undefined && !(requiredThemeTokenNames as readonly string[]).includes(token)) continue
-        const resolved = declared === undefined ? undefined : resolveCssColours(declared, declarations)
-        assert.equal(resolved, expected[token],
-          entry.manifest.id + ' ' + mode + ' theme token ' + token + ' drifted from CSS')
-        assert.doesNotMatch(String(expected[token]), /var\(/,
-          entry.manifest.id + ' ' + mode + ' theme token ' + token + ' must be a concrete colour for platform surfaces')
-      }
-    }
+    assertThemeTokens(entry.manifest.id, blocks, platformDeclarations, entry.manifest.theme.className,
+      entry.manifest.theme.palette as unknown as Record<string, Record<string, string>>,
+      entry.manifest.runtime.entry.startsWith('packages/'))
+  }
+})
+
+test('runtime cartridge CSS matches the declared manifest theme tokens', () => {
+  for (const entry of entries) {
+    if (!entry.manifest.runtime.entry.startsWith('packages/')) continue
+    const blocks = cssThemeBlocks(entry.manifest.runtime.styles)
+    assertThemeTokens(entry.manifest.id, blocks, new Map(), entry.manifest.theme.className,
+      entry.manifest.theme.palette as unknown as Record<string, Record<string, string>>)
   }
 })
 

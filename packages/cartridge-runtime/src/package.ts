@@ -94,6 +94,9 @@ export class RuntimeMessageGuard {
         !modeAllowsStateChanges(this.identity.mode)) {
       return { ok: false, reason: 'mode_not_allowed' }
     }
+    if (message.type === 'prepared' && this.identity.mode !== 'seed-review') {
+      return { ok: false, reason: 'mode_not_allowed' }
+    }
     if (message.type === 'controlRequest' &&
         !controlRequestAllowedInMode(message.action, this.identity.mode)) {
       return { ok: false, reason: 'control_not_allowed' }

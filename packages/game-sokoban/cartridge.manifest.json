@@ -179,12 +179,12 @@
     }
   },
   "runtime": {
-    "contractVersion": 1,
+    "contractVersion": 2,
     "supportedContractVersions": [
-      1
+      2
     ],
     "packageFormatVersion": 1,
-    "packageVersion": 1,
+    "packageVersion": 2,
     "modes": [
       "gameplay",
       "review",
@@ -199,7 +199,7 @@
       }
     ],
     "styles": [
-      "apps/web/src/sokoban.css",
+      "packages/game-sokoban/runtime/sokoban.css",
       "packages/game-sokoban/runtime/runtime.css"
     ],
     "resources": [
@@ -276,22 +276,6 @@
   "order": 5,
   "presentationFacts": [
     {
-      "key": "moves",
-      "label": {
-        "source": "platform",
-        "key": "Moves"
-      },
-      "format": "number"
-    },
-    {
-      "key": "undos",
-      "label": {
-        "source": "platform",
-        "key": "Undos"
-      },
-      "format": "number"
-    },
-    {
       "key": "difficulty",
       "label": {
         "source": "platform",
@@ -312,6 +296,30 @@
       "label": {
         "source": "game",
         "key": "Height"
+      },
+      "format": "number"
+    },
+    {
+      "key": "moves",
+      "label": {
+        "source": "platform",
+        "key": "Moves"
+      },
+      "format": "number"
+    },
+    {
+      "key": "pushes",
+      "label": {
+        "source": "game",
+        "key": "Pushes"
+      },
+      "format": "number"
+    },
+    {
+      "key": "undos",
+      "label": {
+        "source": "platform",
+        "key": "Undos"
       },
       "format": "number"
     }

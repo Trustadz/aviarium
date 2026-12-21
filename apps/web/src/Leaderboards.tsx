@@ -16,6 +16,8 @@ import type { WebGame } from './game-web.js'
 import { knownMessage, useT, type Translate } from './i18n.js'
 import type { Message } from './messages.js'
 import { findGame } from './registry.js'
+import { hasCartridgeRuntime } from './cartridge-runtime.js'
+import { presentationFactTextsFrom } from './presentation-facts.js'
 import type { LocalSession } from './storage.js'
 
 interface CatalogEntry extends LeaderboardSummary { game: string; player: LeaderboardPlayerSummary }
@@ -392,7 +394,14 @@ function StandingsTable({ rows, total, board, game, play, title, label = 'top' }
         <thead><tr><th scope="col">{t('Rank')}</th><th scope="col">{t('Player')}</th>
           <th scope="col">{t(rows[0]?.unit === 'score' ? 'Score' : 'Time')}</th>{showBoard && <th scope="col">{t('Board')}</th>}</tr></thead>
         <tbody>{visible.map(row => {
-          const tags = game.leaderboards?.tags?.(t, row) ?? []
+          const tags = game.leaderboards?.tags
+            ? game.leaderboards.tags(t, row)
+            : hasCartridgeRuntime(game.id)
+              ? presentationFactTextsFrom([row.presentation, row.level?.presentation], game.presentationFacts,
+                game.locales ?? {}, intl.locale, game.defaultLocale ?? 'en', t).map(label => ({
+                  label, tone: 'muted' as const, title: undefined,
+                }))
+              : []
           return <tr key={row.rank + ':' + row.name + ':' + row.recordedAt}
             data-you={row.you || undefined} data-tie={tiedRanks.has(row.rank) || undefined}>
             <td className="leaderboard-rank">

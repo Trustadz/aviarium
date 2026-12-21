@@ -49,6 +49,9 @@ export function serverGameFromDefinition(
     // This descriptor is only a fallback for a missing level. A stale
     // generator version cannot invalidate a save against a published board.
     ...(definition.generation?.quickPlay ? { quickPlay: definition.generation.quickPlay.optional().catch(undefined) } : {}),
+    // Runtime-generated levels travel as data. The server derives the
+    // generation descriptor from the game definition, never from browser logic.
+    level: z.unknown().optional(),
   })
 
   return {
@@ -105,7 +108,17 @@ export function serverGameFromDefinition(
           }) as LeaderboardRecord),
       } : {}),
     },
-    readMutation: input => mutationSchema.parse(input) as AttemptMutation,
+    readMutation: input => {
+      const mutation = mutationSchema.parse(input) as AttemptMutation & { quickPlay?: unknown; level?: unknown }
+      if (mutation.quickPlay === undefined && mutation.level !== undefined && definition.generation?.describe) {
+        try {
+          const described = definition.generation.describe(mutation.level as never)
+          if (described && typeof described === 'object' && 'quickPlay' in described)
+            mutation.quickPlay = (described as { quickPlay?: unknown }).quickPlay
+        } catch { /* The game definition rejected the supplied level. */ }
+      }
+      return mutation
+    },
     isRetiredLevel(attempt, quickPlay) {
       if (definition.play.save.isRetiredLevel?.(attempt)) return true
       const generation = definition.generation

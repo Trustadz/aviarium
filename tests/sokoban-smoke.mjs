@@ -68,9 +68,19 @@ try {
   }
 
   async function runtimeFrame() {
-    const handle = await page.waitForSelector('iframe.cartridge-frame', { state: 'attached', timeout: 20_000 })
+    const handle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
+      { state: 'attached', timeout: 20_000 })
     const frame = await handle.contentFrame()
     if (!frame) throw new Error('The Sokoban runtime frame is unavailable.')
+    await frame.locator('.sokoban-board').waitFor({ timeout: 20_000 })
+    return frame
+  }
+
+  async function guideFrame(demo) {
+    const handle = await page.waitForSelector('.cartridge-guide-example[data-demo="' + demo +
+      '"] iframe.cartridge-frame', { state: 'attached', timeout: 20_000 })
+    const frame = await handle.contentFrame()
+    if (!frame) throw new Error('The Sokoban guide frame is unavailable: ' + demo)
     await frame.locator('.sokoban-board').waitFor({ timeout: 20_000 })
     return frame
   }
@@ -108,6 +118,8 @@ try {
   await page.getByRole('combobox', { name: 'Difficulty' }).click()
   await page.getByRole('option', { name: 'Genius' }).click()
   await page.getByRole('button', { name: 'Start puzzle' }).click()
+  assert.equal(await page.locator('.quick-play-preparation').count(), 0,
+    'Quick Play does not render a preparation preview')
   let frame = await runtimeFrame()
   assert.match(await frame.locator('.sokoban-heading').innerText(), /Genius/)
   assert.equal(await frame.locator('.sk-entity-egg').count(), 6)
@@ -132,6 +144,46 @@ try {
   await press(frame, ['left', 'down', 'right', 'up'])
   await frame.getByRole('button', { name: 'Undo move', exact: true }).click()
   await resetGame()
+
+  // Seed review validates shared codes, prepares the level in the background
+  // and applies the player's board choices without regenerating an approved level.
+  await page.goto(origin + '/games/sokoban/seed', { waitUntil: 'networkidle' })
+  await page.getByLabel('Seed code').fill('AVS1.broken')
+  await page.getByRole('button', { name: 'Load seed' }).click()
+  await page.getByText('This seed code is invalid.').waitFor()
+  const wrongGame = 'AVS1.' + Buffer.from(JSON.stringify({
+    game: 'zip', version: 1, seed: 'wrong-game-seed', board: {}, options: {},
+  })).toString('base64url')
+  await page.getByLabel('Seed code').fill(wrongGame)
+  await page.getByRole('button', { name: 'Load seed' }).click()
+  await page.getByText('This seed code is for a different game.').waitFor()
+  const unsupported = 'AVS1.' + Buffer.from(JSON.stringify({
+    game: 'sokoban', version: 2, seed: 'unsupported-seed', board: { difficulty: 'Easy' }, options: {},
+  })).toString('base64url')
+  await page.getByLabel('Seed code').fill(unsupported)
+  await page.getByRole('button', { name: 'Load seed' }).click()
+  await page.getByText('This seed code uses an unsupported version.').waitFor({ timeout: 10000 })
+  const invalidOptions = 'AVS1.' + Buffer.from(JSON.stringify({
+    game: 'sokoban', version: 1, seed: 'bad-options', board: { difficulty: 'Impossible' }, options: {},
+  })).toString('base64url')
+  await page.getByLabel('Seed code').fill(invalidOptions)
+  await page.getByRole('button', { name: 'Load seed' }).click()
+  await page.getByText('This seed code has options this game cannot use.').waitFor()
+  await page.getByLabel('Seed code').fill(solveCode)
+  await page.getByRole('button', { name: 'Load seed' }).click()
+  await page.getByRole('button', { name: 'Start puzzle' }).waitFor({ timeout: 20000 })
+  assert.equal(await page.locator('.seed-preview').count(), 0,
+    'seed review does not render a board preview')
+  assert.equal(await page.locator('.cartridge-preparer').evaluate(element => getComputedStyle(element).opacity), '0',
+    'the seed preparation runtime is headless')
+  await page.locator('.seed-board-settings summary').click()
+  await page.locator('.seed-board-fields').getByRole('combobox', { name: 'Difficulty' }).click()
+  await page.getByRole('option', { name: 'Hard' }).click()
+  await page.getByText('Board settings changed').waitFor()
+  await page.getByRole('button', { name: 'Start puzzle' }).click()
+  frame = await runtimeFrame()
+  assert.match(await frame.locator('.sokoban-heading').innerText(), /Hard/)
+  await page.goto(origin + '/games/sokoban/seed', { waitUntil: 'networkidle' })
 
   frame = await startSeed(solveCode)
   let liveMoves = frame.locator('.sokoban-play .visually-hidden[aria-live="polite"]')
@@ -231,16 +283,34 @@ try {
   assert.match(resultText, /MOVES/)
   assert.match(resultText, /UNDOS/)
   assert.doesNotMatch(resultText, /PUSHES/)
+  await page.locator('.result-leaderboard').waitFor({ timeout: 8000 })
+  assert.equal(await page.locator('.result-sheet-overlay').evaluate(element => getComputedStyle(element).backgroundColor),
+    'rgba(0, 0, 0, 0)', 'the result overlay leaves the board visible behind its scrim')
+  assert.equal(await page.locator('.cartridge-stage').evaluate(element => getComputedStyle(element).visibility),
+    'visible', 'the game board remains visible while the result sheet is open')
+  assert.equal(await page.locator('.cartridge-topbar').evaluate(element => getComputedStyle(element).visibility),
+    'visible', 'the game header row remains visible while the result sheet is open')
   await page.getByRole('button', { name: 'Back to menu' }).click()
+  await page.goto(origin + '/games/sokoban/leaderboards/board/' + encodeURIComponent('quick:easy'),
+    { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'All records' }).click()
+  const youRow = page.locator('tr[data-you="true"]').first()
+  await youRow.waitFor({ timeout: 10000 })
+  const boardTags = await youRow.locator('.leaderboard-tag').allInnerTexts()
+  for (const label of ['Difficulty', 'Moves', 'Pushes', 'Undos'])
+    assert.ok(boardTags.some(tag => tag.startsWith(label + ':')),
+      'the leaderboard row renders the declared ' + label + ' presentation fact')
 
   // The interactive guide teaches a legal push, blocked push and undo.
   await page.goto(origin + '/games/sokoban/how-to', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: 'Move right' }).nth(0).click()
-  assert.match(await page.locator('.guide-feedback').nth(0).innerText(), /egg is in its nest/)
-  const blockedBoard = page.locator('.sokoban-board').nth(1)
+  const pushFrame = await guideFrame('push')
+  await pushFrame.getByRole('button', { name: 'Move right' }).click()
+  assert.match(await pushFrame.locator('.guide-feedback').innerText(), /egg is in its nest/)
+  const blockedFrame = await guideFrame('blocked')
+  const blockedBoard = blockedFrame.locator('.sokoban-board')
   const blockedGalah = blockedBoard.locator('.sk-entity-galah')
   const before = await blockedGalah.getAttribute('style')
-  await page.getByRole('button', { name: 'Move right' }).nth(1).click()
+  await blockedFrame.getByRole('button', { name: 'Move right' }).click()
   const blocked = await blockedBoard.evaluate(board => {
     const effect = board.querySelector('.sk-entity-galah .sk-motion-layer').getAnimations()[0].effect
     return {
@@ -254,22 +324,68 @@ try {
   assert.match(blocked.positions[1], /translate\(14%/)
   assert.equal(blocked.eggMoves, 0)
   assert.equal(await blockedGalah.getAttribute('style'), before, 'a blocked push keeps the same logical cell')
-  assert.match(await page.locator('.guide-feedback').nth(1).innerText(), /hedge stops the egg/)
-  await page.getByRole('button', { name: 'Move right' }).nth(2).click()
-  await page.getByRole('button', { name: 'Undo move' }).nth(2).click()
-  assert.match(await page.locator('.guide-feedback').nth(2).innerText(), /Undo puts the egg back/)
+  assert.match(await blockedFrame.locator('.guide-feedback').innerText(), /hedge stops the egg/)
+  const undoFrame = await guideFrame('undo')
+  await undoFrame.getByRole('button', { name: 'Move right' }).click()
+  await undoFrame.getByRole('button', { name: 'Undo move' }).click()
+  assert.match(await undoFrame.locator('.guide-feedback').innerText(), /Undo puts the egg back/)
 
   // A guide practice board keeps its own swipe handling.
   await page.goto(origin + '/games/sokoban/how-to', { waitUntil: 'networkidle' })
-  const practice = page.locator('.guide-sokoban').first()
+  const swipeFrame = await guideFrame('push')
+  const practice = swipeFrame.locator('.guide-sokoban')
   const practiceBox = await practice.boundingBox()
   await page.mouse.move(practiceBox.x + practiceBox.width / 2, practiceBox.y + practiceBox.height / 2)
   await page.mouse.down()
   await page.mouse.move(practiceBox.x + practiceBox.width / 2 + 70, practiceBox.y + practiceBox.height / 2,
     { steps: 4 })
   await page.mouse.up()
-  assert.match(await page.locator('.guide-feedback').nth(0).innerText(), /egg is in its nest/,
+  assert.match(await swipeFrame.locator('.guide-feedback').innerText(), /egg is in its nest/,
     'a swipe on a guide practice board moves')
+
+  // Back returns immediately; a second Quick Play still prepares, and
+  // leaving the menu during preparation must not open the puzzle later.
+  await page.goto(origin + '/games/sokoban', { waitUntil: 'networkidle' })
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await page.getByRole('button', { name: 'Start puzzle' }).click()
+    frame = await runtimeFrame()
+    const backStarted = Date.now()
+    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await page.locator('.quick-play-start').waitFor({ timeout: 2000 })
+    assert.ok(Date.now() - backStarted < 2000, 'Back returns without waiting for the runtime shutdown')
+  }
+  await page.locator('.quick-play-start').click()
+  await page.locator('.app-destinations a[href="/"]').first().click()
+  await page.waitForFunction(() => location.pathname === '/', null, { timeout: 5000 })
+  await page.waitForTimeout(2000)
+  assert.equal(await page.locator('.cartridge-stage').count(), 0,
+    'leaving during Quick Play preparation does not open the puzzle later')
+
+  // The game route uses the game's theme, not the Aviarium page colour: the
+  // game menu, game frame and isolated runtime all share the dark game surface.
+  await page.evaluate(() => {
+    localStorage.setItem('aviarium:theme', 'dark')
+    localStorage.removeItem('aviarium:reader')
+  })
+  await page.goto(origin + '/games/sokoban', { waitUntil: 'networkidle' })
+  await page.locator('.quick-play-start').waitFor()
+  assert.equal(await page.locator('.app').evaluate(element => getComputedStyle(element).backgroundColor),
+    'rgb(59, 46, 48)', 'the game menu uses the classic game surface')
+  assert.equal(await page.locator('.main-frame.game-content').evaluate(element => getComputedStyle(element).backgroundColor),
+    'rgb(59, 46, 48)', 'the game menu content uses the game surface')
+  await page.getByRole('button', { name: 'Start puzzle' }).click()
+  frame = await runtimeFrame()
+  assert.equal(await page.locator('.app').evaluate(element => getComputedStyle(element).backgroundColor),
+    'rgb(59, 46, 48)', 'the game route uses the classic game dark surface')
+  assert.equal(await page.locator('.game-frame').evaluate(element => getComputedStyle(element).backgroundColor),
+    'rgb(59, 46, 48)', 'the game page uses the classic game dark surface')
+  assert.equal(await frame.evaluate(() => getComputedStyle(document.body).backgroundColor),
+    'rgb(59, 46, 48)', 'the runtime page uses the classic game dark surface')
+  assert.equal(await frame.evaluate(() => getComputedStyle(document.getElementById('cartridge-root')).backgroundColor),
+    'rgba(0, 0, 0, 0)', 'the runtime root leaves the page background to the game surface')
+  assert.equal(await page.locator('.cartridge-topbar .cds-button--stacked').first()
+    .evaluate(element => getComputedStyle(element).borderTopColor), 'rgba(0, 0, 0, 0)',
+  'the top bar action buttons are borderless')
 
   assert.deepEqual(errors, [])
   console.log('Passed Sokoban runtime controls, seed replay, result and guide.')

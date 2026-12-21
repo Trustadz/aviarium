@@ -60,7 +60,7 @@ async function until(check, label, timeoutMs = 20_000) {
 }
 
 async function runtimeFrame(page) {
-  const handle = await page.waitForSelector('iframe.cartridge-frame', { state: 'attached', timeout: 20_000 })
+  const handle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame', { state: 'attached', timeout: 20_000 })
   const frame = await handle.contentFrame()
   if (!frame) throw new Error('The cartridge frame is unavailable.')
   await frame.locator('.sokoban-board').waitFor({ timeout: 20_000 })
@@ -121,6 +121,15 @@ async function startSokoban(page, origin, options, seed) {
     '0px', 'the top bar has no frame border')
   assert.equal(await page.locator('.cartridge-stage').evaluate(element => getComputedStyle(element).borderTopWidth),
     '0px', 'the game screen has no frame border')
+  assert.equal(await page.locator('.cartridge-stage').evaluate(element => getComputedStyle(element).backgroundColor),
+    'rgba(0, 0, 0, 0)', 'the game stage has no background')
+  assert.equal(await frame.evaluate(() => getComputedStyle(document.body).backgroundColor),
+    options.topbarColor ?? 'rgb(255, 250, 246)', 'the runtime body uses the game surface')
+  assert.equal(await frame.evaluate(() => getComputedStyle(document.getElementById('cartridge-root')).backgroundColor),
+    'rgba(0, 0, 0, 0)', 'the runtime root does not paint over the game surface')
+  assert.equal(await page.locator('.cartridge-topbar .cds-button--stacked').first()
+    .evaluate(element => getComputedStyle(element).borderTopColor), 'rgba(0, 0, 0, 0)',
+  'the top bar action buttons are borderless')
   assert.equal(await page.locator('.cartridge-topbar .cds-button--stacked').count(), buttons.length - 1,
     'only the action controls use the compact stacked icon buttons')
   assert.equal(await page.locator('.cartridge-topbar .cds-button--stacked').first()
@@ -403,8 +412,8 @@ async function productionFlow(origin) {
     'production must not expose test completion')
   assert.equal(await frame.evaluate(() => document.body.classList.contains('sokoban-theme')), true,
     'the game theme class reaches the runtime document')
-  assert.equal(await frame.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(42, 34, 36)',
-    'the runtime page uses the dark game palette')
+  assert.equal(await frame.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(59, 46, 48)',
+    'the runtime dark page uses the game surface')
   assert.equal(await frame.evaluate(() => document.body.classList.contains('reader')), true,
     'reader mode reaches the isolated runtime')
   assert.equal(await frame.evaluate(() => getComputedStyle(document.querySelector('.undo-button')).transitionDuration)

@@ -3,15 +3,42 @@
 Status: **provisional**. Phase 1 establishes the data-only foundation and
 Phase 2 establishes the isolated runtime host, self-contained package format,
 service-worker package lifecycle, platform palette consumption and level/pack
-presentation facts. The approved final architecture is
+presentation facts. Phase 3 establishes the prepared-level handoff, completes
+the first full game migration and removes that game's legacy browser surface.
+The approved final architecture is
 [the migration specification](cartridge-architecture.md); deferred obligations
 and their responsible phases are recorded in
 [cartridge-deferred-work.md](cartridge-deferred-work.md). The existing
 executable [game contract](game-contract.md) remains the bridge for the games
-and non-gameplay surfaces that have not migrated yet. Extensions to this
-contract require explicit product-owner approval after the baseline is accepted.
-Phase 2's implementation evidence is in
-[the Phase 2 report](cartridge-phase-2-report.md).
+and non-gameplay surfaces that have not migrated yet. Phase 2's implementation
+evidence is in [the Phase 2 report](cartridge-phase-2-report.md). Phase 2 was
+approved by the product owner on 2026-12-18 and merged into `main`. Phase 3 is
+implemented on a local branch and awaits product-owner review; see
+[the Phase 3 report](cartridge-phase-3-report.md). Contract changes follow the
+governance rules below.
+
+## Contract governance
+
+The approved architecture remains authoritative. The platform–game contract
+includes this data contract, the runtime protocol, the presentation contract
+and the executable game contract. Contract changes are exceptional, not a
+routine part of developing or migrating games.
+
+- Every addition, removal or semantic change to the platform–game contract
+  requires explicit product-owner approval before implementation, including
+  optional and backwards-compatible extensions.
+- Approval of a game migration, a new game, a phase or a PR does not implicitly
+  authorize a contract change.
+- Present each proposed contract change separately and explain:
+  1. the requirement that cannot be met;
+  2. why the existing contract is insufficient;
+  3. the proposed change;
+  4. its impact on existing games and backwards compatibility;
+  5. whether a simpler alternative exists.
+- Do not circumvent the contract through game-specific exceptions or
+  undocumented behaviour.
+- Implementation changes that preserve the existing contract do not require
+  separate contract approval.
 
 ## What a cartridge manifest is
 
@@ -19,9 +46,9 @@ A manifest is data, not code. It lives at
 `packages/<game>/cartridge.manifest.json` and describes what Aviarium needs to
 discover, present, validate and package one game. It contains no components,
 callbacks, imports, game logic or executable presentation. Game code remains in
-the executable adapters until its migration phase; the Phase 2 proof game's
-gameplay runs in its runtime package while its remaining legacy surfaces are
-still adapters.
+the executable adapters until its migration phase; from Phase 3 Sokoban has no
+browser game implementation, and its gameplay, preparation, guide demos and
+leaderboard facts run from its runtime package and manifest.
 
 The manifest schema and validation live in
 `packages/cartridge-sdk/src/manifest.ts` and `validation.ts`. The generated
@@ -61,7 +88,7 @@ are all literal `true`: `pauseResume`, `testCompletion`, `saveRestore`,
 | --- | --- | --- |
 | `reset` | boolean | Reset this game's mechanics justify |
 | `seedSharing` | boolean | user-facing Share |
-| `playSeed` | boolean | user-facing Play Seed and seed-review mode |
+| `playSeed` | boolean | user-facing Play Seed; requires the seed-review mode |
 | `hints` | `none`, `strategic`, `next-step` | hint mechanic |
 | `milestones` | boolean | non-completion celebration |
 | `packs` | boolean | authored/built-in packs |
@@ -72,9 +99,10 @@ are all literal `true`: `pauseResume`, `testCompletion`, `saveRestore`,
 
 Validation keeps declarations consistent. For example, the standard Reset
 control must match the Reset capability, Share must match seed sharing,
-`seed-review` mode must match Play Seed, guide-demo mode must match guide
+Play Seed requires the `seed-review` mode, guide-demo mode must match guide
 examples, and every declared menu action must be supported by the matching
-capability. `dailyChallenges` requires `leaderboards`.
+capability. `seed-review` is internal level preparation and may be declared
+without Play Seed or Share. `dailyChallenges` requires `leaderboards`.
 
 The approved target matrix is encoded in the shipped manifests and tested:
 Sudoku, Nonograms, Sokoban and Zip support Reset; Minesweeper and 2048 do not.
@@ -82,8 +110,9 @@ Sudoku, Nonograms, Sokoban and Zip support Reset; Minesweeper and 2048 do not.
 Nonograms, next-step for Zip, and absent elsewhere. All six declare test
 completion and reader-mode support. Player migration phases must make the
 runtime/player behavior match these declarations. Phase 1 did not change the
-players; Phase 2 implements the proof game's runtime gameplay shell, and the
-other games and remaining surfaces follow in later phases.
+players; Phase 2 implemented Sokoban's runtime gameplay shell and Phase 3
+completed its migration. The other games and remaining surfaces follow in later
+phases.
 
 ## Standard controls and runtime modes
 
@@ -97,7 +126,8 @@ Runtime modes currently are:
 
 - `gameplay` (required);
 - `review` (required);
-- `seed-review` (only with Play Seed);
+- `seed-review` (internal level preparation; required for Play Seed and for
+  runtime-generated gameplay; may exist without Play Seed or Share);
 - `guide-demo` (only when guide sections reference demos).
 
 There is no mode for test completion, demo saves or public arbitrary features.
@@ -106,6 +136,35 @@ only gameplay may create or change saved attempts, results, milestones or new
 games; review, seed-review and guide-demo are inert for state changes. The
 platform also restricts mode-specific commands and runtime control requests.
 The platform surface for a mode is still being migrated game by game.
+
+The seed-review mode is the generic internal level-preparation mechanism. It is
+independent of the user-facing Play Seed and Share surfaces. The platform
+supplies a game seed, generator version, generation options or existing
+approved level data in `seedInput`; the runtime reports the prepared level with
+the `prepared` message only in this mode. The platform owns Quick Play, Play
+Seed, Daily challenges, the seed-review screen and the handoff into gameplay or
+review. The preparation runtime is headless: the platform does not show a
+player-visible board preview. The runtime does not create or change platform
+attempts, results, milestones or new games in seed-review. See
+[Level preparation handoff](#level-preparation-handoff).
+
+## Level preparation handoff
+
+Runtime protocol version 2 adds one runtime-to-platform message, `prepared`,
+allowed only in `seed-review`. The host supports contract version 2; the
+package format remains version 1. `seedInput` carries either a player seed
+`code`, or a raw `seed` with a generator `version`, plus optional `board`
+generation options. The handoff is generic: the same mechanism supports
+randomly selected or generated Quick Play seeds, player and Daily seeds,
+game-specific generation options and existing approved level data, including
+pre-generated pools. Approved level data is used without unnecessary
+regeneration. The runtime reports the complete level envelope and the platform
+validates it before gameplay or review.
+
+Preparation is independent of Play Seed and Share. `seed-review` may be declared
+and used without either; a game that offers Play Seed still requires it. The
+platform retains the user flows, server validation, offline packages and safe
+package updates. No extra runtime mode was added for this handoff.
 
 ## Theme tokens
 
@@ -123,8 +182,17 @@ the game CSS theme variables for comparison and asserts that shipped platform
 palette tokens contain no `var(...)` references. Sokoban's palette was resolved
 to concrete light/dark values in Phase 2; Sudoku's platform-variable references
 were also resolved so the shipped palette is concrete. Internal game CSS may
-still use its own custom properties and reader fallbacks; that CSS is bundled
-into the runtime package, not into the platform document.
+still use its own custom properties and reader fallbacks. Sokoban's game CSS is
+bundled into its runtime package from Phase 3, while the platform theme CSS for
+runtime games is generated from the manifest palette. Legacy games keep their
+browser CSS until their phases.
+
+Runtime-migrated game routes use the manifest game surface. The game menu, the
+game page frame and the isolated runtime share that background, and the platform
+app shell takes the same palette while inside the game route. The Library keeps
+the Aviarium theme. The shared runtime base paints the surface, so the embedded
+game never shows the browser's default iframe canvas. The platform `--game-page`
+token is this game surface, not a separate Aviarium page fill.
 
 ## Artwork, localization and guides
 
@@ -146,9 +214,9 @@ and optional demo ids. The manifest also declares the demo ids the game
 provides; every demo reference must be declared and every declared demo must be
 referenced. The browser adapter exports the matching components and a test
 compares the two sets. Guide demos are not a general tutorial programming
-framework. The runtime protocol includes a guide-demo mode, but the proof
-game's guide demos remain on the legacy guide surface until Phase 3; the
-focused fixture tests cover the protocol restrictions.
+framework. Runtime games provide their demo content in the runtime package;
+Sokoban runs its guide demos in the isolated guide-demo mode from Phase 3.
+Legacy games continue to use their browser guide components until their phases.
 
 ## Runtime package metadata
 
@@ -169,8 +237,11 @@ in the framework-free `packages/<game>/src` package. The build emits SHA-256 int
 byte sizes and package/contract versions. A runtime may receive only resources
 and worker source declared by its current verified package; there is no general
 resource fetch proxy. Assets the runtime may need are declared rather than
-fetched from same-origin URLs. The proof game is packaged this way; the other
-games remain on legacy source entries until their phases.
+fetched from same-origin URLs. Sokoban is packaged this way from Phase 3; the other five
+games remain on legacy source entries until their phases. Shipped manifests
+declare runtime contract version 2 and host-compatible supported versions [2].
+The package format remains version 1. Sokoban's package version is 2 because
+its runtime uses the prepared-level handoff.
 
 ## Isolated runtime host and package verification
 
@@ -217,11 +288,13 @@ Historical records without facts remain null and use existing platform fallbacks
 
 Shared surfaces render declared facts with manifest labels, game locale
 resources and platform formatting. Undeclared keys and missing labels are
-omitted rather than rendered raw. The proof game supplies level width/height
-facts and checkpoint attempt facts; its History surface renders the declared
-level facts. Pack catalog/chapter surfaces have the generic rendering path for
-game phases that supply pack facts. Game phases own the fact keys they declare
-in their manifests.
+omitted rather than rendered raw. Sokoban supplies level width/height facts and
+checkpoint attempt facts, including moves, pushes, undos and difficulty. Its
+History surface renders the declared level facts, and leaderboard results retain
+the completion facts in `leaderboard_results.presentation` (migration 040) so
+the generic platform annotations can render them. Pack catalog/chapter surfaces
+have the generic rendering path for game phases that supply pack facts. Game
+phases own the fact keys they declare in their manifests.
 
 ## Presentation facts
 
@@ -259,15 +332,25 @@ null and continue to use platform fallbacks.
 Server and browser registries are built by joining the generated manifest
 registry to explicit executable adapter maps:
 
-- `apps/server/src/cartridge-adapters.ts` + `game-registry.ts`;
-- `apps/web/src/cartridge-definitions.ts` + `game-definitions.ts`;
-- `apps/web/src/registry.ts` for the browser presentation adapters.
+- `apps/server/src/cartridge-adapters.ts` + `game-registry.ts`; Sokoban's game
+  package is still imported by the server adapter for validation and generation.
+- `apps/web/src/cartridge-definitions.ts` + `game-definitions.ts` for the five
+  games whose browser adapters have not migrated yet. Sokoban is absent from
+  this legacy map; the registry composes it from its manifest and runtime.
+- `apps/web/src/registry.ts` composes runtime-game metadata and the remaining
+  legacy presentations.
 - `apps/web/src/cartridge-host.ts` and `CartridgePlayer.tsx` for the isolated
   runtime host and platform gameplay shell, driven by the manifest runtime data.
 
 Adapter metadata is validated against the manifest (id, title, description,
-e-reader flag, input modes, beta status and game contract version). Generated
-registration order is the manifest registration order; visible Library and leaderboard lists continue to sort by localized title as before.
+e-reader flag, input modes, beta status and game contract version). Runtime games
+are validated through manifest-derived metadata stubs, so the browser does not
+import their game definitions. Scoring and generation metadata and the platform
+theme CSS for runtime games are generated at build time from the existing game
+definition and manifest palette; this is a platform build step, not a new game
+obligation. Generated registration order is the manifest registration order;
+visible Library and leaderboard lists continue to sort by localized title as
+before.
 Legacy offline build entries and workers are derived from runtime metadata in
 `apps/web/game-assets.ts`; packaged cartridge entries are built by
 `scripts/build-cartridges.ts` and cached by the production service worker. The
@@ -279,10 +362,11 @@ packages and its own game code; it is game UI, not a platform bridge.
 Adding a game does not require a platform game-id branch. The target cartridge
 form requires a manifest, locale resources, a shared game definition, a
 self-contained runtime entry under `packages/<game>/runtime/`, and the
-corresponding registration entries. A game whose non-gameplay surfaces have not
-migrated still needs its transitional legacy web adapter. The boundary test
-rejects a platform module that imports a game package or game UI outside the
-declared adapters.
+corresponding registration entries. An existing game whose non-gameplay surfaces
+have not migrated still needs its transitional legacy web adapter. A fully
+migrated runtime game such as Sokoban has none. The boundary test rejects a
+platform module that imports a game package or game UI outside the declared
+adapters.
 
 ## Automated enforcement
 
@@ -313,12 +397,13 @@ The migration adds these checks:
   not branch on a game id outside the explicit legacy exceptions.
 - **Theme drift:** the repository test resolves CSS theme variables, compares
   manifest palette tokens with the CSS that renders them and rejects unresolved
-  `var(...)` platform palette tokens.
+  `var(...)` platform palette tokens. For runtime games it checks the generated
+  platform theme CSS and the theme blocks bundled in the runtime package.
 - **Demo consistency:** the repository test compares manifest demo references
-  with the adapters' exported demo maps.
-- **Data-only registration:** the repository test verifies the generated file
-  has only a type-only import, no functions, no callbacks and no executable
-  values.
+  with the legacy adapters' exported demo maps or the runtime package's demo map.
+- **Data-only registration:** the repository test verifies the generated
+  registration and game-metadata files have only type-only imports, no
+  functions, no callbacks and no executable values.
 - **Runtime protocol and packages:** protocol tests cover identity, sequence,
   mode and command restrictions, invalid messages and package compatibility;
   host tests cover integrity verification, current-package preference, fallback
@@ -333,7 +418,15 @@ The migration adds these checks:
   `tests/cartridge-isolation.mjs` uses a deliberately misbehaving runtime for
   sandbox, CSP, storage, network, worker, asset, popup, navigation and
   cross-runtime probes.
+- **Sokoban migration:** `tests/sokoban-smoke.mjs` covers Quick Play, seed review
+  and board overrides, seed replay, controls, result standings, declared
+  leaderboard facts and runtime guide examples.
+- **Development packages:** `apps/web/vite.config.ts` serves the built packages
+  and verified metadata in Vite development, and the same client verifies them
+  through Cache Storage before a runtime starts.
 
 The Phase 2 browser checks are desktop Chromium against the production build.
-The mandatory Android/iOS installed-PWA real-device gate is still required
-before Phase 2 approval and Phase 3; it is not claimed by these checks.
+The mandatory Android/iOS installed-PWA real-device gate was owner-confirmed
+before Phase 2 approval. Phase 3 uses the same production build and browser
+suite; owner manual preview and device playtesting remain the human gate and
+are not claimed by the automated checks here.

@@ -1,10 +1,10 @@
 import {
   commandAllowedInMode, controlRequestAllowedInMode, modeAllowsStateChanges, runtimeCommandSchema,
   runtimeControlRequestSchema, runtimeHostMessageSchema, runtimeInitSchema, runtimeMessageSchema,
-  runtimeNewGameSchema, runtimeProtocolVersion, runtimeResultMessageSchema, runtimeSharePayloadSchema,
-  type RuntimeAck, type RuntimeCommand, type RuntimeControlAvailability, type RuntimeInit,
-  type RuntimeMessage, type RuntimeNewGame, type RuntimePackageMeta, type RuntimeResult, type RuntimeSettings,
-  type RuntimeSharePayload, type RuntimeStatus,
+  runtimeNewGameSchema, runtimePreparedSchema, runtimeProtocolVersion, runtimeResultMessageSchema,
+  runtimeSharePayloadSchema, type RuntimeAck, type RuntimeCommand, type RuntimeControlAvailability,
+  type RuntimeInit, type RuntimeMessage, type RuntimeNewGame, type RuntimePackageMeta, type RuntimeResult,
+  type RuntimeSettings, type RuntimeSharePayload, type RuntimeStatus,
 } from './protocol.js'
 
 export interface RuntimeClientHandlers {
@@ -30,6 +30,8 @@ export interface RuntimeClient {
   result(result: RuntimeResult): void
   milestone(label?: string): void
   share(payload: RuntimeSharePayload): void
+  /** Report a validated/generated level from a seed-review runtime. */
+  prepared(level: unknown): void
   controlRequest(action: 'back' | 'reset' | 'pause' | 'resume' | 'share' | 'newGame'): void
   newGame(level: unknown, playOptions?: Record<string, unknown>): void
   error(code: string, message: string): void
@@ -103,7 +105,7 @@ export function startCartridgeRuntime(meta: RuntimePackageMeta, handlers: Runtim
     port = channel
     port.onmessage = onPortMessage
     port.start?.()
-    void Promise.resolve(handlers.onInit(init)).then(() => {
+    void Promise.resolve().then(() => handlers.onInit(init)).then(() => {
       if (closed) return
       post({
         type: 'ready',
@@ -141,7 +143,7 @@ export function startCartridgeRuntime(meta: RuntimePackageMeta, handlers: Runtim
         sendError('command_not_allowed', message.action)
         return
       }
-      void Promise.resolve(handlers.onCommand(message)).then(() => {
+      void Promise.resolve().then(() => handlers.onCommand(message)).then(() => {
         if (message.action === 'shutdown' && !closed) {
           client.closed()
           destroy()
@@ -150,7 +152,7 @@ export function startCartridgeRuntime(meta: RuntimePackageMeta, handlers: Runtim
       return
     }
     if (message.type === 'settings') {
-      void Promise.resolve(handlers.onSettings(message.settings))
+      void Promise.resolve().then(() => handlers.onSettings(message.settings)).catch(() => undefined)
       return
     }
     if (message.type === 'ack') {
@@ -209,6 +211,10 @@ export function startCartridgeRuntime(meta: RuntimePackageMeta, handlers: Runtim
       if (!instanceId || !attemptId || !attemptMode) return
       if (!controlRequestAllowedInMode('share', attemptMode)) return
       post({ type: 'share', ...base(), payload: runtimeSharePayloadSchema.parse(payload) })
+    },
+    prepared(level) {
+      if (!instanceId || !attemptId || attemptMode !== 'seed-review') return
+      post(runtimePreparedSchema.parse({ type: 'prepared', ...base(), level }))
     },
     controlRequest(action) {
       if (!instanceId || !attemptId || !attemptMode) return

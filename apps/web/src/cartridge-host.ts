@@ -8,6 +8,7 @@ import {
   type RuntimeInit, type RuntimeMessage, type RuntimeResult, type RuntimeSharePayload,
 } from '../../../packages/cartridge-runtime/src/index.js'
 import { openGameDownload } from './offline.js'
+import { downloadDevPackage } from './dev-package.js'
 
 export interface LoadedCartridgePackage {
   package: CartridgePackage
@@ -21,6 +22,7 @@ export interface CartridgeHostCallbacks {
   onResult(result: RuntimeResult): void
   onMilestone(label?: string): Promise<void>
   onShare(payload: RuntimeSharePayload): void
+  onPrepared(level: unknown): void
   onControlRequest(action: 'back' | 'reset' | 'pause' | 'resume' | 'share' | 'newGame'): void
   onNewGame(level: unknown, playOptions?: Record<string, unknown>): Promise<void>
   onError(error: { code: string; message: string; fatal: boolean }): void
@@ -98,7 +100,24 @@ async function readVerifiedPackage(cache: Cache, packageInfo: CartridgePackage, 
  * Resolve a verified package from platform Cache Storage. An older compatible
  * package remains playable when a newer update is unavailable or interrupted.
  */
-export async function loadVerifiedPackage(gameId: string, requestDownload = openGameDownload): Promise<LoadedCartridgePackage> {
+const devPackageDownload = Boolean((import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV)
+
+async function requestWithTimeout(request: () => Promise<unknown>, timeoutMs = 20_000) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      Promise.resolve().then(request),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('cartridge_download_timeout')), timeoutMs)
+      }),
+    ])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
+export async function loadVerifiedPackage(gameId: string,
+  requestDownload = devPackageDownload ? downloadDevPackage : openGameDownload): Promise<LoadedCartridgePackage> {
   const find = async () => {
     let preferred: string | undefined
     try {
@@ -127,11 +146,24 @@ export async function loadVerifiedPackage(gameId: string, requestDownload = open
       right.package.packageVersion - left.package.packageVersion ||
       right.playedAt - left.playedAt || right.package.generation.localeCompare(left.package.generation))[0]
   }
+  const download = async () => {
+    if (requestDownload !== downloadDevPackage && typeof navigator !== 'undefined' && navigator.onLine === false) return
+    try {
+      await requestWithTimeout(() => requestDownload(gameId))
+    } catch { /* An existing cached package remains usable when an update is unavailable. */ }
+  }
+  if (requestDownload === downloadDevPackage) await download()
   const existing = await find()
-  if (existing) return { package: existing.package, files: existing.files }
-  try {
-    if ('serviceWorker' in navigator) await requestDownload(gameId)
-  } catch { /* The fallback below reports whether a verified package is available. */ }
+  if (existing?.preferred) return { package: existing.package, files: existing.files }
+  if (existing) {
+    // Prefer the current generation when it can be fetched, but never discard
+    // a verified older compatible package if the update is unavailable.
+    await download()
+    const updated = await find()
+    if (updated) return { package: updated.package, files: updated.files }
+    return { package: existing.package, files: existing.files }
+  }
+  if (requestDownload !== downloadDevPackage) await download()
   const downloaded = await find()
   if (downloaded) return { package: downloaded.package, files: downloaded.files }
   throw new Error('cartridge_unavailable')
@@ -206,6 +238,8 @@ export class CartridgeHost {
   private files: ReadonlyMap<string, Uint8Array> | undefined
   private destroyed = false
   private helloReceived = false
+  private readyVerified = false
+  private pendingPrepared: { level: unknown } | undefined
   private handshake: PendingHandshake | undefined
   private pendingNewGame: PendingNewGame | undefined
   private windowListener = (event: MessageEvent) => this.onWindowMessage(event)
@@ -338,6 +372,10 @@ export class CartridgeHost {
       case 'result': this.options.onResult(message.result); break
       case 'milestone': void this.handleMilestone(message.label); break
       case 'share': this.options.onShare(message.payload); break
+      case 'prepared':
+        if (this.readyVerified) this.options.onPrepared(message.level)
+        else if (!this.pendingPrepared) this.pendingPrepared = { level: message.level }
+        break
       case 'controlRequest': this.options.onControlRequest(message.action); break
       case 'newGame': void this.handleNewGame(message.level, message.playOptions); break
       case 'error':
@@ -365,7 +403,11 @@ export class CartridgeHost {
       clearTimeout(handshake.timer)
       handshake.resolve()
     }
+    this.readyVerified = true
     this.options.onReady({ capabilities: ready.capabilities.optional, controls: ready.controls })
+    const pendingPrepared = this.pendingPrepared
+    this.pendingPrepared = undefined
+    if (pendingPrepared) this.options.onPrepared(pendingPrepared.level)
   }
 
   private async handleCheckpoint(message: Extract<RuntimeMessage, { type: 'checkpoint' }>) {
@@ -420,6 +462,7 @@ export class CartridgeHost {
 
   private fail(code: string, message: string) {
     if (this.destroyed) return
+    this.pendingPrepared = undefined
     this.options.onError({ code, message, fatal: true })
     const handshake = this.handshake
     this.handshake = undefined
@@ -492,6 +535,7 @@ export class CartridgeHost {
   destroy() {
     if (this.destroyed) return
     this.destroyed = true
+    this.pendingPrepared = undefined
     const handshake = this.handshake
     this.handshake = undefined
     if (handshake) {

@@ -24,3 +24,5 @@ export type { PresentationFact, PresentationFacts } from '../../game-sdk/src/pre
 export { architectureConfig } from './architecture-config.js'
 export { generatedCartridges } from './generated.js'
 export type { GameMessageKey } from './generated.js'
+export { generatedGameMetadata } from './generated-game-meta.js'
+export type { GeneratedGameMetadata } from './game-meta.js'

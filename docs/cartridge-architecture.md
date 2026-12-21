@@ -1,10 +1,13 @@
 # Aviarium — Game cartridge architecture migration
 
-> Repository note: the approved specification is preserved here in full. Its
-> final "Current assignment" section records the pre-Phase-1 authorization
-> state. Phase 1 was subsequently authorized; see
-> [the Phase 1 report](cartridge-phase-1-report.md). The specification remains
-> authoritative for scope, sequencing and approval rules.
+> Repository note: the approved specification is preserved here in full except
+> that its contract-governance section (3.20) was strengthened by
+> product-owner direction to record the permanent approval rules. Its final
+> "Current assignment" section records the pre-Phase-1 authorization state.
+> Phase 1, Phase 2 and Phase 3 were subsequently authorized; see the phase
+> reports and [the deferred-work record](cartridge-deferred-work.md). Phase 2
+> was approved and merged into `main`. The specification remains authoritative
+> for scope, sequencing and approval rules.
 
 You are a senior software architect and full-stack engineer working in the Aviarium repository.
 
@@ -738,14 +741,15 @@ Do not silently remove features or degrade accessibility. Removal of Studio, tag
 
 The initial contract is authorized by this assignment and remains provisional during migration.
 
-Do not freeze it before the isolation mechanism and all six games are verified. After the baseline is accepted:
+Do not freeze it before the isolation mechanism and all six games are verified. The following rules apply now, including while the contract is provisional:
 
-- every extension requires explicit product-owner approval;
-- extensions document purpose, scope, compatibility and why the existing contract is insufficient;
-- new capabilities are optional where possible;
-- existing games remain compatible;
-- never silently expand, bypass or circumvent the contract;
-- never add game-specific exceptions to generic platform infrastructure.
+- every addition, removal or semantic change to the platform–game contract requires explicit product-owner approval before implementation, including optional and backwards-compatible extensions;
+- approval of a game migration, a new game, a phase or a PR does not implicitly authorize a contract change;
+- present each proposed contract change separately and explain the requirement that cannot be met, why the existing contract is insufficient, the proposed change, its impact on existing games and backwards compatibility, and whether a simpler alternative exists;
+- new capabilities are optional where possible and existing games remain compatible;
+- never silently expand, bypass or circumvent the contract, and never add game-specific exceptions to generic platform infrastructure;
+- implementation changes that preserve the existing contract do not require separate contract approval;
+- contract changes are exceptional, not a routine part of developing or migrating games.
 
 ## 4. Capability baseline
 

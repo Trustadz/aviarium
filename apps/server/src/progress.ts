@@ -213,7 +213,13 @@ export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<
       const level = published ?? await game.resolveGeneratedLevel?.(db, mutation)
       if (!level) {
         // Challenge boards are published by the server, not reconstructed from client hints.
-        const quickPlay = mutation.challenge ? undefined : (request.body as { quickPlay?: unknown }).quickPlay
+        // Retirement needs the descriptor the client sent: its version can be
+        // newer than the schema, so the parsed mutation drops it. Runtime
+        // generated levels have no raw descriptor; use the server-derived one.
+        const rawQuickPlay = (request.body as { quickPlay?: unknown }).quickPlay
+        const quickPlay = mutation.challenge ? undefined
+          : rawQuickPlay !== undefined ? rawQuickPlay
+            : (mutation as AttemptMutation & { quickPlay?: unknown }).quickPlay
         if (game.isRetiredLevel?.(mutation.data, quickPlay))
           throw new HttpError(410, 'level_version_retired')
         return rejectUnavailable('level_revision_unavailable')

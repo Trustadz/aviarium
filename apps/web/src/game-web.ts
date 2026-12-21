@@ -3,7 +3,8 @@ import type { GameLevel, GameMetadata } from '../../../packages/game-sdk/src/ind
 import type { LeaderboardStanding } from '../../../packages/game-sdk/src/leaderboards.js'
 import type { PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { GameAttempt, PlayOptions } from '../../../packages/game-sdk/src/progress.js'
-import type { GameOptionField, GameResultSubmission } from '../../../packages/game-sdk/src/game.js'
+import type { GameOptionField, GameResultSubmission, GameScoring } from '../../../packages/game-sdk/src/game.js'
+import type { MenuActionId } from '../../../packages/cartridge-sdk/src/manifest.js'
 import type { CartridgeLocaleResources, PresentationFactDeclaration } from '../../../packages/cartridge-sdk/src/manifest.js'
 import type { GameGuide } from './GameGuide.js'
 import type { PackPresentation } from './GamePacks.js'
@@ -63,6 +64,13 @@ export interface GamePlayOption {
   default: boolean
 }
 
+/** One manifest-provided Quick Play setting, resolved to translation keys. */
+export interface GameQuickPlayField {
+  key: string
+  label: Message
+  choices: readonly { value: string | number | boolean; label: Message }[]
+}
+
 /** Game-owned bridge from a shared seed payload to a playable generated level. */
 export interface GameSeed {
   /** Seed payload versions this game can still regenerate, oldest first. */
@@ -119,8 +127,18 @@ export interface WebGame extends GameMetadata {
   appIcon?: string
   /** Dark-theme variant of the square Library illustration. */
   darkAppIcon?: string
+  /** Platform copy of the game's declared scoring model. */
+  scoring: GameScoring
+  /** Platform copy of the game's generator version and pool capability. */
+  generation?: { version: number; pool: boolean }
   /** Player-owned presentation options exposed by Quick Play. */
   playOptions?: readonly GamePlayOption[]
+  /** Manifest Quick Play fields and defaults, resolved to translation keys. */
+  quickPlay?: { fields: readonly GameQuickPlayField[]; defaults: Record<string, string | number | boolean> }
+  /** Manifest menu actions in contract order. */
+  menuActions?: readonly { id: MenuActionId; label: Message }[]
+  /** Manifest Play Seed capability; independent of the runtime preparation mode. */
+  playSeed?: boolean
   /** Data-only declarations for facts rendered on shared surfaces. */
   presentationFacts?: readonly PresentationFactDeclaration[]
   /** Game-owned locale resources used for shared-surface labels. */
@@ -134,21 +152,22 @@ export interface WebGame extends GameMetadata {
   packs?: PackPresentation
   /** A pack that should only be listed while beta games are enabled. */
   packIsBeta?(pack: PackRevision): boolean
-  Player: ComponentType<GamePlayerProps>
+  Player?: ComponentType<GamePlayerProps>
   menu?(context: GameMenuContext): ReactNode
   levelTitle(t: Translate, level: GameLevel): string
   /** Short label under the game name in the Continue row; defaults to levelTitle. */
   continueLabel?(t: Translate, level: GameLevel): string | undefined
   resultDetail(t: Translate, level: GameLevel | undefined, attempt: GameAttempt): string | undefined
-  progress(t: Translate, attempt: GameAttempt): string | undefined
+  progress?(t: Translate, attempt: GameAttempt): string | undefined
   share?(level: GameLevel): ReactNode
-  createAttempt(level: GameLevel, pack?: PackRevision, playOptions?: PlayOptions): Promise<GameAttempt>
+  createAttempt?(level: GameLevel, pack?: PackRevision, playOptions?: PlayOptions): Promise<GameAttempt>
   mutationExtras?(level: GameLevel | undefined): Record<string, unknown> | undefined
   favorite?: string
   connectMessage: Message
   history: boolean
   leaderboards?: {
-    boardHref(level: GameLevel): string
+    /** Legacy games compute board links locally; runtime games get the key from the server. */
+    boardHref?(level: GameLevel): string
     /** Game-owned annotations for a stored result, such as hints used. */
     tags?(t: Translate, row: LeaderboardStanding): readonly LeaderboardTag[]
   }
@@ -165,5 +184,6 @@ export type ManifestOwnedWebGameField =
   | 'hero' | 'wideArt' | 'darkWideArt' | 'wideArtMobile' | 'darkWideArtMobile'
   | 'appIcon' | 'darkAppIcon' | 'playOptions' | 'guide' | 'guideIntro'
   | 'presentationFacts' | 'locales' | 'defaultLocale'
+  | 'scoring' | 'generation' | 'quickPlay' | 'menuActions' | 'playSeed'
 
 export type WebGameAdapter = Omit<WebGame, ManifestOwnedWebGameField | 'url'>

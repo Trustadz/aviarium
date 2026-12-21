@@ -26,6 +26,10 @@ endpoint instead of per-game code. The game modules no longer own routes: the ol
 pack archive endpoints are removed, and generic `/api/games/:game/quick-play`
 and `/api/games/:game/levels/:id/:revision` endpoints use the definition.
 
+Contract changes follow [the cartridge contract governance](cartridge-contract.md#contract-governance).
+Approval of a game migration or a new game does not authorize a contract
+change.
+
 The target is simple: a new game supplies **gameplay and any built-in level
 packs**. The platform supplies everything around it.
 

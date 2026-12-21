@@ -1,41 +1,56 @@
-import type { GameDefinition } from '../../../packages/game-sdk/src/game.js'
+import { gameContractVersion, type GameDefinition } from '../../../packages/game-sdk/src/game.js'
 import type { GameAttempt, PlayOptions } from '../../../packages/game-sdk/src/progress.js'
 import type { PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import { generatedCartridges } from '../../../packages/cartridge-sdk/src/generated.js'
-import { validateCartridgeAdapters } from '../../../packages/cartridge-sdk/src/validation.js'
+import { validateCartridgeAdapters, type CartridgeAdapterMetadata } from '../../../packages/cartridge-sdk/src/validation.js'
 import type { GeneratedCartridge } from '../../../packages/cartridge-sdk/src/manifest.js'
 import { webDefinitionAdapters } from './cartridge-definitions.js'
+import { isRuntimeMigrated } from './cartridge-runtime.js'
 
 /**
  * The browser's view of the shared game definitions. Discovery comes from the
- * generated manifests; the executable definitions are looked up by id here.
- * Board identity and save creation still live behind this adapter boundary
- * until each game is migrated to an isolated cartridge runtime.
+ * generated manifests; runtime-migrated games have no executable browser
+ * definition and get their platform metadata from the generated data instead.
  */
 export const webGameDefinitions = new Map<string, GameDefinition<any, any, any, any>>(
-  generatedCartridges.map(entry => {
+  generatedCartridges.flatMap(entry => {
     const definition = webDefinitionAdapters.get(entry.manifest.id)
-    if (!definition) throw new Error('cartridge_adapter_missing: ' + entry.manifest.id)
-    return [entry.manifest.id, definition] as const
+    if (!definition) {
+      if (isRuntimeMigrated(entry.manifest)) return []
+      throw new Error('cartridge_adapter_missing: ' + entry.manifest.id)
+    }
+    return [[entry.manifest.id, definition] as const]
   }),
 )
 
 export const builtInWebGameDefinitions = [...webGameDefinitions.values()]
 
-validateCartridgeAdapters(generatedCartridges as unknown as readonly GeneratedCartridge[],
-  new Map(builtInWebGameDefinitions.map(definition => [definition.id, {
-    id: definition.id, title: definition.meta.title, description: definition.meta.description,
-    eReader: definition.meta.eReader, input: definition.meta.input, beta: definition.meta.beta,
-    contractVersion: definition.contractVersion,
-  }])))
+/** Metadata used to validate the transitional browser adapters against every manifest. */
+export const browserAdapterMetadata = new Map<string, CartridgeAdapterMetadata>(
+  generatedCartridges.map(entry => {
+    const definition = webDefinitionAdapters.get(entry.manifest.id)
+    return [entry.manifest.id, definition ? {
+      id: definition.id, title: definition.meta.title, description: definition.meta.description,
+      eReader: definition.meta.eReader, input: definition.meta.input, beta: definition.meta.beta,
+      contractVersion: definition.contractVersion,
+    } : {
+      id: entry.manifest.id, title: entry.manifest.title.key, description: entry.manifest.description.key,
+      eReader: entry.manifest.capabilities.optional.readerMode, input: entry.manifest.input,
+      beta: 'beta' in entry.manifest ? entry.manifest.beta : undefined,
+      contractVersion: gameContractVersion,
+    }] as const
+  }),
+)
+
+validateCartridgeAdapters(generatedCartridges as unknown as readonly GeneratedCartridge[], browserAdapterMetadata)
 
 export function gameDefinition(gameId: string) {
   return webGameDefinitions.get(gameId)
 }
 
 export function hasLeaderboard(gameId: string) {
-  return Boolean(gameDefinition(gameId)?.leaderboard)
+  return generatedCartridges.find(entry => entry.manifest.id === gameId)?.manifest.capabilities.optional.leaderboards ?? false
 }
 
 export function gameBoardHref(gameId: string, level: GameLevel): string | undefined {

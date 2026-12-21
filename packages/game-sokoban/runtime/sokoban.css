@@ -1,6 +1,5 @@
 /* Sokoban · Galah Meadow. The light and dark palettes follow the Penpot redesign. */
 .sokoban-theme {
-  --sokoban-page: #F5EEEA;
   --sokoban-surface: #FFFAF6;
   --sokoban-paper: #F1E6E0;
   --sokoban-metric: #EDE0D8;
@@ -14,7 +13,7 @@
   --sokoban-wall: #3E5538;
   --sokoban-wall-top: #668455;
   --sokoban-wall-edge: #2B3C2C;
-  --sokoban-board-bg: url('./art/sokoban/board-meadow-light.svg');
+  --sokoban-board-bg: url('../../../apps/web/src/art/sokoban/board-meadow-light.svg');
   --sk-hedge-shadow: #344F34;
   --sk-hedge-body: #435E3D;
   --sk-hedge-moss: #537044;
@@ -41,7 +40,6 @@
   --button-text: #FFF8F1;
   --tint: var(--sokoban-accent-soft);
   --card-art: linear-gradient(135deg, var(--sokoban-paper), var(--sokoban-metric));
-  --game-page: var(--sokoban-page);
   --text: var(--sokoban-ink);
   --muted: var(--sokoban-muted);
   --surface: var(--sokoban-surface);
@@ -51,7 +49,6 @@
 
 .app[data-theme=dark] .sokoban-theme,
 .app[data-theme=dark].sokoban-theme {
-  --sokoban-page: #2A2224;
   --sokoban-surface: #3B2E30;
   --sokoban-paper: #4B3A3C;
   --sokoban-metric: #4B3A3C;
@@ -65,7 +62,7 @@
   --sokoban-wall: #2B3C2C;
   --sokoban-wall-top: #425D40;
   --sokoban-wall-edge: #1F2E22;
-  --sokoban-board-bg: url('./art/sokoban/board-meadow-dark.svg');
+  --sokoban-board-bg: url('../../../apps/web/src/art/sokoban/board-meadow-dark.svg');
   --sk-hedge-shadow: #263D30;
   --sk-hedge-body: #344B37;
   --sk-hedge-moss: #496346;
@@ -92,7 +89,6 @@
   --button-text: #FFF8F1;
   --tint: var(--sokoban-accent-soft);
   --card-art: linear-gradient(135deg, var(--sokoban-paper), var(--sokoban-accent-soft));
-  --game-page: var(--sokoban-page);
   --text: var(--sokoban-ink);
   --muted: var(--sokoban-muted);
   --surface: var(--sokoban-surface);
@@ -101,7 +97,6 @@
 }
 
 .app.reader .sokoban-theme {
-  --sokoban-page: #FFFFFF;
   --sokoban-surface: #FFFFFF;
   --sokoban-paper: #F2F2F2;
   --sokoban-metric: #F2F2F2;
@@ -131,7 +126,6 @@
   --button-text: #FFFFFF;
   --tint: #EEEEEE;
   --card-art: var(--tint);
-  --game-page: var(--sokoban-page);
   --text: var(--sokoban-ink);
   --muted: var(--sokoban-muted);
   --surface: var(--sokoban-surface);
@@ -308,10 +302,6 @@
   color: var(--sokoban-ink);
 }
 .sokoban-actions .secondary:disabled { opacity: .45; }
-.sokoban-finished { width: min(100%, 430px); text-align: center; }
-.sokoban-finished h2 { font-size: 1.3rem; }
-.sokoban-finished .button-bar { justify-content: center; }
-
 
 
 /* How to play: the same board and galah in the guide's lesson cards. */
@@ -332,36 +322,6 @@
   background: var(--sokoban-surface);
   color: var(--sokoban-ink);
 }
-
-/* Previews and saved-game thumbnails. */
-.sokoban-preview {
-  position: relative;
-  width: min(76%, 250px);
-  margin-inline: auto;
-  padding: 10px;
-  transform: rotate(-3deg);
-  filter: drop-shadow(0 18px 24px color-mix(in srgb, var(--sokoban-wall-edge) 20%, transparent));
-}
-.sokoban-preview svg {
-  display: block; width: 100%; height: 100%; overflow: visible; border-radius: 8px;
-  background-image: var(--sokoban-board-bg); background-size: 100% 100%;
-}
-.sk-preview-floor { fill: var(--sokoban-floor); stroke: var(--sokoban-floor-edge); stroke-width: .03; }
-.sk-preview-wall { fill: var(--sokoban-wall); }
-.sk-preview-nest-shadow { fill: var(--sokoban-nest-shadow); }
-.sk-preview-nest { fill: var(--sokoban-nest); }
-.sk-preview-egg-shadow { fill: var(--sokoban-egg-shadow); }
-.sk-preview-egg { fill: var(--sokoban-egg); stroke: var(--sokoban-egg-shade); stroke-width: .03; }
-.continue-preview .sokoban-preview {
-  width: 100%; height: 100%; padding: 1px; border-radius: 6px; transform: none; box-shadow: none;
-  background: var(--sokoban-wall-edge);
-}
-.continue-preview .sokoban-preview svg { width: 100%; height: 100%; }
-.continue-preview .sokoban-preview.is-thumbnail .sk-preview-wall { fill: var(--sokoban-wall); }
-.continue-preview .sokoban-preview.is-thumbnail .sk-preview-floor { fill: var(--sokoban-floor); stroke: var(--sokoban-floor-edge); stroke-width: .06; }
-.continue-preview .sokoban-preview.is-thumbnail .sk-preview-nest { stroke-width: .12; }
-.sokoban-preview.is-thumbnail { display: grid; place-items: center; background: var(--sokoban-metric); }
-.sokoban-preview-mascot { display: block; width: 82%; height: 82%; object-fit: contain; }
 
 .app.reader .sokoban-board { filter: grayscale(1); }
 .app.reader .sk-terrain { display: none; }

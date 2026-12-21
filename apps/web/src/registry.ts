@@ -1,20 +1,28 @@
 import type { ComponentType } from 'react'
+import { createElement } from 'react'
 import { generatedCartridges } from '../../../packages/cartridge-sdk/src/generated.js'
+import { generatedGameMetadata } from '../../../packages/cartridge-sdk/src/generated-game-meta.js'
+import type { GeneratedGameMetadata } from '../../../packages/cartridge-sdk/src/game-meta.js'
 import type { CartridgeLocaleResources, CartridgeManifest, GeneratedCartridge } from '../../../packages/cartridge-sdk/src/manifest.js'
-import type { GuideSection } from './GameGuide.js'
-import type { GamePlayOption, WebGame, WebGameAdapter } from './game-web.js'
+import type { GuideExampleProps, GuideSection } from './GameGuide.js'
+import type { GamePlayOption, GameQuickPlayField, WebGame, WebGameAdapter } from './game-web.js'
 import type { Message } from './messages.js'
 import { cartridgeAsset } from './cartridge-assets.js'
+import { CartridgeGuideExample } from './CartridgeGuideExample.js'
+import { gameText } from './cartridge-text.js'
+import { isRuntimeMigrated } from './cartridge-runtime.js'
+import {
+  defaultConnectMessage, defaultFavoriteKey, defaultLevelTitle, defaultResultDetail,
+} from './game-defaults.js'
 import { minesweeperDemos, minesweeperWeb } from './minesweeper-web.js'
 import { nonogramsDemos, nonogramsWeb } from './nonograms-web.js'
-import { sokobanDemos, sokobanWeb } from './sokoban-web.js'
 import { sudokuDemos, sudokuWeb } from './sudoku-web.js'
 import { twenty48Demos, twenty48Web } from './twenty48-web.js'
 import { zipDemos, zipWeb } from './zip-web.js'
 
 interface WebCartridgeAdapter {
   game: WebGameAdapter
-  demos: Readonly<Record<string, ComponentType>>
+  demos: Readonly<Record<string, ComponentType<GuideExampleProps>>>
 }
 
 const adapters: Readonly<Record<string, WebCartridgeAdapter>> = {
@@ -23,20 +31,28 @@ const adapters: Readonly<Record<string, WebCartridgeAdapter>> = {
   '2048': { game: twenty48Web, demos: twenty48Demos },
   zip: { game: zipWeb, demos: zipDemos },
   minesweeper: { game: minesweeperWeb, demos: minesweeperDemos },
-  sokoban: { game: sokobanWeb, demos: sokobanDemos },
-}
-
-function gameText(text: { source: 'game' | 'platform'; key: string }, locales: CartridgeLocaleResources): string {
-  return text.source === 'game' ? locales.en?.[text.key] ?? text.key : text.key
 }
 
 function guideSections(manifest: CartridgeManifest, locales: CartridgeLocaleResources,
-  demos: Readonly<Record<string, ComponentType>>): GuideSection[] | undefined {
+  demos: Readonly<Record<string, ComponentType<GuideExampleProps>>>): GuideSection[] | undefined {
   if (!manifest.guide) return undefined
   return manifest.guide.sections.map(section => ({
-    title: gameText(section.title, locales) as Message,
-    paragraphs: section.paragraphs.map(paragraph => gameText(paragraph, locales) as Message),
+    title: gameText(section.title, locales),
+    paragraphs: section.paragraphs.map(paragraph => gameText(paragraph, locales)),
     ...(section.demo ? { Example: demos[section.demo] } : {}),
+  }))
+}
+
+function runtimeGuideSections(manifest: CartridgeManifest, locales: CartridgeLocaleResources): GuideSection[] | undefined {
+  if (!manifest.guide) return undefined
+  return manifest.guide.sections.map(section => ({
+    title: gameText(section.title, locales),
+    paragraphs: section.paragraphs.map(paragraph => gameText(paragraph, locales)),
+    ...(section.demo ? {
+      Example: (props: GuideExampleProps) => createElement(CartridgeGuideExample, {
+        gameId: manifest.id, manifest, locales, demoId: section.demo!, theme: props.theme, reader: props.reader,
+      }),
+    } : {}),
   }))
 }
 
@@ -48,6 +64,25 @@ function playOptions(manifest: CartridgeManifest, locales: CartridgeLocaleResour
   }))
 }
 
+function quickPlay(manifest: CartridgeManifest, locales: CartridgeLocaleResources):
+  { fields: readonly GameQuickPlayField[]; defaults: Record<string, string | number | boolean> } {
+  return {
+    fields: manifest.options.quickPlay.fields.map(field => ({
+      key: field.key,
+      label: gameText(field.label, locales),
+      choices: field.choices.map(choice => ({
+        value: choice.value,
+        label: choice.label ? gameText(choice.label, locales) : String(choice.value) as Message,
+      })),
+    })),
+    defaults: manifest.options.quickPlay.defaults ?? {},
+  }
+}
+
+function menuActions(manifest: CartridgeManifest, locales: CartridgeLocaleResources) {
+  return manifest.menuActions.map(action => ({ id: action.id, label: gameText(action.label, locales) }))
+}
+
 function artwork(manifest: CartridgeManifest) {
   const paths = manifest.artwork
   return {
@@ -55,7 +90,7 @@ function artwork(manifest: CartridgeManifest) {
     cardArt: cartridgeAsset(paths.cardArt),
     darkCardArt: paths.darkCardArt ? cartridgeAsset(paths.darkCardArt) : undefined,
     appIcon: cartridgeAsset(paths.appIcon),
-    darkAppIcon: cartridgeAsset(paths.darkAppIcon),
+    darkAppIcon: paths.darkAppIcon ? cartridgeAsset(paths.darkAppIcon) : undefined,
     continueArt: cartridgeAsset(paths.continueArt),
     challengeArt: paths.challenge ? cartridgeAsset(paths.challenge) : undefined,
     wideArt: paths.wideArt ? cartridgeAsset(paths.wideArt) : undefined,
@@ -74,14 +109,16 @@ function artwork(manifest: CartridgeManifest) {
 function compose(entry: GeneratedCartridge): WebGame {
   const { manifest, locales } = entry
   const adapter = adapters[manifest.id]
-  if (!adapter) throw new Error('cartridge_adapter_missing: ' + manifest.id)
-  const artworkUrls = artwork(manifest)
-  return {
-    ...adapter.game,
-    ...artworkUrls,
+  const runtime = isRuntimeMigrated(manifest)
+  if (runtime && adapter) throw new Error('cartridge_legacy_adapter_present: ' + manifest.id)
+  if (!runtime && !adapter) throw new Error('cartridge_adapter_missing: ' + manifest.id)
+  const metadata = (generatedGameMetadata as Record<string, GeneratedGameMetadata>)[manifest.id]
+  if (!metadata) throw new Error('cartridge_metadata_missing: ' + manifest.id)
+  const common = {
+    ...artwork(manifest),
     id: manifest.id,
-    title: gameText(manifest.title, locales),
-    description: gameText(manifest.description, locales) as Message,
+    title: gameText(manifest.title, locales) as string,
+    description: gameText(manifest.description, locales),
     eReader: manifest.capabilities.optional.readerMode,
     input: manifest.input,
     beta: manifest.beta,
@@ -90,10 +127,25 @@ function compose(entry: GeneratedCartridge): WebGame {
     presentationFacts: manifest.presentationFacts,
     locales,
     defaultLocale: manifest.localization.default,
-    guide: guideSections(manifest, locales, adapter.demos),
-    guideIntro: manifest.guide?.intro ? gameText(manifest.guide.intro, locales) as Message : undefined,
+    scoring: metadata.scoring,
+    generation: metadata.generation,
+    quickPlay: quickPlay(manifest, locales),
+    menuActions: menuActions(manifest, locales),
+    playSeed: manifest.capabilities.optional.playSeed,
+    guide: adapter ? guideSections(manifest, locales, adapter.demos) : runtimeGuideSections(manifest, locales),
+    guideIntro: manifest.guide?.intro ? gameText(manifest.guide.intro, locales) : undefined,
     url: '/games/' + manifest.id,
   }
+  if (adapter) return { ...adapter.game, ...common } as WebGame
+  return {
+    ...common,
+    favorite: defaultFavoriteKey(manifest.id),
+    connectMessage: defaultConnectMessage(),
+    levelTitle: defaultLevelTitle,
+    resultDetail: (t, level, attempt) => defaultResultDetail(metadata.scoring, t, level, attempt),
+    history: true,
+    leaderboards: manifest.capabilities.optional.leaderboards ? {} : undefined,
+  } as WebGame
 }
 
 export const games: readonly WebGame[] = generatedCartridges.map(entry => compose(entry as unknown as GeneratedCartridge))

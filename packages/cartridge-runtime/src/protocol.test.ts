@@ -22,8 +22,8 @@ const result = (seq = 2) => ({
 })
 
 const packageInfo: CartridgePackage = {
-  id: 'sokoban', generation: '0123456789abcdef', packageVersion: 1, contractVersion: 1,
-  packageFormatVersion: 1, supportedContractVersions: [1], modes: ['gameplay', 'review'],
+  id: 'sokoban', generation: '0123456789abcdef', packageVersion: 1, contractVersion: 2,
+  packageFormatVersion: 1, supportedContractVersions: [2], modes: ['gameplay', 'review'],
   entry: '/cartridges/sokoban/0123456789abcdef/main.js',
   entryIntegrity: 'sha256-entry',
   workers: { solver: '/cartridges/sokoban/0123456789abcdef/worker.js' },
@@ -109,7 +109,7 @@ test('result, share and host messages reject invalid payloads', () => {
   assert.equal(runtimeCommandSchema.safeParse({ type: 'command', id: 'c', action: 'testComplete' }).success, true)
   assert.equal(runtimeCommandSchema.safeParse({ type: 'command', id: 'c', action: 'unknown' }).success, false)
   const init = {
-    type: 'init', protocolVersion: 1, ...identity, mode: 'gameplay', gameId: 'sokoban',
+    type: 'init', protocolVersion: 2, ...identity, mode: 'gameplay', gameId: 'sokoban',
     level: { id: 'level' }, preferences: {}, playOptions: {}, reader: false, reducedMotion: false,
     themeMode: 'light', testMode: false, allowNewGame: true, capabilities: {
       reset: true, seedSharing: true, playSeed: true, hints: 'none', milestones: false, packs: false, guide: true,
@@ -123,13 +123,44 @@ test('result, share and host messages reject invalid payloads', () => {
   assert.equal(runtimeMessageSchema.safeParse(status(0)).success, true)
 })
 
+test('prepared levels are a seed-review handoff only', () => {
+  const prepared = { type: 'prepared', ...identity, seq: 0, level: { id: 'level', revision: 1 } }
+  assert.equal(runtimeMessageSchema.safeParse(prepared).success, true)
+  assert.equal(runtimeMessageSchema.safeParse({ ...prepared, type: 'prepare' }).success, false)
+  const seedReview = new RuntimeMessageGuard({ ...identity, mode: 'seed-review' })
+  assert.equal(seedReview.accept(prepared).ok, true)
+  for (const mode of ['gameplay', 'review', 'guide-demo'] as const) {
+    const guard = new RuntimeMessageGuard({ ...identity, mode })
+    assert.deepEqual(guard.accept(prepared), { ok: false, reason: 'mode_not_allowed' })
+  }
+  const seedWithoutPlaySeed = new RuntimeMessageGuard({ ...identity, mode: 'seed-review' })
+  assert.equal(seedWithoutPlaySeed.accept({ ...prepared, seq: 1 }).ok, true)
+})
+
+test('preparation input accepts raw seeds, generator versions and game options', () => {
+  const init = {
+    type: 'init', protocolVersion: 2, ...identity, mode: 'seed-review', gameId: 'sokoban',
+    level: null, seedInput: { seed: 'quick-seed', version: 1, board: { difficulty: 'Easy' } },
+    preferences: {}, playOptions: {}, reader: false, reducedMotion: false,
+    themeMode: 'light', testMode: false, allowNewGame: false, capabilities: {
+      reset: true, seedSharing: true, playSeed: true, hints: 'none', milestones: false, packs: false, guide: true,
+      readerMode: true, leaderboards: true, dailyChallenges: true,
+    }, controls,
+    theme: { className: 'sokoban-theme', palette: { light: {}, dark: {} } }, locale: 'en', defaultLocale: 'en',
+    locales: {}, platformLabels: {}, resources: {}, workers: {}, challenge: false, replay: false,
+  }
+  assert.equal(runtimeInitSchema.safeParse(init).success, true)
+  assert.equal(runtimeInitSchema.safeParse({ ...init, seedInput: { unknown: 'value' } }).success, false)
+  assert.equal(runtimeInitSchema.safeParse({ ...init, seedInput: { seed: 's', version: 0 } }).success, false)
+})
+
 test('cartridge package metadata validates and compatibility fails closed', () => {
   assert.equal(cartridgePackageSchema.parse(packageInfo).id, 'sokoban')
   assert.equal(packageIsCompatible(packageInfo, hostRuntimeVersions), true)
   assert.equal(packageIsCompatible({ ...packageInfo, packageFormatVersion: 2 }, hostRuntimeVersions), false)
-  assert.equal(packageIsCompatible({ ...packageInfo, contractVersion: 2, supportedContractVersions: [2] },
+  assert.equal(packageIsCompatible({ ...packageInfo, contractVersion: 3, supportedContractVersions: [3] },
     hostRuntimeVersions), false)
-  assert.equal(packageIsCompatible({ ...packageInfo, supportedContractVersions: [2] }, hostRuntimeVersions), false)
+  assert.equal(packageIsCompatible({ ...packageInfo, supportedContractVersions: [1] }, hostRuntimeVersions), false)
   assert.equal(cartridgePackageSchema.safeParse({ ...packageInfo, files: [] }).success, false)
   assert.equal(cartridgePackageSchema.safeParse({ ...packageInfo, generation: 'not-a-hash' }).success, false)
 })

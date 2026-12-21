@@ -1,7 +1,7 @@
 import type { RuntimeInit } from '../../cartridge-runtime/src/index.js'
 import { formatSeedCode, parseSeedCode } from '../../game-sdk/src/seed-code.js'
 import type { PresentationFacts } from '../../game-sdk/src/presentation.js'
-import type { SokobanContent } from '../src/board.js'
+import { sokobanBoard, sokobanReplay, type SokobanContent } from '../src/board.js'
 import {
   createSokobanAttempt, quickSokoban, sokobanGeneratorVersion, sokobanSaveSchema, sokobanTierSchema,
   type SokobanLevel, type SokobanSave,
@@ -48,10 +48,12 @@ export function shareCode(init: RuntimeInit, level: SokobanLevel) {
 }
 
 export function presentationFacts(level: SokobanLevel, save: SokobanSave): PresentationFacts {
+  const replay = sokobanReplay(sokobanBoard(level.content), save.history)
   return {
     version: 1,
     facts: [
-      { key: 'moves', value: save.history.length, format: 'number' },
+      { key: 'moves', value: replay.moves, format: 'number' },
+      { key: 'pushes', value: replay.pushes, format: 'number' },
       { key: 'undos', value: save.undos, format: 'number' },
       ...(level.difficulty ? [{ key: 'difficulty', value: level.difficulty, format: 'text' as const }] : []),
     ],
@@ -67,15 +69,29 @@ export function prepareLevel(init: RuntimeInit) {
       title: 'Guide demo', source: 'Generated' as const, content: demo,
     } satisfies SokobanLevel
   }
-  if (init.mode === 'seed-review' && !init.seedInput?.code && init.level === undefined)
-    throw new Error('seed_review_input_missing')
-  if (init.level !== undefined) return init.level as SokobanLevel
-  if (init.mode === 'seed-review' && init.seedInput?.code) {
-    const parsed = parseSeedCode(init.seedInput.code, 'sokoban', sokobanGeneratorVersion)
-    if (!parsed.ok) throw new Error('seed_' + parsed.error)
-    const difficulty = sokobanTierSchema.safeParse(parsed.value.board.difficulty)
-    if (!difficulty.success) throw new Error('seed_invalid_options')
-    return quickSokoban(parsed.value.seed, difficulty.data, parsed.value.version)
+  if (init.level !== undefined && init.level !== null) return init.level as SokobanLevel
+  if (init.mode === 'seed-review') {
+    const input = init.seedInput ?? {}
+    let seed: string
+    let version = input.version ?? sokobanGeneratorVersion
+    let board = input.board
+    if (input.code) {
+      const parsed = parseSeedCode(input.code, 'sokoban', sokobanGeneratorVersion)
+      if (!parsed.ok) throw new Error('seed_' + parsed.error)
+      seed = parsed.value.seed
+      version = parsed.value.version
+      board = board ?? parsed.value.board
+    } else if (input.seed) {
+      seed = input.seed
+    } else {
+      seed = crypto.randomUUID()
+    }
+    if (version !== sokobanGeneratorVersion) throw new Error('seed_unsupported-version')
+    const rawDifficulty = board?.difficulty
+    if (rawDifficulty !== undefined && typeof rawDifficulty !== 'string') throw new Error('seed_invalid_options')
+    const difficulty = rawDifficulty === undefined ? 'Easy' : rawDifficulty
+    if (!sokobanTierSchema.safeParse(difficulty).success) throw new Error('seed_invalid_options')
+    return quickSokoban(seed, difficulty as Parameters<typeof quickSokoban>[1], version)
   }
   throw new Error('level_missing')
 }

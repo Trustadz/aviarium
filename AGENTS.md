@@ -28,11 +28,17 @@ it specifies a narrower scope or a different workflow.
   game registration, shared surfaces, manifests or the runtime host. The
   current implementation baseline is the
   [Phase 2 report](docs/cartridge-phase-2-report.md) and
-  [verification](docs/cartridge-phase-2-verification.md); the historical
+  [verification](docs/cartridge-phase-2-verification.md); Phase 2 was approved
+  by the product owner and merged into `main`. The historical
   [Phase 1 baseline](docs/cartridge-baseline.md) and the phase-by-phase
   deferred work record in
   [cartridge-deferred-work.md](docs/cartridge-deferred-work.md) remain the
-  migration record.
+  migration record. Phase 3 (Sokoban) is implemented on branch
+  `agent/cartridge-phase3` and a pull request is open for product-owner review.
+  See the
+  [Phase 3 report](docs/cartridge-phase-3-report.md) and
+  [verification](docs/cartridge-phase-3-verification.md). Phase 4 must not begin
+  without explicit product-owner approval.
 - Game metadata, artwork, theme tokens, capabilities, options, menu actions,
   guide content and localization for shared surfaces come from data-only
   `packages/<game>/cartridge.manifest.json` files. The generated registry is
@@ -43,9 +49,20 @@ it specifies a narrower scope or a different workflow.
   game. Do not add a game-id branch to generic platform infrastructure. The
   boundary list in `packages/cartridge-sdk/src/architecture-config.ts` is a
   shrinking legacy exception, not a place to add new bridges without review.
-- New platform capabilities and contract extensions require explicit
-  product-owner approval. Do not move files or features past the current phase;
-  do not build the real runtime host, top bar or migrate players during Phase 1.
+- **Contract governance.** The platform–game contract covers the manifest
+  schema, runtime protocol, presentation contract and executable game contract.
+  Every addition, removal or semantic change requires explicit product-owner
+  approval before implementation, including optional and backwards-compatible
+  extensions. Approval of a game migration, a new game, a phase or a PR does
+  not implicitly authorize a contract change. Present each proposed change
+  separately and explain the requirement that cannot be met, why the existing
+  contract is insufficient, the proposed change, its impact on existing games
+  and backwards compatibility, and whether a simpler alternative exists. Do not
+  bypass the contract with game-specific exceptions or undocumented behaviour.
+  Implementation changes that preserve the existing contract do not require
+  separate contract approval. Contract changes are exceptional, not a routine
+  part of game development or migration.
+- Do not move files or features past the current phase.
 - Presentation facts are data-only, versioned, language-independent tokens.
   They never replace gameplay state, server validation or leaderboard
   eligibility. Persist them separately from game-owned save data.
@@ -55,13 +72,10 @@ it specifies a narrower scope or a different workflow.
   unrelated saves, completions, published levels and other history.
 - Run `npm run cartridges:check` with typecheck, tests and build. Phase-specific
   architecture checks and the browser suite must keep passing; do not weaken or
-  bypass them. Phase 2 requires explicit product-owner approval to begin. The
-  mandatory Android/iOS installed-PWA acceptance gate is a prerequisite for
-  approving Phase 2 and starting Phase 3; it is not a prerequisite for beginning
-  Phase 2 implementation. The owner approved Phase 2 on 2026-12-18 after the
-  Android/iOS gate. The Phase 2 branch is pushed and draft PR #106 is open.
-  Phase 3 has not begun and must not start without explicit owner
-  authorization.
+  bypass them. Phase 2 was approved on 2026-12-18 after the Android/iOS
+  installed-PWA gate and merged into `main`. Phase 3 is implemented and a pull
+  request is open for owner review. Phase 4 must not start without explicit
+  owner authorization.
 
 ## Beta games
 

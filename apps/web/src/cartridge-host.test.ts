@@ -38,8 +38,8 @@ function makePackage(generation: string, overrides: Record<string, unknown> = {}
       mediaType: 'text/css', role: 'style' },
   ]
   return {
-    id: 'sokoban', generation, packageVersion: 1, contractVersion: 1, packageFormatVersion: 1,
-    supportedContractVersions: [1], modes: ['gameplay', 'review'],
+    id: 'sokoban', generation, packageVersion: 1, contractVersion: 2, packageFormatVersion: 1,
+    supportedContractVersions: [2], modes: ['gameplay', 'review'],
     entry: base + 'main.js', entryIntegrity: integrity(main), workers: {}, styles: [base + 'style.css'],
     resources: {}, files,
     ...overrides,
@@ -66,20 +66,25 @@ test('host verifies cached packages and falls back to an older compatible packag
     ? new Response(JSON.stringify({ version: 1, packages: [currentPackage] }))
     : new Response('', { status: 404 })
   try {
+    let downloads = 0
+    const download = async () => { downloads += 1; return [] }
     await putPackage(stores, oldPackage)
-    const older = await loadVerifiedPackage('sokoban', async () => [])
+    const older = await loadVerifiedPackage('sokoban', download)
     assert.equal(older.package.generation, oldPackage.generation)
     assert.ok(older.files.has(oldPackage.entry))
+    assert.equal(downloads, 1, 'an older cached generation asks the worker for the current package')
 
     await putPackage(stores, currentPackage)
-    const current = await loadVerifiedPackage('sokoban', async () => [])
+    const current = await loadVerifiedPackage('sokoban', download)
     assert.equal(current.package.generation, currentPackage.generation)
+    assert.equal(downloads, 1, 'a preferred current generation does not download again')
 
     const currentCache = await stores.open('aviarium-game-sokoban-' + currentPackage.generation)
     await currentCache.put(currentPackage.entry, new Response('tampered'))
-    const fallback = await loadVerifiedPackage('sokoban', async () => [])
+    const fallback = await loadVerifiedPackage('sokoban', download)
     assert.equal(fallback.package.generation, oldPackage.generation)
     assert.ok(fallback.files.has(oldPackage.entry))
+    assert.equal(downloads, 2, 'a corrupt current generation falls back after an update attempt')
   } finally {
     globalThis.caches = originalCaches
     globalThis.fetch = originalFetch

@@ -1,4 +1,5 @@
 import type { GameLevel } from './index.js'
+import type { PresentationFacts } from './presentation.js'
 
 /** A player may post one visible result per exact starting puzzle inside this window. */
 export const leaderboardCooldownDays = 30
@@ -73,6 +74,8 @@ export interface LeaderboardStanding {
   level?: GameLevel
   seedCode?: string | null
   aids?: unknown
+  /** Data-only facts for the saved attempt, rendered by shared surfaces. */
+  presentation?: PresentationFacts | null
 }
 
 export interface LeaderboardPlayerResult {

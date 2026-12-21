@@ -63,6 +63,16 @@ try {
   const page = await context.newPage()
   await page.goto(origin, { waitUntil: 'networkidle' })
   await page.getByRole('heading', { name: 'Game library' }).waitFor()
+  const testIndex = await (await fetch(origin + '/')).text()
+  assert.match(testIndex, /href="\/manifest-test\.webmanifest"/, 'test mode links the test manifest')
+  assert.match(testIndex, /href="\/aviarium-test\.svg"/, 'test mode serves a test favicon')
+  assert.match(testIndex, /href="\/icon-192-test\.png"/, 'test mode serves a test Apple touch icon')
+  assert.match(testIndex, /name="apple-mobile-web-app-title" content="Aviarium Test"/)
+  const testManifest = await (await fetch(origin + '/manifest-test.webmanifest')).json()
+  assert.equal(testManifest.name, 'Aviarium Test')
+  assert.equal(testManifest.short_name, 'Aviarium Test')
+  assert.deepEqual(testManifest.icons.map(icon => icon.src), ['/icon-192-test.png', '/icon-512-test.png'])
+  assert.ok(await page.locator('img[src="/aviarium-test.svg"]').count() >= 1, 'the test app shows the test icon')
   // The four-column icon layout names each tile, making the beta game easy to
   // assert without matching card copy. Zip is stable now; Minesweeper remains
   // the beta game this test toggles.

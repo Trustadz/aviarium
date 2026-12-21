@@ -7,6 +7,8 @@ import { parseSokobanContent, sokobanBoard, type SokobanBoard as SokobanBoardMod
 import type { SokobanLevel, SokobanSave } from '../src/contracts.js'
 import { prepareInitialSave, prepareLevel } from './helpers.js'
 import { RuntimeSokoban, type RuntimeSokobanHandle } from './RuntimeSokoban.js'
+import { RuntimeSokobanGuide } from './RuntimeSokobanGuide.js'
+import { RuntimeSokobanPreview } from './RuntimeSokobanPreview.js'
 
 const meta = __CARTRIDGE_PACKAGE__
 const rootElement = document.getElementById('cartridge-root') ?? (() => {
@@ -23,13 +25,13 @@ interface Prepared {
   level: SokobanLevel
   content: SokobanContent
   board: SokobanBoardModel
-  initialSave: SokobanSave
+  initialSave?: SokobanSave
 }
 
 function Root() {
   const [prepared, setPrepared] = useState<Prepared>()
   const handleRef = useRef<RuntimeSokobanHandle>(null)
-  const readyRef = useRef<() => void>()
+  const readyRef = useRef<() => void>(undefined)
 
   useEffect(() => {
     const ready = new Promise<void>(resolve => { readyRef.current = resolve })
@@ -38,7 +40,8 @@ function Root() {
         const level = prepareLevel(init)
         const content = parseSokobanContent(level.content)
         const board = sokobanBoard(content)
-        const initialSave = prepareInitialSave(init, level)
+        const stateful = init.mode === 'gameplay' || init.mode === 'review'
+        const initialSave = stateful ? prepareInitialSave(init, level) : undefined
         document.documentElement.lang = init.locale
         document.body.className = 'app ' + init.theme.className + (init.reader ? ' reader' : '')
         document.body.dataset.input = 'pointer'
@@ -59,9 +62,23 @@ function Root() {
     })
   }, [])
 
+  useEffect(() => {
+    if (prepared?.init.mode !== 'seed-review' || !client) return
+    // Let the runtime client post its ready handshake first. The host also
+    // buffers prepared until ready; this keeps the normal sequence ordered.
+    const timer = window.setTimeout(() => {
+      if (client) client.prepared(prepared.level)
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [prepared])
+
   if (!prepared || !client) return null
+  if (prepared.init.mode === 'guide-demo') return <RuntimeSokobanGuide init={prepared.init}
+    content={prepared.content} onMounted={() => readyRef.current?.()}/>
+  if (prepared.init.mode === 'seed-review') return <RuntimeSokobanPreview init={prepared.init}
+    content={prepared.content} onMounted={() => readyRef.current?.()}/>
   return <RuntimeSokoban ref={handleRef} init={prepared.init} client={client} level={prepared.level}
-    content={prepared.content} board={prepared.board} initialSave={prepared.initialSave}
+    content={prepared.content} board={prepared.board} initialSave={prepared.initialSave!}
     onMounted={() => readyRef.current?.()}/>
 }
 

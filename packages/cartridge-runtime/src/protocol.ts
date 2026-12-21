@@ -7,7 +7,7 @@ import { presentationFactsSchema, type PresentationFacts } from '../../game-sdk/
  * creation and lifecycle; the isolated runtime owns gameplay and game-specific
  * computation. Game save data stays game-owned and is opaque to this layer.
  */
-export const runtimeProtocolVersion = 1
+export const runtimeProtocolVersion = 2
 
 export const runtimeModeList = ['gameplay', 'review', 'seed-review', 'guide-demo'] as const
 
@@ -105,7 +105,15 @@ export const runtimeInitSchema = z.strictObject({
   /** Self-contained worker sources of the current package only. */
   workers: z.record(z.string(), z.string()).default({}),
   demoId: z.string().max(64).optional(),
-  seedInput: z.strictObject({ code: z.string().max(4000).optional(), board: z.record(z.string(), z.unknown()).optional() }).optional(),
+  seedInput: z.strictObject({
+    code: z.string().max(4000).optional(),
+    /** Raw seed for platform-selected Quick Play, pool and challenge seeds. */
+    seed: z.string().min(1).max(200).optional(),
+    /** Generator version for a raw seed. Defaults to the runtime's current version. */
+    version: z.number().int().positive().optional(),
+    /** Game-owned generation options such as difficulty. */
+    board: z.record(z.string(), z.unknown()).optional(),
+  }).optional(),
   challenge: z.boolean(),
   replay: z.boolean(),
   bestMs: z.number().finite().optional(),
@@ -204,6 +212,17 @@ export const runtimeShareSchema = z.strictObject({
 })
 export type RuntimeShare = z.infer<typeof runtimeShareSchema>
 
+/**
+ * A seed-review/generation runtime reports the game-owned level it prepared.
+ * The platform owns attempts and saves; this message only hands over data.
+ */
+export const runtimePreparedSchema = z.strictObject({
+  type: z.literal('prepared'),
+  ...runtimeMessageBase,
+  level: z.unknown(),
+})
+export type RuntimePrepared = z.infer<typeof runtimePreparedSchema>
+
 export const runtimeControlRequestSchema = z.strictObject({
   type: z.literal('controlRequest'),
   ...runtimeMessageBase,
@@ -235,8 +254,8 @@ export type RuntimeClosed = z.infer<typeof runtimeClosedSchema>
 
 export const runtimeMessageSchema = z.union([
   runtimeReadySchema, runtimeStatusSchema, runtimeCheckpointSchema,
-  runtimeResultMessageSchema, runtimeMilestoneSchema, runtimeShareSchema, runtimeControlRequestSchema,
-  runtimeNewGameSchema, runtimeErrorSchema, runtimeClosedSchema,
+  runtimeResultMessageSchema, runtimeMilestoneSchema, runtimeShareSchema, runtimePreparedSchema,
+  runtimeControlRequestSchema, runtimeNewGameSchema, runtimeErrorSchema, runtimeClosedSchema,
 ])
 export type RuntimeMessage = z.infer<typeof runtimeMessageSchema>
 

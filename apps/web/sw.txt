@@ -2,7 +2,7 @@ const version = '__VERSION__'
 const shellCache = 'aviarium-' + version
 const gameAssets = __GAME_ASSETS__
 const cartridgePackages = __CARTRIDGE_PACKAGES__
-const shellAssets = new Set(['/index.html', '/manifest.webmanifest', ...__SHELL_ASSETS__])
+const shellAssets = new Set(['/index.html', '/manifest.webmanifest', '/manifest-test.webmanifest', ...__SHELL_ASSETS__])
 const shellImages = new Set([...shellAssets].filter(path => /\.(avif|gif|jpe?g|png|svg|webp)$/i.test(path)))
 const shellCore = [...shellAssets].filter(path => !shellImages.has(path))
 function shellRoute(path) {
