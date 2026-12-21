@@ -2,14 +2,14 @@
 
 Status: tracking record for requirements intentionally deferred beyond Phase 1,
 updated with the Phase 2 implementation and the Phase 3 implementation. Phase 3
-is complete on its local branch and awaits product-owner review; Phase 4 must
-not start without explicit approval. The authoritative source remains
+is complete on its branch and a pull request is open for product-owner review;
+Phase 4 must not start without explicit approval. The authoritative source remains
 [the migration specification](cartridge-architecture.md). This file records
 where each deferred architectural requirement is completed; it does not add,
 remove or reinterpret a requirement. Phase 2 was approved by the product owner
 on 2026-12-18 after the mandatory Android/iOS installed-PWA gate and merged
 into `main`. Phase 3 was authorized; its implementation is described below and
-has not been pushed or opened for review.
+is open for review.
 
 The preserved specification body is unchanged except that section 3.20 was
 strengthened by product-owner direction in Phase 3 to record the permanent

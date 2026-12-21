@@ -2,8 +2,8 @@
 
 Status: Phase 3 implementation verification. The work is on branch
 `agent/cartridge-phase3` in `worktrees/cartridge-phase3`, based on `main` at
-`c70d457`. It has not been pushed and no pull request has been opened. Phase 4
-has not started. The record includes the owner-review rounds for game-route
+`c70d457`, and a pull request is open for product-owner review. Phase 4 has
+not started. The record includes the owner-review rounds for game-route
 theming, removal of preparation previews, the installed-PWA preparation path,
 navigation and reload restoration, and the test-environment refresh.
 

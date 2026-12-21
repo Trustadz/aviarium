@@ -34,8 +34,8 @@ it specifies a narrower scope or a different workflow.
   deferred work record in
   [cartridge-deferred-work.md](docs/cartridge-deferred-work.md) remain the
   migration record. Phase 3 (Sokoban) is implemented on branch
-  `agent/cartridge-phase3` and awaits product-owner review; it has not been
-  pushed and no PR has been opened. See the
+  `agent/cartridge-phase3` and a pull request is open for product-owner review.
+  See the
   [Phase 3 report](docs/cartridge-phase-3-report.md) and
   [verification](docs/cartridge-phase-3-verification.md). Phase 4 must not begin
   without explicit product-owner approval.
@@ -73,9 +73,9 @@ it specifies a narrower scope or a different workflow.
 - Run `npm run cartridges:check` with typecheck, tests and build. Phase-specific
   architecture checks and the browser suite must keep passing; do not weaken or
   bypass them. Phase 2 was approved on 2026-12-18 after the Android/iOS
-  installed-PWA gate and merged into `main`. Phase 3 is implemented and awaits
-  owner review; it has not been pushed and no PR has been opened. Phase 4 must
-  not start without explicit owner authorization.
+  installed-PWA gate and merged into `main`. Phase 3 is implemented and a pull
+  request is open for owner review. Phase 4 must not start without explicit
+  owner authorization.
 
 ## Beta games
 

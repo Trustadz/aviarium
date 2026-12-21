@@ -1,10 +1,9 @@
 # Cartridge migration Phase 3 report
 
-Status: **Phase 3 implementation is complete on the local branch
-`agent/cartridge-phase3` and awaits product-owner review**. It has not been
-pushed and no pull request has been opened. Phase 4 has not started. The
-owner's manual Android installed-PWA and desktop pass was good; the iPhone PWA
-check is still outstanding.
+Status: **Phase 3 implementation is complete on branch
+`agent/cartridge-phase3` and a pull request is open for product-owner review**.
+Phase 4 has not started. The owner's manual Android installed-PWA and desktop
+pass was good; the iPhone PWA check is still outstanding.
 
 Owner review of the preview requested removal of the preparation previews, a
 fix for the Android installed-PWA preparation path, and background consistency
