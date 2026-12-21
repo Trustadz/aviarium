@@ -236,7 +236,7 @@ function assertThemeTokens(id: string, blocks: readonly { selector: string; decl
       const declared = matching.map(block => block.declarations.get('game-page')).find(value => value !== undefined)
       const resolved = declared === undefined ? undefined : resolveCssColours(declared, scoped)
       assert.equal(resolved, expected.surface,
-        id + ' ' + mode + ' game page must match the manifest surface')
+        id + ' ' + mode + ' game-page theme token must match the manifest surface')
     }
   }
 }
@@ -266,7 +266,7 @@ test('runtime cartridge CSS matches the declared manifest theme tokens', () => {
     if (!entry.manifest.runtime.entry.startsWith('packages/')) continue
     const blocks = cssThemeBlocks(entry.manifest.runtime.styles)
     assertThemeTokens(entry.manifest.id, blocks, new Map(), entry.manifest.theme.className,
-      entry.manifest.theme.palette as unknown as Record<string, Record<string, string>>, true)
+      entry.manifest.theme.palette as unknown as Record<string, Record<string, string>>)
   }
 })
 

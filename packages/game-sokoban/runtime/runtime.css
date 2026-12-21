@@ -1,10 +1,9 @@
 /* Runtime-only Sokoban presentation. The platform owns player chrome and the
    legacy game CSS owns the board, terrain and motion visuals. */
 html, body { height: 100%; margin: 0; }
-body { background: var(--sokoban-page); color: var(--sokoban-ink); overflow: hidden; }
+body { color: var(--sokoban-ink); overflow: hidden; }
 #cartridge-root {
   height: 100%;
-  background: var(--sokoban-page);
   color: var(--sokoban-ink);
 }
 body[data-input="pointer"] .sokoban-board:focus-visible,

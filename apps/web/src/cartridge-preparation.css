@@ -23,7 +23,7 @@
   overflow: hidden;
   border: 0;
   border-radius: 10px;
-  background: var(--game-page, var(--surface));
+  background: transparent;
 }
 .cartridge-preparer-frame iframe,
 .cartridge-guide-frame iframe { display: block; }

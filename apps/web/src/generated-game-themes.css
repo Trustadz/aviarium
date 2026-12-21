@@ -30,9 +30,6 @@
   --game-page: #3B2E30;
   color: var(--text);
 }
-.app:not(.reader):has(> .game-theme.sokoban-theme) {
-  --game-page: #FFFAF6;
-}
-.app[data-theme=dark]:not(.reader):has(> .game-theme.sokoban-theme) {
-  --game-page: #3B2E30;
+.app:has(> .game-theme.sokoban-theme) > .game-theme {
+  background: transparent;
 }

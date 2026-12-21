@@ -4,11 +4,13 @@ Status: **Phase 3 implementation is complete on the local branch
 `agent/cartridge-phase3` and awaits product-owner review**. It has not been
 pushed and no pull request has been opened. Phase 4 has not started.
 
-Owner review of the preview then requested three changes: the game page must
-share the platform background in light and dark mode, seed review and Quick
-Play preparation must not show a board preview, and an installed Android PWA
-must not remain on “Preparing puzzle…” after the puzzle has prepared. Those
-review-round fixes are included in this branch and described below.
+Owner review of the preview then requested four changes: the game must not
+paint its own page background so the Aviarium page and any artwork behind it
+remain visible, seed review and Quick Play preparation must not show a board
+preview, an installed Android PWA must not remain on “Preparing puzzle…” after
+the puzzle has prepared, and the public test environment must serve the current
+build. Those review-round fixes are included in this branch and described
+below.
 
 The product owner authorized Phase 3 and approved the prepared-level handoff
 and the runtime contract/protocol v2 change before implementation. The approval
@@ -85,11 +87,13 @@ surfaces.
 
 ### Owner review fixes
 
-- **Shared background.** The runtime page now uses the same manifest surface as
-  the platform game page (`--sokoban-page` resolves to the surface token), and
-  the generated platform theme sets the app background for the game route to
-  that surface. The game and Aviarium background now match in light and dark
-  mode; a repository test enforces the page/surface relationship.
+- **No game page background.** The shared runtime base, cartridge stage, game
+  page frame and guide frame no longer paint a background. The runtime and game
+  layers are transparent, so the Aviarium page background and any platform
+  artwork behind them remain visible in light and dark mode. The manifest
+  palette still themes cards, panels, controls and the game board. The game
+  route uses the normal platform page surface rather than the legacy
+  game-page background, and a repository test covers the themed surfaces.
 - **No preparation preview.** The preparation runtime is clipped, offscreen and
   inert. The seed-review and Quick Play button show their preparing state while
   the runtime prepares the level; no board preview is shown. The guide examples
@@ -102,6 +106,14 @@ surfaces.
   package when an update is unavailable. These changes target the Android
   installed-PWA “Preparing puzzle…” path. The installed PWA must receive the
   updated shell to pick them up.
+- **Test environment refresh.** The server cached the first `index.html` shell
+  for its lifetime. After a rebuild, the public test origin could therefore
+  serve an old index whose asset hashes no longer existed. The server now
+  reloads the index when the file changes. The preview was restarted and the
+  public test origin loaded the current shell and game in a fresh browser with
+  no console errors. The exact `file:///` security message was not reproduced
+  in a fresh browser; an installed PWA or old service worker may still hold the
+  previous shell and should be refreshed or cleared.
 
 ### Server authority and leaderboard facts
 
@@ -184,11 +196,9 @@ cartridge-runtime flows, isolation probes and the pre-existing platform checks.
 
 The automated checks are desktop Chromium against the production build. The
 owner's manual preview and device play-testing is the remaining human gate. The
-preview server was started in test mode from this worktree on the VM loopback
-port used by the test route; the public HTTPS route depends on the host-side
-relay. That relay was not running inside this VM session, so the public URL
-could not be verified from here. The handoff message gives the current route
-information; preview addresses are kept out of committed files.
+preview server was restarted after the review builds and was verified from a
+fresh browser at the public test origin. The public route still depends on the
+host-side relay; preview addresses are kept out of committed files.
 
 ## Manual play-testing checklist
 
@@ -230,8 +240,9 @@ and use a phone-sized viewport for at least one pass.
 8. **Themes, reader and accessibility.** Check light, dark and e-reader modes,
    reduced motion, keyboard focus order, focus return after dialogs, screen
    reader labels for the board and live region, and the Dutch and English
-   locales. Confirm the game page and the Aviarium game shell share the same
-   background in light and dark mode, and that reader mode keeps its contrast.
+   locales. Confirm the game page has no background of its own and the Aviarium
+   page background or artwork remains visible in light and dark mode, and that
+   reader mode keeps its contrast.
 9. **Offline on HTTPS.** On an HTTPS deployment, allow the package to install,
    go offline, start Quick Play and the guide, leave and reopen the game, and
    reconnect. On a real installed PWA, repeat after fully terminating the app
@@ -239,8 +250,11 @@ and use a phone-sized viewport for at least one pass.
 10. **Installed Android PWA.** Update or reload the installed PWA to the
     current shell, ensure the test route is reachable, and start a random Quick
     Play. Confirm it leaves “Preparing puzzle…”, opens the game, and that the
-    game and platform backgrounds match. If a runtime never reports a prepared
-    level, a localized error should appear instead of an indefinite wait.
+    game page shows the Aviarium background with no separate game-page
+    background. If a runtime never reports a prepared level, a localized error
+    should appear instead of an indefinite wait. If the public test route shows
+    the old shell or a security error, clear the installed PWA/site data and
+    reload; the test environment now serves the current build.
 11. **Development check (optional).** Run `npm run dev` from the worktree and
     confirm the built package loads Sokoban and the guide examples. The
     `predev` step builds the cartridges.
@@ -255,10 +269,10 @@ and use a phone-sized viewport for at least one pass.
   wait, and stale-package update paths and is covered by host/package tests and
   the production/offline browser flows. The owner must reload/update the
   installed PWA and retest on the Android device.
-- The public HTTPS preview route requires the host-side relay. The relay was not
-  running here and the VM has no host-shell credential, so only the local server
-  and health endpoint were verified. The owner should start the existing relay
-  before using the public URL in the handoff.
+- The public HTTPS preview route still depends on the host-side relay. The
+  relay was started for verification and a fresh browser loaded the current
+  shell; an installed PWA may still hold the previous shell/service worker and
+  need to be refreshed or cleared.
 - BOOX expectations remain deferred by the owner from the Phase 2 gate.
 - The legacy platform shell, the remaining five game adapters and the final
   cleanup/exception removal remain scheduled for later phases. No Phase 4 work

@@ -96,7 +96,7 @@ function AppleInstallHelp() {
   </details>
 }
 
-function setBrowserTheme(element: HTMLElement | null, property: '--surface' | '--game-page') {
+function setBrowserTheme(element: HTMLElement | null, property: '--surface' | '--game-page' | '--bg') {
   if (!element) return
   const styles = getComputedStyle(element)
   const color = element.classList.contains('pack-palette') ? styles.backgroundColor : styles.getPropertyValue(property).trim()
@@ -858,13 +858,14 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const playPack = playing?.pack
   const playLocation = playPack && playing?.level.pack ? packStopAt(playPack, playing.level.pack.stop) : undefined
   const playTheme = playLocation?.chapter.theme ?? (playPack ? packTheme(playPack) : undefined)
-  const surface = immersive ? 'game' : 'library'
+  const themeGame = openGame ?? playing?.game
+  const runtimeGame = Boolean(themeGame && hasCartridgeRuntime(themeGame.id))
+  const surface = immersive ? (runtimeGame ? 'runtime' : 'game') : 'library'
   const navLibrary = inLibrary || Boolean(inGame && !inGameLeaderboards && !inChallenges)
   const navChallenges = inChallenges
   const navLeaderboards = inLeaderboards || inGameLeaderboards
   const app = useRef<HTMLDivElement>(null)
   const gameSurface = useRef<HTMLElement>(null)
-  const themeGame = openGame ?? playing?.game
   const viewedChapter = viewedPack && viewedChapterId
     ? viewedPack.data.chapters.find(chapter => chapter.id === viewedChapterId)
     : undefined
@@ -877,8 +878,10 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const packHeading = inPackRoutes && openGame
     ? (title: string) => <GameHeading title={title}/>
     : undefined
-  useLayoutEffect(() => setBrowserTheme(immersive ? gameSurface.current : app.current, immersive ? '--game-page' : '--surface'),
-    [reader, surface, theme, themeGame?.id, playTheme])
+  useLayoutEffect(() => {
+    if (runtimeGame) setBrowserTheme(app.current, immersive ? '--bg' : '--surface')
+    else setBrowserTheme(immersive ? gameSurface.current : app.current, immersive ? '--game-page' : '--surface')
+  }, [reader, surface, theme, themeGame?.id, playTheme, runtimeGame])
   function leaveGame(attempt: NonNullable<typeof playing>) {
     perform(async () => {
       await saves.current.catch(() => undefined)

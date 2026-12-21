@@ -3,9 +3,9 @@
 Status: Phase 3 implementation verification. The work is on branch
 `agent/cartridge-phase3` in `worktrees/cartridge-phase3`, based on `main` at
 `c70d457`. It has not been pushed and no pull request has been opened. Phase 4
-has not started. The record includes the owner-review round for the shared
-page background, removal of preparation previews, and the installed-PWA
-preparation path.
+has not started. The record includes the owner-review round for transparent
+game pages, removal of preparation previews, the installed-PWA preparation
+path, and the test-environment refresh.
 
 ## Environment
 
@@ -70,8 +70,8 @@ cartridge-runtime tests. The Sokoban and browser checks are described below.
 - headless seed preparation with no board preview, board settings, board
   override and Start puzzle;
 - no Quick Play preparation preview while the game is preparing;
-- light and dark page backgrounds matching between the platform game shell and
-  the isolated game page;
+- transparent game frame, stage and runtime layers, with the Aviarium page
+  background remaining visible in light and dark mode;
 - shared-code replay, the result sheet and server-backed result standings;
 - the full leaderboard board with the player's declared Difficulty, Moves,
   Pushes and Undos annotations;
@@ -80,8 +80,8 @@ cartridge-runtime tests. The Sokoban and browser checks are described below.
 
 `tests/cartridge-runtime-smoke.mjs` passed its test-environment and production
 flows: package, shell, pause, reset, share, worker, new game, offline restore,
-queued sync and production non-exposure. Its production flow also checks the
-shared dark page surface. `tests/cartridge-isolation.mjs` passed
+queued sync and production non-exposure. Its flows also check that the game
+stage and runtime page have no background. `tests/cartridge-isolation.mjs` passed
 the sandbox, CSP, storage, worker, asset, popup, navigation and cross-runtime
 probes. The existing smoke, leaderboard, challenge, platform-fixture,
 localization, OIDC, download, local-play and beta tests also passed.
@@ -120,9 +120,12 @@ separate automated suite test.
 - Made the package loader prefer the current generation with a bounded update
   request and a safe fallback to the older compatible package; this targets the
   installed-PWA stale-package path.
-- Made the runtime page use the manifest surface and generated the game-route
-  app background from that surface; light and dark mode now match the platform
-  game shell.
+- Made the shared runtime base, cartridge stage, game page frame and guide frame
+  transparent; the Aviarium page background and any platform artwork behind
+  remain visible. The manifest palette now themes cards, panels, controls and
+  the game board without painting a game page.
+- Made the server reload `index.html` when it changes, so a rebuilt preview no
+  longer serves an old shell whose asset hashes have been removed.
 
 ## Preview
 
@@ -130,18 +133,22 @@ A production-build, test-mode preview server was started from this worktree on
 the VM's loopback test port with a disposable database. Its local
 `/health/ready` endpoint returned `{"status":"ok"}` and the game route returned
 HTTP 200. The test-role endpoint returned HTTP 204 with the configured public
-HTTPS origin, so the test-mode flow is configured for that origin. The public
-HTTPS test route still depends on
-the host-side relay; that relay was not running in this VM session and the VM
-has no host-shell credential. The public URL itself therefore could not be
-verified from here. The preview route information is in the handoff message,
-not in this repository file.
+HTTPS origin, so the test-mode flow is configured for that origin.
+
+The public HTTPS test route was initially serving a stale cached index after a
+rebuild: the server cached its first `index.html`, and the old asset hashes no
+longer existed. The server now reloads the index when the file changes. The
+preview was restarted and a fresh browser at the public test origin loaded the
+current shell with no console errors. The exact `file:///` message reported by
+the owner was not reproduced in a fresh browser; an installed PWA or old service
+worker may still hold the previous shell and should be refreshed or cleared.
+Preview addresses remain out of committed files.
 
 When opened directly on the VM loopback, the page showed the test-mode login
 gate instead of the test user because the configured origin is the public HTTPS
-origin. Use the public test URL for the owner review once the host relay is
-running. The running preview serves the review-fix build; an installed PWA must
-reload/update its app shell and verified package to receive these changes.
+origin. Use the public test URL for the owner review. The running preview
+serves the current build; an installed PWA must reload/update its app shell and
+verified package to receive these changes.
 
 ## Not verified / limits
 
@@ -151,7 +158,9 @@ reload/update its app shell and verified package to receive these changes.
   The fix is covered by host/package tests, the production/offline browser flows
   and the prepared timeout; the owner must reload/update the installed PWA and
   retest on the Android device.
-- The public HTTPS preview URL was not reachable without the host relay.
+- The public test route was verified in a fresh browser; an installed PWA may
+  still hold its previous shell/service worker and need to be refreshed or
+  cleared.
 - BOOX remains deferred by the owner from the Phase 2 gate.
 - No new performance or memory baseline was measured for Phase 3; the Phase 2
   measurements remain the recorded baseline.

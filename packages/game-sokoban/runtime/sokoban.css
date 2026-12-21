@@ -1,6 +1,5 @@
 /* Sokoban · Galah Meadow. The light and dark palettes follow the Penpot redesign. */
 .sokoban-theme {
-  --sokoban-page: var(--sokoban-surface);
   --sokoban-surface: #FFFAF6;
   --sokoban-paper: #F1E6E0;
   --sokoban-metric: #EDE0D8;
@@ -41,7 +40,6 @@
   --button-text: #FFF8F1;
   --tint: var(--sokoban-accent-soft);
   --card-art: linear-gradient(135deg, var(--sokoban-paper), var(--sokoban-metric));
-  --game-page: var(--sokoban-page);
   --text: var(--sokoban-ink);
   --muted: var(--sokoban-muted);
   --surface: var(--sokoban-surface);
@@ -51,7 +49,6 @@
 
 .app[data-theme=dark] .sokoban-theme,
 .app[data-theme=dark].sokoban-theme {
-  --sokoban-page: var(--sokoban-surface);
   --sokoban-surface: #3B2E30;
   --sokoban-paper: #4B3A3C;
   --sokoban-metric: #4B3A3C;
@@ -92,7 +89,6 @@
   --button-text: #FFF8F1;
   --tint: var(--sokoban-accent-soft);
   --card-art: linear-gradient(135deg, var(--sokoban-paper), var(--sokoban-accent-soft));
-  --game-page: var(--sokoban-page);
   --text: var(--sokoban-ink);
   --muted: var(--sokoban-muted);
   --surface: var(--sokoban-surface);
@@ -101,7 +97,6 @@
 }
 
 .app.reader .sokoban-theme {
-  --sokoban-page: var(--sokoban-surface);
   --sokoban-surface: #FFFFFF;
   --sokoban-paper: #F2F2F2;
   --sokoban-metric: #F2F2F2;
@@ -131,7 +126,6 @@
   --button-text: #FFFFFF;
   --tint: #EEEEEE;
   --card-art: var(--tint);
-  --game-page: var(--sokoban-page);
   --text: var(--sokoban-ink);
   --muted: var(--sokoban-muted);
   --surface: var(--sokoban-surface);

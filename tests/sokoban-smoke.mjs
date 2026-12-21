@@ -337,7 +337,8 @@ try {
   assert.match(await swipeFrame.locator('.guide-feedback').innerText(), /egg is in its nest/,
     'a swipe on a guide practice board moves')
 
-  // The platform and the isolated game page share one dark surface.
+  // The game page does not paint its own background: the Aviarium page and
+  // any platform artwork behind it remain visible through the game layers.
   await page.evaluate(() => {
     localStorage.setItem('aviarium:theme', 'dark')
     localStorage.removeItem('aviarium:reader')
@@ -346,9 +347,20 @@ try {
   await page.getByRole('button', { name: 'Start puzzle' }).click()
   frame = await runtimeFrame()
   assert.equal(await page.locator('.app').evaluate(element => getComputedStyle(element).backgroundColor),
-    'rgb(59, 46, 48)', 'the platform game surface uses the manifest dark surface')
-  assert.equal(await frame.evaluate(() => getComputedStyle(document.getElementById('cartridge-root')).backgroundColor),
-    'rgb(59, 46, 48)', 'the game page matches Aviarium in dark mode')
+    'rgb(38, 40, 60)', 'the Aviarium dark page background remains behind the game')
+  for (const [selector, label] of [
+    ['.game-frame', 'the game page'],
+    ['.cartridge-stage', 'the game stage'],
+  ]) {
+    assert.equal(await page.locator(selector).evaluate(element => getComputedStyle(element).backgroundColor),
+      'rgba(0, 0, 0, 0)', label + ' has no background of its own')
+  }
+  for (const selector of ['body', '#cartridge-root']) {
+    assert.equal(await frame.evaluate(name => {
+      const element = document.querySelector(name)
+      return element ? getComputedStyle(element).backgroundColor : ''
+    }, selector), 'rgba(0, 0, 0, 0)', 'the runtime ' + selector + ' has no page background')
+  }
 
   assert.deepEqual(errors, [])
   console.log('Passed Sokoban runtime controls, seed replay, result and guide.')

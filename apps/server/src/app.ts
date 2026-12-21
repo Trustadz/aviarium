@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import Fastify from 'fastify'
@@ -25,8 +25,17 @@ import { runLegacyNonogramBoardMigration } from './nonogram-boards.js'
 import { registerSeedPoolRoutes } from './seed-pool-routes.js'
 import type { GameRegistry } from '../../../packages/game-sdk/src/game.js'
 
-const indexTemplate = () => readFileSync(fileURLToPath(new URL('../../../../dist/web/index.html', import.meta.url)), 'utf8')
 let cachedIndexTemplate: string | undefined
+let cachedIndexTemplateMtime = -1
+function indexTemplate() {
+  const path = fileURLToPath(new URL('../../../../dist/web/index.html', import.meta.url))
+  const modified = statSync(path).mtimeMs
+  if (cachedIndexTemplate === undefined || cachedIndexTemplateMtime !== modified) {
+    cachedIndexTemplate = readFileSync(path, 'utf8')
+    cachedIndexTemplateMtime = modified
+  }
+  return cachedIndexTemplate
+}
 const requestNonces = new WeakMap<object, string>()
 
 function requestNonce(request: object) {
@@ -34,9 +43,9 @@ function requestNonce(request: object) {
 }
 
 function renderIndex(request: object) {
-  cachedIndexTemplate ??= indexTemplate()
+  const template = indexTemplate()
   const nonce = requestNonce(request)
-  return nonce ? cachedIndexTemplate.replace('__CSP_NONCE__', nonce) : cachedIndexTemplate
+  return nonce ? template.replace('__CSP_NONCE__', nonce) : template
 }
 
 export async function makeApp(registry: GameRegistry = gameRegistry) {

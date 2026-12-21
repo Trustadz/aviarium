@@ -187,6 +187,13 @@ bundled into its runtime package from Phase 3, while the platform theme CSS for
 runtime games is generated from the manifest palette. Legacy games keep their
 browser CSS until their phases.
 
+Runtime-migrated game pages do not paint a background. The shared runtime base,
+cartridge stage, game page frame and guide frame are transparent; the platform
+page background and any artwork behind it remain visible. The manifest palette
+themes the game's cards, panels, controls and board rather than a page fill. The
+platform `--game-page` theme token is for those themed surfaces, not for
+repainting the page.
+
 ## Artwork, localization and guides
 
 Artwork is referenced by repository path. The browser resolves those paths
