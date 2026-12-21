@@ -403,8 +403,8 @@ async function productionFlow(origin) {
     'production must not expose test completion')
   assert.equal(await frame.evaluate(() => document.body.classList.contains('sokoban-theme')), true,
     'the game theme class reaches the runtime document')
-  assert.equal(await frame.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(42, 34, 36)',
-    'the runtime page uses the dark game palette')
+  assert.equal(await frame.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(59, 46, 48)',
+    'the runtime page shares the manifest dark surface')
   assert.equal(await frame.evaluate(() => document.body.classList.contains('reader')), true,
     'reader mode reaches the isolated runtime')
   assert.equal(await frame.evaluate(() => getComputedStyle(document.querySelector('.undo-button')).transitionDuration)

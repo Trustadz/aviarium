@@ -213,7 +213,8 @@ const themeCssName: Record<string, string> = {
 }
 
 function assertThemeTokens(id: string, blocks: readonly { selector: string; declarations: Map<string, string> }[],
-  declarations: Map<string, string>, className: string, palette: Record<string, Record<string, string>>) {
+  declarations: Map<string, string>, className: string, palette: Record<string, Record<string, string>>,
+  checkGamePage = false) {
   for (const mode of ['light', 'dark'] as const) {
     const matching = blocks.filter(block => block.selector.includes('.' + className) &&
       !isReaderSelector(block.selector) &&
@@ -230,6 +231,12 @@ function assertThemeTokens(id: string, blocks: readonly { selector: string; decl
         id + ' ' + mode + ' theme token ' + token + ' drifted from CSS')
       assert.doesNotMatch(String(expected[token]), /var\(/,
         id + ' ' + mode + ' theme token ' + token + ' must be a concrete colour for platform surfaces')
+    }
+    if (checkGamePage) {
+      const declared = matching.map(block => block.declarations.get('game-page')).find(value => value !== undefined)
+      const resolved = declared === undefined ? undefined : resolveCssColours(declared, scoped)
+      assert.equal(resolved, expected.surface,
+        id + ' ' + mode + ' game page must match the manifest surface')
     }
   }
 }
@@ -249,7 +256,8 @@ test('manifest theme palette tokens match the platform CSS that renders them', (
     for (const [key, value] of block.declarations) platformDeclarations.set(key, value)
   for (const entry of entries) {
     assertThemeTokens(entry.manifest.id, blocks, platformDeclarations, entry.manifest.theme.className,
-      entry.manifest.theme.palette as unknown as Record<string, Record<string, string>>)
+      entry.manifest.theme.palette as unknown as Record<string, Record<string, string>>,
+      entry.manifest.runtime.entry.startsWith('packages/'))
   }
 })
 
@@ -258,7 +266,7 @@ test('runtime cartridge CSS matches the declared manifest theme tokens', () => {
     if (!entry.manifest.runtime.entry.startsWith('packages/')) continue
     const blocks = cssThemeBlocks(entry.manifest.runtime.styles)
     assertThemeTokens(entry.manifest.id, blocks, new Map(), entry.manifest.theme.className,
-      entry.manifest.theme.palette as unknown as Record<string, Record<string, string>>)
+      entry.manifest.theme.palette as unknown as Record<string, Record<string, string>>, true)
   }
 })
 

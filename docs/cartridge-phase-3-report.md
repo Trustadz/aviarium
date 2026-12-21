@@ -4,6 +4,12 @@ Status: **Phase 3 implementation is complete on the local branch
 `agent/cartridge-phase3` and awaits product-owner review**. It has not been
 pushed and no pull request has been opened. Phase 4 has not started.
 
+Owner review of the preview then requested three changes: the game page must
+share the platform background in light and dark mode, seed review and Quick
+Play preparation must not show a board preview, and an installed Android PWA
+must not remain on “Preparing puzzle…” after the puzzle has prepared. Those
+review-round fixes are included in this branch and described below.
+
 The product owner authorized Phase 3 and approved the prepared-level handoff
 and the runtime contract/protocol v2 change before implementation. The approval
 included the amendment that the internal level-preparation mechanism must be
@@ -64,10 +70,10 @@ surfaces.
 ### Sokoban runtime and shared surfaces
 
 - The Sokoban runtime now prepares Quick Play and seed-review levels, emits the
-  prepared level, renders the read-only seed-review preview, and runs the three
-  guide demos in the isolated guide-demo mode.
-- The platform owns the Quick Play menu/form, seed-review screen, preview
-  frame, guide examples, result sheet and leaderboards. Shared controls use the
+  prepared level, and runs the three guide demos in the isolated guide-demo
+  mode. Preparation is headless: no player-visible board preview is rendered.
+- The platform owns the Quick Play menu/form, seed-review screen, headless
+  preparation host, guide examples, result sheet and leaderboards. Shared controls use the
   platform design system. Game-owned wording and guide feedback come from the
   Sokoban locale resources.
 - The platform passes translated label templates through the runtime handshake;
@@ -76,6 +82,26 @@ surfaces.
 - Player-facing labels moved to the game package where they are game-specific;
   platform messages no longer carry those Sokoban strings. Shared generic
   preparation-failure copy is platform-owned.
+
+### Owner review fixes
+
+- **Shared background.** The runtime page now uses the same manifest surface as
+  the platform game page (`--sokoban-page` resolves to the surface token), and
+  the generated platform theme sets the app background for the game route to
+  that surface. The game and Aviarium background now match in light and dark
+  mode; a repository test enforces the page/surface relationship.
+- **No preparation preview.** The preparation runtime is clipped, offscreen and
+  inert. The seed-review and Quick Play button show their preparing state while
+  the runtime prepares the level; no board preview is shown. The guide examples
+  remain visible practice boards.
+- **Installed-PWA preparation.** The runtime now sends ready before prepared;
+  the host buffers any early prepared message until ready is verified, so the
+  platform launches only after the handshake. The preparation host has a
+  prepared timeout, and the package loader prefers the current verified
+  generation, attempts a bounded update, and falls back to an older compatible
+  package when an update is unavailable. These changes target the Android
+  installed-PWA “Preparing puzzle…” path. The installed PWA must receive the
+  updated shell to pick them up.
 
 ### Server authority and leaderboard facts
 
@@ -127,9 +153,9 @@ surfaces.
 The following confirmation is explicit: Sokoban no longer uses a browser game
 implementation, browser adapter, legacy player bridge, legacy seed screen,
 legacy guide component, legacy board-key computation or legacy Sokoban platform
-CSS. Its gameplay, menu, seed review, preview, guide demos, result/leaderboard
-integration and presentation facts are supplied by the platform and the isolated
-runtime package.
+CSS. Its gameplay, menu, seed review, headless preparation, guide demos,
+result/leaderboard integration and presentation facts are supplied by the
+platform and the isolated runtime package.
 
 Other games were not migrated. The platform's generic changes are shared
 infrastructure required by the approved migration; game-specific behavior and
@@ -173,17 +199,20 @@ and use a phone-sized viewport for at least one pass.
    uses the shared platform card with Difficulty and the shared menu links.
    Start Easy and Genius runs. Confirm the top bar, Pause/Resume, Reset, Share
    and (in test mode) Auto Solve are platform-owned, the board fits without
-   horizontal scrolling, and the game is still Sokoban.
+   horizontal scrolling, and the game is still Sokoban. Confirm no board
+   preview appears while Quick Play prepares; the button shows the preparing
+   state and then the game opens.
 2. **Quick Play options.** Choose each difficulty, start, and confirm the
    heading and board match the selected difficulty. Use Auto Solve in test mode
    to reach the result sheet.
 3. **Seed review.** Open Play a seed. Try an invalid code, a code for another
    game, an unsupported version and invalid board options; each should show its
-   localized validation message. Load a valid code, confirm the preview board
-   appears, open Board settings and change Difficulty, confirm the preview
-   refreshes and the “Board settings changed” note appears. Start the puzzle and
-   confirm the selected difficulty is used. Go back and confirm the seed screen
-   and code remain usable.
+   localized validation message. Load a valid code, confirm no board preview
+   appears and the Start button shows “Preparing puzzle…” while it prepares,
+   then “Start puzzle”. Open Board settings and change Difficulty; confirm the
+   “Board settings changed” note appears and the button returns to preparing
+   before Start puzzle. Start the puzzle and confirm the selected difficulty is
+   used. Go back and confirm the seed screen and code remain usable.
 4. **Seed replay and Continue.** Use a code from a completed run, replay it,
    complete it, and confirm the result sheet, New game, Back to menu, History
    and Continue behave as before.
@@ -201,12 +230,18 @@ and use a phone-sized viewport for at least one pass.
 8. **Themes, reader and accessibility.** Check light, dark and e-reader modes,
    reduced motion, keyboard focus order, focus return after dialogs, screen
    reader labels for the board and live region, and the Dutch and English
-   locales. Confirm the reader mode and game pages keep their contrast.
+   locales. Confirm the game page and the Aviarium game shell share the same
+   background in light and dark mode, and that reader mode keeps its contrast.
 9. **Offline on HTTPS.** On an HTTPS deployment, allow the package to install,
    go offline, start Quick Play and the guide, leave and reopen the game, and
    reconnect. On a real installed PWA, repeat after fully terminating the app
    (the owner's device check).
-10. **Development check (optional).** Run `npm run dev` from the worktree and
+10. **Installed Android PWA.** Update or reload the installed PWA to the
+    current shell, ensure the test route is reachable, and start a random Quick
+    Play. Confirm it leaves “Preparing puzzle…”, opens the game, and that the
+    game and platform backgrounds match. If a runtime never reports a prepared
+    level, a localized error should appear instead of an indefinite wait.
+11. **Development check (optional).** Run `npm run dev` from the worktree and
     confirm the built package loads Sokoban and the guide examples. The
     `predev` step builds the cartridges.
 
@@ -215,6 +250,11 @@ and use a phone-sized viewport for at least one pass.
 - No real-device installed-PWA pass was run for Phase 3 in this VM session. The
   automated desktop checks are not a substitute for the owner's manual device
   review.
+- The Android installed-PWA Quick Play hang was not reproduced in the
+  development VM. The fix targets the prepared-message ordering, indefinite
+  wait, and stale-package update paths and is covered by host/package tests and
+  the production/offline browser flows. The owner must reload/update the
+  installed PWA and retest on the Android device.
 - The public HTTPS preview route requires the host-side relay. The relay was not
   running here and the VM has no host-shell credential, so only the local server
   and health endpoint were verified. The owner should start the existing relay

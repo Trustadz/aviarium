@@ -3,7 +3,9 @@
 Status: Phase 3 implementation verification. The work is on branch
 `agent/cartridge-phase3` in `worktrees/cartridge-phase3`, based on `main` at
 `c70d457`. It has not been pushed and no pull request has been opened. Phase 4
-has not started.
+has not started. The record includes the owner-review round for the shared
+page background, removal of preparation previews, and the installed-PWA
+preparation path.
 
 ## Environment
 
@@ -22,7 +24,7 @@ has not started.
 | `npm run cartridges:generate` | Passed: generated registry, game metadata and runtime theme CSS written. |
 | `npm run cartridges:check` | Passed: generated registry current for all six games. |
 | `npm run build` | Passed: cartridge check/build, Vite production build and server TypeScript build. |
-| `npm run architecture:check` | Passed: 255 files, 1,250 imports. |
+| `npm run architecture:check` | Passed: 255 files, 1,249 imports. |
 | `npm run changelog:check` | Passed: 34 fragments valid. |
 | `npm run test:browser` | Full suite passed. |
 
@@ -48,6 +50,9 @@ cartridge-runtime tests. The Sokoban and browser checks are described below.
 - `apps/web/src/cartridge-preparation.test.ts` verifies that an existing level
   goes straight to gameplay/review and only a missing level starts runtime
   preparation.
+- `apps/web/src/cartridge-host.test.ts` verifies that an older compatible
+  cached package requests the preferred current package, a current package does
+  not download again, and a corrupt current generation falls back safely.
 - `apps/server/src/sokoban-game.test.ts` verifies that the server derives the
   generation descriptor from the supplied level and resolves it without trusting
   a browser-side descriptor.
@@ -62,7 +67,11 @@ cartridge-runtime tests. The Sokoban and browser checks are described below.
 - the shared Quick Play menu and Difficulty form;
 - gameplay controls, keyboard, touch, swipe, reset, undo and result timing;
 - invalid, wrong-game, unsupported-version and invalid-option seed codes;
-- seed preview, board settings, board override and Start puzzle;
+- headless seed preparation with no board preview, board settings, board
+  override and Start puzzle;
+- no Quick Play preparation preview while the game is preparing;
+- light and dark page backgrounds matching between the platform game shell and
+  the isolated game page;
 - shared-code replay, the result sheet and server-backed result standings;
 - the full leaderboard board with the player's declared Difficulty, Moves,
   Pushes and Undos annotations;
@@ -71,7 +80,8 @@ cartridge-runtime tests. The Sokoban and browser checks are described below.
 
 `tests/cartridge-runtime-smoke.mjs` passed its test-environment and production
 flows: package, shell, pause, reset, share, worker, new game, offline restore,
-queued sync and production non-exposure. `tests/cartridge-isolation.mjs` passed
+queued sync and production non-exposure. Its production flow also checks the
+shared dark page surface. `tests/cartridge-isolation.mjs` passed
 the sandbox, CSP, storage, worker, asset, popup, navigation and cross-runtime
 probes. The existing smoke, leaderboard, challenge, platform-fixture,
 localization, OIDC, download, local-play and beta tests also passed.
@@ -101,6 +111,18 @@ separate automated suite test.
   parameterless React 19 `useRef` declarations it exposed.
 - Guarded the seed-review summary against an empty unloaded state and passed the
   required translate prop to the runtime guide board.
+- Made the seed-review preparation host headless (clipped, offscreen and inert)
+  and removed both the seed-review and Quick Play board previews; the platform
+  button shows the preparing state.
+- Buffered `prepared` in the host until the runtime's ready message is verified,
+  sent the runtime ready handshake before prepared, and added a preparation
+  timeout so a missing prepared report becomes an error.
+- Made the package loader prefer the current generation with a bounded update
+  request and a safe fallback to the older compatible package; this targets the
+  installed-PWA stale-package path.
+- Made the runtime page use the manifest surface and generated the game-route
+  app background from that surface; light and dark mode now match the platform
+  game shell.
 
 ## Preview
 
@@ -118,12 +140,17 @@ not in this repository file.
 When opened directly on the VM loopback, the page showed the test-mode login
 gate instead of the test user because the configured origin is the public HTTPS
 origin. Use the public test URL for the owner review once the host relay is
-running.
+running. The running preview serves the review-fix build; an installed PWA must
+reload/update its app shell and verified package to receive these changes.
 
 ## Not verified / limits
 
 - No installed-PWA real-device pass was run for Phase 3 in this VM session.
   The owner's manual preview and device play-testing checklist is the human gate.
+- The Android installed-PWA Quick Play hang was not reproduced in this VM.
+  The fix is covered by host/package tests, the production/offline browser flows
+  and the prepared timeout; the owner must reload/update the installed PWA and
+  retest on the Android device.
 - The public HTTPS preview URL was not reachable without the host relay.
 - BOOX remains deferred by the owner from the Phase 2 gate.
 - No new performance or memory baseline was measured for Phase 3; the Phase 2

@@ -110,8 +110,8 @@ runtime contract/protocol v2 change before implementation, with the amendment
 that internal level preparation is independent of Play Seed and Share. The
 implementation follows that approval:
 
-- Sokoban's Quick Play menu/form, seed review and preview, guide demos, menu,
-  result standings and leaderboard annotations run through the platform's
+- Sokoban's Quick Play menu/form, seed review and headless preparation, guide
+  demos, menu, result standings and leaderboard annotations run through the platform's
   generic surfaces and the isolated runtime. The remaining browser-only
   Sokoban modules and their architecture exceptions are removed; the server
   adapter is the only platform import of the Sokoban game package.

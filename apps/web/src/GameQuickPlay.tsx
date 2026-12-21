@@ -86,10 +86,8 @@ export function GameQuickPlay({ game, manifest, locales, profile, canPlay, prefe
         setBusy(true)
         setProblem('')
       }}/>
-    {busy && <section className="quick-play-preparation" aria-label={t('Quick Play')}>
-      <CartridgePreparer gameId={game.id} manifest={manifest} locales={locales} theme={theme} reader={reader}
-        preferences={preferences} playOptions={playOptions} seedInput={{ board }} onPrepared={prepared}
-        onError={failed} onCancel={() => setBusy(false)}/>
-    </section>}
+    {busy && <CartridgePreparer gameId={game.id} manifest={manifest} locales={locales} theme={theme} reader={reader}
+      preferences={preferences} playOptions={playOptions} seedInput={{ board }} onPrepared={prepared}
+      onError={failed} onCancel={() => setBusy(false)}/>}
   </>
 }

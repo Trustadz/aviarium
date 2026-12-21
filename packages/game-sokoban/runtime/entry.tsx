@@ -63,7 +63,13 @@ function Root() {
   }, [])
 
   useEffect(() => {
-    if (prepared?.init.mode === 'seed-review' && client) client.prepared(prepared.level)
+    if (prepared?.init.mode !== 'seed-review' || !client) return
+    // Let the runtime client post its ready handshake first. The host also
+    // buffers prepared until ready; this keeps the normal sequence ordered.
+    const timer = window.setTimeout(() => {
+      if (client) client.prepared(prepared.level)
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [prepared])
 
   if (!prepared || !client) return null

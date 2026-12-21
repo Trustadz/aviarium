@@ -1,6 +1,6 @@
 /* Sokoban · Galah Meadow. The light and dark palettes follow the Penpot redesign. */
 .sokoban-theme {
-  --sokoban-page: #F5EEEA;
+  --sokoban-page: var(--sokoban-surface);
   --sokoban-surface: #FFFAF6;
   --sokoban-paper: #F1E6E0;
   --sokoban-metric: #EDE0D8;
@@ -51,7 +51,7 @@
 
 .app[data-theme=dark] .sokoban-theme,
 .app[data-theme=dark].sokoban-theme {
-  --sokoban-page: #2A2224;
+  --sokoban-page: var(--sokoban-surface);
   --sokoban-surface: #3B2E30;
   --sokoban-paper: #4B3A3C;
   --sokoban-metric: #4B3A3C;
@@ -101,7 +101,7 @@
 }
 
 .app.reader .sokoban-theme {
-  --sokoban-page: #FFFFFF;
+  --sokoban-page: var(--sokoban-surface);
   --sokoban-surface: #FFFFFF;
   --sokoban-paper: #F2F2F2;
   --sokoban-metric: #F2F2F2;

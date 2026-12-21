@@ -118,6 +118,8 @@ try {
   await page.getByRole('combobox', { name: 'Difficulty' }).click()
   await page.getByRole('option', { name: 'Genius' }).click()
   await page.getByRole('button', { name: 'Start puzzle' }).click()
+  assert.equal(await page.locator('.quick-play-preparation').count(), 0,
+    'Quick Play does not render a preparation preview')
   let frame = await runtimeFrame()
   assert.match(await frame.locator('.sokoban-heading').innerText(), /Genius/)
   assert.equal(await frame.locator('.sk-entity-egg').count(), 6)
@@ -143,8 +145,8 @@ try {
   await frame.getByRole('button', { name: 'Undo move', exact: true }).click()
   await resetGame()
 
-  // Seed review validates shared codes, previews the board and applies the
-  // player's board choices without regenerating an approved level.
+  // Seed review validates shared codes, prepares the level in the background
+  // and applies the player's board choices without regenerating an approved level.
   await page.goto(origin + '/games/sokoban/seed', { waitUntil: 'networkidle' })
   await page.getByLabel('Seed code').fill('AVS1.broken')
   await page.getByRole('button', { name: 'Load seed' }).click()
@@ -169,10 +171,11 @@ try {
   await page.getByText('This seed code has options this game cannot use.').waitFor()
   await page.getByLabel('Seed code').fill(solveCode)
   await page.getByRole('button', { name: 'Load seed' }).click()
-  const previewHandle = await page.waitForSelector('.seed-preview iframe.cartridge-frame',
-    { state: 'attached', timeout: 20000 })
-  const previewFrame = await previewHandle.contentFrame()
-  await previewFrame.locator('.sokoban-board').waitFor({ timeout: 20000 })
+  await page.getByRole('button', { name: 'Start puzzle' }).waitFor({ timeout: 20000 })
+  assert.equal(await page.locator('.seed-preview').count(), 0,
+    'seed review does not render a board preview')
+  assert.equal(await page.locator('.cartridge-preparer').evaluate(element => getComputedStyle(element).opacity), '0',
+    'the seed preparation runtime is headless')
   await page.locator('.seed-board-settings summary').click()
   await page.locator('.seed-board-fields').getByRole('combobox', { name: 'Difficulty' }).click()
   await page.getByRole('option', { name: 'Hard' }).click()
@@ -333,6 +336,19 @@ try {
   await page.mouse.up()
   assert.match(await swipeFrame.locator('.guide-feedback').innerText(), /egg is in its nest/,
     'a swipe on a guide practice board moves')
+
+  // The platform and the isolated game page share one dark surface.
+  await page.evaluate(() => {
+    localStorage.setItem('aviarium:theme', 'dark')
+    localStorage.removeItem('aviarium:reader')
+  })
+  await page.goto(origin + '/games/sokoban', { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'Start puzzle' }).click()
+  frame = await runtimeFrame()
+  assert.equal(await page.locator('.app').evaluate(element => getComputedStyle(element).backgroundColor),
+    'rgb(59, 46, 48)', 'the platform game surface uses the manifest dark surface')
+  assert.equal(await frame.evaluate(() => getComputedStyle(document.getElementById('cartridge-root')).backgroundColor),
+    'rgb(59, 46, 48)', 'the game page matches Aviarium in dark mode')
 
   assert.deepEqual(errors, [])
   console.log('Passed Sokoban runtime controls, seed replay, result and guide.')

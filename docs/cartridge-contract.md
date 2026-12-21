@@ -142,9 +142,11 @@ independent of the user-facing Play Seed and Share surfaces. The platform
 supplies a game seed, generator version, generation options or existing
 approved level data in `seedInput`; the runtime reports the prepared level with
 the `prepared` message only in this mode. The platform owns Quick Play, Play
-Seed, Daily challenges, previews and the handoff into gameplay or review. The
-runtime does not create or change platform attempts, results, milestones or new
-games in seed-review. See [Level preparation handoff](#level-preparation-handoff).
+Seed, Daily challenges, the seed-review screen and the handoff into gameplay or
+review. The preparation runtime is headless: the platform does not show a
+player-visible board preview. The runtime does not create or change platform
+attempts, results, milestones or new games in seed-review. See
+[Level preparation handoff](#level-preparation-handoff).
 
 ## Level preparation handoff
 

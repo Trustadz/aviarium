@@ -174,6 +174,7 @@ export function CartridgeSeedScreen({ game, manifest, locales, initialCode, pref
     const label = t(gameText(field.label, locales))
     return value ? label + ': ' + t(value as Message) : label
   }).join(' · ') : ''
+  const preparing = Boolean(loaded) && !prepared && !problem
 
   return <section className="catalog seed-screen" aria-labelledby="seed-title">
     <div className="game-navigation seed-screen-back">
@@ -225,24 +226,22 @@ export function CartridgeSeedScreen({ game, manifest, locales, initialCode, pref
         </label>)}
       </section>}
       {problem && <p className="error" role="alert">{knownMessage(t, problem)}</p>}
-      {!problem && <section className="seed-preview" aria-label={t('Play a seed')}>
-        <CartridgePreparer key={inputKey} gameId={game.id} manifest={manifest} locales={locales} theme={theme}
-          reader={reader} preferences={preferences} playOptions={options}
-          seedInput={{ seed: loaded.payload.seed, version: loaded.payload.version, board }}
-          onPrepared={level => {
-            if (inputKeyRef.current !== inputKey) return
-            setPrepared(level)
-            setProblem(undefined)
-          }}
-          onError={failure => {
-            if (inputKeyRef.current !== inputKey) return
-            setPrepared(undefined)
-            setProblem(runtimeSeedMessage(failure.message) ?? 'The game could not prepare this puzzle.')
-          }}/>
-      </section>}
+      {!problem && <CartridgePreparer key={inputKey} gameId={game.id} manifest={manifest} locales={locales}
+        theme={theme} reader={reader} preferences={preferences} playOptions={options}
+        seedInput={{ seed: loaded.payload.seed, version: loaded.payload.version, board }}
+        onPrepared={level => {
+          if (inputKeyRef.current !== inputKey) return
+          setPrepared(level)
+          setProblem(undefined)
+        }}
+        onError={failure => {
+          if (inputKeyRef.current !== inputKey) return
+          setPrepared(undefined)
+          setProblem(runtimeSeedMessage(failure.message) ?? 'The game could not prepare this puzzle.')
+        }}/>}
       <button className="primary seed-start" disabled={!prepared || busy} onClick={() => { void start() }}>
-        {busy && <span className="loading-spinner" aria-hidden="true"/>}
-        {busy ? t('Preparing puzzle…') : t('Start puzzle')}
+        {(busy || preparing) && <span className="loading-spinner" aria-hidden="true"/>}
+        {busy || preparing ? t('Preparing puzzle…') : t('Start puzzle')}
       </button>
       <p className="muted seed-note">{t('Uses the same puzzle with your selected options.')}</p>
       <button className="secondary seed-copy" onClick={() => { void copy() }}>{copied ? t('Copied') : t('Copy code')}</button>
