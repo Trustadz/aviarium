@@ -17,7 +17,7 @@ export interface GameQuickPlayProps {
   canPlay: boolean
   preferences: ProfilePreferences
   updatePreferences(patch: Partial<ProfilePreferences>): void
-  launch: (level: GameLevel, options?: { playOptions?: PlayOptions }) => Promise<void> | void
+  launch: (level: GameLevel, options?: { playOptions?: PlayOptions }) => Promise<boolean | void> | void
   theme: 'light' | 'dark'
   reader: boolean
 }
@@ -66,7 +66,9 @@ export function GameQuickPlay({ game, manifest, locales, profile, canPlay, prefe
   }))
 
   function prepared(level: GameLevel) {
-    void Promise.resolve(launch(level, { playOptions })).catch(error => {
+    void Promise.resolve(launch(level, { playOptions })).then(opened => {
+      if (opened === false) setBusy(false)
+    }).catch(error => {
       setBusy(false)
       setProblem(error instanceof Error ? error.message : t('The game could not prepare this puzzle.'))
     })

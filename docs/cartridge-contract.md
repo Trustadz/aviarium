@@ -187,12 +187,12 @@ bundled into its runtime package from Phase 3, while the platform theme CSS for
 runtime games is generated from the manifest palette. Legacy games keep their
 browser CSS until their phases.
 
-Runtime-migrated game pages do not paint a background. The shared runtime base,
-cartridge stage, game page frame and guide frame are transparent; the platform
-page background and any artwork behind it remain visible. The manifest palette
-themes the game's cards, panels, controls and board rather than a page fill. The
-platform `--game-page` theme token is for those themed surfaces, not for
-repainting the page.
+Runtime-migrated game routes use the manifest game surface. The game menu, the
+game page frame and the isolated runtime share that background, and the platform
+app shell takes the same palette while inside the game route. The Library keeps
+the Aviarium theme. The shared runtime base paints the surface, so the embedded
+game never shows the browser's default iframe canvas. The platform `--game-page`
+token is this game surface, not a separate Aviarium page fill.
 
 ## Artwork, localization and guides
 

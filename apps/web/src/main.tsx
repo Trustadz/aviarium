@@ -237,6 +237,8 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const activeRef = useRef(active)
   activeRef.current = active
   const resultPhaseRef = useRef<ResultSheetPhase | undefined>(undefined)
+  const navigationToken = useRef(0)
+  const [localReady, setLocalReady] = useState(false)
   const [changingRole, setChangingRole] = useState(false)
   const [notice, setNotice] = useState('')
   const [networkNotice, setNetworkNotice] = useState('')
@@ -314,12 +316,14 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     setSessions(items)
     setPrefs(settings?.data ?? {})
     setCompletions(completed.map(item => levelKey(item.level, item.revision)))
+    setLocalReady(true)
   }, [profile])
   useLayoutEffect(() => {
     seedHistory(location.pathname, location.search, location.hash)
   }, [])
   useEffect(() => {
     const locationChanged = () => {
+      navigationToken.current += 1
       const current = activeRef.current
       if (current && resultPhaseRef.current === 'folded') {
         const menu = current.game.url
@@ -367,7 +371,13 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     }, error => { if (!cancelled) setPackProblem(errorMessage(error)) })
     return () => { cancelled = true }
   }, [path, openGame, findPack, showBetaGames])
-  useEffect(() => { void refreshLocal().catch(error => setNotice(errorMessage(error))) }, [refreshLocal, active])
+  useEffect(() => {
+    void refreshLocal().catch(error => {
+      setPrefs(current => current ?? {})
+      setLocalReady(true)
+      setNotice(errorMessage(error))
+    })
+  }, [refreshLocal, active])
   useEffect(() => {
     if (!accountId || !online) { setChallengeSummary(undefined); setChallengeDay(undefined); return }
     let current = true
@@ -420,6 +430,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   }, [accountId, active, online, profile, refreshLocal, refreshSession])
 
   function go(next: string) {
+    navigationToken.current += 1
     setActive(undefined)
     if ((location.pathname.replace(/\/$/, '') || '/') !== next) {
       pushLayer(next)
@@ -432,6 +443,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     event.preventDefault(); go(next)
   }
   function back(fallback: string) {
+    navigationToken.current += 1
     if (canGoBack()) history.back()
     else go(fallback)
   }
@@ -465,6 +477,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   async function open(game: WebGame, level: GameLevel, existing?: LocalSession, suppliedPack?: PackRevision,
     options: { replace?: boolean; parent?: string; roadmapScrollY?: number; replay?: { label: string; backLabel?: string };
       playOptions?: PlayOptions } = {}) {
+    const openToken = navigationToken.current
     if (!canPlay(game)) throw new Error(t(game.connectMessage, { game: knownMessage(t, game.title) }))
     if (level.source === 'Challenge' && !existing?.challenge)
       throw new Error('Open this from Challenges.')
@@ -482,7 +495,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       : await legacyAttempt(game, level, pack, options.playOptions)
     const session = existing ?? { id: randomId(), revision: 0, data: freshData,
       archived: false, profile, updated: Date.now(), dirty: true }
-    await cacheLevels([level])
+    if (openToken !== navigationToken.current) return false
     const parent = options.parent ?? (pack && chapterId ? chapterPath(pack, chapterId) : pack ? packPath(pack) : game.url)
     // A new attempt is only written on the first real move. This keeps a
     // mis-click from becoming a resumable game that Back can land on later.
@@ -495,7 +508,9 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     setNotice(''); setActive({ game, session, level, head: session, pack, parent, from, roadmapScrollY: options.roadmapScrollY, persisted: Boolean(existing),
       playerPath: game.url, replay: options.replay })
     setPath(game.url)
+    void cacheLevels([level]).catch(() => undefined)
     window.scrollTo(0, 0)
+    return true
   }
 
   async function openChallengeSession(session: LocalSession, level: GameLevel, game: WebGame,
@@ -668,10 +683,12 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     })
   }
   function changePrefs(patch: Partial<ProfilePreferences>) {
-    setPrefs(current => ({ ...current, ...patch }))
+    setPrefs(current => current ? { ...current, ...patch } : current)
     perform(async () => {
-      try { await updatePreferences(profile, patch) }
-      catch (error) { await refreshLocal().catch(() => undefined); throw error }
+      try {
+        const data = await updatePreferences(profile, patch)
+        setPrefs(current => ({ ...current, ...data }))
+      } catch (error) { await refreshLocal().catch(() => undefined); throw error }
       if (account && !active && online) await sync(profile, mutationExtras)
     })
   }
@@ -879,18 +896,16 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     ? (title: string) => <GameHeading title={title}/>
     : undefined
   useLayoutEffect(() => {
-    if (runtimeGame) setBrowserTheme(app.current, immersive ? '--bg' : '--surface')
+    if (runtimeGame) setBrowserTheme(app.current, '--game-page')
     else setBrowserTheme(immersive ? gameSurface.current : app.current, immersive ? '--game-page' : '--surface')
   }, [reader, surface, theme, themeGame?.id, playTheme, runtimeGame])
   function leaveGame(attempt: NonNullable<typeof playing>) {
-    perform(async () => {
-      await saves.current.catch(() => undefined)
-      try { await refreshLocal() }
-      finally {
-        if (resultPhaseRef.current === 'folded') go(attempt.game.url)
-        else back(attempt.parent)
-      }
-    })
+    // Navigate immediately. The pending save chain and the local refresh keep
+    // running after the game surface unmounts, so Back never waits on a
+    // runtime shutdown handshake or an IndexedDB flush.
+    void saves.current.catch(() => undefined).then(() => refreshLocal()).catch(() => undefined)
+    if (resultPhaseRef.current === 'folded') go(attempt.game.url)
+    else back(attempt.parent)
   }
   const playingCartridge = playing ? hasCartridgeRuntime(playing.game.id) : false
   const playingManifest = playing && playingCartridge ? cartridgeManifest(playing.game.id) : undefined
@@ -950,7 +965,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       {notice && <div className="notice" role="alert">{knownMessage(t, notice)}<button onClick={() => setNotice('')}>{t("Dismiss")}</button></div>}
       {inLibrary && networkNotice && <p role="status" className="network-notice">{t("Sync delayed.")}{" "}{knownMessage(t, networkNotice)}</p>}
       {inLibrary && online && activate && <div className="notice">{t("An Aviarium update is ready.")}<button onClick={activate}>{t("Reload")}</button></div>}
-      <Suspense fallback={<p role="status">{t("Loading…")}</p>}>
+      {!localReady ? <p role="status">{t("Loading…")}</p> : <Suspense fallback={<p role="status">{t("Loading…")}</p>}>
       {inLibrary ? <>
         {continueRow()}
         <LibraryHero packs={packs} reader={reader} showBeta={showBetaGames} open={game => go(game.url)}
@@ -1035,7 +1050,8 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
             launch={(level, options) => open(openGame, level, undefined, undefined, { playOptions: options?.playOptions })}
             back={() => back(openGame.url)}/>
           : <SeedScreen key={openGame.id + ':' + (seedCodeParam ?? '')} game={openGame} initialCode={seedCodeParam}
-            launch={(level, options) => open(openGame, level, undefined, undefined, { playOptions: options?.playOptions })}
+            launch={async (level, options) => { await open(openGame, level, undefined, undefined,
+              { playOptions: options?.playOptions }) }}
             back={() => back(openGame.url)}/>)
       : inGameLeaderboards && openGame?.beta && !showBetaGames ? <section className="panel">
         <h1>{t('Standings unavailable.')}</h1>
@@ -1138,8 +1154,8 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
           {openGame.menu?.({ canPlay: canPlay(openGame), online, profile,
             preferences: menuPreferences, updatePreferences: changePrefs,
             params: new URLSearchParams(location.search),
-            launch: (level, launchOptions) => open(openGame, level, undefined, undefined,
-              { playOptions: launchOptions?.playOptions }), perform })}
+            launch: async (level, launchOptions) => { await open(openGame, level, undefined, undefined,
+              { playOptions: launchOptions?.playOptions }) }, perform })}
           {quickPlay && menuManifest && <GameQuickPlay game={openGame} manifest={menuManifest}
             locales={cartridgeLocales(openGame.id)} profile={profile} canPlay={canPlay(openGame)}
             preferences={menuPreferences} updatePreferences={changePrefs}
@@ -1161,7 +1177,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       </section>
       : inAdmin && online && account?.role === 'admin' ? <Admin key={account.id} account={account}/>
       : <section className="panel"><h1>{t("Access required")}</h1><p>{t("Sign in with an authorized account.")}</p><button className="secondary" onClick={() => go('/')}>{t("Return to library")}</button></section>}
-      </Suspense>
+      </Suspense>}
     </main>
     {activeRemoval && <LeaderboardNotice notice={activeRemoval} onAcknowledge={acknowledgeRemoval}/>}
     {dialog && <div className="settings-overlay" onClick={() => showDialog(undefined)}>

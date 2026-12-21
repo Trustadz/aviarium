@@ -337,30 +337,49 @@ try {
   assert.match(await swipeFrame.locator('.guide-feedback').innerText(), /egg is in its nest/,
     'a swipe on a guide practice board moves')
 
-  // The game page does not paint its own background: the Aviarium page and
-  // any platform artwork behind it remain visible through the game layers.
+  // Back returns immediately; a second Quick Play still prepares, and
+  // leaving the menu during preparation must not open the puzzle later.
+  await page.goto(origin + '/games/sokoban', { waitUntil: 'networkidle' })
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await page.getByRole('button', { name: 'Start puzzle' }).click()
+    frame = await runtimeFrame()
+    const backStarted = Date.now()
+    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await page.locator('.quick-play-start').waitFor({ timeout: 2000 })
+    assert.ok(Date.now() - backStarted < 2000, 'Back returns without waiting for the runtime shutdown')
+  }
+  await page.locator('.quick-play-start').click()
+  await page.locator('.app-destinations a[href="/"]').first().click()
+  await page.waitForFunction(() => location.pathname === '/', null, { timeout: 5000 })
+  await page.waitForTimeout(2000)
+  assert.equal(await page.locator('.cartridge-stage').count(), 0,
+    'leaving during Quick Play preparation does not open the puzzle later')
+
+  // The game route uses the game's theme, not the Aviarium page colour: the
+  // game menu, game frame and isolated runtime all share the dark game surface.
   await page.evaluate(() => {
     localStorage.setItem('aviarium:theme', 'dark')
     localStorage.removeItem('aviarium:reader')
   })
   await page.goto(origin + '/games/sokoban', { waitUntil: 'networkidle' })
+  await page.locator('.quick-play-start').waitFor()
+  assert.equal(await page.locator('.app').evaluate(element => getComputedStyle(element).backgroundColor),
+    'rgb(59, 46, 48)', 'the game menu uses the classic game surface')
+  assert.equal(await page.locator('.main-frame.game-content').evaluate(element => getComputedStyle(element).backgroundColor),
+    'rgb(59, 46, 48)', 'the game menu content uses the game surface')
   await page.getByRole('button', { name: 'Start puzzle' }).click()
   frame = await runtimeFrame()
   assert.equal(await page.locator('.app').evaluate(element => getComputedStyle(element).backgroundColor),
-    'rgb(38, 40, 60)', 'the Aviarium dark page background remains behind the game')
-  for (const [selector, label] of [
-    ['.game-frame', 'the game page'],
-    ['.cartridge-stage', 'the game stage'],
-  ]) {
-    assert.equal(await page.locator(selector).evaluate(element => getComputedStyle(element).backgroundColor),
-      'rgba(0, 0, 0, 0)', label + ' has no background of its own')
-  }
-  for (const selector of ['body', '#cartridge-root']) {
-    assert.equal(await frame.evaluate(name => {
-      const element = document.querySelector(name)
-      return element ? getComputedStyle(element).backgroundColor : ''
-    }, selector), 'rgba(0, 0, 0, 0)', 'the runtime ' + selector + ' has no page background')
-  }
+    'rgb(59, 46, 48)', 'the game route uses the classic game dark surface')
+  assert.equal(await page.locator('.game-frame').evaluate(element => getComputedStyle(element).backgroundColor),
+    'rgb(59, 46, 48)', 'the game page uses the classic game dark surface')
+  assert.equal(await frame.evaluate(() => getComputedStyle(document.body).backgroundColor),
+    'rgb(59, 46, 48)', 'the runtime page uses the classic game dark surface')
+  assert.equal(await frame.evaluate(() => getComputedStyle(document.getElementById('cartridge-root')).backgroundColor),
+    'rgba(0, 0, 0, 0)', 'the runtime root leaves the page background to the game surface')
+  assert.equal(await page.locator('.cartridge-topbar .cds-button--stacked').first()
+    .evaluate(element => getComputedStyle(element).borderTopColor), 'rgba(0, 0, 0, 0)',
+  'the top bar action buttons are borderless')
 
   assert.deepEqual(errors, [])
   console.log('Passed Sokoban runtime controls, seed replay, result and guide.')

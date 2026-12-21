@@ -4,13 +4,15 @@ Status: **Phase 3 implementation is complete on the local branch
 `agent/cartridge-phase3` and awaits product-owner review**. It has not been
 pushed and no pull request has been opened. Phase 4 has not started.
 
-Owner review of the preview then requested four changes: the game must not
-paint its own page background so the Aviarium page and any artwork behind it
-remain visible, seed review and Quick Play preparation must not show a board
-preview, an installed Android PWA must not remain on “Preparing puzzle…” after
-the puzzle has prepared, and the public test environment must serve the current
-build. Those review-round fixes are included in this branch and described
-below.
+Owner review of the preview requested removal of the preparation previews, a
+fix for the Android installed-PWA preparation path, and background consistency
+between the game and the platform. A follow-up review found that the
+transparent-game experiment exposed the isolated iframe's default white canvas
+while leaving the game shell on the Aviarium blue, and also reported Back/Quick
+Play navigation failures, a game-menu background regression, borders on the
+top-bar buttons, the Library briefly appearing empty after a PWA reload, and
+the public test environment serving an old shell. The final review-round fixes
+are included in this branch and described below.
 
 The product owner authorized Phase 3 and approved the prepared-level handoff
 and the runtime contract/protocol v2 change before implementation. The approval
@@ -87,21 +89,29 @@ surfaces.
 
 ### Owner review fixes
 
-- **No game page background.** The shared runtime base, cartridge stage, game
-  page frame and guide frame no longer paint a background. The runtime and game
-  layers are transparent, so the Aviarium page background and any platform
-  artwork behind them remain visible in light and dark mode. The manifest
-  palette still themes cards, panels, controls and the game board. The game
-  route uses the normal platform page surface rather than the legacy
-  game-page background, and a repository test covers the themed surfaces.
+- **Game-route theme background.** The game menu, game frame and isolated
+  runtime share the manifest game surface in light and dark mode; the platform
+  app shell also takes the game palette while inside a game route. The Library
+  keeps the Aviarium theme. The shared runtime base paints the surface, so the
+  embedded game never shows the browser's default white iframe canvas. The
+  top-bar action buttons are borderless. The repository and browser tests cover
+  the game theme and the transparent stage.
+- **Navigation and reload.** Back returns immediately. The runtime shutdown
+  checkpoint is best-effort and the platform's pending save chain continues
+  after the game surface unmounts. Pending opens are cancelled when navigation
+  changes, the level cache write no longer blocks opening, and preparation has
+  an all-up timeout. The Library waits for local sessions and preferences
+  before rendering, and preference updates merge the full stored record. A
+  reload therefore does not flash an empty Library, reset the beta setting, or
+  present saved games as missing.
 - **No preparation preview.** The preparation runtime is clipped, offscreen and
   inert. The seed-review and Quick Play button show their preparing state while
   the runtime prepares the level; no board preview is shown. The guide examples
   remain visible practice boards.
 - **Installed-PWA preparation.** The runtime now sends ready before prepared;
   the host buffers any early prepared message until ready is verified, so the
-  platform launches only after the handshake. The preparation host has a
-  prepared timeout, and the package loader prefers the current verified
+  platform launches only after the handshake. The preparation host has
+  prepared and all-up timeouts, and the package loader prefers the current verified
   generation, attempts a bounded update, and falls back to an older compatible
   package when an update is unavailable. These changes target the Android
   installed-PWA “Preparing puzzle…” path. The installed PWA must receive the
@@ -240,8 +250,8 @@ and use a phone-sized viewport for at least one pass.
 8. **Themes, reader and accessibility.** Check light, dark and e-reader modes,
    reduced motion, keyboard focus order, focus return after dialogs, screen
    reader labels for the board and live region, and the Dutch and English
-   locales. Confirm the game page has no background of its own and the Aviarium
-   page background or artwork remains visible in light and dark mode, and that
+   locales. Confirm the game menu, game page frame and runtime share the game
+   theme in light and dark mode, the Library keeps the Aviarium theme, and
    reader mode keeps its contrast.
 9. **Offline on HTTPS.** On an HTTPS deployment, allow the package to install,
    go offline, start Quick Play and the guide, leave and reopen the game, and
@@ -250,11 +260,14 @@ and use a phone-sized viewport for at least one pass.
 10. **Installed Android PWA.** Update or reload the installed PWA to the
     current shell, ensure the test route is reachable, and start a random Quick
     Play. Confirm it leaves “Preparing puzzle…”, opens the game, and that the
-    game page shows the Aviarium background with no separate game-page
-    background. If a runtime never reports a prepared level, a localized error
-    should appear instead of an indefinite wait. If the public test route shows
-    the old shell or a security error, clear the installed PWA/site data and
-    reload; the test environment now serves the current build.
+    game menu, game page and runtime use the game theme. Press Back and start
+    Quick Play repeatedly. Press Library while Quick Play is preparing and
+    confirm the puzzle does not open later. Reload the PWA and confirm saved
+    games and the beta-game preference return without interaction. If the test
+    route shows the old shell or a security error, clear the installed
+    PWA/site data and reload; the test environment serves the current build.
+    If a runtime never reports a prepared level, a localized error should
+    appear instead of an indefinite wait.
 11. **Development check (optional).** Run `npm run dev` from the worktree and
     confirm the built package loads Sokoban and the guide examples. The
     `predev` step builds the cartridges.

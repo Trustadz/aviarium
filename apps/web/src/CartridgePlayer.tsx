@@ -172,17 +172,19 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
     setOverlayPaused(false)
   }
 
-  async function leavePlayer() {
-    if (!hostRef.current) {
-      leave()
-      return
-    }
-    if (mode === 'gameplay' && readyRef.current && !completedRef.current) {
-      setShuttingDown(true)
-      shuttingDownRef.current = true
-      await hostRef.current.shutdown(2000)
-    } else {
-      hostRef.current.sendCommand('shutdown')
+  function leavePlayer() {
+    if (shuttingDownRef.current) return
+    shuttingDownRef.current = true
+    setShuttingDown(true)
+    // Leave immediately. Asking the runtime to checkpoint is best-effort; a
+    // slow or stuck runtime must never trap the player behind the Back
+    // button. Per-move checkpoints are already owned by the platform.
+    if (hostRef.current) {
+      if (mode === 'gameplay' && readyRef.current && !completedRef.current) {
+        void hostRef.current.shutdown(250)
+      } else {
+        hostRef.current.sendCommand('shutdown')
+      }
     }
     leave()
   }

@@ -37,19 +37,24 @@ export function CartridgePreparer({ gameId, manifest, locales, theme, reader, pr
   const failure = useRef<string | undefined>(undefined)
   const handled = useRef(false)
   const preparedTimer = useRef<number | undefined>(undefined)
+  const mountTimer = useRef<number | undefined>(undefined)
   callbacks.current = { onPrepared, onError, onCancel }
 
-  function clearPreparedTimer() {
+  function clearPreparationTimers() {
     if (preparedTimer.current !== undefined) {
       window.clearTimeout(preparedTimer.current)
       preparedTimer.current = undefined
+    }
+    if (mountTimer.current !== undefined) {
+      window.clearTimeout(mountTimer.current)
+      mountTimer.current = undefined
     }
   }
 
   function report(code: string, message: string) {
     if (failure.current) return
     failure.current = code
-    clearPreparedTimer()
+    clearPreparationTimers()
     callbacks.current.onError({ code, message })
   }
 
@@ -61,7 +66,12 @@ export function CartridgePreparer({ gameId, manifest, locales, theme, reader, pr
     let host: CartridgeHost | undefined
     failure.current = undefined
     handled.current = false
-    clearPreparedTimer()
+    clearPreparationTimers()
+    mountTimer.current = window.setTimeout(() => {
+      if (!active || handled.current) return
+      report('runtime_prepared_timeout', 'runtime_prepared_timeout')
+      host?.destroy()
+    }, 20_000)
     const runtime = new CartridgeHost({
       gameId, instanceId: crypto.randomUUID(), attemptId: crypto.randomUUID(), mode: 'seed-review',
       manifest, locales, locale, platformLabels,
@@ -91,7 +101,7 @@ export function CartridgePreparer({ gameId, manifest, locales, theme, reader, pr
           return
         }
         handled.current = true
-        clearPreparedTimer()
+        clearPreparationTimers()
         callbacks.current.onPrepared(level)
       },
       onControlRequest: action => {
@@ -112,7 +122,7 @@ export function CartridgePreparer({ gameId, manifest, locales, theme, reader, pr
     )
     return () => {
       active = false
-      clearPreparedTimer()
+      clearPreparationTimers()
       runtime.destroy()
     }
     // The preparer is remounted when its request changes; display settings recreate it.

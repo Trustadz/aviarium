@@ -86,7 +86,7 @@ export interface CartridgeSeedScreenProps {
   preferences: ProfilePreferences
   theme: 'light' | 'dark'
   reader: boolean
-  launch: (level: GameLevel, options?: { playOptions?: PlayOptions }) => Promise<void> | void
+  launch: (level: GameLevel, options?: { playOptions?: PlayOptions }) => Promise<boolean | void> | void
   back: () => void
 }
 
@@ -161,7 +161,8 @@ export function CartridgeSeedScreen({ game, manifest, locales, initialCode, pref
     setBusy(true)
     setProblem(undefined)
     try {
-      await Promise.resolve(launch(prepared, { playOptions: options }))
+      const opened = await Promise.resolve(launch(prepared, { playOptions: options }))
+      if (opened === false) setBusy(false)
     } catch (reason) {
       setProblem(reason instanceof Error ? reason.message : t('The game could not prepare this puzzle.'))
       setBusy(false)

@@ -7,6 +7,8 @@
   min-height: 0;
   color: var(--text);
 }
+.cartridge-topbar .cds-button { border-color: transparent; }
+
 .cartridge-topbar {
   display: flex;
   align-items: center;
