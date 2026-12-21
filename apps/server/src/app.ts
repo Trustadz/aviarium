@@ -42,8 +42,21 @@ function requestNonce(request: object) {
   return requestNonces.get(request)
 }
 
+function testIndexTemplate(template: string) {
+  return template
+    .replace('<meta name="theme-color" content="#fffdf2">',
+      '<meta name="theme-color" content="#fffdf2">\n  <meta name="apple-mobile-web-app-title" content="Aviarium Test">')
+    .replace('<link rel="icon" href="/aviarium.svg" type="image/svg+xml">',
+      '<link rel="icon" href="/aviarium-test.svg" type="image/svg+xml">')
+    .replace('<link rel="apple-touch-icon" href="/icon-192.png">',
+      '<link rel="apple-touch-icon" href="/icon-192-test.png">')
+    .replace('<link rel="manifest" href="/manifest.webmanifest">',
+      '<link rel="manifest" href="/manifest-test.webmanifest">')
+}
+
 function renderIndex(request: object) {
-  const template = indexTemplate()
+  let template = indexTemplate()
+  if (testEnvironment) template = testIndexTemplate(template)
   const nonce = requestNonce(request)
   return nonce ? template.replace('__CSP_NONCE__', nonce) : template
 }

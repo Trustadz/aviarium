@@ -118,6 +118,12 @@ surfaces.
   package when an update is unavailable. These changes target the Android
   installed-PWA “Preparing puzzle…” path. The installed PWA must receive the
   updated shell to pick them up.
+- **Test-mode identity.** Servers running with `TEST_ENVIRONMENT=true` serve a
+  distinct test manifest, a red “TEST” favicon and Apple touch icon, the
+  “Aviarium Test” home-screen name and Apple web-app title, and the test logo
+  in the app header and rail. Production keeps the production manifest, icon
+  and logo. This makes the preview distinguishable from production when both
+  are installed.
 - **Test environment refresh.** The server cached the first `index.html` shell
   for its lifetime. After a rebuild, the public test origin could therefore
   serve an old index whose asset hashes no longer existed. The server now
@@ -268,8 +274,10 @@ and use a phone-sized viewport for at least one pass.
     games and the beta-game preference return without interaction. If the test
     route shows the old shell or a security error, clear the installed
     PWA/site data and reload; the test environment serves the current build.
-    If a runtime never reports a prepared level, a localized error should
-    appear instead of an indefinite wait.
+    A test-mode install should use the “Aviarium Test” label and the red TEST
+    icon, while production keeps the standard icon. If a runtime never reports
+    a prepared level, a localized error should appear instead of an indefinite
+    wait.
 11. **Development check (optional).** Run `npm run dev` from the worktree and
     confirm the built package loads Sokoban and the guide examples. The
     `predev` step builds the cartridges.

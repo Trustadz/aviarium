@@ -22,6 +22,10 @@ function sudokuSeedCode(seed, difficulty, version = quickPlayVersion) {
 }
 
 const origin = process.env.AVIARIUM_TEST_URL || 'http://localhost:4183'
+const productionIndex = await (await fetch(origin + '/')).text()
+assert.match(productionIndex, /href="\/manifest\.webmanifest"/, 'production links the production manifest')
+assert.match(productionIndex, /href="\/aviarium\.svg"/, 'production keeps the production favicon')
+assert.doesNotMatch(productionIndex, /manifest-test|aviarium-test/, 'production does not serve the test icon wiring')
 const adminToken = process.env.AVIARIUM_TEST_ADMIN
 const playerToken = process.env.AVIARIUM_TEST_PLAYER
 const adminHeaders = adminToken ? { Cookie: 'aviarium=' + adminToken } : {}

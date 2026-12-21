@@ -169,7 +169,7 @@ function App({ session, languageError }: { session: ReturnType<typeof useSession
 
   return <main ref={signInPage} className="app login-page" data-theme={theme}>
     <section className="panel login-panel" aria-labelledby="login-title">
-      <img src="/aviarium.svg" alt="" width="64" height="64"/>
+      <img src={testEnvironment ? '/aviarium-test.svg' : '/aviarium.svg'} alt="" width="64" height="64"/>
       <h1 id="login-title">Aviarium</h1>
       {checking ? <p role="status">{t("Checking session…")}</p> : <>
         <a className="primary" href="/api/auth/login"><LogIn size={18}/>{" "}{t("Login with Pocket ID")}</a>
@@ -925,7 +925,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   return <div ref={app} className={'app' + (reader ? ' reader' : '') + (inShell ? ' app-shell' : '')} data-theme={theme} data-surface={surface}>
     {inShell && <>
       <header className="site-header"><div className="frame header-frame">
-        <a className="brand" href="/" aria-label={t("Aviarium home")} onClick={event => link(event, '/')}><img src="/aviarium.svg" alt=""/>
+        <a className="brand" href="/" aria-label={t("Aviarium home")} onClick={event => link(event, '/')}><img src={testEnvironment ? '/aviarium-test.svg' : '/aviarium.svg'} alt=""/>
           <span>Aviarium</span>
         </a>
         <div className="header-actions">
@@ -938,7 +938,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       </div></header>
       <div className="app-rail">
         <div className="rail-brand">
-          <a className="brand" href="/" aria-label={t("Aviarium home")} onClick={event => link(event, '/')}><img src="/aviarium.svg" alt=""/>
+          <a className="brand" href="/" aria-label={t("Aviarium home")} onClick={event => link(event, '/')}><img src={testEnvironment ? '/aviarium-test.svg' : '/aviarium.svg'} alt=""/>
             <span>Aviarium</span>
           </a>
         </div>

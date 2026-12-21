@@ -9,4 +9,6 @@ buttons are borderless. Back returns immediately, pending Quick Play openings
 are cancelled when you leave, and reloading restores saved games and
 preferences before the Library renders. Installed-PWA Quick Play advances from
 “Preparing puzzle…” after a verified package update. The old browser-only
-Sokoban implementation is gone.
+Sokoban implementation is gone. Test-mode deployments use a distinct
+“Aviarium Test” icon and label so preview instances are distinguishable from
+production.

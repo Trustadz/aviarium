@@ -138,6 +138,10 @@ separate automated suite test.
   show an empty Library or reset the beta preference.
 - Made the server reload `index.html` when it changes, so a rebuilt preview no
   longer serves an old shell whose asset hashes have been removed.
+- Added a test-mode manifest, red TEST icon/favicon and Apple touch icon, the
+  “Aviarium Test” home-screen name, and the test logo in the app header; the
+  production manifest and logo are unchanged. The browser smoke asserts both
+  the test and production wiring.
 
 ## Preview
 

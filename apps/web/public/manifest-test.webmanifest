@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Aviarium Test",
+  "short_name": "Aviarium Test",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "share_target": {
+    "action": "/games/sudoku",
+    "method": "GET",
+    "params": { "text": "sharedSeed" }
+  },
+  "background_color": "#fffdf2",
+  "theme_color": "#fffdf2",
+  "icons": [
+    {"src":"/icon-192-test.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"/icon-512-test.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}
