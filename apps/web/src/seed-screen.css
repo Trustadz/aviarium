@@ -39,3 +39,13 @@
 @media (max-width: 359px) {
   .seed-screen h1 { font-size: 32px; }
 }
+
+.seed-screen > .seed-code-field {
+  margin-top: 18px; padding: 13px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface);
+}
+.seed-result {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 14px; padding: 12px 13px;
+  border: 1px solid var(--border); border-radius: 13px; background: var(--surface); color: var(--text); font-size: .92rem;
+}
+.seed-result strong { font-weight: 750; }
+.seed-retry { width: 100%; min-height: 44px; margin-top: 10px; }

@@ -5,17 +5,19 @@ Phase 2 establishes the isolated runtime host, self-contained package format,
 service-worker package lifecycle, platform palette consumption and level/pack
 presentation facts. Phase 3 establishes the prepared-level handoff, completes
 the first full game migration and removes that game's legacy browser surface.
-The approved final architecture is
+Phase 4 completes the second game migration (Sudoku) and removes its legacy
+browser surface without changing this contract. The approved final architecture is
 [the migration specification](cartridge-architecture.md); deferred obligations
 and their responsible phases are recorded in
 [cartridge-deferred-work.md](cartridge-deferred-work.md). The existing
 executable [game contract](game-contract.md) remains the bridge for the games
 and non-gameplay surfaces that have not migrated yet. Phase 2's implementation
 evidence is in [the Phase 2 report](cartridge-phase-2-report.md). Phase 2 was
-approved by the product owner on 2026-12-18 and merged into `main`. Phase 3 is
-implemented on a local branch and awaits product-owner review; see
-[the Phase 3 report](cartridge-phase-3-report.md). Contract changes follow the
-governance rules below.
+approved by the product owner on 2026-12-18 and merged into `main`. Phase 3 was
+approved and merged into `main`. Phase 4 was approved by the product owner on
+2026-12-23 after confirming historical-save and shared-seed-code compatibility;
+see [the Phase 4 report](cartridge-phase-4-report.md). Contract changes follow
+the governance rules below.
 
 ## Contract governance
 
@@ -65,7 +67,10 @@ The generated registry currently supplies:
 - mandatory and optional capability declarations;
 - the fixed standard control declaration;
 - declarative menu actions;
-- Quick Play option fields, defaults and player presentation options;
+- Quick Play option fields, defaults and player presentation options (the
+  approved `options.playOptions` field is the player-settings declaration);
+- optional per-choice `requires` declarations for dependent Quick Play
+  generation-option availability (see below);
 - structured guide content with demo references;
 - game-owned localization resource references;
 - runtime modes, package/contract versions, entry, workers, styles and declared
@@ -75,6 +80,41 @@ Fields not needed by a current game are omitted. There is no runtime
 self-registration, remote service discovery, marketplace or arbitrary endpoint
 description. The platform may read, verify and supply declared package bytes;
 it must not evaluate game logic.
+
+### Dependent Quick Play generation options
+
+An `options.quickPlay.fields[].choices[]` entry may carry an optional
+`requires` object: a map from another Quick Play field key to the allowed
+values for that field. For example, Sudoku's Hard, Extreme and Genius choices
+declare `"requires": { "size": [9] }`; Classic (9) permits them and Mini (6)
+does not.
+
+The declaration is data only. It contains no expressions, callbacks, custom
+conditions or general-purpose rules engine. Its semantics are:
+
+- a choice is offerable only when every referenced field currently has one of
+  the listed values;
+- referenced fields must be other fields in the same manifest, and listed
+  values must be choices of those fields;
+- dependencies must be acyclic and every choice and the declared defaults must
+  have at least one satisfiable assignment;
+- a choice without `requires` is always available, so existing manifests and
+  older installed cartridges are unaffected;
+- the platform filters the choices it presents and resolves a previously
+  selected value that has become unavailable to the nearest valid lower choice
+  in the field's declared order, otherwise to the field's valid default (then
+  the first valid choice). It persists the resolved choice with the existing
+  per-field Quick Play storage;
+- the game remains authoritative. Runtime generation and server-side/save
+  validation continue to reject invalid generation combinations; the
+  dependency declaration only controls what the platform offers.
+
+`validateCartridgeManifest` rejects self-references, unknown fields, invalid
+values, circular dependencies, unsatisfiable choices and unsatisfiable
+defaults. The manifest schema version remains 1; the field is optional, and a
+platform that does not understand the extension rejects a manifest containing
+it rather than silently offering invalid combinations. The approved decision
+record is [the Quick Play dependency record](cartridge-contract-proposal-quick-play-dependencies.md).
 
 ## Capabilities
 
@@ -110,14 +150,38 @@ Sudoku, Nonograms, Sokoban and Zip support Reset; Minesweeper and 2048 do not.
 Nonograms, next-step for Zip, and absent elsewhere. All six declare test
 completion and reader-mode support. Player migration phases must make the
 runtime/player behavior match these declarations. Phase 1 did not change the
-players; Phase 2 implemented Sokoban's runtime gameplay shell and Phase 3
-completed its migration. The other games and remaining surfaces follow in later
-phases.
+players; Phase 2 implemented Sokoban's runtime gameplay shell, Phase 3
+completed its migration and Phase 4 completed Sudoku's. The other four games and
+remaining surfaces follow in later phases.
 
 ## Standard controls and runtime modes
 
 The fixed standard control declaration is `back`, `autoSolve`, `reset`, `share`
-and `pauseResume`. Back, Auto Solve and Pause/Resume are literal `true` because
+and `pauseResume`. The shared design system also provides the strategic hint
+trigger and single compact header-slot panel: lightbulb, technique title,
+dedicated title-row close, explanation, bottom previous/next arrows with
+centered stage dots, a circular forward-arrow cooldown ring, optional final
+action and open, reopen, highlight and shake feedback. Arrows have no separate
+backgrounds/borders and are hidden without shifting layout at the ends. There
+is no carousel, neighbouring preview, padlock or swipe resistance/bounce. Simple
+horizontal swipes, previous and keyboard left/right revisit already-revealed
+stages; only the forward arrow can unlock a new revealed stage. The panel has no
+visible numeric countdown, drag handle or hints-used counter, and Close/Escape
+dismiss only the panel. Games own the solving logic, explanations, hint
+identity, stage content and highlighting, validation, revealed/viewed/open
+state, stage counts, configurable per-stage cooldown durations/policy,
+accounting and persistence of hint state in their attempt saves. Sudoku uses
+that shared presentation from Phase 4; Zip's next-step hint and Nonograms'
+existing hint presentation stay unchanged until their own phases.
+
+It also supplies the standard gameplay page shell and header. The runtime
+renders them: the game name is the primary heading, the
+subtitle carries the mode, difficulty, pack/level and applicable board metadata,
+and the optional timer and score appear only when applicable. Timer and score
+stay local to the runtime, so the platform needs no continuous message for
+them. The platform top bar, pause screen, dialogs, result sheet and shared
+navigation remain platform-owned. This is shared presentation, not a new
+runtime field or message. Back, Auto Solve and Pause/Resume are literal `true` because
 the product owns them; Reset and Share follow their capability declarations.
 Test completion is test-environment only and is a platform-authorized command,
 not a player-facing game control.
@@ -183,9 +247,9 @@ palette tokens contain no `var(...)` references. Sokoban's palette was resolved
 to concrete light/dark values in Phase 2; Sudoku's platform-variable references
 were also resolved so the shipped palette is concrete. Internal game CSS may
 still use its own custom properties and reader fallbacks. Sokoban's game CSS is
-bundled into its runtime package from Phase 3, while the platform theme CSS for
-runtime games is generated from the manifest palette. Legacy games keep their
-browser CSS until their phases.
+bundled into its runtime package from Phase 3 and Sudoku's from Phase 4, while
+the platform theme CSS for runtime games is generated from the manifest palette.
+Legacy games keep their browser CSS until their phases.
 
 Runtime-migrated game routes use the manifest game surface. The game menu, the
 game page frame and the isolated runtime share that background, and the platform
@@ -215,8 +279,9 @@ provides; every demo reference must be declared and every declared demo must be
 referenced. The browser adapter exports the matching components and a test
 compares the two sets. Guide demos are not a general tutorial programming
 framework. Runtime games provide their demo content in the runtime package;
-Sokoban runs its guide demos in the isolated guide-demo mode from Phase 3.
-Legacy games continue to use their browser guide components until their phases.
+Sokoban runs its guide demos in the isolated guide-demo mode from Phase 3 and
+Sudoku from Phase 4. Legacy games continue to use their browser guide
+components until their phases.
 
 ## Runtime package metadata
 
@@ -237,11 +302,12 @@ in the framework-free `packages/<game>/src` package. The build emits SHA-256 int
 byte sizes and package/contract versions. A runtime may receive only resources
 and worker source declared by its current verified package; there is no general
 resource fetch proxy. Assets the runtime may need are declared rather than
-fetched from same-origin URLs. Sokoban is packaged this way from Phase 3; the other five
-games remain on legacy source entries until their phases. Shipped manifests
-declare runtime contract version 2 and host-compatible supported versions [2].
-The package format remains version 1. Sokoban's package version is 2 because
-its runtime uses the prepared-level handoff.
+fetched from same-origin URLs. Sokoban is packaged this way from Phase 3 and
+Sudoku from Phase 4; the other four games remain on legacy source entries until
+their phases. Shipped manifests declare runtime contract version 2 and
+host-compatible supported versions [2]. The package format remains version 1.
+Sokoban's and Sudoku's package versions are 2 because their runtimes use the
+prepared-level handoff.
 
 ## Isolated runtime host and package verification
 
@@ -289,12 +355,23 @@ Historical records without facts remain null and use existing platform fallbacks
 Shared surfaces render declared facts with manifest labels, game locale
 resources and platform formatting. Undeclared keys and missing labels are
 omitted rather than rendered raw. Sokoban supplies level width/height facts and
-checkpoint attempt facts, including moves, pushes, undos and difficulty. Its
-History surface renders the declared level facts, and leaderboard results retain
-the completion facts in `leaderboard_results.presentation` (migration 040) so
-the generic platform annotations can render them. Pack catalog/chapter surfaces
-have the generic rendering path for game phases that supply pack facts. Game
-phases own the fact keys they declare in their manifests.
+checkpoint attempt facts, including moves, pushes, undos and difficulty.
+Sudoku supplies authored pack-level difficulty facts, pack difficulty-range
+facts and completion `hintsUsed` facts; Quick Play and challenge levels keep
+their existing title/difficulty presentation so leaderboard rows do not repeat
+the board's difficulty. History and pack surfaces render the declared level
+facts, and leaderboard results retain the completion facts in
+`leaderboard_results.presentation` (migration 040) so the generic platform
+annotations can render them. Sudoku's hint annotation uses the declared
+`Hints used` fact. Game phases own the fact keys they declare in their
+manifests.
+
+Pack endpoints include the server-materialized pack levels and their
+platform-resolved leaderboard board keys with the pack revision. The browser
+caches them with the pack, so shared pack surfaces and offline playback do not
+execute a game definition. Legacy browser adapters may still compute levels
+when a cached revision has no server snapshot; runtime-migrated games use the
+server data. This is platform pack data, not a new game-facing contract.
 
 ## Presentation facts
 
@@ -332,11 +409,13 @@ null and continue to use platform fallbacks.
 Server and browser registries are built by joining the generated manifest
 registry to explicit executable adapter maps:
 
-- `apps/server/src/cartridge-adapters.ts` + `game-registry.ts`; Sokoban's game
-  package is still imported by the server adapter for validation and generation.
-- `apps/web/src/cartridge-definitions.ts` + `game-definitions.ts` for the five
-  games whose browser adapters have not migrated yet. Sokoban is absent from
-  this legacy map; the registry composes it from its manifest and runtime.
+- `apps/server/src/cartridge-adapters.ts` + `game-registry.ts`; Sokoban's and
+  Sudoku's game packages are still imported by the server adapter for
+  validation and generation.
+- `apps/web/src/cartridge-definitions.ts` + `game-definitions.ts` for the four
+  games whose browser adapters have not migrated yet. Sokoban and Sudoku are
+  absent from this legacy map; the registry composes them from their manifests
+  and runtimes.
 - `apps/web/src/registry.ts` composes runtime-game metadata and the remaining
   legacy presentations.
 - `apps/web/src/cartridge-host.ts` and `CartridgePlayer.tsx` for the isolated
@@ -345,10 +424,11 @@ registry to explicit executable adapter maps:
 Adapter metadata is validated against the manifest (id, title, description,
 e-reader flag, input modes, beta status and game contract version). Runtime games
 are validated through manifest-derived metadata stubs, so the browser does not
-import their game definitions. Scoring and generation metadata and the platform
-theme CSS for runtime games are generated at build time from the existing game
-definition and manifest palette; this is a platform build step, not a new game
-obligation. Generated registration order is the manifest registration order;
+import their game definitions. Scoring and generation metadata, the game-owned favorite preference key and the
+platform theme CSS for runtime games are generated at build time from the
+existing game definition and manifest palette; this is a platform build step,
+not a new game obligation. The favorite key preserves existing Library favorites
+when a legacy game migrates (Sudoku keeps its historical `favorite` key). Generated registration order is the manifest registration order;
 visible Library and leaderboard lists continue to sort by localized title as
 before.
 Legacy offline build entries and workers are derived from runtime metadata in
@@ -364,7 +444,7 @@ form requires a manifest, locale resources, a shared game definition, a
 self-contained runtime entry under `packages/<game>/runtime/`, and the
 corresponding registration entries. An existing game whose non-gameplay surfaces
 have not migrated still needs its transitional legacy web adapter. A fully
-migrated runtime game such as Sokoban has none. The boundary test rejects a
+migrated runtime game such as Sokoban or Sudoku has none. The boundary test rejects a
 platform module that imports a game package or game UI outside the declared
 adapters.
 
@@ -378,8 +458,9 @@ The migration adds these checks:
   asset is missing, a capability contradicts a control/mode/menu declaration,
   a locale key is missing, a source key is raw, or a version is incompatible.
 - **Registry validation:** duplicate ids/orders, duplicate options/resources,
-  invalid defaults, unknown/duplicate guide demos and unsupported capability
-  fields fail closed.
+  invalid defaults, unknown/duplicate guide demos, unsupported capability
+  fields, invalid/cyclic/unsatisfiable Quick Play dependencies and
+  inconsistent dependency defaults fail closed.
 - **Dependency enforcement:** the TypeScript-aware import graph in
   `packages/cartridge-sdk/src/boundary.ts` includes imports, re-exports and
   dynamic imports. It rejects game-to-game, game-to-platform, shared
@@ -421,12 +502,19 @@ The migration adds these checks:
 - **Sokoban migration:** `tests/sokoban-smoke.mjs` covers Quick Play, seed review
   and board overrides, seed replay, controls, result standings, declared
   leaderboard facts and runtime guide examples.
+- **Sudoku migration:** `tests/sudoku-smoke.mjs` covers worker-backed Quick Play
+  generation without a server call, platform Reset/Pause/Resume, seed review
+  validation, the simplified shared strategic hint panel through its stages and
+  independent cooldowns, dismiss/reopen and unrelated-move behavior, hint-state
+  persistence across full close/offline resume, feedback, accounting, layout
+  stability and both number-pad layouts; Share code replay,
+  Auto Solve, the result sheet and pack progression.
 - **Development packages:** `apps/web/vite.config.ts` serves the built packages
   and verified metadata in Vite development, and the same client verifies them
   through Cache Storage before a runtime starts.
 
 The Phase 2 browser checks are desktop Chromium against the production build.
 The mandatory Android/iOS installed-PWA real-device gate was owner-confirmed
-before Phase 2 approval. Phase 3 uses the same production build and browser
-suite; owner manual preview and device playtesting remain the human gate and
-are not claimed by the automated checks here.
+before Phase 2 approval. Phase 3 and Phase 4 use the same production build and
+browser suite; owner manual preview and device playtesting remain the human gate
+and are not claimed by the automated checks here.

@@ -233,6 +233,48 @@ async function gameFits(page, label, boardSelector) {
   assert.ok(bounds.boardWidth > 60 && bounds.boardHeight > 60, label + ': the board should remain usable.')
 }
 
+async function sudokuRuntimeFrame(page) {
+  const handle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
+    { state: 'attached', timeout: 20000 })
+  const frame = await handle.contentFrame()
+  if (!frame) throw new Error('The Sudoku runtime frame is unavailable.')
+  await frame.locator('.sudoku-play').waitFor({ timeout: 20000 })
+  return frame
+}
+
+async function sudokuGuideFrame(page, demo) {
+  const handle = await page.waitForSelector('.cartridge-guide-example[data-demo="' + demo +
+    '"] iframe.cartridge-frame', { state: 'attached', timeout: 20000 })
+  const frame = await handle.contentFrame()
+  if (!frame) throw new Error('The Sudoku guide frame is unavailable: ' + demo)
+  await frame.locator('.sudoku-guide-runtime').waitFor({ timeout: 20000 })
+  return frame
+}
+
+async function gameFitsInFrame(frame, label, boardSelector) {
+  // The runtime iframe resizes a frame after the platform viewport changes.
+  await frame.evaluate(() => new Promise(resolve => setTimeout(resolve, 120)))
+  const bounds = await frame.evaluate(selector => {
+    const controls = document.querySelector('.play-controls')?.getBoundingClientRect()
+    const board = document.querySelector(selector)?.getBoundingClientRect()
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      scrollHeight: document.documentElement.scrollHeight,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      controlsBottom: controls?.bottom ?? Infinity,
+      boardBottom: board?.bottom ?? Infinity,
+      boardWidth: board?.width ?? 0,
+      boardHeight: board?.height ?? 0,
+    }
+  }, boardSelector)
+  assert.ok(bounds.scrollWidth <= bounds.viewportWidth, label + ': the game should fit without horizontal scrolling.')
+  assert.ok(bounds.scrollHeight <= bounds.viewportHeight, label + ': the game should fit without vertical scrolling.')
+  assert.ok(bounds.controlsBottom <= bounds.viewportHeight, label + ': every control should stay inside the viewport.')
+  assert.ok(bounds.boardBottom <= bounds.viewportHeight, label + ': the board should stay inside the viewport.')
+  assert.ok(bounds.boardWidth > 60 && bounds.boardHeight > 60, label + ': the board should remain usable.')
+}
+
 async function savedSessions(page) {
   return page.evaluate(async () => {
     for (let attempt = 0; attempt < 50; attempt += 1) {
@@ -313,7 +355,7 @@ async function continue2048AfterSync(browser, token) {
 }
 async function practiceGameGuides(browser, token) {
   const context = await browser.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true,
-    serviceWorkers: 'block' })
+    serviceWorkers: 'allow' })
   try {
     await context.addCookies([{ name: 'aviarium', value: token, url: origin }])
     const page = await context.newPage()
@@ -341,33 +383,34 @@ async function practiceGameGuides(browser, token) {
     }
 
     await open('sudoku')
-    await page.getByRole('button', { name: 'Column', exact: true }).tap()
-    assert.equal(await page.getByRole('button', { name: 'Column', exact: true }).getAttribute('aria-pressed'), 'true')
-    const first = page.getByRole('heading', { name: 'Find your first number' }).locator('xpath=ancestor::section')
-    await first.getByRole('button', { name: '6', exact: true }).tap()
-    await first.getByText('6 is already in this row. Try another number.').waitFor()
-    await first.getByRole('button', { name: '7', exact: true }).tap()
-    await first.getByText('Exactly. The row now has each digit from 1 to 9.').waitFor()
-    const hold = page.getByRole('heading', { name: 'Hold a number to place it again' }).locator('xpath=ancestor::section')
-    const pad = hold.getByRole('button', { name: '7', exact: true })
+    let guideFrame = await sudokuGuideFrame(page, 'groups')
+    await guideFrame.getByRole('button', { name: 'Column', exact: true }).tap()
+    assert.equal(await guideFrame.getByRole('button', { name: 'Column', exact: true }).getAttribute('aria-pressed'), 'true')
+    guideFrame = await sudokuGuideFrame(page, 'first-move')
+    await guideFrame.getByRole('button', { name: '6', exact: true }).tap()
+    await guideFrame.getByText('6 is already in this row. Try another number.').waitFor()
+    await guideFrame.getByRole('button', { name: '7', exact: true }).tap()
+    await guideFrame.getByText('Exactly. The row now has each digit from 1 to 9.').waitFor()
+    guideFrame = await sudokuGuideFrame(page, 'held-digit')
+    const pad = guideFrame.getByRole('button', { name: '7', exact: true })
     await pad.tap()
     assert.equal(await pad.getAttribute('aria-pressed'), 'false')
     const touch = await context.newCDPSession(page)
     const bounds = await pad.boundingBox()
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart',
       touchPoints: [{ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }] })
-    await hold.getByText('7 is held. Matching numbers are highlighted.').waitFor()
+    await guideFrame.getByText('7 is held. Matching numbers are highlighted.').waitFor()
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    assert.equal(await hold.locator('[data-match=true]').count(), 6)
+    assert.equal(await guideFrame.locator('[data-match=true]').count(), 6)
     for (const square of ['Row 2, column 4', 'Row 4, column 6']) {
-      await hold.getByRole('button', { name: square + ', empty', exact: true }).tap()
-      await hold.getByRole('button', { name: square + ', 7', exact: true }).waitFor()
+      await guideFrame.getByRole('button', { name: square + ', empty', exact: true }).tap()
+      await guideFrame.getByRole('button', { name: square + ', 7', exact: true }).waitFor()
     }
     assert.equal(await pad.getAttribute('aria-pressed'), 'true')
     await pad.tap()
     assert.equal(await pad.getAttribute('aria-pressed'), 'false')
-    await hold.getByRole('button', { name: 'Reset example' }).tap()
-    assert.equal(await hold.getByRole('button', { name: /empty/ }).count(), 2)
+    await guideFrame.getByRole('button', { name: 'Reset example' }).tap()
+    assert.equal(await guideFrame.getByRole('button', { name: /empty/ }).count(), 2)
     await page.getByRole('link', { name: 'Back to menu' }).tap()
     await page.getByRole('heading', { name: 'Sudoku', exact: true, level: 1 }).waitFor()
 
@@ -1154,36 +1197,41 @@ try {
   const readerSolution = validate(Array.from(readerGrid, Number)).solution
   assert.ok(readerSolution)
   const readerSeed = sudokuSeedCode(readerDescriptor.seed, readerDescriptor.difficulty, readerDescriptor.version)
-  await page.goto(`${origin}/games/sudoku/seed?code=${encodeURIComponent(readerSeed)}`)
+  await page.goto(`${origin}/games/sudoku/settings`)
+  await page.getByRole('heading', { name: 'Game settings' }).waitFor()
   await page.getByRole('switch', { name: 'Show timer' }).uncheck()
+  await page.goto(`${origin}/games/sudoku/seed?code=${encodeURIComponent(readerSeed)}`)
   assert.equal(await page.getByLabel('Theme').count(), 0)
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
   assert.equal(await page.getByRole('button', { name: /download/i }).count(), 0)
   await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
-  await page.getByLabel('Sudoku board', { exact: true }).waitFor()
+  let playerFrame = await sudokuRuntimeFrame(page)
+  await playerFrame.getByLabel('Sudoku board', { exact: true }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Back' }).count(), 1)
   assert.equal(await page.getByRole('banner').count(), 0)
   assert.equal(await page.getByRole('contentinfo').count(), 0)
   const firstBlank = readerGrid.indexOf(0)
-  const cell = (value) => page.getByRole('button', { name: `Row ${Math.floor(firstBlank / 9) + 1}, column ${firstBlank % 9 + 1}, ${value}`, exact: true })
-  await cell('empty').tap()
-  await page.getByRole('button', { name: 'Notes', exact: true }).tap()
-  await page.getByRole('button', { name: '6', exact: true }).tap()
-  await cell('empty').getByText('6', { exact: true }).waitFor()
-  await page.getByRole('button', { name: 'Undo' }).tap()
-  assert.equal(await cell('empty').textContent(), '')
-  await page.getByRole('button', { name: 'Redo' }).tap()
-  await cell('empty').getByText('6', { exact: true }).waitFor()
-  await page.getByRole('button', { name: 'Notes', exact: true }).tap()
-  await cell('empty').press(String(readerSolution[firstBlank]))
+  const cellIn = (frame, value) => frame.getByRole('button', {
+    name: `Row ${Math.floor(firstBlank / 9) + 1}, column ${firstBlank % 9 + 1}, ${value}`, exact: true,
+  })
+  await cellIn(playerFrame, 'empty').tap()
+  await playerFrame.getByRole('button', { name: 'Notes', exact: true }).tap()
+  await playerFrame.getByRole('button', { name: '6', exact: true }).tap()
+  await cellIn(playerFrame, 'empty').getByText('6', { exact: true }).waitFor()
+  await playerFrame.getByRole('button', { name: 'Undo' }).tap()
+  assert.equal(await cellIn(playerFrame, 'empty').textContent(), '')
+  await playerFrame.getByRole('button', { name: 'Redo' }).tap()
+  await cellIn(playerFrame, 'empty').getByText('6', { exact: true }).waitFor()
+  await playerFrame.getByRole('button', { name: 'Notes', exact: true }).tap()
+  await cellIn(playerFrame, 'empty').press(String(readerSolution[firstBlank]))
   await page.getByRole('button', { name: 'Pause', exact: true }).tap()
   await page.getByRole('heading', { name: 'Game paused' }).waitFor()
   await page.getByRole('button', { name: 'Resume game' }).tap()
   await page.getByRole('button', { name: 'Back' }).tap()
-  await page.getByRole('button', { name: 'Sudoku' }).tap()
-  await page.getByRole('button', { name: 'Library' }).tap()
+  await page.getByRole('heading', { name: 'Play a seed' }).waitFor()
+  await page.getByRole('link', { name: 'Library' }).tap()
   await page.getByRole('banner').waitFor()
-  await page.waitForFunction(() => caches.has('aviarium-game-sudoku'))
+  await page.waitForFunction(async () => (await caches.keys()).some(key => key.startsWith('aviarium-game-sudoku-')))
   assert.equal(await page.getByRole('button', { name: 'Remove Sudoku download' }).count(), 0)
   await openSettings(page, 'Device settings')
   await page.getByLabel('E-reader mode').check()
@@ -1207,32 +1255,77 @@ try {
   const track = page.locator('.continue-track').first()
   assert.equal(await track.evaluate(element => getComputedStyle(element).paddingBottom), '0px')
   await page.getByRole('button', { name: 'Resume', exact: true }).first().tap()
-  await cell(String(readerSolution[firstBlank])).waitFor()
-  const sudokuBoard = '.play-page .board'
+  playerFrame = await sudokuRuntimeFrame(page)
+  await cellIn(playerFrame, String(readerSolution[firstBlank])).waitFor()
   await page.setViewportSize({ width: 674, height: 896 })
-  await gameFits(page, 'Sudoku e-reader portrait 674x896', sudokuBoard)
+  await gameFitsInFrame(playerFrame, 'Sudoku e-reader portrait 674x896', '.board')
   if (process.env.AVIARIUM_SCREENSHOTS) await page.screenshot({ path: process.env.AVIARIUM_SCREENSHOTS + '/player-reader-mobile.png', fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
-  await gameFits(page, 'Sudoku phone portrait 390x844', sudokuBoard)
+  await gameFitsInFrame(playerFrame, 'Sudoku phone portrait 390x844', '.board')
   await page.setViewportSize({ width: 812, height: 375 })
-  await gameFits(page, 'Sudoku phone landscape 812x375', sudokuBoard)
-  const boardBeforeHint = await page.locator(sudokuBoard).boundingBox()
-  await page.getByRole('button', { name: 'Hint', exact: true }).click()
-  await page.locator('.hint-drawer[data-open=true]').waitFor()
-  assert.deepEqual(await page.locator(sudokuBoard).boundingBox(), boardBeforeHint,
+  await gameFitsInFrame(playerFrame, 'Sudoku phone landscape 812x375', '.board')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const frameBox = locator => locator.evaluate(element => {
+    const rect = element.getBoundingClientRect()
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+  })
+  const boardBeforeHint = await frameBox(playerFrame.locator('.board'))
+  const controlsBeforeHint = await frameBox(playerFrame.locator('.play-controls'))
+  await playerFrame.getByRole('button', { name: 'Auto notes', exact: true }).click()
+  await playerFrame.locator('.cell-notes').first().waitFor()
+  await playerFrame.getByRole('button', { name: 'Hint', exact: true }).click()
+  await playerFrame.locator('.cds-hint-panel').waitFor()
+  await playerFrame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  assert.equal(await playerFrame.locator('.cds-hint-panel').evaluate(element =>
+    getComputedStyle(element).animationName), 'none', 'reduced motion removes the hint glow animation')
+  assert.deepEqual(await frameBox(playerFrame.locator('.board')), boardBeforeHint,
     'opening a Sudoku hint must not resize the board')
-  await gameFits(page, 'Sudoku phone landscape hint 812x375', sudokuBoard)
-  await page.getByRole('button', { name: 'Close hint' }).click()
-  await page.locator('.hint-drawer').waitFor({ state: 'detached' })
-  const hintTrigger = page.locator('.hint-trigger')
-  assert.equal(await hintTrigger.isDisabled(), true, 'a used hint should cool down before another hint')
-  assert.match(await hintTrigger.innerText(), /\d+s/)
+  assert.deepEqual(await frameBox(playerFrame.locator('.play-controls')), controlsBeforeHint,
+    'opening a Sudoku hint must not move the gameplay controls')
+  const hintPanelBox = await frameBox(playerFrame.locator('.cds-hint-panel'))
+  assert.ok(hintPanelBox.y + hintPanelBox.height <= Math.min(boardBeforeHint.y, controlsBeforeHint.y) + 0.6,
+    'the hint panel never covers the board or gameplay controls')
+  await gameFitsInFrame(playerFrame, 'Sudoku phone landscape hint 812x375', '.board')
+  await page.setViewportSize({ width: 390, height: 844 })
+  const readerHintNext = playerFrame.locator('.cds-hint-next')
+  await readerHintNext.click()
+  await playerFrame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
+  assert.ok(await playerFrame.locator('.cell.hinted').count() > 0, 'reader hint targets are highlighted')
+  assert.ok(await playerFrame.locator('.cell.hinted .cell-notes').count() > 0,
+    'reader hint targets keep pencil marks')
+  const readerHintStyle = await playerFrame.locator('.cell.hinted').first().evaluate(element => {
+    const before = getComputedStyle(element, '::before'), after = getComputedStyle(element, '::after')
+    return { beforeBorder: before.borderTopStyle, beforeColor: before.borderTopColor,
+      afterBorder: after.borderTopStyle, background: getComputedStyle(element).backgroundColor }
+  })
+  assert.equal(readerHintStyle.beforeBorder, 'solid')
+  assert.notEqual(readerHintStyle.beforeColor, 'rgba(0, 0, 0, 0)')
+  assert.notEqual(readerHintStyle.afterBorder, 'solid')
+  assert.notEqual(readerHintStyle.background, 'rgba(0, 0, 0, 0)')
+  const readerHintTrigger = playerFrame.locator('.cds-hint-trigger')
+  await readerHintNext.click({ force: true })
+  await playerFrame.locator('.cds-hint-next.is-shaking').waitFor({ timeout: 1500 })
+  assert.equal(await readerHintNext.evaluate(element => getComputedStyle(element).animationName), 'none',
+    'reader/reduced-motion shuffle feedback is non-motion')
+  await readerHintTrigger.click({ force: true })
+  await playerFrame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  assert.equal(await playerFrame.locator('.cds-hint-panel').evaluate(element =>
+    getComputedStyle(element).animationName), 'none', 'reader/reduced-motion panel attention is non-motion')
+  assert.equal(await playerFrame.locator('.cds-hint-panel-content').evaluate(element =>
+    getComputedStyle(element).animationName), 'none', 'reader/reduced-motion stage movement is non-motion')
+  assert.equal(await playerFrame.locator('.cds-hint-trigger.is-shaking').count(), 0,
+    'the Hint button does not shake while the panel is open')
+  await playerFrame.getByRole('button', { name: 'Close hint' }).click()
+  await playerFrame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  assert.equal(await readerHintTrigger.isDisabled(), false, 'the Hint button stays interactive for reopening')
+  assert.match(await readerHintTrigger.getAttribute('aria-label'), /Hint, step 2 of 3/)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.setViewportSize({ width: 1440, height: 945 })
-  await gameFits(page, 'Sudoku desktop 1440x945', sudokuBoard)
+  await gameFitsInFrame(playerFrame, 'Sudoku desktop 1440x945', '.board')
   await page.setViewportSize({ width: 3840, height: 1600 })
-  await gameFits(page, 'Sudoku ultrawide 3840x1600', sudokuBoard)
+  await gameFitsInFrame(playerFrame, 'Sudoku ultrawide 3840x1600', '.board')
   await page.setViewportSize({ width: 844, height: 390 })
-  const keypadBounds = await page.getByRole('button', { name: '1', exact: true }).boundingBox()
+  const keypadBounds = await playerFrame.getByRole('button', { name: '1', exact: true }).boundingBox()
   assert.ok(keypadBounds && keypadBounds.y + keypadBounds.height <= 390)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
   await page.evaluate(() => {
@@ -1300,18 +1393,19 @@ try {
     const seedCode = sudokuSeedCode(descriptor.seed, descriptor.difficulty, descriptor.version)
     await deviceA.goto(`${origin}/games/sudoku/seed?code=${encodeURIComponent(seedCode)}`)
     await deviceA.getByRole('button', { name: 'Start puzzle', exact: true }).click()
-    await deviceA.getByRole('button', { name: label + 'empty', exact: true }).press(String(digit))
+    const deviceAFrame = await sudokuRuntimeFrame(deviceA)
+    await deviceAFrame.getByRole('button', { name: label + 'empty', exact: true }).press(String(digit))
     await deviceA.getByRole('button', { name: 'Back' }).click()
     await until(async () => {
       const progress = await request('/api/progress', { headers: playerHeaders })
       return progress.sessions.some(item => item.data.level === quickId && item.data.board.entries[blank] === digit)
     }, 'device A progress upload')
-    await deviceA.waitForFunction(() => caches.has('aviarium-game-sudoku'))
+    await deviceA.waitForFunction(async () => (await caches.keys()).some(key => key.startsWith('aviarium-game-sudoku-')))
     const deviceB = await second.newPage()
     await deviceB.goto(origin)
     await deviceB.getByRole('heading', { name: 'Game library' }).waitFor()
     await deviceB.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
-    assert.equal(await deviceB.evaluate(() => caches.has('aviarium-game-sudoku')), false)
+    assert.equal(await deviceB.evaluate(async () => (await caches.keys()).some(key => key.startsWith('aviarium-game-sudoku-'))), false)
     assert.equal(await deviceB.getByRole('button', { name: 'Remove Sudoku download' }).count(), 0)
     await deviceB.getByRole('link', { name: 'Sudoku', exact: true }).click()
     const savedRow = deviceB.getByRole('region', { name: 'Continue' }).getByRole('listitem').filter({ hasText: 'Medium' })
@@ -1323,9 +1417,14 @@ try {
     assert.deepEqual(await deviceB.locator('.game-menu-page > section h2').evaluateAll(headings =>
       headings.map(heading => heading.textContent)), ['Continue', 'Quick Play'])
     assert.deepEqual(await deviceB.locator('.game-menu-destination').allTextContents(),
-      ['Play a seed', 'Packs', 'Leaderboards', 'History', 'How to play'])
+      ['Play a seed', 'Packs', 'Leaderboards', 'History', 'How to play', 'Game settings'])
+    assert.equal(await deviceB.locator('.game-menu-destination .game-menu-destination-icon svg').count(), 6,
+      'every game-menu destination uses a shared action icon')
+    assert.equal(await deviceB.locator('.quick-play-card-icon svg').count(), 1,
+      'the Quick Play card uses the shared action icon')
     await savedRow.getByRole('button', { name: 'Resume' }).first().click()
-    await deviceB.getByRole('button', { name: label + digit, exact: true }).waitFor()
+    const deviceBFrame = await sudokuRuntimeFrame(deviceB)
+    await deviceBFrame.getByRole('button', { name: label + digit, exact: true }).waitFor()
     await first.close()
     await second.close()
   }
@@ -1363,7 +1462,8 @@ try {
   const firstSolution = validate(firstGrid).solution
   assert.ok(firstSolution)
   await current.getByRole('button', { name: /^(Play|Resume|Replay) Garden Perch$/ }).click()
-  const cells = packPage.getByLabel('Sudoku board', { exact: true }).getByRole('button')
+  const packFrame = await sudokuRuntimeFrame(packPage)
+  const cells = packFrame.getByLabel('Sudoku board', { exact: true }).getByRole('button')
   for (const [index, given] of firstGrid.entries()) {
     if (!given) await cells.nth(index).press(String(firstSolution[index]))
   }
@@ -1440,12 +1540,19 @@ try {
   })
   await quickPlayPage.goto(origin + '/games/sudoku')
   await quickPlayPage.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
-  await until(() => quickPlayPage.evaluate(async () =>
-    Boolean(await caches.match('/__aviarium/last-played', { cacheName: 'aviarium-game-sudoku' }))), 'Sudoku offline download')
+  await until(() => quickPlayPage.evaluate(async () => {
+    for (const name of await caches.keys()) {
+      if (!name.startsWith('aviarium-game-sudoku-')) continue
+      if (await caches.match('/__aviarium/last-played', { cacheName: name })) return true
+    }
+    return false
+  }), 'Sudoku offline download')
   await quickPlayContext.setOffline(true)
   await quickPlayPage.reload()
   await quickPlayPage.getByRole('button', { name: 'Start puzzle', exact: true }).click()
-  await quickPlayPage.getByRole('heading', { name: 'Quick Play', level: 1 }).waitFor()
+  const quickStartFrame = await sudokuRuntimeFrame(quickPlayPage)
+  await quickStartFrame.getByRole('heading', { name: 'Sudoku', level: 1 }).waitFor()
+  await quickStartFrame.locator('.cds-gameplay-header-subtitle').filter({ hasText: 'Quick Play' }).waitFor()
   await quickPlayPage.getByRole('button', { name: 'Back', exact: true }).click()
   await quickPlayPage.getByRole('button', { name: 'Start puzzle', exact: true }).waitFor()
 
@@ -1468,10 +1575,11 @@ try {
       await new Promise(resolve => setTimeout(resolve, 400))
     }
   }
-  await quickPlayPage.getByText('Review the puzzle and adjust its options.', { exact: true }).waitFor()
-  await quickPlayPage.getByText('Sudoku · Medium', { exact: true }).waitFor()
+  await quickPlayPage.locator('.seed-result').waitFor()
+  assert.match(await quickPlayPage.locator('.seed-result').innerText(), /Sudoku[\s\S]*Classic[\s\S]*Medium/)
   await quickPlayPage.getByRole('button', { name: 'Start puzzle', exact: true }).click()
-  const quickBoard = quickPlayPage.getByLabel('Sudoku board', { exact: true })
+  let quickFrame = await sudokuRuntimeFrame(quickPlayPage)
+  let quickBoard = quickFrame.getByLabel('Sudoku board', { exact: true })
   await quickBoard.waitFor()
   assert.equal((await quickBoard.getByRole('button').allTextContents()).map(digit => digit.trim() || '0').join(''), quickGrid,
     'seed ' + descriptor.seed)
@@ -1497,11 +1605,11 @@ try {
     }
   }
   assert.ok(held, 'the seeded puzzle has a holdable digit and an empty peer')
-  const peer = quickPlayPage.getByRole('button', {
+  const peer = quickFrame.getByRole('button', {
     name: `Row ${Math.floor(held.peer / 9) + 1}, column ${held.peer % 9 + 1}, empty`, exact: true,
   })
   await peer.tap()
-  const notesToggle = quickPlayPage.getByRole('button', { name: 'Notes', exact: true })
+  const notesToggle = quickFrame.getByRole('button', { name: 'Notes', exact: true })
   const otherNote = held.digit % 9 + 1
   await notesToggle.tap()
   await peer.press(String(held.digit))
@@ -1509,7 +1617,7 @@ try {
   await notesToggle.tap()
   const highlightedNotes = quickBoard.locator('.note-match')
   assert.equal(await highlightedNotes.count(), 0)
-  const heldPad = quickPlayPage.locator('.number-pad button').nth(held.digit - 1)
+  const heldPad = quickFrame.locator('.number-pad button').nth(held.digit - 1)
   await heldPad.scrollIntoViewIfNeeded()
   const heldPadBox = await heldPad.boundingBox()
   assert.ok(heldPadBox)
@@ -1547,13 +1655,16 @@ try {
   assert.deepEqual(await peer.locator('.cell-notes span').allTextContents(),
     Array.from({ length: 9 }, (_, i) => [held.digit, otherNote].includes(i + 1) ? String(i + 1) : ''))
 
-  await quickPlayPage.getByRole('button', { name: quickCell + 'empty', exact: true }).press(String(solutionValues[blank]))
+  await quickFrame.getByRole('button', { name: quickCell + 'empty', exact: true }).press(String(solutionValues[blank]))
   await quickPlayPage.getByRole('button', { name: 'Back', exact: true }).click()
-  await quickPlayPage.getByRole('button', { name: 'Sudoku', exact: true }).click()
+  await quickPlayPage.getByRole('heading', { name: 'Play a seed' }).waitFor()
+  await quickPlayPage.getByRole('button', { name: 'Back', exact: true }).click()
   await quickPlayPage.getByRole('heading', { name: 'Sudoku', exact: true, level: 1 }).waitFor()
   await quickPlayPage.reload()
   await quickPlayPage.getByRole('button', { name: 'Resume', exact: true }).first().click()
-  await quickPlayPage.getByRole('button', { name: quickCell + solutionValues[blank], exact: true }).waitFor()
+  quickFrame = await sudokuRuntimeFrame(quickPlayPage)
+  quickBoard = quickFrame.getByLabel('Sudoku board', { exact: true })
+  await quickFrame.getByRole('button', { name: quickCell + solutionValues[blank], exact: true }).waitFor()
   await quickPlayContext.setOffline(false)
   await quickPlayPage.waitForFunction(() => !document.documentElement.hasAttribute('data-offline'))
   await quickPlayPage.getByRole('button', { name: 'Back', exact: true }).click()
@@ -1571,25 +1682,27 @@ try {
   await quickPlayContext.setOffline(true)
   await chooseBrand(quickPlayPage, 'Variation', '6')
   await quickPlayPage.getByRole('button', { name: 'Start puzzle', exact: true }).click()
+  quickFrame = await sudokuRuntimeFrame(quickPlayPage)
+  quickBoard = quickFrame.getByLabel('Sudoku board', { exact: true })
   await quickBoard.waitFor()
   assert.equal(await quickBoard.getAttribute('data-size'), '6')
   const miniGrid = (await quickBoard.getByRole('button').allTextContents()).map(digit => digit.trim() || '0').join('')
   const miniSolution = validate(Array.from(miniGrid, Number)).solution
   const miniBlank = miniGrid.indexOf('0')
   const miniDigit = miniSolution[miniBlank]
-  assert.equal(await quickPlayPage.getByRole('button', { name: '7', exact: true }).count(), 0)
-  await gameFits(quickPlayPage, 'Mini Sudoku phone portrait 390x844', '.board[data-size="6"]')
+  assert.equal(await quickFrame.getByRole('button', { name: '7', exact: true }).count(), 0)
+  await gameFitsInFrame(quickFrame, 'Mini Sudoku phone portrait 390x844', '.board[data-size="6"]')
   const miniGivens = Array.from(miniGrid).filter(digit => digit !== '0')
   const heldMiniDigit = miniGivens.find(digit => miniGivens.filter(given => given === digit).length < 6)
   assert.ok(heldMiniDigit)
-  const miniPad = quickPlayPage.getByLabel('Digits', { exact: true }).getByRole('button', { name: heldMiniDigit, exact: true })
+  const miniPad = quickFrame.getByLabel('Digits', { exact: true }).getByRole('button', { name: heldMiniDigit, exact: true })
   await miniPad.hover()
   await quickPlayPage.mouse.down()
   await quickBoard.locator('.cell.given.locked-match').first().waitFor()
   await quickPlayPage.mouse.up()
   assert.equal(await quickBoard.locator('.cell.given.locked-match').count(),
     miniGivens.filter(digit => digit === heldMiniDigit).length)
-  await quickPlayPage.getByRole('button', { name: 'Erase', exact: true }).tap()
+  await quickFrame.getByRole('button', { name: 'Erase', exact: true }).tap()
   await quickBoard.getByRole('button').nth(miniBlank).press(String(miniDigit))
   await quickPlayContext.setOffline(false)
   await quickPlayPage.getByRole('button', { name: 'Back', exact: true }).click()
@@ -1864,7 +1977,8 @@ try {
   await navigationPage.getByRole('link', { name: 'Open Budgies pack' }).click()
   await navigationPage.locator('.pack-chapter-card').first().getByRole('button', { name: 'Follow the trail' }).click()
   await navigationPage.getByRole('button', { name: /^(Play|Replay) Garden Perch/ }).click()
-  await navigationPage.getByLabel('Sudoku board', { exact: true }).waitFor()
+  const navigationFrame = await sudokuRuntimeFrame(navigationPage)
+  await navigationFrame.getByLabel('Sudoku board', { exact: true }).waitFor()
   await navigationPage.goBack()
   await navigationPage.getByRole('heading', { name: 'After the Storm trail', exact: true }).waitFor()
   assert.equal(await navigationPage.locator('.site-header').count(), 1)
@@ -1889,7 +2003,8 @@ try {
 
   await navigationPage.getByRole('link', { name: 'Sudoku', exact: true }).click()
   await navigationPage.getByRole('button', { name: 'Resume', exact: true }).first().click()
-  await navigationPage.getByLabel('Sudoku board', { exact: true }).waitFor()
+  const navigationResumeFrame = await sudokuRuntimeFrame(navigationPage)
+  await navigationResumeFrame.getByLabel('Sudoku board', { exact: true }).waitFor()
   await navigationPage.getByRole('button', { name: 'Back', exact: true }).click()
   await navigationPage.getByRole('heading', { name: 'Sudoku', exact: true, level: 1 }).waitFor()
   assert.equal(await navigationPage.getByRole('banner').count(), 1)

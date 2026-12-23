@@ -142,7 +142,18 @@ export const optionChoiceSchema = z.strictObject({
   value: optionValue,
   /** Optional when the platform formats a language-independent value such as a grid size. */
   label: localizedTextSchema.optional(),
+  /**
+   * Other Quick Play generation options and values that must currently be
+   * selected for this choice to be offered. Declarative only: no expressions
+   * or executable conditions.
+   */
+  requires: z.record(
+    z.string().min(1).max(64).regex(/^[a-zA-Z][a-zA-Z0-9]*$/),
+    z.array(optionValue).min(1).max(32),
+  ).optional(),
 })
+export type CartridgeOptionChoice = z.infer<typeof optionChoiceSchema>
+export type CartridgeOptionValue = CartridgeOptionChoice['value']
 
 export const optionFieldSchema = z.strictObject({
   key: z.string().min(1).max(64).regex(/^[a-zA-Z][a-zA-Z0-9]*$/),

@@ -20,6 +20,8 @@
   color: var(--text);
   font-size: .9rem;
   font-weight: 600;
+  position: relative;
+  z-index: 2;
 }
 
 .game-menu-title-row {
@@ -27,6 +29,9 @@
   display: flex;
   align-items: flex-end;
   min-height: 54px;
+  /* The title and mascot may visually overlap Back, but only the button owns
+     that hit area. This keeps the shared menu layout free of game overrides. */
+  pointer-events: none;
 }
 
 .game-menu-title-row h1 {

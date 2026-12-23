@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { parseSeedCode } from '../../game-sdk/src/seed-code.js'
 import { parseSudokuBoard, sudokuBoardKey, sudokuPuzzleContent, sudokuSeedCode } from './leaderboards.js'
 
 test('groups Quick Play by difficulty and pack levels by revision', () => {
@@ -27,7 +28,16 @@ test('the exact puzzle key follows the grid and rules, not the seed', () => {
 })
 
 test('only seeded Quick Play levels get a share code', () => {
-  assert.equal(sudokuSeedCode({ seed: 'seed', difficulty: 'Medium', generatorVersion: 2 }), 'AV2-M-seed')
+  const classic = sudokuSeedCode({ seed: 'seed', difficulty: 'Medium', generatorVersion: 2 })
+  assert.ok(classic)
+  assert.deepEqual(parseSeedCode(classic, 'sudoku', 2), { ok: true, value: {
+    game: 'sudoku', version: 2, seed: 'seed', board: { difficulty: 'Medium' }, options: {},
+  } })
+  const mini = sudokuSeedCode({ seed: 'seed', difficulty: 'Easy', generatorVersion: 2, ruleset: 3 })
+  assert.ok(mini)
+  assert.deepEqual(parseSeedCode(mini, 'sudoku', 2), { ok: true, value: {
+    game: 'sudoku', version: 2, seed: 'seed', board: { difficulty: 'Easy', size: 6 }, options: {},
+  } })
   assert.equal(sudokuSeedCode({ seed: 'seed', difficulty: 'Medium' }), undefined)
   assert.equal(sudokuSeedCode({ difficulty: 'Medium', generatorVersion: 2 }), undefined)
   assert.equal(sudokuSeedCode({ seed: 'seed', difficulty: 'Unknown', generatorVersion: 2 }), undefined)

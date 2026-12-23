@@ -1,0 +1,42 @@
+/* Runtime-only Sudoku presentation: the isolated document, guide examples and
+   the headless seed-review surface. Platform chrome lives outside the iframe. */
+html, body { height: 100%; margin: 0; }
+body { overflow: hidden; background: var(--surface); color: var(--text); }
+#cartridge-root { height: 100%; color: var(--text); }
+#cartridge-root > * { flex: 1 1 auto; min-width: 0; min-height: 0; }
+body[data-input="pointer"] .cell:focus-visible,
+body[data-input="pointer"] .sudoku-number:focus-visible,
+body[data-input="pointer"] .sudoku-tool:focus-visible {
+  outline: none;
+}
+.sudoku-runtime-preview { width: 100%; height: 100%; display: block; }
+
+.sudoku-guide-runtime {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  justify-content: safe center; gap: 8px; width: 100%; height: 100%; padding: 10px;
+  box-sizing: border-box; overflow: auto; text-align: center;
+}
+.guide-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.guide-buttons .cds-button { min-width: 44px; min-height: 44px; padding: 5px 9px; font-weight: 700; }
+.guide-number-buttons { max-width: 250px; }
+.guide-hold { user-select: none; -webkit-touch-callout: none; }
+.guide-feedback { width: 100%; margin: 0; color: var(--text); font-weight: 640; }
+.guide-feedback:empty { position: absolute; }
+.guide-sudoku, .guide-sudoku-row {
+  display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); width: min(100%, 305px);
+  border: 2px solid var(--grid-line); border-radius: 6px;
+}
+.guide-sudoku > *, .guide-sudoku-row > * {
+  display: grid; place-items: center; min-width: 0; aspect-ratio: 1; padding: 0; border: 0;
+  border-inline-end: 1px solid var(--border); border-block-end: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font-weight: 650; font-size: clamp(.85rem, 2.9cqw, 1.1rem);
+}
+.guide-sudoku > .box-end { border-inline-end: 2px solid var(--grid-line); }
+.guide-sudoku > .box-bottom { border-block-end: 2px solid var(--grid-line); }
+.guide-sudoku > :nth-child(9n), .guide-sudoku-row > :last-child { border-inline-end: 0; }
+.guide-sudoku > :nth-last-child(-n+9), .guide-sudoku-row > * { border-block-end: 0; }
+.guide-sudoku [data-group=true], .guide-sudoku-row [data-group=true] { background: var(--grid-selected); box-shadow: inset 0 0 0 1px var(--grid-line); }
+.guide-sudoku [data-match=true] { background: var(--grid-match); box-shadow: inset 0 0 0 2px var(--grid-entry); color: var(--text); }
+.guide-sudoku button { position: relative; z-index: 1; outline: 2px dashed var(--grid-entry); outline-offset: -3px; color: var(--grid-entry); }
+.guide-sudoku button:focus-visible { outline: 3px solid var(--accent); outline-offset: 0; z-index: 2; }
+.sudoku-guide-runtime .guide-sudoku { width: min(100%, 240px); }

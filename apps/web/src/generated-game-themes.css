@@ -3,6 +3,48 @@
 /* Runtime-migrated games supply their platform theme through the manifest;
    legacy games still own their platform theme CSS until their migration phase. */
 
+/* sudoku platform theme tokens (manifest-derived) */
+.app:not(.reader) .sudoku-theme,
+.app:not(.reader).sudoku-theme,
+.app:not(.reader):has(> .game-theme.sudoku-theme) {
+  --surface: #f6fff8;
+  --text: #19372e;
+  --muted: #455f56;
+  --accent: #2c5948;
+  --accent-strong: #214838;
+  --button-text: #f6fff8;
+  --tint: #cce3de;
+  --border: #b8d1c8;
+  --error-background: #fce6e1;
+  --error-text: #963c30;
+  --feedback: #285545;
+  --game-page: #f6fff8;
+  color: var(--text);
+}
+.app[data-theme=dark]:not(.reader) .sudoku-theme,
+.app[data-theme=dark]:not(.reader).sudoku-theme,
+.app[data-theme=dark]:not(.reader):has(> .game-theme.sudoku-theme) {
+  --surface: #1b3028;
+  --text: #f6fff8;
+  --muted: #cce3de;
+  --accent: #a4c3b2;
+  --accent-strong: #cce3de;
+  --button-text: #101f1a;
+  --tint: #29473b;
+  --border: #436154;
+  --error-background: #522d33;
+  --error-text: #ffbfc4;
+  --feedback: #cce3de;
+  --game-page: #1b3028;
+  color: var(--text);
+}
+.app:not(.reader):has(> .game-theme.sudoku-theme) {
+  background: var(--game-page);
+}
+.app[data-theme=dark]:not(.reader):has(> .game-theme.sudoku-theme) {
+  background: var(--game-page);
+}
+
 /* sokoban platform theme tokens (manifest-derived) */
 .app:not(.reader) .sokoban-theme,
 .app:not(.reader).sokoban-theme,

@@ -26,22 +26,25 @@ teaches and how its practice board works.
   [`cartridge.manifest.json`](cartridge-contract.md). Each section has
   a localized title, localized paragraphs and an optional demo id. Declare the
   demo ids in the manifest's `guide.demos`.
-- Add game-owned example components alongside the game's browser adapter and
-  export them through its demo map (for example `sudokuDemos`). The repository
-  test checks that manifest demo references and adapter exports match exactly.
+- Add game-owned example components alongside the game's runtime entry (or its
+  legacy browser adapter until that game's migration) and export them through
+  its demo map (for example `guideDemoContent`). The repository test checks that
+  manifest demo references and adapter/runtime exports match exactly.
 - Add game-owned English and Dutch guide copy to the package's locale resources.
   Use `{ source: 'game', key }` references in the manifest; platform standard
   labels stay in the platform messages. The platform merges game resources into
   its translation catalog.
 - Aviarium renders the sections in order and exposes **How to play** from the
-  game menu at `/games/<id>/how-to`. Reuse the
-  [shared guide styles](../apps/web/src/game-guide.css) for example layout,
-  buttons, and feedback. The game supplies its board-specific styling.
+  game menu at `/games/<id>/how-to`. Reuse the guide layout and feedback styles;
+  runtime-migrated examples use the current design-system button variants and
+  standard labels, while the [legacy guide styles](../apps/web/src/game-guide.css)
+  apply only to games not yet migrated. The game supplies its board-specific
+  styling.
 - The shared guide header shows the game's Library card art by default. A game
   can provide `wideArt` for a wider composition in the guide and any Featured
   slide. Keep the subject readable in the compact mobile crop.
-- Guide demo components execute in the isolated demo runtime after the runtime
-  migration. Until then they remain adapter components; they must not create
+- Runtime-migrated guide demo components execute in the isolated demo runtime;
+  legacy adapter demos remain until their phases. Guide demos must not create
   attempts, saves, completions, leaderboard entries or Challenge claims.
 
 ## Match supported inputs and presentation modes
@@ -50,12 +53,22 @@ teaches and how its practice board works.
   supports them. Provide a keyboard equivalent for gestures such as holding,
   swiping, or dragging. Use descriptive control names, visible focus, and
   `aria-pressed` for toggle controls.
+- Runtime-migrated guides use the shared design-system button variants: filled
+  primary inputs, outlined secondary actions, and outlined toggles with the
+  shared active state. Do not reimplement their borders, radii, typography or
+  interaction states. Games retain appropriate sizing and arrangement.
 - Announce outcomes with `role="status"`. Use text, symbols, or borders so
   progress and errors remain understandable in reader mode. Respect reduced
   motion when the board shares animated components.
 - Use the shared responsive layout. The guide can scroll vertically, with its
   examples and controls reachable on a narrow phone without horizontal
   scrolling. At wider widths, text and examples can sit side by side.
+- Do not set a fixed height on an isolated guide example and do not create a
+  nested scroll inside it. The platform host sizes the example iframe to the
+  demo document's natural height. Examples must grow for translated copy,
+  enlarged accessibility text and wrapped controls; the main guide page scrolls
+  normally. This is a platform-host layout mechanism, not a game protocol
+  addition.
 
 ## Verification
 
@@ -63,13 +76,19 @@ Add browser coverage that opens **How to play** from the game menu and performs
 the taught action. Check the visible outcome, reset, and return to the menu.
 Exercise the inputs the lesson teaches, including a keyboard path and touch
 where supported. Check narrow viewport fit, reader mode, and localized copy and
-feedback. See [guide smoke coverage](../tests/smoke.mjs) and
+feedback. Check that the example frame tracks its content height with no nested
+scroll, including the longer Dutch held-number example. See
+[guide smoke coverage](../tests/smoke.mjs) and
 [Dutch localization coverage](../tests/localization-smoke.mjs).
 
 ## Existing examples
 
-- [Sudoku](../apps/web/src/SudokuGuide.tsx) shows rows, columns, and boxes,
-  lets players fill a missing digit, and demonstrates holding a digit.
+- [Sudoku](../packages/sudoku/runtime/RuntimeSudokuGuide.tsx) shows rows, columns, and boxes,
+  lets players fill a missing digit, and demonstrates holding a digit in the
+  isolated runtime.
+- [Sokoban](../packages/game-sokoban/runtime/RuntimeSokobanGuide.tsx) teaches a
+  legal push, a blocked push and undo with the real board and shared input
+  variants in the isolated runtime.
 - [Nonograms](../apps/web/src/NonogramGuide.tsx) uses a partially solved 5×5
   board to teach marking and clue feedback with the real stroke helper. A
   text-only section explains how Color clues add a color to each run and how

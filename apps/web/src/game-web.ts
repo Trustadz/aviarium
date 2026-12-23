@@ -5,7 +5,7 @@ import type { PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { GameAttempt, PlayOptions } from '../../../packages/game-sdk/src/progress.js'
 import type { GameOptionField, GameResultSubmission, GameScoring } from '../../../packages/game-sdk/src/game.js'
 import type { MenuActionId } from '../../../packages/cartridge-sdk/src/manifest.js'
-import type { CartridgeLocaleResources, PresentationFactDeclaration } from '../../../packages/cartridge-sdk/src/manifest.js'
+import type { CartridgeLocaleResources, CartridgeOptionValue, PresentationFactDeclaration } from '../../../packages/cartridge-sdk/src/manifest.js'
 import type { GameGuide } from './GameGuide.js'
 import type { PackPresentation } from './GamePacks.js'
 import type { Translate } from './i18n.js'
@@ -68,7 +68,8 @@ export interface GamePlayOption {
 export interface GameQuickPlayField {
   key: string
   label: Message
-  choices: readonly { value: string | number | boolean; label: Message }[]
+  choices: readonly { value: CartridgeOptionValue; label: Message;
+    requires?: Readonly<Record<string, readonly CartridgeOptionValue[]>> }[]
 }
 
 /** Game-owned bridge from a shared seed payload to a playable generated level. */

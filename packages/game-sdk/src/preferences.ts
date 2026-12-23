@@ -7,9 +7,18 @@ import { z } from 'zod'
  * game-owned preference belongs in that game's definition instead.
  */
 export const showBetaGamesKey = 'showBetaGames' as const
+export const gameSettingsKey = 'gameSettings' as const
+
+/** Per-game personal gameplay settings, namespaced by game id and option key. */
+export const gameSettingsSchema = z.record(
+  z.string().min(1).max(64),
+  z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9]*$/), z.boolean()),
+)
+export type GameSettings = z.infer<typeof gameSettingsSchema>
 
 export const platformPreferences = z.object({
   [showBetaGamesKey]: z.boolean(),
+  [gameSettingsKey]: gameSettingsSchema.optional(),
 })
 
 /**

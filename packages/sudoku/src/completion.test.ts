@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { sudokuGeometry } from '../../../packages/sudoku/src/rules.js'
-import { sudokuCompletionWave, sudokuPulseDurationMs } from './sudoku-completion.js'
+import { sudokuGeometry } from './rules.js'
+import { sudokuCompletionWave, sudokuPulseDurationMs } from './completion.js'
 
 for (const size of [6, 9] as const) {
   const { cells, row, column, boxHeight, boxWidth, units, indexes } = sudokuGeometry(size)

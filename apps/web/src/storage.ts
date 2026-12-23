@@ -33,7 +33,12 @@ export type LocalSession<Attempt extends GameAttempt = GameAttempt> = SavedAttem
   /** Present when this attempt belongs to a daily-challenge claim. */
   challenge?: LocalChallenge
 }
-export type ProfilePreferences = Record<string, string | boolean | number | null | undefined> & { locale?: Locale }
+export type GameSettings = Record<string, Record<string, boolean>>
+export type ProfilePreferenceValue = string | boolean | number | null | undefined | GameSettings
+export type ProfilePreferences = Record<string, ProfilePreferenceValue> & {
+  locale?: Locale
+  gameSettings?: GameSettings
+}
 interface LocalPrefs { profile: string; data: ProfilePreferences; pending: Partial<ProfilePreferences>; revision?: number }
 interface RemotePreferences { revision: number; data: Partial<ProfilePreferences> }
 interface StoredLevel { key: string; level: GameLevel }

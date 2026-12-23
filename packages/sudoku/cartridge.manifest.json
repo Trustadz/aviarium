@@ -7,7 +7,7 @@
   },
   "description": {
     "source": "game",
-    "key": "Fill the grid so each row, column, and box contains the digits 1\u20139."
+    "key": "Fill the grid so each row, column, and box contains the digits 1–9."
   },
   "input": [
     "keyboard",
@@ -178,6 +178,11 @@
               "label": {
                 "source": "platform",
                 "key": "Hard"
+              },
+              "requires": {
+                "size": [
+                  9
+                ]
               }
             },
             {
@@ -185,6 +190,11 @@
               "label": {
                 "source": "platform",
                 "key": "Extreme"
+              },
+              "requires": {
+                "size": [
+                  9
+                ]
               }
             },
             {
@@ -192,6 +202,11 @@
               "label": {
                 "source": "platform",
                 "key": "Genius"
+              },
+              "requires": {
+                "size": [
+                  9
+                ]
               }
             }
           ]
@@ -258,21 +273,24 @@
       2
     ],
     "packageFormatVersion": 1,
-    "packageVersion": 1,
+    "packageVersion": 2,
     "modes": [
       "gameplay",
       "review",
       "seed-review",
       "guide-demo"
     ],
-    "entry": "apps/web/src/Player.tsx",
+    "entry": "packages/sudoku/runtime/entry.tsx",
     "workers": [
       {
-        "name": "quick-play-worker",
-        "path": "apps/web/src/quick-play-worker.ts"
+        "name": "sudoku-quick-play",
+        "path": "packages/sudoku/runtime/worker/quick-play.ts"
       }
     ],
-    "styles": [],
+    "styles": [
+      "packages/sudoku/runtime/sudoku.css",
+      "packages/sudoku/runtime/runtime.css"
+    ],
     "resources": []
   },
   "guide": {
@@ -285,11 +303,11 @@
         "paragraphs": [
           {
             "source": "game",
-            "key": "Fill the empty squares with digits from 1 to 9. Every row across, column down, and outlined 3 \u00d7 3 box must contain each digit exactly once."
+            "key": "Fill the empty squares with digits from 1 to 9. Every row across, column down, and outlined 3 × 3 box must contain each digit exactly once."
           },
           {
             "source": "game",
-            "key": "In Mini Sudoku each row, column, and 2 \u00d7 3 box contains the digits 1 through 6 exactly once."
+            "key": "In Mini Sudoku each row, column, and 2 × 3 box contains the digits 1 through 6 exactly once."
           },
           {
             "source": "game",
@@ -310,7 +328,7 @@
           },
           {
             "source": "game",
-            "key": "In a game, select an empty square and tap a number or type it. When more than one number is missing, check the square\u2019s row, column, and box to rule out digits already there."
+            "key": "In a game, select an empty square and tap a number or type it. When more than one number is missing, check the square’s row, column, and box to rule out digits already there."
           }
         ],
         "demo": "first-move"
@@ -359,5 +377,23 @@
       "held-digit"
     ]
   },
-  "order": 0
+  "order": 0,
+  "presentationFacts": [
+    {
+      "key": "difficulty",
+      "label": {
+        "source": "platform",
+        "key": "Difficulty"
+      },
+      "format": "text"
+    },
+    {
+      "key": "hintsUsed",
+      "label": {
+        "source": "platform",
+        "key": "Hints used"
+      },
+      "format": "number"
+    }
+  ]
 }

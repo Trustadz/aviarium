@@ -37,10 +37,11 @@ export function preparedLevel(value: unknown): GameLevel | undefined {
   return value as GameLevel
 }
 
-/** Filter the optional profile preferences down to runtime preference values. */
+/** Filter profile preferences down to values the runtime protocol can carry. */
 export function runtimePreferences(
-  preferences: Record<string, string | number | boolean | null | undefined>,
+  preferences: Record<string, unknown>,
 ): Record<string, string | number | boolean | null> {
-  return Object.fromEntries(Object.entries(preferences)
-    .filter(([, value]) => value !== undefined)) as Record<string, string | number | boolean | null>
+  return Object.fromEntries(Object.entries(preferences).filter(([, value]) =>
+    value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')) as
+    Record<string, string | number | boolean | null>
 }

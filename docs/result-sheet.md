@@ -11,6 +11,18 @@ Minesweeper, and Sokoban, including the beta games. It follows the platform
 [presentation ownership](game-contract.md#presentation-ownership) boundary:
 games supply facts and intent, never markup or CSS for a platform surface.
 
+## Completed gameplay surface
+
+Completion keeps the game's board and gameplay controls rendered in their
+existing positions and dimensions behind the platform result sheet so the final
+move and the sheet appear without a layout jump. All gameplay interactions that
+are invalid after completion are disabled with real disabled semantics; controls
+are not removed, hidden through platform DOM manipulation or left clickable.
+The shared design system owns the inactive control presentation. The platform
+owns the result sheet and completion lifecycle; the game owns its layout and
+game-specific input disabling. Applicable platform-owned Back and Share remain
+available according to the top-bar rules.
+
 ## The game's main scoring model
 
 `GameDefinition.scoring` is declared once in the shared game definition:

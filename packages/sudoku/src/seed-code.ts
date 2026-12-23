@@ -11,8 +11,8 @@ export async function quickPlayId({ seed, difficulty, version, size }: QuickPlay
 }
 
 export function quickPlayLevel(id: string, grid: string, { seed, difficulty, version, size }: QuickPlayDescriptor): PublishedLevel {
-  return { id, revision: 1, ruleset: size === 6 ? 3 : 1, title: 'Quick Play', grid, difficulty, source: 'Generated', seed,
-    generatorVersion: version }
+  return { id, revision: 1, ruleset: size === 6 ? 3 : 1, title: size === 6 ? 'Mini Sudoku' : 'Classic', grid,
+    difficulty, source: 'Generated', seed, generatorVersion: version }
 }
 
 const codes = { E: 'Easy', M: 'Medium', H: 'Hard', X: 'Extreme', G: 'Genius' } as const satisfies Record<string, Difficulty>

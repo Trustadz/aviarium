@@ -52,12 +52,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   --feedback: #354735;
   --error-background: #f8e0d5;
   --error-text: #7a3524;
-  --sudoku-sage: #6b9080;
-  --sudoku-moss: #a4c3b2;
-  --sudoku-mist: #cce3de;
-  --sudoku-frost: #eaf4f4;
-  --sudoku-paper: #f6fff8;
-  --game-page: var(--sudoku-frost);
+  --game-page: var(--surface);
   min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text);
 }
 .login-page { justify-content: center; align-items: center; padding: 24px; }
@@ -74,25 +69,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   --error-text: #ffc5b2; --game-page: #101f1a;
 }
 .app[data-surface=game] { background: var(--game-page); }
-.sudoku-theme {
-  --surface: var(--sudoku-paper); --text: #19372e; --muted: #455f56; --accent: #2c5948;
-  --accent-strong: #214838; --button-text: var(--sudoku-paper); --tint: var(--sudoku-mist); --border: #b8d1c8;
-  --error-background: #fce6e1; --error-text: #963c30; --feedback: #285545;
-  --grid-line: var(--sudoku-sage); --grid-related: var(--sudoku-frost); --grid-selected: var(--sudoku-moss); --grid-error: #a73542;
-  --grid-given: #e3eee8; --grid-entry: #155a9a; --grid-match: #d6e8fa; --grid-hint: #9b600d;
-  --easy-bg: var(--sudoku-mist); --easy-fg: #1d5944; --medium-bg: #f9ecd0; --medium-fg: #694514; --hard-bg: #f8dfdf; --hard-fg: #7a3030;
-  --card-art: linear-gradient(128deg, var(--sudoku-mist), var(--sudoku-moss));
-  color: var(--text);
-}
-.app[data-theme=dark] > .sudoku-theme, .app[data-theme=dark] .settings-panel.sudoku-theme {
-  --surface: #1b3028; --text: var(--sudoku-paper); --muted: var(--sudoku-mist); --accent: var(--sudoku-moss);
-  --accent-strong: var(--sudoku-mist); --button-text: #101f1a; --tint: #29473b; --border: #436154;
-  --error-background: #522d33; --error-text: #ffbfc4; --feedback: var(--sudoku-mist);
-  --grid-line: var(--sudoku-sage); --grid-related: #243f34; --grid-selected: #3a5d4d; --grid-error: #ffb0ac;
-  --grid-given: #263c34; --grid-entry: #a6d4ff; --grid-match: #254967; --grid-hint: #ffd285;
-  --easy-bg: #1d4a3b; --easy-fg: var(--sudoku-mist); --medium-bg: #544025; --medium-fg: #fae0af; --hard-bg: #55363d; --hard-fg: #fed0d5;
-  --card-art: linear-gradient(128deg, #29473b, #395c4d);
-}
 .twenty48-theme {
   --game-page: #f3e7c8;
   --surface: #fffaf0; --text: #3d2f1b; --muted: #6b5638;
@@ -317,7 +293,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   right: 42px; top: 18px; transform: rotate(-13deg);
   pointer-events: none;
 }
-.hero-art .board { box-shadow: 0 16px 44px #142c2644; border-radius: 16px; }
 .hero-art img { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: 0 16px 44px #142c2644; }
 .hero-dots {
   display: flex; align-items: center; gap: 1px; position: absolute; z-index: 3;
@@ -469,7 +444,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   display: grid; place-items: center; flex: 0 0 184px; height: 184px; min-height: 0;
   overflow: hidden; background: var(--card-art, var(--tint)); border-bottom: 1px solid var(--border);
 }
-.game-card-image .board { width: 150px; box-shadow: 0 8px 18px #142c2633; }
 .game-card-body { display: flex; flex: 1; flex-direction: column; padding: 14px 17px; }
 .card-title { display: flex; align-items: center; justify-content: space-between; }
 .card-title h3 { font-size: 1.3rem; }
@@ -506,11 +480,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .app[data-surface=library] .continue-preview {
   --grid-line: var(--muted); --grid-given: var(--tint); --grid-entry: var(--accent-strong);
 }
-.continue-preview .board { border-radius: 8px; }
 .continue-preview img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
-.saved-board .cell { font-size: 8cqw; }
-.saved-board .cell.given { background: var(--grid-given); }
-.saved-board .cell.entry { color: var(--grid-entry); }
 .continue-card-info { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .continue-card-info p { font-size: .78rem; line-height: 1.3; }
 .continue-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
@@ -542,58 +512,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .play-layout { grid-template-columns: minmax(0,var(--board-size)) minmax(210px,1fr); margin-top: 16px; }
 .play-layout[data-finished=true] { grid-template-columns: minmax(0,var(--board-size)); justify-content: center; }
 .board-wrap { width: 100%; }
-.board {
-  display: grid; grid-template: repeat(var(--sudoku-size, 9),1fr)/repeat(var(--sudoku-size, 9),1fr);
-  width: 100%; aspect-ratio: 1; border: 2px solid var(--grid-line); border-radius: 10px; overflow: hidden;
-  background: var(--surface); container-type: inline-size;
-}
-.board[data-size="6"], .number-pad[data-size="6"] { --sudoku-size: 6; }
-.board[data-size="6"] .cell { font-size: 9cqw; }
-.board[data-size="6"] .cell-notes { grid-template-rows: repeat(2, 1fr); font-size: 3.5cqw; }
-.cell {
-  min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; position: relative;
-  font-size: 6cqw; font-weight: 650; border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
-  background: var(--surface); color: var(--accent-strong);
-}
-.cell.given { color: var(--text); font-weight: 780; }
-.play-page .cell.given { background: var(--grid-given); }
-.play-page .cell.entry:not(.wrong) { color: var(--grid-entry); font-weight: 550; }
-.cell.related { background: var(--grid-related); }
-.play-page .cell.given.related:not(.matching) { background: color-mix(in srgb, var(--grid-related), var(--grid-given) 48%); }
-.cell.wrong { color: var(--grid-error); text-decoration: underline; text-underline-offset: .12em; }
-.cell.selected, .play-page .cell.given.selected { background: var(--grid-selected); box-shadow: inset 0 0 0 2px var(--accent); }
-.play-page .cell.matching, .reader .play-page .cell.matching { background: var(--grid-match); }
-/* The held digit gets the selection ring on every other cell that already uses it. */
-.play-page .cell.matching.locked-match:not(.selected), .reader .play-page .cell.matching.locked-match:not(.selected) {
-  background: var(--grid-match); box-shadow: inset 0 0 0 2px var(--accent);
-}
-/* The selected square keeps its own fill so it stays distinct from the cells a held digit marks. */
-.play-page .cell.selected { background: var(--grid-selected); box-shadow: inset 0 0 0 2px var(--accent); }
-.cell.hinted::after { content: ''; position: absolute; inset: 3px; border: 2px dashed var(--grid-hint); border-radius: 3px; pointer-events: none; }
-.cell.box-end { border-right: 2px solid var(--grid-line); }
-.cell.box-bottom { border-bottom: 2px solid var(--grid-line); }
-.cell:focus-visible { z-index: 1; outline-offset: -3px; }
-.cell:disabled { opacity: 1; }
-.sudoku-completion-pulse {
-  --pulse-color: var(--accent);
-  position: absolute; inset: 2px; border-radius: 5px; pointer-events: none;
-  background: color-mix(in srgb, var(--pulse-color) 25%, transparent);
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pulse-color) 72%, transparent);
-  opacity: 0;
-  animation: sudoku-completion-pulse ease-out both;
-}
-.sudoku-completion-pulse[data-solved=true] { --pulse-color: var(--grid-hint); }
-@keyframes sudoku-completion-pulse {
-  from { opacity: 0; transform: scale(.76); }
-  28% { opacity: 1; transform: scale(1); }
-  to { opacity: 0; transform: scale(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sudoku-completion-pulse { animation: none; }
-}
-.cell-notes { display: grid; grid-template: repeat(3,1fr)/repeat(3,1fr); width: 100%; height: 100%; padding: 2px; font-size: 2.5cqw; }
-.cell-notes span { display: grid; place-items: center; }
-.cell-notes .note-match { border-radius: 3px; background: var(--grid-match); color: var(--text); font-weight: 850; }
 .play-controls { position: relative; }
 .play-controls { display: grid; gap: 14px; }
 .play-footer { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
@@ -661,14 +579,11 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 @media (prefers-reduced-motion: reduce) {
   .hint-drawer { animation: none !important; transition: none !important; }
 }
-.number-pad { display: grid; grid-template-columns: repeat(var(--sudoku-size, 9),minmax(0,1fr)); gap: 4px; }
-.number-pad button, .tools button {
+.tools button {
   padding: 5px 1px; min-height: 41px; min-width: 0; font-size: 1.18rem; font-weight: 720; border-radius: 8px;
   background: var(--tint); color: var(--accent-strong); border: 1px solid transparent;
 }
-.number-pad button:hover:not(:disabled), .tools button:hover:not(:disabled) { border-color: var(--accent); }
-.number-pad button { user-select: none; -webkit-touch-callout: none; }
-.number-pad button[aria-pressed=true] { background: var(--accent); color: var(--button-text); }
+.tools button:hover:not(:disabled) { border-color: var(--accent); }
 .tools { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; }
 .tools button { font-size: .82rem; background: var(--surface); border-color: var(--border); color: var(--text); }
 .tools button[aria-pressed=true] { background: var(--tint); border-color: var(--accent); }
@@ -732,10 +647,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .reader .hero p { color: var(--text); }
 .reader .hero-action { background: var(--accent); color: var(--button-text); }
 .reader img, .reader .game-card-image { filter: grayscale(1); }
-.reader .cell { color: var(--text); }
-.reader .cell.given { background: var(--given-bg); }
-.reader .cell.selected { box-shadow: inset 0 0 0 3px var(--text); }
-.reader .cell.wrong { text-decoration: underline double; }
 .app.reader .zip-theme {
   --zip-board: var(--surface); --zip-board-edge: var(--border); --zip-grid: var(--border);
   --zip-line: var(--text); --zip-line-soft: var(--muted); --zip-line-head: var(--text);
@@ -752,11 +663,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   .hero-art { right: 0; top: 55px; }
   .play-layout, .admin-layout { grid-template-columns: minmax(0,1fr); }
   .play-page { max-width: 540px; margin-inline: auto; }
-}
-@media (max-width: 800px), (any-pointer: coarse) and (max-width: 950px) {
-  .number-pad { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
-  .number-pad button { grid-column: span 2; min-height: 48px; font-size: 1.4rem; }
-  .number-pad button:nth-child(6) { grid-column: 2 / span 2; }
 }
 @media (max-width: 530px) {
   .frame, .app-shell { --frame-gutter: 13px; }
@@ -838,7 +744,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
     container-type: inline-size;
   }
-  .game-frame > .play-page .play-controls > .number-pad,
   .game-frame > .play-page .play-controls > .tools,
   .game-frame > .play-page .play-controls > .play-footer,
   .game-frame > .play-page .play-controls > .feedback,
@@ -853,9 +758,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 
   /* A wide controls column fits the digits in one row and the tools in two. */
   @container (min-width: 440px) {
-    .game-frame > .play-page .number-pad { grid-template-columns: repeat(var(--sudoku-size, 9), minmax(0, 1fr)); gap: 4px; }
-    .game-frame > .play-page .number-pad button { grid-column: auto; min-height: 46px; font-size: 1.3rem; }
-    .game-frame > .play-page .number-pad button:nth-child(6) { grid-column: auto; }
     .game-frame > .play-page .tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
 
@@ -894,9 +796,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
       grid-column: -2 / -1;
     }
     .game-frame > .play-page .feedback { padding: 6px 9px; font-size: .85rem; }
-    .game-frame > .play-page .number-pad { grid-template-columns: repeat(var(--sudoku-size, 9), minmax(0, 1fr)); gap: 4px; }
-    .game-frame > .play-page .number-pad button { grid-column: auto; min-height: 46px; font-size: 1.3rem; }
-    .game-frame > .play-page .number-pad button:nth-child(6) { grid-column: auto; }
     .game-frame > .play-page .tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .game-frame > .play-page .tools button { font-size: .78rem; }
   }
@@ -1253,8 +1152,6 @@ button.chapter-card:focus-visible { outline: 3px solid var(--accent); outline-of
 
 .pack-default { --pack-surface: var(--tint); --pack-text: var(--text); --pack-border: var(--border); }
 
-
-.cell.diagonal-cell::after { content: ''; position: absolute; inset-block-start: 4px; inset-inline-start: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--grid-line); pointer-events: none; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -1688,17 +1585,6 @@ input:not([type=checkbox], [type=file], [type=radio]):focus-visible, textarea:fo
   border-color: var(--challenge-line);
   color: var(--challenge-ink);
 }
-.challenge-row[data-game="sudoku"] {
-  --challenge-paper: light-dark(#f0f5e9, #20352c);
-  --challenge-ink: light-dark(#19372e, #e3eee8);
-  --challenge-line: light-dark(#b8d1c8, #436154);
-  --challenge-action: light-dark(#2c5948, #b8d1c8);
-  --challenge-on-action: light-dark(#fffdf2, #171722);
-  --challenge-tint: light-dark(#e3eee8, #29473b);
-  --challenge-wash: light-dark(#c6d3ac, #566845);
-  --challenge-glow: light-dark(#f0dfab, #746744);
-  --challenge-pigment: light-dark(#9cae78, #73825a);
-}
 .challenge-row[data-game="nonograms"] {
   --challenge-paper: light-dark(#edf4f8, #20394b);
   --challenge-ink: light-dark(#17374b, #e0eaf0);
@@ -2033,11 +1919,6 @@ button.challenge-calendar-day[aria-current=date] { background: var(--accent); co
 /* Keep the Library hero clear of the Continue/Resume row above it. */
 .main-frame.frame > .continue-games { margin-bottom: 24px; }
 
-.quick-play-actions.sudoku-options { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
-@media (max-width: 510px) {
-  .quick-play-actions.sudoku-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sudoku-options .primary { grid-column: 1 / -1; }
-}
 
 /* Platform-owned game chrome.
    Games supply their board content, artwork and palette tokens. Aviarium owns

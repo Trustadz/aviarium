@@ -1,12 +1,14 @@
-import { useState } from 'react'
-import type { CartridgeLocaleResources, CartridgeManifest } from '../../../packages/cartridge-sdk/src/manifest.js'
+import { useEffect, useState } from 'react'
+import type { CartridgeLocaleResources, CartridgeManifest, CartridgeOptionValue } from '../../../packages/cartridge-sdk/src/manifest.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
-import type { PlayOptions } from '../../../packages/game-sdk/src/progress.js'
 import type { WebGame } from './game-web.js'
 import type { ProfilePreferences } from './storage.js'
 import { CartridgePreparer } from './CartridgePreparer.js'
+import { GameMenuActionIcon } from './GameMenu.js'
+import { availableQuickPlayChoices, resolveQuickPlayValues, type QuickPlayValues } from '../../../packages/cartridge-sdk/src/quick-play-options.js'
+import { resolveGamePlayOptions } from './game-settings.js'
 import { useT } from './i18n.js'
-import { QuickPlayCard, type QuickPlayChoice, type QuickPlayOption } from './QuickPlay.js'
+import { QuickPlayCard, type QuickPlayChoice } from './QuickPlay.js'
 import './quick-play.css'
 
 export interface GameQuickPlayProps {
@@ -16,8 +18,7 @@ export interface GameQuickPlayProps {
   profile: string
   canPlay: boolean
   preferences: ProfilePreferences
-  updatePreferences(patch: Partial<ProfilePreferences>): void
-  launch: (level: GameLevel, options?: { playOptions?: PlayOptions }) => Promise<boolean | void> | void
+  launch: (level: GameLevel) => Promise<boolean | void> | void
   theme: 'light' | 'dark'
   reader: boolean
 }
@@ -27,46 +28,64 @@ function savedKey(gameId: string, field: string, profile: string) {
 }
 
 /** Platform-owned Quick Play form for a cartridge that has no legacy menu adapter. */
-export function GameQuickPlay({ game, manifest, locales, profile, canPlay, preferences, updatePreferences,
+export function GameQuickPlay({ game, manifest, locales, profile, canPlay, preferences,
   launch, theme, reader }: GameQuickPlayProps) {
   const t = useT()
   const fields = game.quickPlay?.fields ?? []
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map(field => {
-    let saved: string | null = null
-    try { saved = localStorage.getItem(savedKey(game.id, field.key, profile)) } catch { /* Use the default. */ }
-    const fallback = game.quickPlay?.defaults[field.key] ?? field.choices[0]?.value
-    return [field.key, saved ?? String(fallback ?? '')]
-  })))
+  const defaults = game.quickPlay?.defaults ?? {}
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    const desired: QuickPlayValues = {}
+    for (const field of fields) {
+      let saved: string | null = null
+      try { saved = localStorage.getItem(savedKey(game.id, field.key, profile)) } catch { /* Use the default. */ }
+      const savedRaw = saved === null ? undefined
+        : field.choices.find(choice => String(choice.value) === saved)?.value
+      const fallback = (defaults[field.key] as CartridgeOptionValue | undefined) ?? field.choices[0]?.value
+      const value = savedRaw ?? fallback
+      if (value !== undefined) desired[field.key] = value
+    }
+    const resolved = resolveQuickPlayValues(fields, defaults, desired)
+    return Object.fromEntries(fields.map(field => [field.key, String(resolved?.[field.key] ?? desired[field.key] ?? '')]))
+  })
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
 
-  const playOptions: PlayOptions = Object.fromEntries((game.playOptions ?? []).map(option =>
-    [option.key, Boolean(preferences[option.key] ?? option.default)]))
-  const board = Object.fromEntries(fields.map(field => {
-    const choice = field.choices.find(item => String(item.value) === values[field.key]) ?? field.choices[0]
-    return [field.key, choice ? choice.value : values[field.key]]
+  const playOptions = resolveGamePlayOptions(game.id, game.playOptions ?? [], preferences)
+  const raw = Object.fromEntries(fields.flatMap(field => {
+    const choice = field.choices.find(item => String(item.value) === values[field.key]) ??
+      field.choices.find(item => item.value === defaults[field.key]) ?? field.choices[0]
+    return choice ? [[field.key, choice.value] as const] : []
   }))
+  const available = availableQuickPlayChoices(fields, raw)
+  const board = Object.fromEntries(fields.map(field => [field.key, raw[field.key]]))
+
+  useEffect(() => {
+    for (const field of fields) {
+      try { localStorage.setItem(savedKey(game.id, field.key, profile), values[field.key] ?? '') }
+      catch { /* The selection stays usable without persistence. */ }
+    }
+  }, [fields, game.id, profile, values])
+
+  function changeField(fieldKey: string, nextValue: string) {
+    const field = fields.find(item => item.key === fieldKey)
+    const choice = field?.choices.find(item => String(item.value) === nextValue)
+    if (!field || !choice) return
+    const resolved = resolveQuickPlayValues(fields, defaults, { ...raw, [fieldKey]: choice.value }, fieldKey)
+    if (!resolved) return
+    setValues(Object.fromEntries(fields.map(item => [item.key, String(resolved[item.key] ?? '')])))
+  }
 
   const primary: QuickPlayChoice[] = fields.map(field => ({
     key: field.key,
     label: t(field.label),
     value: values[field.key] ?? '',
-    choices: field.choices.map(choice => ({ value: String(choice.value), label: t(choice.label) })),
+    choices: field.choices.flatMap((choice, index) => available.get(field.key)?.has(index)
+      ? [{ value: String(choice.value), label: t(choice.label) }] : []),
     disabled: busy,
-    onChange: value => {
-      setValues(current => ({ ...current, [field.key]: value }))
-      try { localStorage.setItem(savedKey(game.id, field.key, profile), value) } catch { /* The selection stays usable. */ }
-    },
+    onChange: value => changeField(field.key, value),
   }))
-  const options: QuickPlayOption[] = (game.playOptions ?? []).map(option => ({
-    key: option.key,
-    label: t(option.label),
-    checked: Boolean(preferences[option.key] ?? option.default),
-    onChange: (checked: boolean) => updatePreferences({ [option.key]: checked }),
-  }))
-
   function prepared(level: GameLevel) {
-    void Promise.resolve(launch(level, { playOptions })).then(opened => {
+    void Promise.resolve(launch(level)).then(opened => {
       if (opened === false) setBusy(false)
     }).catch(error => {
       setBusy(false)
@@ -80,8 +99,9 @@ export function GameQuickPlay({ game, manifest, locales, profile, canPlay, prefe
   }
 
   return <>
-    <QuickPlayCard title={t('Quick Play')} actionLabel={t('Start puzzle')} busyLabel={t('Preparing puzzle…')}
-      primary={primary.length ? primary : undefined} options={options.length ? options : undefined}
+    <QuickPlayCard title={t('Quick Play')} icon={<GameMenuActionIcon action="quick-play" size={20}/>}
+      actionLabel={t('Start puzzle')} busyLabel={t('Preparing puzzle…')}
+      primary={primary.length ? primary : undefined}
       busy={busy} disabled={!canPlay} problem={problem || undefined}
       onSubmit={() => {
         if (!canPlay || busy) return

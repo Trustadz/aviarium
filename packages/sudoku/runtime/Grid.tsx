@@ -1,14 +1,19 @@
-import { useT } from './i18n.js'
 import { useRef, type KeyboardEvent } from 'react'
-import { bit, onDiagonal, peerGroups, sudokuGeometry, sudokuSize, type SudokuSize } from '../../../packages/sudoku/src/rules.js'
-import { sudokuPulseDurationMs, type sudokuCompletionWave } from './sudoku-completion.js'
+import { bit, onDiagonal, peerGroups, sudokuGeometry, sudokuSize, type SudokuSize } from '../src/rules.js'
+import { sudokuPulseDurationMs, type sudokuCompletionWave } from '../src/completion.js'
+
+export interface GridTranslate {
+  (message: string, values?: Record<string, string | number>): string
+}
 
 interface GridProps {
   entries: readonly number[]; givens?: readonly number[]; notes?: readonly number[]
   selected: number; select: (cell: number) => void; enter: (digit: number) => void
   activate?: (cell: number) => void; highlightedDigit?: number; heldDigit?: number; hintCell?: number; hintCells?: ReadonlySet<number>
+  hintCandidates?: readonly { index: number; candidate: number }[]
   errors?: ReadonlySet<number>; disabled?: boolean; related?: boolean; diagonal?: boolean
   completionWave?: NonNullable<ReturnType<typeof sudokuCompletionWave>> & { id: number }
+  translate: GridTranslate
 }
 function cellClasses(cell: number, selected: number, given: boolean, size: SudokuSize, related = true, wrong = false, diagonal = false) {
   const { column, row, boxWidth, boxHeight } = sudokuGeometry(size)
@@ -21,9 +26,14 @@ function cellClasses(cell: number, selected: number, given: boolean, size: Sudok
 }
 
 export function Grid({ entries, givens, notes, selected, select, enter, activate = select, highlightedDigit, heldDigit,
-  hintCell, hintCells, errors, disabled, related = true, diagonal = false, completionWave }: GridProps) {
-  const t = useT()
+  hintCell, hintCells, hintCandidates, errors, disabled, related = true, diagonal = false, completionWave, translate: t }: GridProps) {
   const { size, cells, row, column } = sudokuGeometry(sudokuSize(entries.length))
+  const hintNotes = new Map<number, Set<number>>()
+  for (const update of hintCandidates ?? []) {
+    const values = hintNotes.get(update.index) ?? new Set<number>()
+    values.add(update.candidate)
+    hintNotes.set(update.index, values)
+  }
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
   function key(event: KeyboardEvent<HTMLButtonElement>, cell: number) {
     if (event.ctrlKey || event.metaKey || event.altKey) return
@@ -37,7 +47,7 @@ export function Grid({ entries, givens, notes, selected, select, enter, activate
       enter(Number(event.key) || 0)
     }
   }
-  return <div className="board" data-size={size} aria-label={t("Sudoku board")}>
+  return <div className="board" data-size={size} aria-label={t('Sudoku board')}>
     {cells.map(cell => {
       const value = entries[cell], mask = notes?.[cell] ?? 0
       const matching = Boolean(value && value === highlightedDigit)
@@ -54,9 +64,9 @@ export function Grid({ entries, givens, notes, selected, select, enter, activate
         {value || (mask ? <span className="cell-notes">{Array.from({ length: size }, (_, i) => {
           const digit = i + 1
           const present = Boolean(mask & bit(digit))
-          return <span key={digit} className={present && digit === highlightedDigit ? 'note-match' : undefined}>
-            {present ? digit : ''}
-          </span>
+          const classes = [present && digit === highlightedDigit ? 'note-match' : undefined,
+            present && hintNotes.get(cell)?.has(digit) ? 'note-hint' : undefined].filter(Boolean).join(' ') || undefined
+          return <span key={digit} className={classes}>{present ? digit : ''}</span>
         })}</span> : '')}
         {completionWave && pulseDelay !== undefined && <span key={completionWave.id} aria-hidden="true"
           className="sudoku-completion-pulse" data-solved={completionWave.solved}

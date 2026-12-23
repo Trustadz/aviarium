@@ -21,15 +21,11 @@ export const architectureConfig: BoundaryConfig = {
     'game-fixture': 'fixture',
   },
   gameRuntimePackages: {
+    sudoku: 'packages/sudoku/runtime/',
     sokoban: 'packages/game-sokoban/runtime/',
   },
   gameUiFiles: {
-    sudoku: [
-      'apps/web/src/Grid.tsx', 'apps/web/src/HintDrawer.tsx', 'apps/web/src/Player.tsx',
-      'apps/web/src/SudokuGuide.tsx', 'apps/web/src/SudokuMenu.tsx', 'apps/web/src/quick-play-worker.ts',
-      'apps/web/src/quick-play.ts', 'apps/web/src/sudoku-completion.ts', 'apps/web/src/sudoku-copy.ts',
-      'apps/web/src/sudoku-web.tsx',
-    ],
+    sudoku: [],
     nonograms: [
       'apps/web/src/NonogramGuide.tsx', 'apps/web/src/NonogramHintDrawer.tsx', 'apps/web/src/Nonograms.tsx',
       'apps/web/src/nonogram-color.ts', 'apps/web/src/nonogram-quick-worker.ts',
@@ -49,9 +45,7 @@ export const architectureConfig: BoundaryConfig = {
     ],
   },
   allowedGameImporters: {
-    sudoku: [
-      'apps/web/src/registry.ts', 'apps/web/src/cartridge-definitions.ts', 'apps/server/src/cartridge-adapters.ts',
-    ],
+    sudoku: ['apps/server/src/cartridge-adapters.ts'],
     nonograms: [
       'apps/web/src/registry.ts', 'apps/web/src/cartridge-definitions.ts', 'apps/server/src/cartridge-adapters.ts',
       'apps/server/src/nonogram-boards.ts',
@@ -68,7 +62,7 @@ export const architectureConfig: BoundaryConfig = {
     sokoban: ['apps/server/src/cartridge-adapters.ts'],
   },
   gameCss: {
-    sudoku: [],
+    sudoku: ['packages/sudoku/runtime/sudoku.css', 'packages/sudoku/runtime/runtime.css'],
     nonograms: ['apps/web/src/nonograms.css'],
     '2048': ['apps/web/src/twenty48.css'],
     zip: ['apps/web/src/zip.css'],

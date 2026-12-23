@@ -8,11 +8,17 @@ export {
 } from './manifest.js'
 export type {
   CartridgeArtwork, CartridgeCapabilities, CartridgeGuide, CartridgeLocaleResources, CartridgeLocalization,
-  CartridgeManifest, CartridgeMenuAction, CartridgeOptionField, CartridgeOptions, CartridgeRuntime, CartridgeTheme,
+  CartridgeManifest, CartridgeMenuAction, CartridgeOptionChoice, CartridgeOptionField, CartridgeOptionValue,
+  CartridgeOptions, CartridgeRuntime, CartridgeTheme,
   GeneratedCartridge, GuideSection, LocalizedText, MenuActionId, OptionalCartridgeCapabilities,
   PresentationFactDeclaration, RuntimeMode, StandardControls,
 } from './manifest.js'
 export { CartridgeContractError, cartridgeLocaleResources, supportedRuntimeModes, validateCartridgeAdapters, validateCartridgeManifest, validateCartridgeRegistry } from './validation.js'
+export {
+  availableQuickPlayChoices, quickPlayOptionsSatisfiable, quickPlaySelectionIsValid, resolveQuickPlayValues,
+  validateQuickPlayDependencies,
+} from './quick-play-options.js'
+export type { QuickPlayDependencyError, QuickPlayOptionChoice, QuickPlayOptionField, QuickPlayValues } from './quick-play-options.js'
 export type { CartridgeAdapterMetadata, RegistryValidationOptions } from './validation.js'
 export { analyzeCartridgeBoundaries, buildModuleGraph, moduleOwner, repositoryBoundaryReport } from './boundary.js'
 export type { BoundaryConfig, BoundaryRule, BoundaryViolation, ModuleGraph, ModuleOwner, RepositoryBoundaryReport } from './boundary.js'

@@ -1,0 +1,830 @@
+import {
+  forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
+import { Eraser, Pencil, Redo2, Undo2 } from 'lucide-react'
+import type { RuntimeClient, RuntimeCommandAction, RuntimeInit } from '../../cartridge-runtime/src/index.js'
+import {
+  GameplayHeader, StrategicHintPanel, StrategicHintTrigger,
+} from '../../cartridge-design-system/src/index.js'
+import {
+  bit, candidateMasks, conflicts, rulesFor, sudokuGeometry, sudokuSize, type Board,
+} from '../src/rules.js'
+import { logicalHint, type LogicalStep } from '../src/logic.js'
+import { validate } from '../src/solver.js'
+import {
+  hintCooldownForStage, hintCooldownRemaining, hintCooldownRemainingWhilePaused, pauseHintCooldown,
+  resetSudokuInput, resumeHintCooldown, type Preferences, type PublishedLevel, type SudokuSave,
+} from '../src/contracts.js'
+import {
+  effectiveChapterRules, packStopAt, packTheme,
+} from '../../game-sdk/src/packs.js'
+import type { PublishedPack } from '../src/packs.js'
+import {
+  aidsFor, effectivePreferences, levelTitle, packLocationFor, packTitle,
+  presentationFacts, shareCode as makeShareCode, translator, newGameLevel,
+} from './helpers.js'
+import { hintErrorTitles, stepExplanation, technique } from './copy.js'
+import { hintStepStillApplies } from '../src/hints.js'
+import { hintStateFrom, restoreHint, type StoredHint } from '../src/hint-state.js'
+import { Grid } from './Grid.js'
+import { sudokuCompletionWave } from '../src/completion.js'
+
+export interface RuntimeSudokuHandle {
+  command(action: RuntimeCommandAction): Promise<void>
+  shutdown(): Promise<void>
+}
+
+type Hint = { cells?: readonly number[]; kind?: 'conflict' | 'unsolvable' | 'none' } &
+  (StoredHint | { stage?: never; message: string })
+
+interface RuntimeSudokuProps {
+  init: RuntimeInit
+  client: RuntimeClient
+  level: PublishedLevel
+  initialSave: SudokuSave
+  onMounted: () => void
+}
+
+const maxElapsedMs = 365 * 86_400_000
+const hintPanelId = 'sudoku-hint-panel'
+const hintTriggerId = 'sudoku-hint-trigger'
+
+function digitUsedUp(entries: readonly number[], digit: number) {
+  return entries.filter(value => value === digit).length >= sudokuSize(entries.length)
+}
+
+export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>(function RuntimeSudoku({
+  init, client, level, initialSave, onMounted,
+}, ref) {
+  const isGameplay = init.mode === 'gameplay'
+  const t = useCallback((message: string, values?: Record<string, string | number>) =>
+    translator(init)(message, values), [init])
+  const preferences = useMemo(() => effectivePreferences(init), [init])
+  const givens = useMemo(() => Array.from(level.grid, Number), [level.grid])
+  const pack = init.pack as PublishedPack | undefined
+  const packLocation = packLocationFor(init, level)
+  const chapter = packLocation?.location.chapter
+  const packRules = packLocation?.rules
+  const diagonal = level.ruleset === 2
+  const size = sudokuSize(givens.length)
+  const boardRules = rulesFor(diagonal, size)
+  const lifeLimit = packRules?.lives
+  const challengeMode = init.challenge
+  const showHints = Boolean(preferences.hints && packRules?.hints !== false)
+  const showAutoNotes = Boolean(preferences.autoNotes && packRules?.autoNotes !== false)
+  const showTimer = challengeMode ? preferences.timer !== false && !init.reader
+    : packRules?.timeTrial || (preferences.timer && !init.reader)
+  const solution = useMemo(() => {
+    if (!lifeLimit) return undefined
+    const result = validate(givens, 65_000, diagonal)
+    return result.kind === 'unique' ? result.solution : undefined
+  }, [givens, lifeLimit, diagonal])
+  const restored = useMemo(() => isGameplay ? restoreHint(initialSave, diagonal) : { open: false },
+    [initialSave, diagonal, isGameplay])
+  const initialSaveState = useMemo(() => restored.hint || !initialSave.hintState
+    ? initialSave : { ...initialSave, hintState: undefined }, [initialSave, restored])
+  const [save, setSave] = useState(initialSaveState)
+  const saveRef = useRef(save)
+  saveRef.current = save
+  const [clockMs, setClockMs] = useState(initialSave.elapsedMs)
+  const [paused, setPaused] = useState(false)
+  const pausedRef = useRef(paused)
+  pausedRef.current = paused
+  const [solving, setSolving] = useState(false)
+  const solvingRef = useRef(solving)
+  solvingRef.current = solving
+  const [selected, select] = useState(Math.max(givens.indexOf(0), 0))
+  const [note, setNote] = useState(false)
+  const [lockedDigit, setLockedDigit] = useState(0)
+  const [hint, setHint] = useState<Hint | undefined>(restored.hint)
+  const [hintOpen, setHintOpen] = useState(restored.open)
+  const [hintNow, setHintNow] = useState(() => Date.now())
+  const [hintCooldownDuration, setHintCooldownDuration] = useState(() => restored.hint?.stage
+    ? hintCooldownForStage(restored.hint.revealed)
+    : (initialSave.hintCooldownPausedAt !== undefined || hintCooldownRemaining(initialSave, Date.now()) > 0)
+      ? Math.max(hintCooldownForStage(1), hintCooldownForStage(2), hintCooldownForStage(3)) : 0)
+  const [hintPanelGlow, setHintPanelGlow] = useState(0)
+  const [hintTriggerShake, setHintTriggerShake] = useState(0)
+  const [hintArea, setHintArea] = useState({ top: 0, maxHeight: 0 })
+  const [excluded, setExcluded] = useState<number[]>([])
+  const [lostLife, setLostLife] = useState<number>()
+  const [completionWave, setCompletionWave] = useState<NonNullable<ReturnType<typeof sudokuCompletionWave>> & { id: number }>()
+  const completionWaveId = useRef(0)
+  const started = useRef<number | undefined>(undefined)
+  const touched = useRef(init.initialState !== undefined || initialSave.completed || initialSave.lives === 0)
+  const reported = useRef(false)
+  const disposed = useRef(false)
+  const checkpointChain = useRef<Promise<void>>(Promise.resolve())
+  const press = useRef<{ pointer: number; x: number; y: number; timer: ReturnType<typeof setTimeout>; skipClick: boolean } | null>(null)
+  const pageRef = useRef<HTMLElement>(null)
+  const headerRef = useRef<HTMLDivElement>(null)
+  const boardRef = useRef<HTMLDivElement>(null)
+
+  const gameOver = save.lives === 0
+  const finished = save.completed || gameOver
+  const hintsUsed = save.hintsUsed ?? 0
+  const share = useMemo(() => makeShareCode(init, level), [init, level])
+
+  useEffect(() => {
+    if (!completionWave) return
+    const timer = setTimeout(() => setCompletionWave(undefined), completionWave.durationMs)
+    return () => clearTimeout(timer)
+  }, [completionWave])
+
+  useEffect(() => {
+    if (!paused) return
+    setCompletionWave(undefined)
+  }, [paused])
+
+  useEffect(() => () => {
+    if (press.current) clearTimeout(press.current.timer)
+  }, [])
+
+  useEffect(() => {
+    setHintNow(Date.now())
+  }, [save.hintCooldownUntil, save.hintCooldownPausedAt])
+
+  const hintCooldown = save.hintCooldownPausedAt !== undefined
+    ? hintCooldownRemainingWhilePaused(save)
+    : hintCooldownRemaining(save, hintNow)
+  const hintCoolingDown = hintCooldown > 0
+  useEffect(() => {
+    if (paused || finished || !hintCoolingDown) return
+    const timer = setInterval(() => setHintNow(Date.now()), 100)
+    return () => clearInterval(timer)
+  }, [paused, finished, hintCoolingDown])
+
+  useLayoutEffect(() => {
+    const page = pageRef.current
+    const header = headerRef.current
+    if (!page || !header) return
+    const measure = () => {
+      const pageRect = page.getBoundingClientRect()
+      const headerRect = header.getBoundingClientRect()
+      const boardRect = boardRef.current?.querySelector('.board')?.getBoundingClientRect()
+      const controlsRect = page.querySelector('.play-controls .number-pad')?.getBoundingClientRect()
+      const boundary = Math.min(boardRect?.top ?? Infinity, controlsRect?.top ?? Infinity)
+      if (!Number.isFinite(boundary)) return
+      const top = Math.max(0, headerRect.top - pageRect.top)
+      const maxHeight = Math.max(0, boundary - headerRect.top - 8)
+      setHintArea(current => current.top === top && current.maxHeight === maxHeight
+        ? current : { top, maxHeight })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(page)
+    observer.observe(header)
+    if (boardRef.current) observer.observe(boardRef.current)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [])
+
+  function takeElapsed() {
+    const now = Date.now()
+    const current = saveRef.current
+    if (!isGameplay || pausedRef.current || current.completed || current.lives === 0) return current.elapsedMs
+    if (started.current === undefined) { started.current = now; return current.elapsedMs }
+    const elapsed = Math.min(maxElapsedMs, current.elapsedMs + Math.max(0, now - started.current))
+    started.current = now
+    return elapsed
+  }
+
+  function queueCheckpoint(): Promise<void> {
+    if (!isGameplay || disposed.current) return Promise.resolve()
+    const current = saveRef.current
+    if (!touched.current && !current.completed && current.lives !== 0) return Promise.resolve()
+    const data = { ...current, ...(current.playOptions ? { playOptions: { ...current.playOptions } } : {}) }
+    const presentation = presentationFacts(data)
+    checkpointChain.current = checkpointChain.current.then(async () => {
+      if (disposed.current) return
+      const ack = await client.checkpoint({ data, completed: data.completed, presentation })
+      if (!ack.ok && ack.error !== 'runtime_closed' && ack.error !== 'state_change_not_allowed') {
+        client.error('checkpoint_failed', ack.error ?? 'save_failed')
+      }
+    }).catch(() => undefined)
+    return checkpointChain.current
+  }
+
+  function commit(next: SudokuSave) {
+    const withAids: SudokuSave = { ...next, aids: aidsFor(init, preferences, level) }
+    saveRef.current = withAids
+    setSave(withAids)
+    setClockMs(withAids.elapsedMs)
+    if (withAids.completed || withAids.lives === 0) started.current = undefined
+    return queueCheckpoint()
+  }
+
+  function snapshot(next: SudokuSave, completedNow?: boolean) {
+    const now = Date.now()
+    const current = saveRef.current
+    const elapsedMs = pausedRef.current || current.completed || current.lives === 0
+      ? current.elapsedMs : current.elapsedMs + Math.max(0, now - (started.current ?? now))
+    started.current = now
+    setClockMs(elapsedMs)
+    if (completedNow !== undefined && !init.reader && !init.reducedMotion) {
+      const before = current.board.entries
+      const after = next.board.entries
+      if (after.some((digit, cell) => digit !== before[cell])) {
+        const wave = sudokuCompletionWave(before, after, diagonal, completedNow)
+        if (wave) setCompletionWave({ ...wave, id: ++completionWaveId.current })
+      }
+    }
+    return commit({ ...next, elapsedMs })
+  }
+
+  function checkpoint() {
+    if (!isGameplay || pausedRef.current || saveRef.current.completed || saveRef.current.lives === 0)
+      return Promise.resolve()
+    return commit({ ...saveRef.current, elapsedMs: takeElapsed() })
+  }
+
+  function persistHintState(nextHint: Hint | undefined, open: boolean, extras: Partial<SudokuSave> = {}) {
+    const next: SudokuSave = { ...saveRef.current, ...extras, hintState: hintStateFrom(nextHint?.stage ? nextHint : undefined, open) }
+    if (next.hintState === undefined) delete next.hintState
+    return snapshot(next)
+  }
+
+  function persistClearedHint() {
+    const current = saveRef.current
+    if (current.hintState === undefined) return Promise.resolve()
+    const next = { ...current }
+    delete next.hintState
+    return snapshot(next)
+  }
+
+  function focusHintTrigger() {
+    window.requestAnimationFrame(() => document.getElementById(hintTriggerId)?.focus())
+  }
+
+  function openHintPanel() {
+    setHintOpen(true)
+    setHintPanelGlow(value => value + 1)
+  }
+
+  function showHint(next: Hint) {
+    setHint(next)
+    openHintPanel()
+  }
+
+  function dismissHint() {
+    setHintOpen(false)
+    focusHintTrigger()
+    if (hint?.stage) void persistHintState(hint, false)
+  }
+
+  function clearHint() {
+    setHintOpen(false)
+    setHint(undefined)
+  }
+
+  function resetInput() {
+    if (!isGameplay || pausedRef.current || finished) return
+    setCompletionWave(undefined)
+    setExcluded([])
+    clearHint()
+    setLostLife(undefined)
+    setLockedDigit(0)
+    select(Math.max(givens.indexOf(0), 0))
+    touched.current = true
+    const reset = resetSudokuInput(saveRef.current, givens)
+    delete reset.hintState
+    void snapshot(reset)
+  }
+
+  function saveBoard(board: Board, clearHintState = false) {
+    const current = saveRef.current
+    if (board === current.board) return
+    const entriesChanged = board.entries !== current.board.entries
+    const completed = boardRules.verify(givens, board.entries)
+    let invalidHint = false
+    if (entriesChanged) {
+      setExcluded([])
+      setLostLife(undefined)
+      if (hint) {
+        invalidHint = completed || !hint.stage ||
+          !hintStepStillApplies(hint.step, board.entries, diagonal, hint.originEntries, hint.originExcluded)
+        if (invalidHint) clearHint()
+      }
+    }
+    if (!note && lockedDigit && digitUsedUp(board.entries, lockedDigit)) setLockedDigit(0)
+    touched.current = true
+    const next: SudokuSave = {
+      ...current, board, undo: [...current.undo, current.board].slice(-40), redo: [],
+      completed, completedAt: completed ? Date.now() : undefined,
+    }
+    if (clearHintState || invalidHint) delete next.hintState
+    void snapshot(next, completed && !current.completed)
+  }
+
+  function move(digit: number, cell = selected) {
+    const current = saveRef.current
+    if (!isGameplay || pausedRef.current || finished || current.completed || current.lives === 0 || givens[cell]) return
+    const board = current.board
+    if (digit && !note && digitUsedUp(board.entries, digit)) return
+    if (digit && !note && current.lives !== undefined && solution && digit !== solution[cell]) {
+      const lives = current.lives - 1
+      setLostLife(lives || undefined)
+      touched.current = true
+      void snapshot({ ...current, lives })
+      return
+    }
+    saveBoard(boardRules.apply(givens, board, { cell, digit, note, autoNoteDeletion: preferences.autoNoteDeletion }))
+  }
+
+  function autoNotes() {
+    if (!isGameplay || pausedRef.current || finished) return
+    const board = saveRef.current.board
+    const notes = candidateMasks(board.entries, diagonal)
+    if (notes.some((mask, cell) => mask !== board.notes[cell])) saveBoard({ ...board, notes })
+  }
+
+  function startPress(event: ReactPointerEvent<HTMLButtonElement>, digit: number) {
+    if (!event.isPrimary || event.button !== 0) return
+    if (press.current) clearTimeout(press.current.timer)
+    const gesture = { pointer: event.pointerId, x: event.clientX, y: event.clientY, skipClick: false,
+      timer: setTimeout(() => { gesture.skipClick = true; setLockedDigit(digit) }, 450) }
+    press.current = gesture
+  }
+
+  function stopPress(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (press.current?.pointer === event.pointerId) clearTimeout(press.current.timer)
+  }
+
+  function movePress(event: ReactPointerEvent<HTMLButtonElement>) {
+    const gesture = press.current
+    if (gesture?.pointer === event.pointerId && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) > 12) {
+      gesture.skipClick = true
+      stopPress(event)
+    }
+  }
+
+  function history(direction: 'undo' | 'redo') {
+    if (!isGameplay || pausedRef.current || finished) return
+    const current = saveRef.current
+    const source = current[direction]
+    const board = source.at(-1)
+    if (!board) return
+    const completed = boardRules.verify(givens, board.entries)
+    setExcluded([])
+    setLostLife(undefined)
+    let invalidHint = false
+    if (hint) {
+      invalidHint = completed || !hint.stage ||
+        !hintStepStillApplies(hint.step, board.entries, diagonal, hint.originEntries, hint.originExcluded)
+      if (invalidHint) clearHint()
+    }
+    if (!note && lockedDigit && digitUsedUp(board.entries, lockedDigit)) setLockedDigit(0)
+    const other = direction === 'undo' ? 'redo' : 'undo'
+    touched.current = true
+    const next: SudokuSave = {
+      ...current, board, [direction]: source.slice(0, -1), [other]: [...current[other], current.board].slice(-40),
+      completed, completedAt: completed ? Date.now() : undefined,
+    }
+    if (invalidHint) delete next.hintState
+    void snapshot(next, completed && !current.completed)
+  }
+
+  function autoSolve() {
+    if (!isGameplay || pausedRef.current || finished || !init.testMode) return
+    const result = validate(givens, 65_000, diagonal)
+    if (result.kind !== 'unique') return
+    saveBoard({ ...saveRef.current.board, entries: [...result.solution] })
+  }
+
+  function hintCooldownActive(current: SudokuSave, now = Date.now()) {
+    return (current.hintCooldownPausedAt !== undefined
+      ? hintCooldownRemainingWhilePaused(current)
+      : hintCooldownRemaining(current, now)) > 0
+  }
+
+  function handleHintTrigger() {
+    if (!isGameplay || pausedRef.current || finished || !showHints) return
+    const current = saveRef.current
+    const now = Date.now()
+    const coolingDown = hintCooldownActive(current, now)
+    if (hint) {
+      if (!hintOpen) {
+        openHintPanel()
+        if (hint.stage) void persistHintState(hint, true)
+        return
+      }
+      // The panel is already visible: always draw attention back to it. The
+      // gameplay Hint button never advances or shakes while the panel is open.
+      setHintPanelGlow(value => value + 1)
+      return
+    }
+    if (coolingDown) {
+      setHintTriggerShake(value => value + 1)
+      return
+    }
+    const board = current.board.entries
+    const bad = conflicts(board, diagonal)
+    if (bad.size) {
+      showHint({ kind: 'conflict', message: 'Check the highlighted conflict before requesting a hint.', cells: [...bad] })
+      return
+    }
+    const result = validate(board, 5_000, diagonal)
+    if (result.kind === 'unsolvable') {
+      showHint({ kind: 'unsolvable', message: 'The current entries cannot lead to a solution. Try undoing a move.' })
+      return
+    }
+    const step = logicalHint(board, excluded, diagonal)
+    if (!step) {
+      showHint({ kind: 'none', message: 'No supported logical deduction was found for this board.' })
+      return
+    }
+    const revealNow = Date.now()
+    const nextHint: Hint = {
+      step, stage: 1, revealed: 1, originEntries: [...board], originExcluded: [...excluded],
+    }
+    setHintNow(revealNow)
+    setHintCooldownDuration(hintCooldownForStage(1))
+    showHint(nextHint)
+    touched.current = true
+    void persistHintState(nextHint, true, {
+      hintsUsed: (current.hintsUsed ?? 0) + 1, hintCooldownUntil: revealNow + hintCooldownForStage(1),
+    })
+  }
+
+  function advanceHint() {
+    if (!isGameplay || pausedRef.current || finished || !hint?.stage || hint.revealed >= 3) return false
+    const current = saveRef.current
+    const now = Date.now()
+    if (hintCooldownActive(current, now)) return false
+    const nextStage = hint.revealed === 1 ? 2 : 3
+    const nextHint: Hint = { ...hint, stage: nextStage, revealed: nextStage }
+    setHint(nextHint)
+    setHintNow(now)
+    setHintCooldownDuration(hintCooldownForStage(nextStage))
+    touched.current = true
+    void persistHintState(nextHint, hintOpen, {
+      hintsUsed: (current.hintsUsed ?? 0) + 1,
+      hintCooldownUntil: now + hintCooldownForStage(nextStage),
+    })
+    return true
+  }
+
+  /** Revisit an already revealed stage without touching the cooldown or usage. */
+  function viewHintStage(stage: number) {
+    if (!hint?.stage || stage < 1 || stage > hint.revealed || stage === hint.stage) return
+    const nextHint: Hint = { ...hint, stage: stage as 1 | 2 | 3 }
+    setHint(nextHint)
+    void persistHintState(nextHint, hintOpen)
+  }
+
+  function applyEliminations(step: LogicalStep) {
+    const board = saveRef.current.board
+    const notes = [...board.notes]
+    for (const { index, eliminatedCandidate } of step.updates) if (eliminatedCandidate) {
+      setExcluded(current => {
+        const next = [...current]
+        next[index] = (next[index] ?? 0) | bit(eliminatedCandidate)
+        return next
+      })
+      notes[index] &= ~bit(eliminatedCandidate)
+    }
+    if (notes.some((mask, cell) => mask !== board.notes[cell])) saveBoard({ ...board, notes }, true)
+    else void persistClearedHint()
+    clearHint()
+    focusHintTrigger()
+  }
+
+  function selectCell(cell: number) {
+    select(cell)
+  }
+
+  function pauseGame() {
+    if (!isGameplay || pausedRef.current || finished) return
+    const now = Date.now()
+    const elapsedMs = takeElapsed()
+    const pausedSave = pauseHintCooldown({ ...saveRef.current, elapsedMs }, now)
+    pausedRef.current = true
+    setPaused(true)
+    started.current = undefined
+    saveRef.current = pausedSave
+    setSave(pausedSave)
+    setClockMs(elapsedMs)
+    void queueCheckpoint()
+  }
+
+  function resumeGame() {
+    if (!isGameplay || !pausedRef.current) return
+    const now = Date.now()
+    const resumed = resumeHintCooldown(saveRef.current, now)
+    pausedRef.current = false
+    setPaused(false)
+    started.current = now
+    saveRef.current = resumed
+    setSave(resumed)
+    setHintNow(now)
+    void queueCheckpoint()
+    window.requestAnimationFrame(() => boardRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')
+      ?.focus({ preventScroll: true }))
+  }
+
+  function requestReset() {
+    if (!isGameplay || pausedRef.current || finished || solvingRef.current) return
+    client.controlRequest('reset')
+  }
+
+  function requestShare() {
+    if (share) client.share({ kind: 'seed', code: share })
+    else client.error('share_unavailable', 'share_unavailable')
+  }
+
+  async function requestNewGame() {
+    if (!isGameplay || !init.allowNewGame || init.challenge || init.replay || level.pack || solvingRef.current) return
+    setSolving(true)
+    solvingRef.current = true
+    try {
+      const next = await newGameLevel(init, level)
+      if (disposed.current) return
+      client.newGame(next, init.playOptions)
+    } catch (error) {
+      client.error('new_game_failed', error instanceof Error ? error.message : 'new_game_failed')
+    } finally {
+      if (!disposed.current) {
+        setSolving(false)
+        solvingRef.current = false
+      }
+    }
+  }
+
+  function cleanup() {
+    if (disposed.current) return
+    disposed.current = true
+    if (press.current) clearTimeout(press.current.timer)
+  }
+
+  async function shutdown() {
+    await queueCheckpoint()
+    cleanup()
+  }
+
+  useImperativeHandle(ref, () => ({
+    async command(action) {
+      switch (action) {
+        case 'pause':
+        case 'suspend':
+          pauseGame()
+          break
+        case 'resume':
+          resumeGame()
+          break
+        case 'reset':
+          resetInput()
+          break
+        case 'testComplete':
+          autoSolve()
+          break
+        case 'requestShare':
+          requestShare()
+          break
+        case 'newGame':
+          await requestNewGame()
+          break
+        case 'checkpoint':
+          await queueCheckpoint()
+          break
+        case 'shutdown':
+          await shutdown()
+          break
+      }
+    },
+    shutdown,
+  }))
+
+  useEffect(() => {
+    if (!isGameplay || paused || finished) { setClockMs(save.elapsedMs); return }
+    if (started.current === undefined) started.current = Date.now()
+    const tick = () => {
+      if (started.current === undefined) return
+      setClockMs(Math.min(maxElapsedMs, saveRef.current.elapsedMs + Math.max(0, Date.now() - started.current)))
+    }
+    tick()
+    const timer = window.setInterval(tick, 500)
+    return () => window.clearInterval(timer)
+  }, [isGameplay, paused, finished, save.elapsedMs])
+
+  useEffect(() => {
+    if (!isGameplay || paused || finished) return
+    const timer = window.setInterval(() => {
+      if (touched.current) void checkpoint()
+    }, 5000)
+    return () => window.clearInterval(timer)
+    // checkpoint reads refs; the effect follows the active state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isGameplay, paused, finished])
+
+  useEffect(() => {
+    const active = isGameplay && !finished
+    client.status({
+      back: true,
+      autoSolve: init.testMode && active && !paused && !solving,
+      reset: init.capabilities.reset && active && !paused && !solving,
+      share: (init.mode === 'gameplay' || init.mode === 'review') && init.capabilities.seedSharing && Boolean(share),
+      pauseResume: active && !solving,
+    }, finished)
+  }, [client, init, isGameplay, finished, paused, solving, share])
+
+  useEffect(() => {
+    const handlePointer = () => { document.body.dataset.input = 'pointer' }
+    window.addEventListener('pointerdown', handlePointer, true)
+    return () => window.removeEventListener('pointerdown', handlePointer, true)
+  }, [])
+
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      document.body.dataset.input = 'keyboard'
+      if (event.defaultPrevented || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return
+      const key = event.key.toLowerCase()
+      if (key === 'r') {
+        event.preventDefault()
+        if (!pausedRef.current) requestReset()
+      } else if (key === 'p') {
+        event.preventDefault()
+        if (pausedRef.current) resumeGame()
+        else pauseGame()
+      } else if (event.key === 'Escape') {
+        event.preventDefault()
+        client.controlRequest('back')
+      }
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  })
+
+  useEffect(() => {
+    onMounted()
+    // The initial completed state is reported by the result effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => () => cleanup(), [])
+
+  useEffect(() => {
+    if (!isGameplay || !finished || reported.current) return
+    if (save.completed && completionWave) return
+    reported.current = true
+    void queueCheckpoint()
+    const final = saveRef.current
+    const title = gameOver
+      ? t(challengeMode ? 'Challenge failed' : 'Out of lives')
+      : challengeMode ? t('Daily challenge completed') : t('Puzzle solved!')
+    client.result({
+      title,
+      primary: final.elapsedMs,
+      metrics: [
+        ...(showHints ? [{ label: t('Hints used'), value: hintsUsed }] : []),
+        ...(lifeLimit ? [{ label: t('Lives left'), value: final.lives ?? 0 }] : []),
+      ].slice(0, 4),
+      celebrate: final.completed,
+      ranked: final.completed,
+      ...(init.allowNewGame && !init.challenge && !init.replay && !level.pack ? { newGame: true } : {}),
+    })
+  }, [isGameplay, finished, save.completed, save.elapsedMs, save.lives, completionWave, gameOver,
+    challengeMode, showHints, hintsUsed, lifeLimit, init, level, client])
+
+  const hintCells = hint
+    ? hint.stage && hint.stage > 1
+      ? new Set([...(hint.step.patternCells ?? []), ...hint.step.updates.map(update => update.index)])
+      : hint.cells ? new Set(hint.cells) : undefined
+    : undefined
+  const hintCandidates = hint?.stage && hint.stage > 1
+    ? hint.step.updates.flatMap(update => update.eliminatedCandidate
+      ? [{ index: update.index, candidate: update.eliminatedCandidate }] : [])
+    : undefined
+  const visibleHint = showHints && !finished ? hint : undefined
+  const panelVisible = Boolean(hintOpen && visibleHint)
+  function hintStageBody(step: LogicalStep, stage: 1 | 2 | 3) {
+    const { row, column } = sudokuGeometry(size)
+    const cellText = (index: number) =>
+      t('row {row}, column {column}', { row: row(index) + 1, column: column(index) + 1 })
+    return stage === 3
+      ? step.updates.map(({ index, filledValue, eliminatedCandidate }) => filledValue
+        ? t('Place {digit} in {cell}.', { digit: filledValue, cell: cellText(index) })
+        : t('Eliminate {digit} from {cell}.', { digit: eliminatedCandidate!, cell: cellText(index) })).join(' ')
+      : stage === 1
+        ? stepExplanation(t, step) ?? t('Look for this pattern on the board.')
+        : t('Look at the highlighted cells on the board.')
+  }
+  const hintView = visibleHint ? (() => {
+    if (!visibleHint.stage) {
+      return {
+        title: t(hintErrorTitles[visibleHint.kind ?? 'none']),
+        body: t(visibleHint.message),
+        step: undefined as 1 | 2 | 3 | undefined,
+        revealedStep: undefined as 1 | 2 | 3 | undefined,
+        action: undefined,
+      }
+    }
+    const { stage, step, revealed } = visibleHint
+    return {
+      title: technique(t, step),
+      body: hintStageBody(step, stage),
+      step: stage,
+      revealedStep: revealed,
+      action: stage === 3 && step.type === 'elimination'
+        ? { label: t('Apply deduction'), onClick: () => applyEliminations(step) }
+        : undefined,
+    }
+  })() : undefined
+  const hintUnavailable = hintCoolingDown && (!hint || hintOpen)
+  const labels = init.platformLabels
+  const packArt = chapter?.background ?? chapter?.cover
+  const subtitle = [
+    challengeMode ? t('Daily challenge') : pack ? packTitle(init, pack) : t('Quick Play'),
+    ...(pack && !challengeMode ? [levelTitle(init, level)] : []),
+    t(level.difficulty),
+    ...(size === 6 ? [t('Mini Sudoku')] : []),
+    ...(save.lives !== undefined ? [t('{count, plural, one {# life remaining} other {# lives remaining}}', { count: save.lives })] : []),
+  ].join(' · ')
+  const disabled = !isGameplay || paused || finished || solving
+  function handleNumber(digit: number) {
+    if (press.current) clearTimeout(press.current.timer)
+    press.current = null
+    setLockedDigit(0)
+    if (lockedDigit !== digit) move(digit)
+  }
+
+  return <section ref={pageRef} className={'cds cds-gameplay-page play-page sudoku-play' + (pack ? ` pack-play pack-${chapter?.theme ?? packTheme(pack)}` : '')}
+    aria-labelledby="sudoku-title">
+    {packArt && <img className="pack-play-art" alt="" src={packArt}/>}
+    {panelVisible && visibleHint && hintView && <StrategicHintPanel
+      labels={labels} open={panelVisible} controlsId={hintPanelId}
+      title={hintView.title} body={hintView.body} step={hintView.step} revealedStep={hintView.revealedStep}
+      coolingDown={hintCoolingDown} remainingMs={hintCooldown}
+      durationMs={hintCooldownForStage(hintView.revealedStep ?? 1)}
+      onStepChange={viewHintStage} onRevealNext={advanceHint}
+      action={hintView.action} glowKey={hintPanelGlow} onClose={dismissHint} className="sudoku-hint-panel"
+      style={{ top: hintArea.top, height: hintArea.maxHeight, maxHeight: hintArea.maxHeight }}/>}
+    <div ref={headerRef} className="sudoku-header-region"
+      aria-hidden={panelVisible || undefined} inert={panelVisible || undefined}>
+      <GameplayHeader titleId="sudoku-title" title={t('Sudoku')} subtitle={subtitle}
+        timeMs={showTimer ? clockMs : undefined} labels={labels} locale={init.locale}/>
+    </div>
+    <div className="play-layout" data-finished={finished || undefined}>
+      <div className="board-wrap" ref={boardRef}>
+        <Grid entries={save.board.entries} notes={save.board.notes} givens={givens} selected={selected}
+          select={selectCell}
+          enter={digit => move(digit)}
+          activate={cell => {
+            if (disabled) return
+            select(cell)
+            if (lockedDigit) move(lockedDigit, cell)
+          }}
+          highlightedDigit={lockedDigit || save.board.entries[selected]} heldDigit={lockedDigit}
+          hintCells={hintCells} hintCandidates={hintCandidates}
+          errors={preferences.mistakes ? conflicts(save.board.entries, diagonal) : undefined}
+          diagonal={diagonal} disabled={!isGameplay || finished}
+          completionWave={completionWave} translate={t}/>
+      </div>
+      {isGameplay && <div className="play-controls">
+        <div className="number-pad" data-size={size} aria-label={t('Digits')}>
+          {Array.from({ length: size }, (_, index) => {
+            const digit = index + 1
+            return <button key={digit} type="button" className="cds-button cds-button--primary sudoku-number" disabled={finished || paused || (!note && digitUsedUp(save.board.entries, digit))}
+              aria-pressed={lockedDigit === digit} onPointerDown={event => startPress(event, digit)}
+              onPointerUp={stopPress} onPointerCancel={stopPress} onPointerLeave={stopPress} onPointerMove={movePress}
+              onContextMenu={event => event.preventDefault()} onClick={event => {
+                const skipClick = event.detail > 0 && press.current?.skipClick
+                if (press.current) clearTimeout(press.current.timer)
+                press.current = null
+                if (skipClick) return
+                handleNumber(digit)
+              }}>{digit}</button>
+          })}
+        </div>
+        <div className="tools">
+          <button type="button" className="cds-button cds-button--compact sudoku-tool" disabled={finished || paused || !save.undo.length} onClick={() => history('undo')}>
+            <Undo2 size={18}/> {t('Undo')}
+          </button>
+          <button type="button" className="cds-button cds-button--compact sudoku-tool" disabled={finished || paused || !save.redo.length} onClick={() => history('redo')}>
+            <Redo2 size={18}/> {t('Redo')}
+          </button>
+          <button type="button" className="cds-button cds-button--compact sudoku-tool" disabled={finished || paused} aria-pressed={note} onClick={() => {
+            if (note && lockedDigit && digitUsedUp(save.board.entries, lockedDigit)) setLockedDigit(0)
+            setNote(!note)
+          }}><Pencil size={18}/> {t('Notes')}</button>
+          {showAutoNotes && <button type="button" className="cds-button cds-button--compact sudoku-tool" disabled={finished || paused} onClick={autoNotes}>
+            <Pencil size={18}/> {t('Auto notes')}</button>}
+          <button type="button" className="cds-button cds-button--compact sudoku-tool" disabled={finished || paused} onClick={() => { setLockedDigit(0); move(0) }}>
+            <Eraser size={18}/> {t('Erase')}</button>
+          {showHints && <StrategicHintTrigger labels={labels} id={hintTriggerId}
+            className="cds-button--compact sudoku-tool sudoku-hint-tool" open={panelVisible} hasHint={Boolean(hint)}
+            step={hint?.stage} coolingDown={hintCoolingDown} cooldownRemainingMs={hintCooldown}
+            cooldownDurationMs={hintCooldownDuration}
+            disabled={finished || paused || solving} ariaDisabled={hintUnavailable}
+            controlsId={hintPanelId} shakeKey={hintTriggerShake} onClick={handleHintTrigger}/>}
+        </div>
+        {lostLife !== undefined && <p role="status" className="error">
+          {t('Wrong digit. {count, plural, one {# life} other {# lives}} left.', { count: lostLife })}
+        </p>}
+      </div>}
+    </div>
+  </section>
+})

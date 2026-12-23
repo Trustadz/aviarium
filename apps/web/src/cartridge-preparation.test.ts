@@ -25,6 +25,7 @@ test('prepared levels must carry the standard level envelope', () => {
   assert.equal(preparedLevel({ ...level, source: 'Unknown' }), undefined)
 })
 
-test('runtime preferences omit unset values', () => {
+test('runtime preferences omit unset values and platform-only per-game settings', () => {
   assert.deepEqual(runtimePreferences({ a: true, b: undefined, c: null, d: 3 }), { a: true, c: null, d: 3 })
+  assert.deepEqual(runtimePreferences({ gameSettings: { sudoku: { hints: false } }, hints: true }), { hints: true })
 })

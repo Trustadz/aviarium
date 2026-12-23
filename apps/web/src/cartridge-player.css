@@ -42,8 +42,7 @@
   background: var(--surface);
   z-index: 2;
 }
-.cartridge-pause,
-.cartridge-dialog {
+.cartridge-pause {
   position: absolute;
   inset: 0;
   z-index: 3;
@@ -53,22 +52,6 @@
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(2px);
 }
-.cartridge-pause-card,
-.cartridge-dialog-card {
-  width: min(100%, 420px);
-  padding: 22px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 18px 50px color-mix(in srgb, var(--text) 18%, transparent);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.cartridge-pause-card h2,
-.cartridge-dialog-card h2 { margin: 0; font-size: 1.3rem; }
-.cartridge-dialog-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .cartridge-share-code {
   margin: 0;
   padding: 12px;
@@ -83,7 +66,7 @@
 }
 .cartridge-notice { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--tint); }
 @media (prefers-reduced-motion: reduce) {
-  .cartridge-pause, .cartridge-dialog { backdrop-filter: none; }
+  .cartridge-pause { backdrop-filter: none; }
 }
 
 /* The runtime player fills the immersive game frame like the legacy players. */

@@ -8,6 +8,7 @@ import { generateQuickPuzzle } from '../dist/packages/sudoku/src/quick-play.js'
 import { packLevels } from '../dist/packages/sudoku/src/packs.js'
 import { verifySudokuPack } from '../dist/packages/sudoku/src/game.js'
 import { quickPlayVersion } from '../dist/packages/sudoku/src/contracts.js'
+import { formatSeedCode } from '../dist/packages/game-sdk/src/seed-code.js'
 import { quickNonogram } from '../dist/packages/nonograms/src/contracts.js'
 import { solveByDeduction } from '../dist/packages/nonograms/src/puzzles.js'
 import { applyMove, noMoves } from '../dist/packages/game-2048/src/rules.js'
@@ -49,6 +50,9 @@ async function sudokuCompletion(headers, level, elapsedMs, quickPlay, extra = {}
     data: { game: 'sudoku', level: level.id, levelRevision: level.revision, ruleset: level.ruleset, format: 1,
       board: { entries: solved.solution, notes: Array(81).fill(0) }, undo: [], redo: [],
       elapsedMs, completed: true, completedAt: Date.now(), ...extra },
+    ...(typeof extra.hintsUsed === 'number'
+      ? { presentation: { version: 1, facts: [{ key: 'hintsUsed', value: extra.hintsUsed, format: 'number' }] } }
+      : {}),
     ...(quickPlay ? { quickPlay } : {}),
   } })
 }
@@ -185,7 +189,7 @@ await sudokuCompletion(player2Headers, quickB, 180_000,
 board = await request(boardUrl('sudoku', 'quick:Hard'), { headers: playerHeaders })
 playerRow = board.top.find(row => row.you)
 assert.equal(playerRow.value, 120_000)
-assert.equal(playerRow.seedCode, 'AV2-H-leaderboard-hard-a')
+assert.equal(playerRow.seedCode, formatSeedCode({ game: 'sudoku', version: quickPlayVersion, seed: 'leaderboard-hard-a', board: { difficulty: 'Hard' }, options: {} }))
 assert.equal(playerRow.aids.hintsUsed, 2)
 assert.equal(playerRow.level.id, quickA.id)
 assert.ok(board.top.some(row => !row.you && row.value === 180_000))
@@ -351,10 +355,14 @@ try {
   await page.goto(origin + '/games/sudoku/leaderboards/board/' + encodeURIComponent('quick:Hard'))
   await page.locator('.leaderboard-table').waitFor()
   const quickRow = page.locator('.leaderboard-table tbody tr[data-you="true"]')
-  assert.equal(await quickRow.locator('.leaderboard-tag').innerText(), '2 hints')
+  assert.equal(await quickRow.locator('.leaderboard-tag').innerText(), 'Hints used: 2')
   await quickRow.getByRole('button', { name: 'Play this board' }).click()
-  await page.locator('.play-page').waitFor()
-  assert.equal(await page.locator('.play-page .board button').count(), 81)
+  const runtimeHandle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
+    { state: 'attached', timeout: 20000 })
+  const runtime = await runtimeHandle.contentFrame()
+  if (!runtime) throw new Error('The Sudoku runtime frame is unavailable.')
+  await runtime.locator('.sudoku-play').waitFor({ timeout: 20000 })
+  assert.equal(await runtime.locator('.board button').count(), 81)
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.waitForURL('**/leaderboards/board/**')
   await page.locator('.leaderboard-table').waitFor()

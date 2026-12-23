@@ -1,0 +1,42 @@
+/* Shared platform modal surface. A native dialog supplies the top layer and
+   makes every platform surface behind it inert and visually covered. */
+.platform-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 20px;
+  border: 0;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--text);
+}
+.platform-modal:not([open]) { display: none; }
+.platform-modal::backdrop {
+  background: rgba(22, 20, 38, .46);
+}
+.platform-modal-card {
+  width: min(100%, 420px);
+  max-height: 100%;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--text) 18%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+}
+.platform-modal-card h2 { margin: 0; font-size: 1.3rem; }
+.platform-modal-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) {
+  .platform-modal::backdrop { backdrop-filter: none; }
+}

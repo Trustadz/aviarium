@@ -55,6 +55,15 @@ async function createTestUser(role = 'user') {
   return { Cookie: setCookie.split(';')[0] }
 }
 
+async function sudokuRuntimeFrame(page) {
+  const handle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
+    { state: 'attached', timeout: 20000 })
+  const frame = await handle.contentFrame()
+  if (!frame) throw new Error('The Sudoku runtime frame is unavailable.')
+  await frame.locator('.sudoku-play').waitFor({ timeout: 20000 })
+  return frame
+}
+
 function solve(level) {
   const result = validate(Array.from(level.grid, Number))
   assert.equal(result.kind, 'unique', 'challenge Sudoku has a unique solution')
@@ -115,9 +124,9 @@ try {
   try {
     await db.query(`UPDATE challenge_series SET enabled=true, game_limit=2, reset_minute=0, timezone='UTC',
       game_options=$1::jsonb,
-      game_selections='[{"game":"sudoku","options":{"difficulty":["Medium"]}},{"game":"nonograms","options":{"difficulty":["Easy","Medium","Hard"]}}]'::jsonb
+      game_selections='[{"game":"sudoku","options":{"difficulty":["Medium"],"autoNotes":["off"]}},{"game":"nonograms","options":{"difficulty":["Easy","Medium","Hard"]}}]'::jsonb
       WHERE id='daily'`, [JSON.stringify({
-        sudoku: { difficulty: ['Medium'] },
+        sudoku: { difficulty: ['Medium'], autoNotes: ['off'] },
         nonograms: { difficulty: ['Easy', 'Medium', 'Hard'] },
       })])
     for (const [role, name, token] of [['admin', 'Challenge Admin', token1], ['user', 'Challenge Player', token2],
@@ -140,7 +149,7 @@ try {
         enabled: true,
         gameLimit: 2,
         gameSelections: [
-          { game: 'sudoku', options: { difficulty: ['Medium'] } },
+          { game: 'sudoku', options: { difficulty: ['Medium'], autoNotes: ['off'] } },
           { game: 'nonograms', options: { difficulty: ['Easy', 'Medium', 'Hard'] } },
         ],
       } })
@@ -257,7 +266,7 @@ try {
     assert.deepEqual(october.days, [])
 
     const replayContext = await chromium.launch({ executablePath: process.env.AVIARIUM_CHROMIUM }).then(async launched => {
-      const context = await launched.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 },
+      const context = await launched.newContext({ serviceWorkers: 'allow', viewport: { width: 390, height: 844 },
         extraHTTPHeaders: { 'X-Aviarium-Test-Now': clock.after } })
       await context.addCookies([{ name: 'aviarium-test', value: token1, url: origin }])
       return { launched, context }
@@ -270,17 +279,17 @@ try {
     // synced from another device can back the review.
     await sudokuSlot.getByRole('button', { name: /View your finished Sudoku puzzle/ }).click()
     await replayPage.waitForURL(/\/challenges\/[^/]+\/sudoku\/finished$/, { timeout: 10000 })
-    await replayPage.locator('.play-page').waitFor({ timeout: 10000 })
+    const reviewFrame = await sudokuRuntimeFrame(replayPage)
     assert.equal(await replayPage.locator('.result-sheet-overlay').count(), 0,
       'a reviewed finish is the final board, not a new end screen')
-    assert.equal(await replayPage.locator('.number-pad').count(), 0, 'the finished puzzle is read-only')
-    await replayPage.locator('.game-navigation .back').click()
+    assert.equal(await reviewFrame.locator('.number-pad').count(), 0, 'the finished puzzle is read-only')
+    await replayPage.getByRole('button', { name: 'Back', exact: true }).click()
     await replayPage.waitForURL(new RegExp('/challenges/' + day.occurrence.id + '$'), { timeout: 10000 })
     await sudokuSlot.getByRole('button', { name: /Replay Sudoku challenge/ }).click()
     await replayPage.waitForURL(/\/games\/sudoku/, { timeout: 10000 })
     await replayPage.locator('.replay-notice').waitFor()
     assert.match(await replayPage.locator('.replay-notice').innerText(), /Replay/)
-    assert.match(await replayPage.locator('.game-navigation .back').innerText(), /Back to challenge/)
+    assert.match(await replayPage.getByRole('button', { name: 'Back', exact: true }).innerText(), /Back/)
     await replayContext.context.close()
     await replayContext.launched.close()
     const next = await request('/api/challenges', { headers: headers1, now: clock.after })
@@ -288,7 +297,7 @@ try {
     assert.equal(next.slots.length, 2)
 
     browser = await chromium.launch({ executablePath: process.env.AVIARIUM_CHROMIUM })
-    const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 },
+    const context = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 390, height: 844 },
       extraHTTPHeaders: { 'X-Aviarium-Test-Now': clock.day } })
     await context.addCookies([{ name: 'aviarium-test', value: token1, url: origin }])
     const page = await context.newPage()
@@ -388,7 +397,7 @@ try {
     // completion had been posted, so the board opened without the player's
     // time. Delay the progress POST and check that Leaderboard still
     // waits for the result and shows the viewer's row.
-    const finishContext = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 },
+    const finishContext = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 390, height: 844 },
       extraHTTPHeaders: { 'X-Aviarium-Test-Now': clock.day } })
     await finishContext.addCookies([{ name: 'aviarium-test', value: token3, url: origin }])
     const finishPage = await finishContext.newPage()
@@ -400,6 +409,9 @@ try {
     const finishSlot = finishPage.locator('.challenge-slot').filter({ hasText: 'Sudoku' })
     await finishSlot.getByRole('button', { name: /Start Sudoku challenge/ }).click()
     await finishPage.waitForURL(/\/challenges\/[^/]+\/sudoku\/play$/, { timeout: 10000 })
+    const finishFrame = await sudokuRuntimeFrame(finishPage)
+    assert.equal(await finishFrame.getByRole('button', { name: 'Auto notes', exact: true }).count(), 0,
+      'a mandatory challenge restriction overrides the captured Auto notes preference')
     await finishPage.getByRole('button', { name: /Auto solve/ }).click()
     await finishPage.getByRole('button', { name: 'Show Challenges', exact: true }).waitFor({ state: 'visible', timeout: 10000 })
     const leaderboardButton = finishPage.getByRole('button', { name: 'Leaderboard', exact: true })
@@ -416,10 +428,10 @@ try {
     const completedSlot = finishPage.locator('.challenge-completed .challenge-slot').filter({ hasText: 'Sudoku' })
     await completedSlot.getByRole('button', { name: /View your finished Sudoku puzzle/ }).click()
     await finishPage.waitForURL(/\/challenges\/[^/]+\/sudoku\/finished$/, { timeout: 10000 })
-    await finishPage.locator('.play-page').waitFor({ timeout: 10000 })
+    await sudokuRuntimeFrame(finishPage)
     assert.equal(await finishPage.locator('.result-sheet-overlay').count(), 0,
       'a reviewed finish is the final board, not a new end screen')
-    await finishPage.locator('.game-navigation .back').click()
+    await finishPage.getByRole('button', { name: 'Back', exact: true }).click()
     await finishPage.waitForURL(url => new URL(url).pathname === '/challenges', { timeout: 10000 })
     await finishContext.close()
 
@@ -449,7 +461,7 @@ try {
       assert.equal(fasterDone.challenge.status, 'completed')
       assert.equal(fasterDone.challenge.ranked, true)
     }
-    const rankingContext = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 },
+    const rankingContext = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 390, height: 844 },
       extraHTTPHeaders: { 'X-Aviarium-Test-Now': clock.day } })
     await rankingContext.addCookies([{ name: 'aviarium-test', value: token4, url: origin }])
     const rankingPage = await rankingContext.newPage()
@@ -489,7 +501,7 @@ try {
     // Continue only offers a daily challenge that is still open. Token 3 has
     // finished Sudoku, so the library shows the remaining Nonograms challenge;
     // finishing that too must leave no completed daily card behind.
-    const continueContext = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 },
+    const continueContext = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 390, height: 844 },
       extraHTTPHeaders: { 'X-Aviarium-Test-Now': clock.day } })
     await continueContext.addCookies([{ name: 'aviarium-test', value: token3, url: origin }])
     const continuePage = await continueContext.newPage()

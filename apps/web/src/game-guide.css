@@ -85,45 +85,6 @@
 .game-guide .primary { color: var(--button-text); }
 .guide-hold { user-select: none; -webkit-touch-callout: none; }
 
-.guide-sudoku, .guide-sudoku-row {
-  display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
-  width: min(100%, 305px);
-  border: 2px solid var(--grid-line);
-  border-radius: 6px;
-}
-.guide-sudoku > *, .guide-sudoku-row > * {
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  aspect-ratio: 1;
-  padding: 0;
-  border: 0;
-  border-inline-end: 1px solid var(--border);
-  border-block-end: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 650;
-  font-size: clamp(.85rem, 2.9cqw, 1.1rem);
-}
-.guide-sudoku > .box-end { border-inline-end: 2px solid var(--grid-line); }
-.guide-sudoku > .box-bottom { border-block-end: 2px solid var(--grid-line); }
-.guide-sudoku > :nth-child(9n), .guide-sudoku-row > :last-child { border-inline-end: 0; }
-.guide-sudoku > :nth-last-child(-n+9), .guide-sudoku-row > * { border-block-end: 0; }
-.guide-sudoku [data-group=true], .guide-sudoku-row [data-group=true] { background: var(--grid-selected); box-shadow: inset 0 0 0 1px var(--grid-line); }
-.guide-sudoku [data-match=true] {
-  background: var(--grid-match);
-  box-shadow: inset 0 0 0 2px var(--grid-entry);
-  color: var(--text);
-}
-.guide-sudoku button {
-  position: relative;
-  z-index: 1;
-  outline: 2px dashed var(--grid-entry);
-  outline-offset: -3px;
-  color: var(--grid-entry);
-}
-.guide-sudoku button:focus-visible { outline: 3px solid var(--accent); outline-offset: 0; z-index: 2; }
 
 .guide-nonogram { width: min(100%, 282px); }
 .guide-nonogram-line {

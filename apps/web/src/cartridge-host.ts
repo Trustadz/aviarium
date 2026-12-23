@@ -183,6 +183,8 @@ export function createCartridgeDocument(input: {
   locale: string
   themeMode: 'light' | 'dark'
   reader: boolean
+  mode?: RuntimeMode
+  layoutToken?: string
 }) {
   const text = (url: string) => new TextDecoder().decode(input.files.get(url) ?? new Uint8Array())
   const resourceUrls = new Map<string, string>()
@@ -203,11 +205,24 @@ export function createCartridgeDocument(input: {
     'img-src data:', 'worker-src blob:', "connect-src 'none'", "frame-src 'none'", "object-src 'none'",
     "base-uri 'none'", "form-action 'none'", "media-src 'none'", "font-src 'none'",
   ].join('; ')
-  return '<!doctype html><html lang="' + input.locale + '" data-theme="' + input.themeMode + '">' +
+  const guideLayout = input.mode === 'guide-demo' && input.layoutToken
+    ? '<script nonce="' + input.nonce + '">(() => {' +
+      'const token=' + JSON.stringify(input.layoutToken) + ';' +
+      'let last=-1,frame=0;' +
+      'function post(){frame=0;const height=Math.ceil(Math.max(document.body.scrollHeight,document.documentElement.scrollHeight));' +
+      'if(height>0&&height!==last){last=height;window.parent.postMessage({type:"platform-guide-height",token,height},"*");}}' +
+      'function schedule(){if(!frame)frame=requestAnimationFrame(post);}' +
+      'if(typeof ResizeObserver!=="undefined"){const observer=new ResizeObserver(schedule);observer.observe(document.documentElement);observer.observe(document.body);}' +
+      'addEventListener("load",schedule);document.addEventListener("transitionend",schedule,true);schedule();' +
+      '})();</script>'
+    : ''
+  return '<!doctype html><html lang="' + input.locale + '" data-theme="' + input.themeMode + '" data-mode="' +
+    (input.mode ?? 'gameplay') + '">' +
     '<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' +
     '<meta http-equiv="Content-Security-Policy" content="' + csp + '"><style>' + css + '</style></head>' +
     '<body class="app' + (input.reader ? ' reader' : '') + '" data-theme="' + input.themeMode + '">' +
-    '<div id="cartridge-root"></div><script type="module" nonce="' + input.nonce + '">' + script + '</script></body></html>'
+    '<div id="cartridge-root"></div><script type="module" nonce="' + input.nonce + '">' + script + '</script>' +
+    guideLayout + '</body></html>'
 }
 
 interface PendingNewGame {
@@ -244,6 +259,7 @@ export class CartridgeHost {
   private pendingNewGame: PendingNewGame | undefined
   private windowListener = (event: MessageEvent) => this.onWindowMessage(event)
   private closedWaiters: Array<() => void> = []
+  private readonly layoutToken = crypto.randomUUID()
 
   constructor(private readonly options: CartridgeHostOptions) {
     this.instanceId = options.instanceId
@@ -265,13 +281,14 @@ export class CartridgeHost {
     frame.setAttribute('referrerpolicy', 'no-referrer')
     frame.style.border = '0'
     frame.style.width = '100%'
-    frame.style.height = '100%'
+    frame.style.height = this.mode === 'guide-demo' ? '0px' : '100%'
     this.iframe = frame
     this.options.container.append(frame)
     window.addEventListener('message', this.windowListener)
     frame.srcdoc = createCartridgeDocument({
       packageInfo: loaded.package, files: loaded.files, nonce: this.options.nonce,
       locale: this.options.locale, themeMode: this.options.themeMode, reader: this.options.reader,
+      mode: this.mode, layoutToken: this.mode === 'guide-demo' ? this.layoutToken : undefined,
     })
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -285,6 +302,12 @@ export class CartridgeHost {
 
   private onWindowMessage(event: MessageEvent) {
     if (this.destroyed || !this.iframe || event.source !== this.iframe.contentWindow) return
+    if (this.mode === 'guide-demo' && event.data?.type === 'platform-guide-height' &&
+        event.data.token === this.layoutToken) {
+      const height = Number(event.data.height)
+      if (Number.isFinite(height) && height > 0) this.iframe.style.height = Math.ceil(height) + 'px'
+      return
+    }
     if (!event.data || event.data.type !== 'hello') return
     const hello = runtimeHelloSchema.safeParse(event.data)
     if (!hello.success) {

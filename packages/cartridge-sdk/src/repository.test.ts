@@ -16,7 +16,6 @@ const root = fileURLToPath(new URL('../../../', import.meta.url))
 const entries = generatedCartridges as unknown as GeneratedCartridge[]
 
 const adapterSources: Record<string, { file: string; demos: string }> = {
-  sudoku: { file: 'apps/web/src/sudoku-web.tsx', demos: 'sudokuDemos' },
   nonograms: { file: 'apps/web/src/nonograms-web.tsx', demos: 'nonogramsDemos' },
   '2048': { file: 'apps/web/src/twenty48-web.tsx', demos: 'twenty48Demos' },
   zip: { file: 'apps/web/src/zip-web.tsx', demos: 'zipDemos' },
@@ -24,6 +23,7 @@ const adapterSources: Record<string, { file: string; demos: string }> = {
 }
 
 const runtimeDemoSources: Record<string, { file: string; demos: string }> = {
+  sudoku: { file: 'packages/sudoku/runtime/RuntimeSudokuGuide.tsx', demos: 'guideDemoContent' },
   sokoban: { file: 'packages/game-sokoban/runtime/helpers.ts', demos: 'guideDemoContent' },
 }
 
@@ -40,18 +40,7 @@ const frozenGameUiFiles = {
     "apps/web/src/Twenty48Guide.tsx",
     "apps/web/src/twenty48-web.tsx"
   ],
-  "sudoku": [
-    "apps/web/src/Grid.tsx",
-    "apps/web/src/HintDrawer.tsx",
-    "apps/web/src/Player.tsx",
-    "apps/web/src/SudokuGuide.tsx",
-    "apps/web/src/SudokuMenu.tsx",
-    "apps/web/src/quick-play-worker.ts",
-    "apps/web/src/quick-play.ts",
-    "apps/web/src/sudoku-completion.ts",
-    "apps/web/src/sudoku-copy.ts",
-    "apps/web/src/sudoku-web.tsx"
-  ],
+  "sudoku": [],
   "nonograms": [
     "apps/web/src/NonogramGuide.tsx",
     "apps/web/src/NonogramHintDrawer.tsx",
@@ -83,8 +72,6 @@ const frozenAllowedGameImporters = {
     "apps/server/src/cartridge-adapters.ts"
   ],
   "sudoku": [
-    "apps/web/src/registry.ts",
-    "apps/web/src/cartridge-definitions.ts",
     "apps/server/src/cartridge-adapters.ts"
   ],
   "nonograms": [
@@ -155,6 +142,20 @@ test('every local import resolves and the platform/game dependency boundary hold
   assert.deepEqual(report.violations, [], messages.join('\n'))
   assert.ok(report.files > 100)
   assert.ok(report.edges > 500)
+})
+
+test('runtime gameplay surfaces use the shared gameplay header and page shell', () => {
+  for (const [id, directory] of Object.entries(architectureConfig.gameRuntimePackages ?? {})) {
+    const source = readdirSync(join(root, directory), { recursive: true })
+      .filter(name => /\.(?:tsx?|jsx?)$/.test(String(name)))
+      .map(name => readFileSync(join(root, directory, String(name)), 'utf8'))
+      .join('\n')
+    assert.match(source, /\bGameplayHeader\b/, id + ' runtime gameplay must use the shared header')
+    assert.match(source, /cds-gameplay-page/, id + ' runtime gameplay must use the shared page shell')
+  }
+  const designSystem = readFileSync(join(root, 'packages/cartridge-design-system/src/design-system.css'), 'utf8')
+  assert.match(designSystem, /\.cds-gameplay-header\b/)
+  assert.match(designSystem, /\.cds-gameplay-page\b/)
 })
 
 test('every guide demo reference resolves to a game-owned component or runtime demo map', () => {

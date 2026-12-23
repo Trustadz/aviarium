@@ -42,6 +42,31 @@ time with an ease-out animation, switching instantly when reduced motion is
 requested. Aviarium owns the card layout, sizing and delete controls; games
 supply the square artwork as `WebGame.continueArt`.
 
+## Game settings and menu action icons
+
+The Game menu uses the shared platform-owned icon mapping for its declared
+actions (Play a seed, Packs, Leaderboards, History, How to play). Equivalent
+actions use the same icon and wording across migrated games. The Quick Play
+card heading uses the shared Quick Play icon. Icons are action signifiers, not
+decoration; do not add an icon to a menu row because it looks empty.
+
+**Game settings** is a platform-owned destination, not a manifest menu action.
+Render it only when the game's approved `options.playOptions` declarations are
+non-empty. It uses the shared settings icon and is placed after the game's
+declared destinations. Its surface contains the game's genuine declared
+settings, their current values and no invented controls. Quick Play and Play
+Seed no longer carry gameplay switches. Sokoban currently declares no settings
+and therefore has no Game settings destination.
+
+## Back interaction priority
+
+Mascot and title artwork may visually overlap the Back control, but decorative
+artwork must never intercept pointer or touch input intended for navigation.
+The shared menu title row excludes decorative content from hit testing and the
+Back control retains priority for its complete hit area; keyboard access is
+unchanged. Resolve this in shared menu layout code, not with per-game
+positioning or z-index overrides.
+
 ## Before handing over a preview
 
 - In the Game library grid, check all three game cards in light and dark at
@@ -51,10 +76,14 @@ supply the square artwork as `WebGame.continueArt`.
 - In each game menu, confirm that the Daily Challenge appears first when
   available, then the most recent save. With multiple saves, scroll the row
   with touch and keyboard. Check that a new challenge starts and an in-progress
-  challenge resumes its own attempt.
-- Check generated play, seed review, exact-board replay, and restoration of
-  saved play options. Confirm that packs and daily challenges keep the rules
-  provided by their own source.
+  challenge resumes its own attempt. Click the full Back hit area, including
+  where the mascot/title overlaps it, in both migrated games.
+- Check generated play, the raw-code Play Seed intake (automatic preparation,
+  puzzle information and Start only after success), exact-board replay, and the
+  Game settings capture for new attempts. Confirm that existing attempts keep
+  their original settings and that packs/daily challenges keep their own rules.
+  Check that menu actions use the shared icons and that Game settings appears
+  only where the game declares settings.
 - Open Sudoku → Packs → Budgies → Follow the trail. Verify that the trail opens
   at the current stop, later stops explain how to unlock, and Back follows the
   navigation path. Use the pack-primary Penpot concept to check that the menu

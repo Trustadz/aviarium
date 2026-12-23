@@ -137,8 +137,13 @@ export function generateCartridges(root = process.cwd()): CartridgeGenerationRes
   for (const entry of entries) {
     const definition = builtInGameAdapters.get(entry.manifest.id)
     if (!definition) throw new Error('cartridge_adapter_missing: ' + entry.manifest.id)
+    const preferenceShape = (definition.preferences as { shape?: Record<string, unknown> } | undefined)?.shape
+    const favoriteKeys = preferenceShape
+      ? Object.keys(preferenceShape).filter(key => key.toLowerCase().startsWith('favorite'))
+      : []
     metadata[entry.manifest.id] = {
       scoring: definition.scoring,
+      ...(favoriteKeys.length === 1 ? { favoriteKey: favoriteKeys[0] } : {}),
       ...(definition.generation ? {
         generation: {
           version: definition.generation.version,

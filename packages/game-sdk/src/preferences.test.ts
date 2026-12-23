@@ -20,10 +20,14 @@ test('beta games are shown until an account opts out in test mode', () => {
   assert.equal(betaGamesEnabled({ [showBetaGamesKey]: 'false' }, true), true)
 })
 
-test('the platform preference schema accepts only a boolean beta switch', () => {
+test('the platform preference schema accepts a boolean beta switch and per-game settings', () => {
   assert.deepEqual(platformPreferences.parse({ showBetaGames: false }), { showBetaGames: false })
   assert.deepEqual(platformPreferences.parse({ showBetaGames: true }), { showBetaGames: true })
+  assert.deepEqual(platformPreferences.parse({
+    showBetaGames: false, gameSettings: { sudoku: { hints: false, timer: true } },
+  }), { showBetaGames: false, gameSettings: { sudoku: { hints: false, timer: true } } })
   assert.throws(() => platformPreferences.parse({ showBetaGames: 'yes' }))
+  assert.throws(() => platformPreferences.parse({ showBetaGames: false, gameSettings: { sudoku: { hints: 'no' } } }))
   assert.throws(() => platformPreferences.parse({}))
 })
 

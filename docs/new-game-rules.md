@@ -95,7 +95,12 @@ The platform supplies:
 
 - the Library and its cards, the Library hero, the game menu, Continue, the
   How to play page, the result sheet, leaderboards, Challenges, pack chrome, the
-  player shell, and their markup, layout and CSS;
+  player shell, and their markup, layout and CSS; the shared gameplay page
+  shell/header and the shared strategic hint trigger/header-slot panel, with
+  previous/forward revealed-stage navigation and a circular forward-arrow
+  cooldown ring, for games that declare strategic hints (the game supplies the
+  solving logic, stage content and highlighting, validation, stage counts,
+  configurable per-stage cooldown durations/policy and accounting);
 - routing, library/catalog, navigation, the game menu;
 - the result sheet, its shared animation, leaderboard comparison, buttons, and
   fold/expand behavior;
@@ -108,6 +113,89 @@ The platform supplies:
 A game must not add a pack table, a leaderboard table, a resume route, a
 challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
 `generation.rate`/`ratingTiers` and reuse the platform seed pool instead. If the board depends on a tier option, declare `seedForTier` (tier-encoded seeds) and `ratingTierKey` (the challenge option key) rather than adding a variant column or scheduler.
+
+### Gameplay presentation
+
+- The gameplay page root uses the shared `cds-gameplay-page` shell and renders
+  the shared `GameplayHeader` inside the cartridge. The game name is the primary
+  heading. The subtitle carries the mode, difficulty, pack/level and applicable
+  board metadata, joined compactly. A timer and optional score appear only when
+  the game has them; timer and score stay in the runtime, not in a per-tick
+  protocol message. See the [design-system guidelines](../packages/cartridge-design-system/README.md).
+- Use the shared button variants: `cds-button--primary` for primary gameplay
+  inputs, `cds-button` for secondary actions, and `cds-button` with
+  `aria-pressed` for toggles. Do not replace shared border, radius, typography,
+  focus, disabled or active-state styling. Games may choose appropriate sizing
+  and arrangement for their control layout. Equivalent actions use consistent
+  terms such as Undo.
+- Do not introduce dedicated statistics cards or redundant progress indicators
+  by default. Preserve genuinely necessary game-specific information, such as a
+  limited life count, in the compact header context. Do not impose conventional
+  buttons on board cells, game objects or mechanics that do not need them.
+- Strategic hints use the shared trigger and single compact header-slot panel.
+  The panel temporarily replaces the gameplay header/timer, fills the available
+  space above the board and must not move, resize or cover the board or gameplay
+  controls; its content scrolls inside on short, reader or enlarged-text
+  viewports. It has one container with a compact title row (lightbulb, technique
+  name, dedicated non-overlapping close), an explanation taking the remaining
+  height, and a compact bottom row of previous/next arrows with centred stage
+  dots. Navigation arrows have no separate button backgrounds or borders; an
+  arrow with no corresponding stage is hidden while the centred layout stays
+  stable. The forward arrow carries the circular cooldown ring; there is no
+  numeric countdown, carousel, neighbouring preview, padlock, swipe
+  resistance/bounce or drag handle. Simple swipes, previous and keyboard
+  left/right revisit revealed stages only; only the forward control can reveal a
+  new stage when the game's cooldown permits. The Hint button opens or reopens
+  a hint, keeps its active style while the panel is visible, always glows the
+  existing panel, never shakes or advances while open, and displays a
+  non-numeric gradual cooldown fill on the closed button. An unresolved
+  dismissed hint remains immediately reopenable; with no unresolved hint,
+  cooldown requests shake and do not start a hint. The game owns solving,
+  identity, validity, stage content and highlighting, cooldown policy,
+  accounting and persistence. Persist the active unresolved hint (including its
+  identity), revealed/viewed stages, open/dismissed panel, usage and remaining
+  cooldown in the game's attempt save; restore only when the saved identity still
+  applies to the restored board, and restore nothing from historical saves that
+  lack the state. Hint targets must remain readable with automatic or manual
+  candidates: use a subtle contrasting cell background and a solid perimeter
+  outline, and emphasize a specific candidate where appropriate. Zip's
+  next-step hint and Nonograms' existing hint presentation remain unchanged
+  until their own migrations; do not build a universal hint engine.
+- Completed games keep gameplay controls rendered in place and inactive. Disable
+  all game-specific controls and board interaction with real disabled semantics,
+  preserve board/control positions and dimensions, and do not remove the control
+  region or switch the board layout when the result sheet appears. The shared
+  design system owns the inactive visual treatment and the platform owns the
+  result sheet and completion lifecycle. Do not make the platform inspect or
+  manipulate cartridge DOM.
+- The platform owns Share/Reset modal infrastructure: a full-viewport top-layer
+  backdrop, background inertness, focus containment, Escape/cancel handling and
+  focus restoration. Cartridges must not implement or style these modals.
+- The shared game menu keeps Back interactive over decorative title/mascot
+  artwork for its complete hit area; do not add game-specific overlays or
+  positioning.
+- Personal gameplay settings belong in Aviarium's per-game Game settings
+  surface, not in Quick Play or Play Seed. Declare genuine settings through
+  `options.playOptions`; do not invent settings for a game whose manifest declares
+  none, and do not add platform exceptions. The receiver's settings are captured when a new attempt starts;
+  existing attempts keep their captured values, and pack/Challenge restrictions
+  still override them. Play Seed takes only a raw seed code and lets the game
+  validate it; there is no board or option editor and no attempt before Start.
+- Declare dependent Quick Play generation options in the manifest with the
+  approved optional per-choice `requires` field (other field keys mapped to
+  allowed values). It is declarative only—no expressions or conditions. Every
+  referenced field/value must be valid, dependencies must be acyclic, and every
+  choice and default must be satisfiable; the platform filters and resolves
+  invalid selections, while runtime/server validation remains authoritative.
+- Isolated guide examples must size to content. The platform host auto-sizes the
+  demo frame; do not set fixed example heights or inner scrolling. The main
+  guide page owns scrolling. The host mechanism is internal, not a new game
+  protocol.
+- Game-menu action icons come from the shared platform vocabulary. The Game
+  settings destination is platform-owned; do not add it to a game's manifest
+  menu-action list.
+- The platform top bar, pause screen, dialogs, result sheet and shared
+  navigation remain platform-owned. The runtime header does not replace them.
 
 ## 3. Save and run semantics
 

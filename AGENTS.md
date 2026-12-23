@@ -27,28 +27,113 @@ it specifies a narrower scope or a different workflow.
   provisional [cartridge contract](docs/cartridge-contract.md) before changing
   game registration, shared surfaces, manifests or the runtime host. The
   current implementation baseline is the
-  [Phase 2 report](docs/cartridge-phase-2-report.md) and
-  [verification](docs/cartridge-phase-2-verification.md); Phase 2 was approved
-  by the product owner and merged into `main`. The historical
+  [Phase 3 report](docs/cartridge-phase-3-report.md) and
+  [verification](docs/cartridge-phase-3-verification.md); Phase 2 and Phase 3
+  were approved by the product owner and merged into `main`. The historical
   [Phase 1 baseline](docs/cartridge-baseline.md) and the phase-by-phase
   deferred work record in
   [cartridge-deferred-work.md](docs/cartridge-deferred-work.md) remain the
-  migration record. Phase 3 (Sokoban) is implemented on branch
-  `agent/cartridge-phase3` and a pull request is open for product-owner review.
-  See the
-  [Phase 3 report](docs/cartridge-phase-3-report.md) and
-  [verification](docs/cartridge-phase-3-verification.md). Phase 4 must not begin
-  without explicit product-owner approval.
+  migration record. Phase 4 (Sudoku) is implemented on local branch
+  `agent/cartridge-phase4`; it was approved by the product owner on
+  2026-12-23 after confirming historical-save and shared-seed-code
+  compatibility. See the [Phase 4 report](docs/cartridge-phase-4-report.md) and
+  [verification](docs/cartridge-phase-4-verification.md). Phase 5 has not begun
+  and must not begin without explicit product-owner approval.
 - Game metadata, artwork, theme tokens, capabilities, options, menu actions,
   guide content and localization for shared surfaces come from data-only
   `packages/<game>/cartridge.manifest.json` files. The generated registry is
   `packages/cartridge-sdk/src/generated.ts`; change the manifest, then run
   `npm run cartridges:generate`. Never hand-edit the generated file.
+- Quick Play generation options may declare optional per-choice `requires`
+  dependencies on other option fields and values (approved 2026-12-22). The
+  declaration is data only: no expressions, conditions or rules engine.
+  Referenced fields/values must exist, dependencies must be acyclic, and every
+  choice and the defaults must be satisfiable; validation fails closed
+  otherwise. The platform filters offered choices and resolves stale/invalid
+  selections to the nearest valid lower choice or default; games and the
+  runtime/server remain authoritative. Do not add game-id filters. Existing
+  fields without `requires` remain unrestricted.
 - Keep game implementation behind the declared adapters. Shared platform
   modules and the shared SDK packages must not import a game package or another
   game. Do not add a game-id branch to generic platform infrastructure. The
   boundary list in `packages/cartridge-sdk/src/architecture-config.ts` is a
   shrinking legacy exception, not a place to add new bridges without review.
+- Shared strategic hint presentation lives in
+  `packages/cartridge-design-system`; solving logic, hint identity, stage
+  content, board highlighting, validation, stage counts, configured cooldown
+  durations/policy, accounting and hint-state persistence stay game-owned. The
+  panel is one compact container: title row with a dedicated close, explanation
+  area, and bottom previous/next arrows with centred dots. Navigation arrows
+  have no separate backgrounds or borders; an arrow with no corresponding stage
+  is hidden without shifting the dots/slots. Simple swipes, previous and
+  keyboard left/right revisit revealed stages only; forward is the only
+  progression action. Keep the circular cooldown ring, no numeric countdown,
+  subtle stage motion, and accessible/reduced-motion/reader behavior. Do not
+  reintroduce carousel cards, neighbouring previews, padlocks, swipe
+  resistance/bounce, nested cards or drag handles. The shared trigger keeps its
+  active state while open: pressing Hint always glows the panel without shaking
+  or advancing. Closed-panel cooldown fills the trigger without changing its
+  dimensions; unresolved hints reopen during cooldown, while no unresolved hint
+  gives short shake feedback and starts nothing. The panel fills available
+  header space, never moves/resizes/covers the board or controls, and scrolls
+  internally on short, reader or enlarged-text viewports. Close and Escape
+  dismiss only the panel. A game persists the unresolved hint and its identity,
+  revealed/viewed stages, panel-open state, usage and remaining cooldown in its
+  own attempt save; restore only after validating the identity against the
+  saved board, and restore no invented hint from historical saves without that
+  state. Zip and Nonograms keep their existing hint presentation until their own
+  migrations. Do not add a universal hint engine or game-id branches.
+- Completed games keep their gameplay controls rendered in place and inactive;
+  the game disables its controls/board with real disabled semantics and does not
+  remove the control region or switch the board layout. The shared design system
+  owns the inactive visual treatment. The platform owns the result sheet and
+  completion lifecycle; do not make it inspect or manipulate cartridge DOM.
+- Share and Reset use the platform's shared modal infrastructure. The modal
+  provides a full-viewport top-layer backdrop, background inertness, focus
+  containment, Escape/cancel handling and focus restoration; the gameplay top
+  bar, header, board and controls must not remain interactive behind it. Do not
+  build these backdrops or focus rules inside a cartridge.
+- Game-menu decorative title/mascot artwork may visually overlap Back, but must
+  not intercept pointer or touch interaction. The shared menu layout gives the
+  Back button priority for its complete hit area and preserves keyboard access;
+  do not add game-specific positioning or z-index workarounds.
+- Personal gameplay settings use the manifest's approved data-only
+  `options.playOptions`. Aviarium owns the per-game **Game settings** surface,
+  per-player/per-game persistence, capture into new attempts, and receiver
+  resolution for Play Seed. Existing attempts keep the settings captured in
+  their save; mandatory pack/Challenge rules still override them. Settings are
+  stored in the platform-owned `gameSettings` preference namespace; legacy flat
+  keys are read as a fallback. Games declare settings; platform infrastructure
+  must not contain game-id branches. Do not invent settings for a game whose
+  manifest declares none (Sokoban currently declares none).
+- Play Seed is a platform-owned intake screen. It debounces a raw seed code,
+  has the cartridge interpret and validate it, shows only cartridge-supplied
+  puzzle information, and offers Start only after preparation. There is no
+  board/option editor and no gameplay preference UI; sender options in a
+  shared code are ignored and the receiving player's settings are captured
+  when the attempt starts. Repeated input must prepare again (the old repeated
+  Load-seed stall was fixed by removing that control and remounting
+  preparation for each request). Preparation failures are bounded, explain
+  themselves and offer Retry; no attempt exists before Start. Failed or
+  cancelled preparation must never overwrite a newer request.
+- Isolated guide examples are auto-sized by the platform host: the guide
+  runtime document grows with its content and the host sets the iframe height.
+  Example wrappers must not impose a fixed height, clip or create a nested
+  scroll; the main guide page scrolls normally. This is platform-host layout,
+  not a game-facing protocol addition.
+- Game-menu actions use the shared `GameMenuActionIcon` vocabulary. The Game
+  settings destination is platform-owned and is not added to a game's manifest
+  menu-action vocabulary. Decorative title/mascot artwork may overlap Back
+  visually but must not intercept its complete hit area; fix this in shared
+  menu layout/interaction code, not per game.
+- Runtime gameplay pages use the shared design-system `GameplayHeader` and
+  `cds-gameplay-page` shell. The header is rendered inside the runtime: the game
+  name is the primary heading, context is the secondary line, and timer/score
+  stay local (no per-tick runtime messages). Use the shared primary/secondary/
+  toggle button variants and consistent terminology such as Undo; do not fork
+  shared control styling or add game-id exceptions. Games retain control
+  selection, arrangement, sizing and mechanics. Do not add dedicated statistics
+  cards or redundant progress indicators by default.
 - **Contract governance.** The platform–game contract covers the manifest
   schema, runtime protocol, presentation contract and executable game contract.
   Every addition, removal or semantic change requires explicit product-owner
@@ -73,9 +158,10 @@ it specifies a narrower scope or a different workflow.
 - Run `npm run cartridges:check` with typecheck, tests and build. Phase-specific
   architecture checks and the browser suite must keep passing; do not weaken or
   bypass them. Phase 2 was approved on 2026-12-18 after the Android/iOS
-  installed-PWA gate and merged into `main`. Phase 3 is implemented and a pull
-  request is open for owner review. Phase 4 must not start without explicit
-  owner authorization.
+  installed-PWA gate and merged into `main`. Phase 3 was approved and merged
+  into `main`. Phase 4 was approved by the product owner on 2026-12-23 after
+  confirming historical-save and shared-seed-code compatibility. Phase 5 has
+  not started and must not start without explicit owner authorization.
 
 ## Beta games
 

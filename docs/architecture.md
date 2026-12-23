@@ -13,12 +13,12 @@ an origin.
 | Area | Start here | When changing it |
 | --- | --- | --- |
 | Navigation and library | [main.tsx](../apps/web/src/main.tsx), [GameCatalog.tsx](../apps/web/src/GameCatalog.tsx), [registry.ts](../apps/web/src/registry.ts) | Check direct navigation, refresh, signed-out and offline states. Check route handling in React, Fastify's HTML fallback, and the service worker. |
-| Sudoku play | [Player.tsx](../apps/web/src/Player.tsx), [Grid.tsx](../apps/web/src/Grid.tsx), [rules.ts](../packages/sudoku/src/rules.ts), [contracts.ts](../packages/sudoku/src/contracts.ts) | Keep the client, server verification, and persisted saves aligned. Exercise touch and keyboard play for input changes. |
+| Sudoku play | [RuntimeSudoku.tsx](../packages/sudoku/runtime/RuntimeSudoku.tsx), [Grid.tsx](../packages/sudoku/runtime/Grid.tsx), [rules.ts](../packages/sudoku/src/rules.ts), [contracts.ts](../packages/sudoku/src/contracts.ts) | Keep the runtime, server verification, and persisted saves aligned. Exercise touch and keyboard play, shared controls, hints, pause-aware cooldowns and seed preparation for input changes. |
 | Nonograms play | [Nonograms.tsx](../apps/web/src/Nonograms.tsx), [puzzles.ts](../packages/nonograms/src/puzzles.ts), [contracts.ts](../packages/nonograms/src/contracts.ts), [colors.test.ts](../packages/nonograms/src/colors.test.ts) | Keep clue validation, saved marks, Classic and Color save formats, and seeded Quick Play aligned across the browser and server. |
 | 2048 play | [Twenty48.tsx](../apps/web/src/Twenty48.tsx), [rules.ts](../packages/game-2048/src/rules.ts), [contracts.ts](../packages/game-2048/src/contracts.ts) | Keep seed reproduction, move replay, score verification, and the 2048 milestone aligned across the browser and server. |
 | Zip play | [Zip.tsx](../apps/web/src/Zip.tsx), [ZipBoard.tsx](../apps/web/src/ZipBoard.tsx), [rules.ts](../packages/game-zip/src/rules.ts), [difficulty.ts](../packages/game-zip/src/difficulty.ts), [generation.ts](../packages/game-zip/src/generation.ts), [game.ts](../packages/game-zip/src/game.ts) | Keep the mandatory unique-solution rule, the human-reasoning difficulty score, varied masked boards, targeted pre-generated seed pool, exact-route drag rule, proof path, checkpoint order, walls, save validation, and time result aligned across the browser and server. |
 | Minesweeper play | [Minesweeper.tsx](../apps/web/src/Minesweeper.tsx), [rules.ts](../packages/game-minesweeper/src/rules.ts), [contracts.ts](../packages/game-minesweeper/src/contracts.ts), [difficulty.ts](../packages/game-minesweeper/src/difficulty.ts) | Keep seed reproduction, first-click relocation, calculated difficulty and rating, pre-generated seed pool, save replay validation, and time results aligned across the browser and server. |
-| Sokoban play | [Sokoban.tsx](../apps/web/src/Sokoban.tsx), [SokobanBoard.tsx](../apps/web/src/SokobanBoard.tsx), [board.ts](../packages/game-sokoban/src/board.ts), [generator.ts](../packages/game-sokoban/src/generator.ts) | Keep the classic push-only rules, deterministic five-tier generator, legal-forward-solution proof, save replay, and active-time result aligned across the browser and server. |
+| Sokoban play | [RuntimeSokoban.tsx](../packages/game-sokoban/runtime/RuntimeSokoban.tsx), [SokobanBoard.tsx](../packages/game-sokoban/runtime/ui/SokobanBoard.tsx), [board.ts](../packages/game-sokoban/src/board.ts), [generator.ts](../packages/game-sokoban/src/generator.ts) | Keep the classic push-only rules, deterministic five-tier generator, legal-forward-solution proof, save replay, and active-time result aligned across the runtime and server. |
 | Local and synced progress | [storage.ts](../apps/web/src/storage.ts), [progress.ts](../apps/server/src/progress.ts) | Check account isolation, reconnect and retry, concurrent edits, and old saves. |
 | Leaderboards | [leaderboards.ts](../apps/server/src/leaderboards.ts), [Leaderboards.tsx](../apps/web/src/Leaderboards.tsx), [leaderboards.ts](../packages/game-sdk/src/leaderboards.ts) | Check board grouping, the per-exact-puzzle cooldown, tie ranks, moderation notices, and that a completion still syncs when its result is suppressed. |
 | Packs and collection | [GamePacks.tsx](../apps/web/src/GamePacks.tsx), [PackTrail.tsx](../apps/web/src/PackTrail.tsx), [packs.ts](../apps/server/src/packs.ts), [pack-progress.ts](../apps/server/src/pack-progress.ts) | Preserve published pack revisions, built-in pack seeding, visibility, playback and navigation, and the ability to resume a prior revision. |
@@ -250,7 +250,7 @@ registration points.
 
 The shared types, pack progression rules, and attempt metadata live in `packages/game-sdk`. A game can supply a different puzzle and board representation. Sudoku keeps its existing flat save and pack fields. New games can store a published level's game-specific payload in the `content` column. Level and pack identifiers are unique across the library. Prefix new built-in and generated IDs with the game ID. Existing Sudoku IDs stay valid.
 
-## Cartridge architecture migration (Phase 2 complete; Phase 3 implemented pending review)
+## Cartridge architecture migration (Phase 2, Phase 3 and Phase 4 complete and approved)
 
 Aviarium is moving from an executable browser game registry to data-only
 cartridge manifests, self-contained game packages and an isolated runtime host.
@@ -261,9 +261,10 @@ evidence. Phase 1 established the data contracts. Phase 2 implements the
 platform-supplied opaque runtime host, protocol, packaging, production service
 worker integration, platform gameplay shell and the Sokoban proof. Phase 2 was
 approved by the product owner on 2026-12-18 after the mandatory Android/iOS
-installed-PWA gate and merged into `main`. Phase 3 is the Sokoban migration; its
-implementation is complete on the Phase 3 branch and awaits product-owner
-review. Contract changes follow
+installed-PWA gate and merged into `main`. Phase 3 completed the Sokoban
+migration and was merged into `main`. Phase 4 completes the Sudoku migration and
+was approved by the product owner on 2026-12-23 after confirming historical-save
+and shared-seed-code compatibility. Contract changes follow
 [the cartridge contract governance](cartridge-contract.md#contract-governance);
 approval of a game migration, a new game, a phase or a PR does not authorize
 one.
@@ -271,20 +272,24 @@ one.
 - `packages/cartridge-sdk` owns the manifest schema, capability and theme
   validation, the generated registry, the presentation-fact contract and the
   dependency boundary checker.
-- `packages/cartridge-runtime` owns protocol v1, the runtime client, the
+- `packages/cartridge-runtime` owns protocol v2, the runtime client, the
   message guard and package compatibility/data-URL helpers.
-- `packages/cartridge-design-system` owns shared control CSS, standard platform
-  label keys and the design-system version marker. It is bundled into each
-  cartridge runtime and its classes are shared with the platform top bar.
+- `packages/cartridge-design-system` owns shared control CSS, the standard
+  gameplay page shell/header, the shared strategic hint trigger and single
+  compact header-slot panel with revealed-stage navigation, hidden end arrows,
+  centered stage dots and circular cooldown feedback, standard platform label
+  keys and the design-system version marker.
+  It is bundled into each cartridge runtime and its classes are shared with the
+  platform top bar.
 - `packages/*/cartridge.manifest.json` describes each shipped game. It contains
   data only: metadata, artwork references, theme tokens, capabilities, standard
   controls, menu actions, Quick Play options, guide content with demo
   references, localization resources and runtime package metadata.
 - `packages/game-sdk` remains the shared executable game contract. The browser
-  and server registries join manifest ids to explicit adapter maps. The Phase 2
-  proof game's gameplay lives in `packages/game-sokoban/runtime/`; the other
-  games and Sokoban's non-gameplay surfaces remain on the legacy adapters until
-  their phases. The game runtime UI may use permitted framework libraries (React)
+  and server registries join manifest ids to explicit adapter maps. Sokoban's
+  gameplay lives in `packages/game-sokoban/runtime/` and Sudoku's in
+  `packages/sudoku/runtime/`; the other four games and the remaining non-gameplay
+  surfaces stay on the legacy adapters until their phases. The game runtime UI may use permitted framework libraries (React)
   and game-agnostic shared packages, but it may not import platform modules or
   the legacy game UI. The shared game logic under `packages/<game>/src` remains
   framework-free; the boundary checker classifies the runtime directory
@@ -326,12 +331,16 @@ one.
   `architecture-config.ts`.
 - The contract is provisional. Do not freeze it before the isolation mechanism
   and all six games are verified. Extensions require product-owner approval.
-  Phase 2's transitional legacy bridges are recorded in
+  The remaining transitional legacy bridges are recorded in
   [the deferred work record](cartridge-deferred-work.md).
 
 See [the cartridge contract](cartridge-contract.md),
 [the Phase 1 baseline](cartridge-baseline.md),
 [the deferred work record](cartridge-deferred-work.md),
+[the Phase 4 report](cartridge-phase-4-report.md),
+[the Phase 4 verification](cartridge-phase-4-verification.md),
+[the Phase 3 report](cartridge-phase-3-report.md),
+[the Phase 3 verification](cartridge-phase-3-verification.md),
 [the Phase 2 report](cartridge-phase-2-report.md),
 [the Phase 2 verification](cartridge-phase-2-verification.md) and
 [the Phase 1 report](cartridge-phase-1-report.md) for the current details.
@@ -340,9 +349,9 @@ See [the cartridge contract](cartridge-contract.md),
 
 Sudoku givens are row-major digits. Classic and Diagonal use 81 cells, and Mini uses 36 cells with 2 × 3 boxes and digits 1–6. Zero means empty. Published data is immutable and pack revisions form the shared library. Previous revisions remain available for saved attempts. Built-in packs are verified before seeding, and existing authored revisions, draft rows and visibility flags are retained. The Studio draft, validation job and publish workflows are retired. Users can play every published game and manage their profile, preferences, and device settings. Admins also have administration access. Migration 037 retires the Editor role and moves existing editor accounts to users without changing their saves.
 
-New Sudoku publications use a deterministic, easiest-first logical solver. Easy uses singles, Medium adds pairs and locked candidates, and Hard adds techniques such as triples and X-Wing. Extreme requires an advanced technique and Genius uses at least three distinct Extreme families in the logical solve. Search is used to verify uniqueness, while grading, hints, and playback use named deductions. An incomplete logical solve needs review. Older puzzle revisions retain their published grades. Quick Play v2 uses verified puzzle pools and seeded grid transformations, and checks that the transformed board keeps its requested grade. Once Sudoku is downloaded, a bundled browser worker creates random or seeded Quick Play puzzles online or offline. The browser keeps the existing seed-derived puzzle ID. On the first sync for an unknown puzzle, the server regenerates its grid from the seed, difficulty and generator version before accepting the save. A shared `AVS1.` seed code carries the game, generator version, raw seed, board settings and played options. Mini codes also carry the board size and use separate Quick Play boards for Easy and Medium. The review screen validates the code, keeps the raw seed text unchanged, and warns when a board setting changes the puzzle. The installed web app can receive the code through the share sheet on browsers that support share targets.
+New Sudoku publications use a deterministic, easiest-first logical solver. Easy uses singles, Medium adds pairs and locked candidates, and Hard adds techniques such as triples and X-Wing. Extreme requires an advanced technique and Genius uses at least three distinct Extreme families in the logical solve. Search is used to verify uniqueness, while grading, hints, and playback use named deductions. An incomplete logical solve needs review. Older puzzle revisions retain their published grades. Quick Play v2 uses verified puzzle pools and seeded grid transformations, and checks that the transformed board keeps its requested grade. Once Sudoku is downloaded, the runtime package's declared worker creates random or seeded Quick Play puzzles online or offline. The runtime keeps the existing seed-derived puzzle ID. On the first sync for an unknown puzzle, the server regenerates its grid from the seed, difficulty and generator version before accepting the save. A shared `AVS1.` seed code carries the game, generator version, raw seed, board settings and played options. Mini codes also carry the board size and use separate Quick Play boards for Easy and Medium. The platform-owned Play Seed screen now accepts only that raw code, lets the cartridge validate and prepare it, and offers Start after success. It does not expose board-generation parameters or gameplay preferences and does not warn about changing board settings; the game owns validation. Sender options in a shared code remain in the format for compatibility but are not adopted by the receiver. Gameplay settings are captured from the receiver when the attempt starts. The installed web app can receive the code through the share sheet on browsers that support share targets.
 
-Sudoku hints are progressive: a named technique, then board highlights, then the exact placements or eliminations. The hint panel is positioned over the controls rather than in the board's layout, so revealing a hint never resizes the board. Each successful hint increments a per-attempt `hintsUsed` count and starts a 10-second cooldown before another new hint can be requested. The remaining cooldown survives reloads. The count is saved with the attempt and reported in the leaderboard result's `aids` JSON; it is informational only and never participates in ranking. Leaderboard rows show `No hints`, `N hints`, `Hints off` when hints were unavailable, or `Not recorded` for results saved before counting began. Effective availability combines the player preference with the pack rules.
+Sudoku hints are progressive: a named technique, then board highlights, then the exact placement or elimination. The shared design system provides the trigger and compact hint panel; Sudoku owns the solving logic, stage content and highlighting, validation, stage counts, game-configured stage cooldown durations, accounting and the choice to keep an elimination's explicit Apply deduction action. The panel temporarily replaces the gameplay header and timer, fills the space above the board, and never covers the board or controls; its content scrolls on short, reader or enlarged-text viewports. It carries a compact title row with the lightbulb, technique title and dedicated non-overlapping close, an explanation taking the remaining height, and a compact bottom navigation row with previous/next arrows and centered stage dots; arrows have no separate backgrounds or borders and are hidden without shifting layout when no corresponding stage exists. The forward arrow has a circular cooldown ring instead of a visible number. There is no carousel, neighbouring preview, padlock, resistance/bounce, old progression fill/time control, drag handle or hints-used counter. Simple horizontal swipes, previous and keyboard left/right only revisit already-revealed stages; the forward arrow is the only way to reveal the next stage and only when the cooldown permits. The navigation row and dots keep their place as actions change. The Hint button opens or reopens a hint; while the panel is open it always glows without shaking or advancing, the closed button shows a non-numeric gradual cooldown fill, an unresolved hint reopens immediately, and no unresolved hint gives short shake feedback. Each newly revealed stage counts as one hint use and starts its own configured cooldown; stage content is revealed without automatic application. Dismissing, reopening or revisiting costs nothing and does not restart the cooldown; cooldown only restricts new information. The cooldown is pause-aware, continues after a suggested move and is not reset by unrelated moves. A valid hint persists until explicitly dismissed, resolved by the suggested move, invalidated by a board change or ended. The unresolved hint identity, revealed/viewed stages, open/dismissed panel, usage and remaining cooldown are persisted in Sudoku's game-owned attempt save and revalidated on restore; historical saves without hint state restore no hint and invent none. Hint targets use a subtle cell background and solid perimeter outline so automatic and manual notes remain legible; candidate emphasis is used for elimination updates. The per-attempt `hintsUsed` count is saved and reported as a completion presentation fact, which remains informational and never participates in ranking. The panel itself no longer displays a counter. Leaderboard rows render the declared `Hints used` fact when present; historical results without facts keep their stored shape. Effective availability combines the player preference with the pack rules. Zip's next-step hint and Nonograms' current hint presentation remain unchanged until their migrations.
 
 ## Packs
 
@@ -367,12 +376,12 @@ A pack may contain one level in one chapter. Nonograms built-in packs verify the
 
 ## Saves and offline storage
 
-Nonograms stores row and column clues as level content with a versioned mark grid and undo history in each attempt. Its player accepts 5 × 5, 10 × 10 and 15 × 15 boards. A level is either Classic (numeric runs) or Color (runs with a color plus a named palette). Color clues allow different colors to touch and require a gap only between runs of the same color. Save format 1 keeps the original Classic marks; format 2 stores blank and palette-slot marks for a Color level, so old saves and levels keep their meaning. Both variations are verified by line deduction. Packs can override clue conflict highlighting, timer visibility and hint availability per level. Nonogram hints follow the Sudoku pattern: a named line deduction, the squares it forces, then the exact square to fill or cross out. The hint names the actual line situation (a single placement, a full or empty line, an overlap, marks narrowing the line, or an unreachable square), so a line with only one answer never claims an overlap. The Hint control joins the mark tools, and its card sits in the controls flow between the grid and the tools, so it covers neither the board nor the buttons; on a phone the title and timer step aside while it is open. The card stays open while the player marks squares so the explanation can be re-read; it closes on request, reset, or completion. The card fades and rises into place with an ease-out while the board eases between the compact hint layout and the normal layout, except in e-reader and reduced-motion modes. Requesting a hint increments a per-attempt `hintsUsed` count, and each hint stage starts its own eight-second cooldown whose progress bar is drawn across the hint trigger and panel; the cooldown survives reloads. Classic Quick Play difficulty owns the board size: Easy is 5 × 5, Medium 10 × 10, Hard 10 × 10 or 15 × 15, and Extreme and Genius 15 × 15. Classic boards use a seed, a measured difficulty tier, and a generator version; the browser generates them in a worker and the server regenerates them when progress first syncs. The pre-rating Classic size/difficulty descriptor and Color Quick Play keep their version-1 boards and labels for compatibility. Color Quick Play and the built-in Painted Aviary pack are gated by the account's beta preference; Classic is always visible. Both boards use the same full-width grid and omit a separate status rail. Classic dims a completed clue line and shakes a conflicting one in red; Color darkens completed clue boxes and shakes a conflicting line without changing its clue colors.
+Nonograms stores row and column clues as level content with a versioned mark grid and undo history in each attempt. Its player accepts 5 × 5, 10 × 10 and 15 × 15 boards. A level is either Classic (numeric runs) or Color (runs with a color plus a named palette). Color clues allow different colors to touch and require a gap only between runs of the same color. Save format 1 keeps the original Classic marks; format 2 stores blank and palette-slot marks for a Color level, so old saves and levels keep their meaning. Both variations are verified by line deduction. Packs can override clue conflict highlighting, timer visibility and hint availability per level. Nonogram hints retain their existing staged flow (not the Phase 4 panel): a named line deduction, the squares it forces, then the exact square to fill or cross out. The hint names the actual line situation (a single placement, a full or empty line, an overlap, marks narrowing the line, or an unreachable square), so a line with only one answer never claims an overlap. The Hint control joins the mark tools, and its card sits in the controls flow between the grid and the tools, so it covers neither the board nor the buttons; on a phone the title and timer step aside while it is open. The card stays open while the player marks squares so the explanation can be re-read; it closes on request, reset, or completion. The card fades and rises into place with an ease-out while the board eases between the compact hint layout and the normal layout, except in e-reader and reduced-motion modes. Requesting a hint increments a per-attempt `hintsUsed` count, and each hint stage starts its own eight-second cooldown whose progress bar is drawn across the hint trigger and panel; the cooldown survives reloads. This card, animation and cooldown behavior remain Nonogram-owned and are not migrated by Phase 4. Classic Quick Play difficulty owns the board size: Easy is 5 × 5, Medium 10 × 10, Hard 10 × 10 or 15 × 15, and Extreme and Genius 15 × 15. Classic boards use a seed, a measured difficulty tier, and a generator version; the browser generates them in a worker and the server regenerates them when progress first syncs. The pre-rating Classic size/difficulty descriptor and Color Quick Play keep their version-1 boards and labels for compatibility. Color Quick Play and the built-in Painted Aviary pack are gated by the account's beta preference; Classic is always visible. Both boards use the same full-width grid and omit a separate status rail. Classic dims a completed clue line and shakes a conflicting one in red; Color darkens completed clue boxes and shakes a conflicting line without changing its clue colors.
 Nonogram difficulty is measured by a deterministic human-style solver and a versioned weighted score; the [difficulty design](nonogram-difficulty.md) records the technique tiers, formula, generator, and compatibility rules.
 
 The shared attempt identifies game, level ID and revision, ruleset, and save format. It tracks elapsed time and completion. Sudoku supplies the entries, note masks, and bounded undo/redo. Dexie saves the latest local state and pending upload. Server mutations are idempotent by UUID. A stale base revision creates a separate attempt rather than overwriting the server snapshot. Verified completion is stored independently of individual attempts.
 
-Foreground sync runs when an authenticated player visits the library, returns to the foreground, or reconnects. Active play checkpoints locally until returning to the library or puzzle list. Account identity is checked on authorization-sensitive sync requests. Synced preferences merge field updates. Theme and e-reader mode are device-local. Games use the device's light or dark mode with their own palettes. Quick Play keeps the game's board settings visible and the presentation options (Sudoku's timer, hints, conflict highlighting and note aids; Nonograms' timer and hints) in an options disclosure. The selected options are stored with the generated attempt; pack and challenge rules still override aids they disable. The library and pack endpoints require an account. Saves and the synchronization queue are keyed by account ID.
+Foreground sync runs when an authenticated player visits the library, returns to the foreground, or reconnects. Active play checkpoints locally until returning to the library or puzzle list. Account identity is checked on authorization-sensitive sync requests. Synced preferences merge field updates. Theme and e-reader mode are device-local. Games use the device's light or dark mode with their own palettes. Personal gameplay settings are declared by each game through `options.playOptions` and edited in the platform-owned per-game **Game settings** surface; they are stored per player and per game in the platform-owned `gameSettings` namespace with legacy flat-key fallback. New attempts capture the receiver's current settings, existing attempts retain their saved settings, and pack/challenge rules still override aids they disable. Quick Play and Play Seed no longer carry gameplay switches. The library and pack endpoints require an account. Saves and the synchronization queue are keyed by account ID.
 
 The production service worker caches the library shell and bundled artwork, and installs game assets when a game opens. The boot shell is installed independently of artwork so a failed image cannot leave the installed PWA without a worker; the shell is also addressable at `/`, missing boot assets and artwork are repaired on online checks, and the worker returns a fallback page rather than a network error when no shell exists. Standalone mode suppresses browser pull-to-refresh where supported while the device reports that it is offline. An online reload checks for a service worker update on startup. Enable **Manage installs** in **Device settings** to reveal download removal on library cards. Removing a download preserves saves and their versioned puzzle references. Downloads are specific to the browser and are removed after 30 days of inactivity once the server is reachable. While offline, the browser can reopen downloaded games until its last verified session expires. The initial session check times out and falls back to the cached session/offline mode when the request hangs, so an installed iOS PWA does not remain on the checking state. Signing out clears the cached session. API and authentication traffic stay network-only.
 
@@ -463,13 +472,16 @@ the provisional data contract in [cartridge contract](cartridge-contract.md). A
 game supplies its level/attempt codecs, generation, pack materialization, its
 primary scoring model, data-only result submission and optional level/pack
 presentation facts; the platform owns routing, packs, leaderboards, saves, daily
-challenges, the result sheet and the isolated runtime host. The Sudoku, Nonograms, 2048, Zip, Minesweeper, and Sokoban `GameDefinition` adapters, the
+challenges, the result sheet and the isolated runtime host. The Sudoku,
+Nonograms, 2048, Zip, Minesweeper, and Sokoban `GameDefinition` adapters, the
 runtime registry and a fake-game fixture are in place. The generated cartridge
 registry is built from their manifests and is the discovery source for the
 server and browser registries. `packages/cartridge-runtime` carries the isolated
-protocol and `packages/cartridge-design-system` the shared platform controls.
-The Sokoban gameplay shell is the Phase 2 runtime proof; the remaining games
-continue on the legacy browser adapter until their phases. The server compatibility map is
+protocol and `packages/cartridge-design-system` the shared platform controls,
+gameplay header/page shell and strategic hint presentation. Sokoban (Phase 3)
+and Sudoku (Phase 4) use the isolated runtime with the shared gameplay header;
+the remaining four games continue on the legacy browser adapter until their
+phases. The server compatibility map is
 built from the definitions and injected into the platform registrations. Daily
 challenges now derive their registry from the same definitions, so a new game
 with `generation` and `leaderboard` is eligible without a challenge adapter. Game
@@ -477,9 +489,10 @@ modules no longer own routes: generic `/api/games/:game/quick-play` and
 `/api/games/:game/levels/:id/:revision` live in `game-routes.ts`; the old
 Sudoku authoring routes, quick-play, level and `/api` pack aliases are removed.
 The legacy `ServerGame` adapter remains. On the web, board identity, initial save
-creation and pack level materialization now come from the shared definitions;
-the remaining `WebGame` surface is the player and presentation surface, pack
-presentation labels and Quick Play extras.
+creation and pack level materialization now come from the shared definitions for
+legacy games; runtime games use server-materialized pack levels and board keys
+cached with the pack. The remaining `WebGame` surface is the player and
+presentation surface, pack presentation labels and Quick Play extras.
 
 ## Current scope
 
@@ -523,5 +536,6 @@ forward-solution proof, undo/reset, and active-time tier boards.
 React Intl loads the selected English or Dutch catalog from the offline shell.
 Language is an account preference that syncs through the existing preferences
 API. The browser caches it for offline use and remembers the last known list
-of enabled locales. Built-in Sudoku content uses stable puzzle IDs for translated text.
+of enabled locales. Sudoku's built-in pack text, guide content and player labels live in its
+game-owned locale resources and use stable puzzle IDs for translated text.
 Pack-supplied text is displayed as entered.
