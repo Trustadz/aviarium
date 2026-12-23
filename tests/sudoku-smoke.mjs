@@ -594,7 +594,12 @@ try {
   assert.ok(afterPause < beforePause + 3, 'the cooldown remains bounded')
 
   // An unrelated move leaves a still-valid hint, its stage and its cooldown intact.
-  const beforeMoveSave = await waitForSave(save => save.hintsUsed === 1, 'pre-move hint accounting')
+  // Wait for the post-resume checkpoint: the previous save still has the
+  // pre-pause deadline, and comparing the move against that stale baseline
+  // would make the paused time look like a cooldown reset.
+  const beforeMoveSave = await waitForSave(save => save.hintsUsed === 1 &&
+    save.hintCooldownPausedAt === undefined && save.hintCooldownUntil !== stage1Until,
+    'post-resume hint accounting')
   await frame.locator('.board button').nth(unrelatedIndex).press(String(unrelatedValue))
   await frame.waitForFunction(({ index, value }) => {
     const buttons = document.querySelectorAll('.board button')

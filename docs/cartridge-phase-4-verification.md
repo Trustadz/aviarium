@@ -278,7 +278,10 @@ Sudoku, Sokoban, localization and cartridge-runtime smokes.
   for that cell's empty state, removing the timing dependence. A third CI run
   exposed a share-focus assertion that read the active element before the
   deferred post-modal focus restoration frame; it now waits for the gameplay
-  iframe. The digit-entry setup also polls the entered value before reset.
+  iframe. The digit-entry setup also polls the entered value before reset. A
+  fourth CI run exposed an unrelated-move baseline read that still held the
+  pre-pause cooldown deadline; it now waits for the post-resume checkpoint before
+  comparing the deadline.
 
 - **Hint persistence.** The Sudoku smoke closes the page completely, goes
   offline, reopens it and resumes the same attempt. It verifies the open panel,

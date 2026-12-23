@@ -77,7 +77,10 @@ optional hint-state field; historical saves load without it.
   specific cell to be empty before asserting, removing the timing dependence. A
   third CI run exposed a share-focus assertion reading the active element before
   the deferred post-modal focus restoration frame; it now waits for the gameplay
-  iframe. The digit-entry setup also polls the entered value before reset.
+  iframe. The digit-entry setup also polls the entered value before reset. A
+  fourth CI run exposed an unrelated-move baseline read that still held the
+  pre-pause cooldown deadline; it now waits for the post-resume checkpoint before
+  comparing the deadline.
 
 ## Authorization and baseline
 
