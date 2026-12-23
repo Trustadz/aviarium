@@ -31,10 +31,12 @@ persistence are approved.
 | `npm run changelog:check` | Passed: 36 fragments valid. |
 | `npm run test:browser` | Full suite passed. |
 
-The browser suite ran with
+The final browser suite ran with
 `AVIARIUM_BROWSER_TEST_DATABASE_URL` pointing at the disposable PostgreSQL
-server and `AVIARIUM_CHROMIUM=/usr/bin/google-chrome`. It creates and drops its
-own databases. The final run covered pack migration, OIDC, localization, beta
+server, Playwright Chromium, and a DejaVu Sans fontconfig fallback matching the
+GitHub Actions runner. The focused Sudoku smoke was also run with the locally
+installed Google Chrome/Noto fallback. The suite creates and drops its own
+databases. The final run covered pack migration, OIDC, localization, beta
 test-environment, app smoke, leaderboards, challenges, platform fixture,
 Sokoban, Sudoku, shared gameplay presentation, isolation and cartridge-runtime
 checks. The Sudoku/Sokoban/localization/challenge checks were also run
@@ -264,6 +266,14 @@ Sudoku, Sokoban, localization and cartridge-runtime smokes.
   board/control geometry and 200% text scrolling. `tests/smoke.mjs` checks
   reader/reduced-motion stage and feedback behavior; no Nonograms or Zip
   implementation was modified.
+- **CI font/layout robustness.** The six secondary Sudoku controls now keep
+  `Auto notes` on one line under the CI Chromium `DejaVu Sans` fallback. The
+  tools use tighter horizontal padding and icon gap; the smoke separately
+  asserts the one-line label and allows one CSS pixel of grid-geometry rounding.
+  The focused Sudoku smoke reproduces and passes with Playwright Chromium plus
+  DejaVu Sans, not only the locally installed Chrome/Noto fallback. The full
+  browser suite also passed under that CI-style browser/font combination.
+
 - **Hint persistence.** The Sudoku smoke closes the page completely, goes
   offline, reopens it and resumes the same attempt. It verifies the open panel,
   viewed stage, both unlocked stages, usage and remaining cooldown return; it
@@ -314,11 +324,11 @@ sample; the relative launch overhead remained roughly 0.3 s.
 | Warm: click to board | 120 ms | 452 ms |
 | Heap after board, cold | 10.93 MB | 17.45 MB |
 | Heap after board, warm | 17.15 MB | 9.29 MB |
-| Sudoku lazy assets | 159,201 B | 587,199 B package |
+| Sudoku lazy assets | 159,201 B | 587,331 B package |
 
 The final simplified-hint/persistence Sudoku package generation is
-`f89b9b8d6a28bee3`: main module 419,673 B, worker 141,792 B, style 25,734 B,
-total 587,199 B. The
+`504bb1028cc90e37`: main module 419,673 B, worker 141,792 B, style 25,866 B,
+total 587,331 B. The
 legacy players relied on the platform shell's shared React and CSS. The shared
 header/page/control, hint-panel, modal and lifecycle changes add markup and
 CSS but no runtime protocol traffic. The timing/heap table above was measured
@@ -334,8 +344,8 @@ VM's loopback test port with a disposable `aviarium_phase4_preview` database.
 and the configured public HTTPS test origin were used. `/health/ready` returned
 `{"status":"ok"}` locally and over the HTTPS test route. The public package
 metadata listed Sudoku and Sokoban packages; the final Sudoku generation is
-`f89b9b8d6a28bee3` (main 419,673 B, worker 141,792 B, style 25,734 B, total
-587,199 B). The preview address is shared in the handoff message and is not
+`504bb1028cc90e37` (main 419,673 B, worker 141,792 B, style 25,866 B, total
+587,331 B). The preview address is shared in the handoff message and is not
 committed here.
 
 ## Known verification gaps

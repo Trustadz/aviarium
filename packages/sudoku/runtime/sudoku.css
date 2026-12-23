@@ -137,6 +137,8 @@
 .number-pad[data-size="6"] .sudoku-number { grid-column: auto; min-height: 48px; font-size: 1.4rem; }
 .number-pad[data-size="6"] .sudoku-number:nth-child(6) { grid-column: auto; }
 .tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+/* Keep the longest tool label on one line under wider fallback fonts. */
+.tools .cds-button { padding-inline: .3rem; gap: .2rem; }
 .sudoku-tool { min-width: 0; }
 .sudoku-hint-tool { grid-column: 3; grid-row: 2; }
 .sudoku-play .error { padding: 10px 13px; border-radius: 9px; color: var(--error-text); background: var(--error-background); overflow-wrap: anywhere; }

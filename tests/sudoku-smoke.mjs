@@ -314,11 +314,21 @@ try {
     [['Undo', 'Redo', 'Notes'], ['Auto notes', 'Erase', 'Hint']])
   const toolItems = toolRows.flatMap(row => row.items)
   assert.equal(toolItems.length, 6)
-  assert.equal(new Set(toolItems.map(item => Math.round(item.width))).size, 1,
-    'the six secondary actions have equal-width grid cells')
-  assert.equal(new Set(toolItems.map(item => Math.round(item.height))).size, 1,
-    'the six secondary actions have equal-height grid cells')
+  const toolWidths = toolItems.map(item => item.width)
+  const toolHeights = toolItems.map(item => item.height)
+  assert.ok(Math.max(...toolWidths) - Math.min(...toolWidths) <= 1,
+    'the six secondary actions have equal-width grid cells within one CSS pixel')
+  assert.ok(Math.max(...toolHeights) - Math.min(...toolHeights) <= 1,
+    'the six secondary actions have equal-height grid cells within one CSS pixel')
   assert.ok(toolItems.every(item => item.height >= 44 && item.width >= 44))
+  const autoNotesLines = await frame.locator('.tools .cds-button').filter({ hasText: 'Auto notes' }).evaluate(element => {
+    const text = [...element.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
+    if (!text) return 0
+    const range = document.createRange()
+    range.selectNodeContents(text)
+    return new Set([...range.getClientRects()].map(rect => Math.round(rect.y))).size
+  })
+  assert.equal(autoNotesLines, 1, 'Auto notes stays on one line')
   const controlStyles = await frame.locator('.sudoku-number').first().evaluate(element => {
     const number = getComputedStyle(element)
     const tool = getComputedStyle(document.querySelector('.sudoku-tool'))

@@ -18,6 +18,61 @@ contract change; no runtime-protocol, seed-format or executable game-contract
 change was made. Sudoku's game-owned save version remains 1 and gains an
 optional hint-state field; historical saves load without it.
 
+### 2026-12-23 simplified hint, persistence and lifecycle refinement
+
+- The product owner rejected the earlier carousel prototype. It was removed
+  completely (code, CSS, tests and current guidance): no neighbouring-card
+  previews, nested cards, padlocks, resistance/bounce or carousel tracks. The
+  current shared panel is one container with a compact title row (lightbulb,
+  technique name and dedicated non-overlapping close), an explanation area
+  taking the remaining height, and a compact bottom row of previous/next arrows
+  with centred stage dots. Arrows have no separate backgrounds or borders and
+  are hidden without shifting the layout when no corresponding stage exists. The
+  forward arrow retains the circular cooldown ring and no numeric countdown.
+  Simple swipes, previous and keyboard left/right revisit revealed stages only;
+  the forward control is the only progression action. Stage changes use a
+  subtle content transition.
+- The Hint button behavior accepted by the owner is preserved: while the panel
+  is open, pressing Hint always glows the existing panel and never shakes or
+  advances; while closed, the remaining cooldown fills the button from the
+  bottom without numeric text or dimension changes; an unresolved hint reopens
+  immediately, while no unresolved hint gives shake feedback and starts
+  nothing.
+- Hint persistence is now game-owned attempt state, not a separate hint store.
+  Sudoku saves the unresolved hint identity and origin, revealed and viewed
+  stages, open/dismissed panel, remaining cooldown and usage count in its
+  existing save. On restore the game revalidates the identity against the
+  restored board. Historical saves without hint state, and invalid or completed
+  hints, restore no hint and invent no previously revealed information. The
+  existing platform save/restore/sync infrastructure stores the data; no new
+  runtime message or platform–game contract was added. A full app close and
+  offline reopening restores the same hint presentation; a dismissed panel
+  stays dismissed and its Hint button reopens the unresolved hint without
+  duplicate charges or a cooldown reset.
+- Share uses the shared platform modal infrastructure: a native dialog gives a
+  full-viewport top-layer backdrop, covers the gameplay toolbar/header/board/
+  controls, makes background content inert, traps focus and handles Escape. The
+  dialog itself remains visible; focus returns to the gameplay frame after it
+  closes. Reset uses the same platform modal. These improvements are preserved.
+- Completed Sudoku and Sokoban retain their gameplay controls in place and
+  inactive, with stable board/control geometry; every obsolete interaction is
+  disabled with real disabled semantics while the platform result sheet is open.
+  The platform does not inspect or manipulate cartridge DOM. These improvements
+  are preserved.
+- Shared game-menu layout keeps Back interactive across its complete hit area
+  where decorative title/mascot artwork visually overlaps it. Both migrated game
+  menus are covered. This improvement is preserved.
+- No platform–game contract extension was added in this round. The approved
+  optional Quick Play dependency extension remains the only manifest-schema
+  change from the preceding round.
+- A post-approval CI browser run failed the secondary-control geometry check.
+  The cause was deterministic, not random: CI Chromium falls back to
+  `DejaVu Sans`, where `Auto notes` wrapped and made its row one CSS pixel
+  taller. The Sudoku tools now use tighter horizontal padding and icon gap so
+  the label stays on one line; the smoke explicitly checks that line count and
+  allows one CSS pixel of grid-geometry rounding. The focused test and the full
+  browser suite are verified under Playwright Chromium with DejaVu Sans.
+
 ## Authorization and baseline
 
 - The required documents were read before implementation: `AGENTS.md`,
@@ -415,14 +470,14 @@ overhead remained roughly 0.3 s.
 | Warm: Start puzzle click to board visible | 120 ms | 452 ms |
 | JS heap after board, cold | 10.93 MB | 17.45 MB |
 | JS heap after board, warm | 17.15 MB | 9.29 MB |
-| Game-specific lazy assets | 159,201 B (`Player` 18,940 B + worker 140,261 B) | 587,199 B package (main 419,673 B + worker 141,792 B + style 25,734 B) |
+| Game-specific lazy assets | 159,201 B (`Player` 18,940 B + worker 140,261 B) | 587,331 B package (main 419,673 B + worker 141,792 B + style 25,866 B) |
 
 The runtime adds roughly 0.2–0.35 s to the measured launch path and its
 self-contained package is about 3.7× the legacy lazy player + worker assets
 because it carries the runtime, React and shared design system. The shared
 header/page/control and refined hint/settings presentation changes add markup
 and CSS but no runtime protocol traffic. The package column uses the final
-simplified-hint generation `f89b9b8d6a28bee3`; launch timings and heap above were
+simplified-hint generation `504bb1028cc90e37`; launch timings and heap above were
 measured before the refinement additions and are retained as historical
 measurements, not as a claim about the final package. Cold heap includes package
 activation; warm heap is lower after the cached package is reused. The legacy
