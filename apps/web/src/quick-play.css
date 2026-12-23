@@ -6,6 +6,8 @@
 }
 
 .quick-play-card form { display: grid; gap: 10px; }
+.quick-play-card-heading { display: flex; align-items: center; gap: 8px; }
+.quick-play-card-icon { display: inline-flex; flex: none; color: var(--accent-strong); }
 .quick-play-card-heading h2 { margin: 0; color: var(--text); font-size: 1.125rem; line-height: 1.2; }
 
 .quick-play-card-main {

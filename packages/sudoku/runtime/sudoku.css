@@ -1,0 +1,183 @@
+/* Sudoku · garden palette. The runtime owns its board and guide visuals; the
+   platform owns the player chrome outside the isolated document. */
+.sudoku-theme {
+  --sudoku-sage: #6b9080;
+  --sudoku-moss: #a4c3b2;
+  --sudoku-mist: #cce3de;
+  --sudoku-frost: #eaf4f4;
+  --sudoku-paper: #f6fff8;
+  --surface: #f6fff8; --text: #19372e; --muted: #455f56; --accent: #2c5948;
+  --accent-strong: #214838; --button-text: #f6fff8; --tint: #cce3de; --border: #b8d1c8;
+  --error-background: #fce6e1; --error-text: #963c30; --feedback: #285545;
+  --grid-line: #6b9080; --grid-related: #eaf4f4; --grid-selected: #a4c3b2; --grid-error: #a73542;
+  --grid-given: #e3eee8; --grid-entry: #155a9a; --grid-match: #d6e8fa; --grid-hint: #9b600d;
+  --easy-bg: #cce3de; --easy-fg: #1d5944; --medium-bg: #f9ecd0; --medium-fg: #694514;
+  --hard-bg: #f8dfdf; --hard-fg: #7a3030;
+  --game-page: #eaf4f4;
+  --card-art: linear-gradient(128deg, #cce3de, #a4c3b2);
+  color: var(--text);
+}
+.app[data-theme=dark] .sudoku-theme,
+.app[data-theme=dark].sudoku-theme {
+  --surface: #1b3028; --text: #f6fff8; --muted: #cce3de; --accent: #a4c3b2;
+  --accent-strong: #cce3de; --button-text: #101f1a; --tint: #29473b; --border: #436154;
+  --error-background: #522d33; --error-text: #ffbfc4; --feedback: #cce3de;
+  --grid-line: #6b9080; --grid-related: #243f34; --grid-selected: #3a5d4d; --grid-error: #ffb0ac;
+  --grid-given: #263c34; --grid-entry: #a6d4ff; --grid-match: #254967; --grid-hint: #ffd285;
+  --easy-bg: #1d4a3b; --easy-fg: #cce3de; --medium-bg: #544025; --medium-fg: #fae0af;
+  --hard-bg: #55363d; --hard-fg: #fed0d5;
+  --game-page: #1b3028;
+  --card-art: linear-gradient(128deg, #29473b, #395c4d);
+}
+.app.reader .sudoku-theme,
+.app.reader.sudoku-theme,
+.app[data-theme=dark].reader .sudoku-theme,
+.app[data-theme=dark].reader.sudoku-theme {
+  --text: #000; --muted: #353535; --accent: #111; --accent-strong: #111; --tint: #eee;
+  --surface: #fff; --border: #777; --button-text: #fff; --game-page: #fff;
+  --grid-line: #222; --grid-related: #fff; --grid-selected: #fff; --grid-error: #000;
+  --grid-given: #e6e6e6; --grid-entry: #000; --grid-match: #c5c5c5; --grid-hint: #000;
+  --easy-bg: #eee; --easy-fg: #111; --medium-bg: #eee; --medium-fg: #111;
+  --hard-bg: #eee; --hard-fg: #111; --feedback: #111; --error-background: #eee; --error-text: #111;
+  --given-bg: #e6e6e6; --card-art: var(--tint);
+}
+.app[data-theme=dark].reader .sudoku-theme,
+.app[data-theme=dark].reader.sudoku-theme {
+  --text: #fff; --muted: #ddd; --accent: #fff; --accent-strong: #fff; --tint: #303030;
+  --surface: #141414; --border: #aaa; --button-text: #111; --game-page: #080808;
+  --grid-line: #ccc; --grid-related: #141414; --grid-selected: #141414; --grid-error: #fff;
+  --grid-given: #333; --grid-entry: #fff; --grid-match: #555; --grid-hint: #fff;
+  --easy-bg: #333; --easy-fg: #fff; --medium-bg: #333; --medium-fg: #fff;
+  --hard-bg: #333; --hard-fg: #fff; --feedback: #fff; --error-background: #303030; --error-text: #fff;
+  --given-bg: #333; --card-art: var(--tint);
+}
+
+.sudoku-theme { font-family: "Inter", "Segoe UI", system-ui, sans-serif; }
+.sudoku-runtime { height: 100%; width: 100%; color: var(--text); }
+.sudoku-play {
+  height: 100%; min-height: 0; width: 100%; max-width: 1120px; margin-inline: auto;
+  display: flex; flex-direction: column; box-sizing: border-box;
+  position: relative; --sudoku-page-pad: 14px;
+}
+.sudoku-play > .sudoku-header-region { position: relative; z-index: 1; min-width: 0; }
+.sudoku-play > .sudoku-header-region[aria-hidden="true"] { visibility: hidden; }
+.sudoku-play > .sudoku-hint-panel {
+  position: absolute; z-index: 2; width: auto; left: var(--sudoku-page-pad); right: var(--sudoku-page-pad);
+}
+.sudoku-play .play-layout {
+  flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr); align-items: stretch; gap: 22px;
+}
+.sudoku-play .board-wrap {
+  min-width: 0; min-height: 0; container-type: size;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.board {
+  display: grid; grid-template: repeat(var(--sudoku-size, 9),1fr)/repeat(var(--sudoku-size, 9),1fr);
+  width: 100%; aspect-ratio: 1; border: 2px solid var(--grid-line); border-radius: 10px; overflow: hidden;
+  background: var(--surface); container-type: inline-size;
+}
+.sudoku-play .board-wrap > .board { width: min(700px, 100%, 100cqh); }
+.board[data-size="6"], .number-pad[data-size="6"] { --sudoku-size: 6; }
+.board[data-size="6"] .cell { font-size: 9cqw; }
+.board[data-size="6"] .cell-notes { grid-template-rows: repeat(2, 1fr); font-size: 3.5cqw; }
+.cell {
+  min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; position: relative;
+  font-size: 6cqw; font-weight: 650; border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  background: var(--surface); color: var(--accent-strong);
+}
+.cell.given { color: var(--text); font-weight: 780; }
+.sudoku-play .cell.given { background: var(--grid-given); }
+.sudoku-play .cell.entry:not(.wrong) { color: var(--grid-entry); font-weight: 550; }
+.cell.related { background: var(--grid-related); }
+.sudoku-play .cell.given.related:not(.matching) { background: color-mix(in srgb, var(--grid-related), var(--grid-given) 48%); }
+.cell.wrong { color: var(--grid-error); text-decoration: underline; text-underline-offset: .12em; }
+.cell.selected, .sudoku-play .cell.given.selected { background: var(--grid-selected); box-shadow: inset 0 0 0 2px var(--accent); }
+.sudoku-play .cell.matching, .reader .sudoku-play .cell.matching { background: var(--grid-match); }
+.sudoku-play .cell.matching.locked-match:not(.selected), .reader .sudoku-play .cell.matching.locked-match:not(.selected) {
+  background: var(--grid-match); box-shadow: inset 0 0 0 2px var(--accent);
+}
+.sudoku-play .cell.selected { background: var(--grid-selected); box-shadow: inset 0 0 0 2px var(--accent); }
+.cell.box-end { border-right: 2px solid var(--grid-line); }
+.cell.box-bottom { border-bottom: 2px solid var(--grid-line); }
+.cell:focus-visible { z-index: 1; outline-offset: -3px; }
+.cell:disabled { opacity: 1; }
+.cell.diagonal-cell::after { content: ''; position: absolute; inset-block-start: 4px; inset-inline-start: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--grid-line); pointer-events: none; }
+.sudoku-completion-pulse {
+  --pulse-color: var(--accent);
+  position: absolute; inset: 2px; border-radius: 5px; pointer-events: none;
+  background: color-mix(in srgb, var(--pulse-color) 25%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pulse-color) 72%, transparent);
+  opacity: 0; animation: sudoku-completion-pulse ease-out both;
+}
+.sudoku-completion-pulse[data-solved=true] { --pulse-color: var(--grid-hint); }
+@keyframes sudoku-completion-pulse {
+  from { opacity: 0; transform: scale(.76); }
+  28% { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .sudoku-completion-pulse { animation: none; } }
+.cell-notes { display: grid; grid-template: repeat(3,1fr)/repeat(3,1fr); width: 100%; height: 100%; padding: 2px; font-size: 2.5cqw; }
+.cell-notes span { display: grid; place-items: center; }
+.cell-notes .note-match { border-radius: 3px; background: var(--grid-match); color: var(--text); font-weight: 850; }
+.sudoku-play .play-controls {
+  position: relative; min-width: 0; min-height: 0; align-content: end;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+}
+.sudoku-play .play-controls > .number-pad,
+.sudoku-play .play-controls > .tools,
+.sudoku-play .play-controls > .error { grid-column: 1 / -1; }
+.number-pad { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+.sudoku-number {
+  grid-column: span 2; min-width: 0; min-height: 44px; padding: 5px 1px; font-size: 1.18rem; font-weight: 720;
+  user-select: none; -webkit-touch-callout: none;
+}
+.sudoku-number:nth-child(6) { grid-column: 2 / span 2; }
+.number-pad[data-size="6"] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.number-pad[data-size="6"] .sudoku-number { grid-column: auto; min-height: 48px; font-size: 1.4rem; }
+.number-pad[data-size="6"] .sudoku-number:nth-child(6) { grid-column: auto; }
+.tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.sudoku-tool { min-width: 0; }
+.sudoku-hint-tool { grid-column: 3; grid-row: 2; }
+.sudoku-play .error { padding: 10px 13px; border-radius: 9px; color: var(--error-text); background: var(--error-background); overflow-wrap: anywhere; }
+.sudoku-play .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.sudoku-play .pack-play-art { z-index: -1; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .16; pointer-events: none; }
+.sudoku-play.pack-play { isolation: isolate; position: relative; }
+.sudoku-play.pack-play > .sudoku-header-region, .sudoku-play.pack-play > .play-layout { position: relative; z-index: 1; }
+.reader .cell { color: var(--text); }
+.reader .cell.given { background: var(--given-bg); }
+.reader .cell.selected { box-shadow: inset 0 0 0 3px var(--text); }
+.reader .cell.wrong { text-decoration: underline double; }
+.reader .sudoku-play { background: var(--surface); }
+@media (max-width: 800px) {
+  .sudoku-play { max-width: 640px; }
+  .sudoku-play .play-layout {
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  .sudoku-play .board-wrap { width: 100%; }
+  .sudoku-number { min-height: 48px; font-size: 1.4rem; }
+}
+@media (orientation: landscape) and (min-width: 620px) and (max-height: 540px) {
+  .sudoku-play .play-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); }
+  .sudoku-play .play-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .sudoku-number, .number-pad[data-size="6"] .sudoku-number { min-height: 44px; font-size: 1.18rem; }
+}
+@media (max-width: 530px) {
+  .sudoku-play { --sudoku-page-pad: 12px; }
+}
+@media (max-height: 420px) and (max-width: 700px) {
+  .sudoku-play .play-controls { gap: 4px; }
+}
+
+/* Hint targets keep candidates legible: a subtle cell tint and a solid
+   perimeter outline, never a line through the notes. */
+.sudoku-play .cell.hinted:not(.selected):not(.matching) {
+  background: color-mix(in srgb, var(--surface) 86%, var(--grid-hint) 14%);
+}
+.sudoku-play .cell.hinted::before {
+  content: ''; position: absolute; inset: 0; border: 2px solid var(--grid-hint); border-radius: 2px;
+  pointer-events: none; z-index: 2;
+}
+.sudoku-play .cell.selected.hinted { box-shadow: inset 0 0 0 1px var(--accent); }
+.cell-notes .note-hint { border-radius: 3px; box-shadow: inset 0 0 0 1px var(--grid-hint); color: var(--text); font-weight: 850; }

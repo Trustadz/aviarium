@@ -104,7 +104,7 @@ async function startSokoban(page, origin, options, seed) {
   if (seed) {
     await page.goto(origin + '/games/sokoban/seed', { waitUntil: 'domcontentloaded' })
     await page.getByLabel('Seed code').fill(seed)
-    await page.getByRole('button', { name: 'Load seed' }).click()
+    await page.getByRole('button', { name: 'Start puzzle' }).waitFor({ timeout: 20_000 })
     await page.getByRole('button', { name: 'Start puzzle' }).click()
   } else {
     await page.goto(origin + '/games/sokoban', { waitUntil: 'domcontentloaded' })
@@ -145,7 +145,6 @@ async function startSokoban(page, origin, options, seed) {
   assert.equal(await page.locator('.cartridge-topbar .cds-button-label').count(), buttons.length - 1)
   assert.ok(await page.locator('.cartridge-topbar').evaluate(element => element.getBoundingClientRect().top) <= 10,
     'the top bar sits near the top of the game frame')
-  assert.equal(await frame.locator('.sokoban-panel-title').innerText(), options.panelTitle)
   assert.equal((await frame.locator('.undo-button').innerText()).trim(), options.undoLabel)
   assert.equal(await page.locator('iframe.cartridge-frame').getAttribute('sandbox'), 'allow-scripts')
   assert.equal(await page.evaluate(() => {
@@ -184,7 +183,7 @@ async function testEnvironmentFlow(origin) {
     return abortedArtwork === 1 ? route.abort() : route.continue()
   })
   let frame = await startSokoban(page, origin, {
-    buttons: ['Back', 'Auto solve', 'Reset', 'Share', 'Pause'], panelTitle: 'Puzzle status', undoLabel: 'Undo move',
+    buttons: ['Back', 'Auto solve', 'Reset', 'Share', 'Pause'], undoLabel: 'Undo',
   }, solveCode)
   await until(async () => (await page.evaluate(() => Boolean(navigator.serviceWorker?.controller))), 'service worker control')
   const cache = await page.evaluate(async () => {
@@ -242,24 +241,24 @@ async function testEnvironmentFlow(origin) {
   assert.equal(await page.locator('.cartridge-frame-host').getAttribute('data-hidden'), 'true')
   assert.equal(await page.locator('.cartridge-topbar').evaluate(element => element.inert), true)
   await page.getByRole('button', { name: 'Close', exact: true }).click()
-  await page.locator('.cartridge-dialog').waitFor({ state: 'detached', timeout: 5000 })
+  await page.locator('.platform-modal').waitFor({ state: 'detached', timeout: 5000 })
 
   await until(() => page.getByRole('button', { name: 'Reset', exact: true }).isEnabled(),
     'the runtime reports resumed after closing the share dialog')
   await frame.locator('.sokoban-board').focus()
   await frame.locator('.sokoban-board').press('r')
   assert.equal(await frame.evaluate(() => document.body.dataset.input), 'keyboard')
-  await page.locator('.cartridge-dialog').waitFor({ timeout: 5000 })
-  await page.locator('.cartridge-dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
-  await page.locator('.cartridge-dialog').waitFor({ state: 'detached', timeout: 5000 })
+  await page.locator('.platform-modal').waitFor({ timeout: 5000 })
+  await page.locator('.platform-modal').getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.locator('.platform-modal').waitFor({ state: 'detached', timeout: 5000 })
 
   const idsBeforeReset = new Set(beforeReset.map(session => session.id))
   await page.getByRole('button', { name: 'Reset', exact: true }).click()
-  await page.locator('.cartridge-dialog').waitFor({ timeout: 5000 })
+  await page.locator('.platform-modal').waitFor({ timeout: 5000 })
   assert.equal(await page.locator('.cartridge-frame-host').getAttribute('data-hidden'), 'true')
   assert.equal(await page.locator('.cartridge-topbar').evaluate(element => element.inert), true)
-  await page.locator('.cartridge-dialog').getByRole('button', { name: 'Reset', exact: true }).click()
-  await page.locator('.cartridge-dialog').waitFor({ state: 'detached', timeout: 5000 })
+  await page.locator('.platform-modal').getByRole('button', { name: 'Reset', exact: true }).click()
+  await page.locator('.platform-modal').waitFor({ state: 'detached', timeout: 5000 })
   await until(async () => (await liveText(frame)).includes('0 moves,'), 'same-attempt reset')
   await delay(300)
   const afterReset = await sessions(page)
@@ -281,7 +280,7 @@ async function testEnvironmentFlow(origin) {
     return (await next.locator('.live').innerText().catch(() => '')).includes('0 moves,') ? next : undefined
   }, 'a new runtime attempt after New game')
   frame = await startSokoban(page, origin, {
-    buttons: ['Back', 'Auto solve', 'Reset', 'Share', 'Pause'], panelTitle: 'Puzzle status', undoLabel: 'Undo move',
+    buttons: ['Back', 'Auto solve', 'Reset', 'Share', 'Pause'], undoLabel: 'Undo',
   }, solveCode)
   const secondMove = await move(frame)
   assert.ok(!secondMove.includes('0 moves,'))
@@ -405,7 +404,7 @@ async function productionFlow(origin) {
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const frame = await startSokoban(page, origin, {
-    buttons: ['Terug', 'Reset', 'Delen', 'Pauze'], panelTitle: 'Puzzelstatus', undoLabel: 'Zet terug',
+    buttons: ['Terug', 'Reset', 'Delen', 'Pauze'], undoLabel: 'Ongedaan maken',
     topbarColor: 'rgb(59, 46, 48)',
   })
   assert.equal(await page.locator('.cartridge-topbar button').count(), 4,

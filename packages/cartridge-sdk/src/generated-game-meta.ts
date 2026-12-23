@@ -9,6 +9,7 @@ export const generatedGameMetadata = {
       "format": "number",
       "lowerIsBetter": false
     },
+    "favoriteKey": "favorite2048",
     "generation": {
       "version": 1,
       "pool": false
@@ -20,6 +21,7 @@ export const generatedGameMetadata = {
       "format": "time",
       "lowerIsBetter": true
     },
+    "favoriteKey": "favorite",
     "generation": {
       "version": 2,
       "pool": false
@@ -31,6 +33,7 @@ export const generatedGameMetadata = {
       "format": "time",
       "lowerIsBetter": true
     },
+    "favoriteKey": "favoriteNonograms",
     "generation": {
       "version": 2,
       "pool": false
@@ -42,6 +45,7 @@ export const generatedGameMetadata = {
       "format": "time",
       "lowerIsBetter": true
     },
+    "favoriteKey": "favoriteZip",
     "generation": {
       "version": 8,
       "pool": true
@@ -53,6 +57,7 @@ export const generatedGameMetadata = {
       "format": "time",
       "lowerIsBetter": true
     },
+    "favoriteKey": "favoriteMinesweeper",
     "generation": {
       "version": 3,
       "pool": true
@@ -64,6 +69,7 @@ export const generatedGameMetadata = {
       "format": "time",
       "lowerIsBetter": true
     },
+    "favoriteKey": "favoriteSokoban",
     "generation": {
       "version": 1,
       "pool": false

@@ -13,6 +13,14 @@ const database = process.env.AVIARIUM_OIDC_TEST_DATABASE_URL
 if (!database) throw new Error('Set AVIARIUM_OIDC_TEST_DATABASE_URL to a disposable PostgreSQL database.')
 const port = process.env.AVIARIUM_OIDC_TEST_PORT || '4192'
 const origin = 'http://127.0.0.1:' + port
+async function sudokuRuntimeFrame(page) {
+  const handle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
+    { state: 'attached', timeout: 20000 })
+  const frame = await handle.contentFrame()
+  if (!frame) throw new Error('The Sudoku runtime frame is unavailable.')
+  await frame.locator('.sudoku-play').waitFor({ timeout: 20000 })
+  return frame
+}
 async function until(check, label) {
   for (let attempt = 0; attempt < 100; attempt++) {
     if (await check()) return
@@ -221,14 +229,15 @@ try {
   await page.getByRole('button', { name: 'Follow the trail' }).click()
   await page.getByRole('button', { name: 'Play ' + level.title }).click()
   const blank = level.grid.indexOf('0')
-  const cell = cellValue => page.getByRole('button', {
+  const cellIn = (frame, cellValue) => frame.getByRole('button', {
     name: `Row ${Math.floor(blank / 9) + 1}, column ${blank % 9 + 1}, ${cellValue}`, exact: true,
   })
-  await cell('empty').click({ timeout: 5000 }).catch(async error => {
+  let runtime = await sudokuRuntimeFrame(page)
+  await cellIn(runtime, 'empty').click({ timeout: 5000 }).catch(async error => {
     throw new Error('Could not open the pack puzzle. ' + (await page.locator('main').innerText()).slice(0, 500), { cause: error })
   })
-  await page.getByRole('button', { name: '1', exact: true }).click()
-  await cell('1').waitFor()
+  await runtime.getByRole('button', { name: '1', exact: true }).click()
+  await cellIn(runtime, '1').waitFor()
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'Back Budgies pack', exact: true }).click()
   await page.getByRole('button', { name: 'Back Packs', exact: true }).click()
@@ -239,7 +248,8 @@ try {
   await page.getByRole('button', { name: 'Remove Sudoku from favorites' }).waitFor()
   await page.getByRole('link', { name: 'Sudoku', exact: true }).click()
   await page.getByRole('button', { name: 'Resume', exact: true }).first().click()
-  await cell('1').waitFor()
+  runtime = await sudokuRuntimeFrame(page)
+  await cellIn(runtime, '1').waitFor()
   assert.deepEqual(syncRequests, [])
 
   // A game opened from the game menu has two layers to pop: the level and the
@@ -253,8 +263,20 @@ try {
   assert.equal(await page.getByRole('banner').getByText('Local play', { exact: true }).count(), 0)
   assert.equal(await page.getByRole('banner').getByRole('link', { name: 'Library', exact: true }).count(), 0)
   const remove = page.getByRole('button', { name: 'Remove Sudoku download' })
-  const cachedGame = () => page.evaluate(() => caches.has('aviarium-game-sudoku'))
-  await page.waitForFunction(() => caches.has('aviarium-game-sudoku'))
+  const cachedGame = () => page.evaluate(async () => {
+    for (const name of await caches.keys()) {
+      if (!name.startsWith('aviarium-game-sudoku-')) continue
+      if (await caches.match('/__aviarium/last-played', { cacheName: name })) return true
+    }
+    return false
+  })
+  await page.waitForFunction(async () => {
+    for (const name of await caches.keys()) {
+      if (!name.startsWith('aviarium-game-sudoku-')) continue
+      if (await caches.match('/__aviarium/last-played', { cacheName: name })) return true
+    }
+    return false
+  })
   assert.equal(await remove.count(), 0)
   const manageInstalls = async enabled => {
     await openSettings(page, 'Device settings')
@@ -274,12 +296,21 @@ try {
   await backgroundGame.goto(origin + '/games/sudoku')
   await backgroundGame.getByRole('button', { name: 'Library' }).waitFor()
   await backgroundGame.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+  await backgroundGame.waitForFunction(async () => {
+    for (const name of await caches.keys()) {
+      if (!name.startsWith('aviarium-game-sudoku-')) continue
+      if (await caches.match('/__aviarium/last-played', { cacheName: name })) return true
+    }
+    return false
+  })
+  await backgroundGame.waitForTimeout(300)
   await page.bringToFront()
   await context.setOffline(true)
   await page.reload()
   await page.getByRole('link', { name: 'Sudoku', exact: true }).click()
   await page.getByRole('button', { name: 'Resume', exact: true }).first().click()
-  await cell('1').waitFor()
+  runtime = await sudokuRuntimeFrame(page)
+  await cellIn(runtime, '1').waitFor()
   await toLibrary()
   await remove.click()
   await remove.waitFor({ state: 'hidden' })
@@ -294,12 +325,17 @@ try {
   await backgroundGame.close()
   await page.getByRole('link', { name: 'Sudoku', exact: true }).click()
   await page.getByRole('button', { name: 'Resume', exact: true }).first().click()
-  await cell('1').waitFor()
+  runtime = await sudokuRuntimeFrame(page)
+  await cellIn(runtime, '1').waitFor()
   await toLibrary()
   await remove.waitFor()
   await page.evaluate(async () => {
-    const cache = await caches.open('aviarium-game-sudoku')
-    await cache.put('/__aviarium/last-played', new Response(String(Date.now() - 30 * 24 * 60 * 60 * 1000)))
+    const old = String(Date.now() - 30 * 24 * 60 * 60 * 1000)
+    for (const name of await caches.keys()) {
+      if (!name.startsWith('aviarium-game-sudoku-')) continue
+      const cache = await caches.open(name)
+      await cache.put('/__aviarium/last-played', new Response(old))
+    }
   })
 
   await context.setOffline(true)
@@ -316,7 +352,8 @@ try {
   assert.equal(await cachedGame(), true)
   await startApp(localEnv)
   await page.reload()
-  await page.waitForFunction(async () => !(await caches.has('aviarium-game-sudoku')))
+  await page.waitForFunction(async () =>
+    !(await caches.keys()).some(key => key.startsWith('aviarium-game-sudoku-')))
   await page.getByRole('heading', { name: 'Game library' }).waitFor()
   await remove.waitFor({ state: 'hidden' })
   assert.deepEqual(syncRequests, [])

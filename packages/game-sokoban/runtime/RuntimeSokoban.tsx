@@ -6,6 +6,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Undo2 } from 'lucide-react'
 import type {
   RuntimeClient, RuntimeCommandAction, RuntimeInit,
 } from '../../cartridge-runtime/src/index.js'
+import { GameplayHeader } from '../../cartridge-design-system/src/index.js'
 import {
   sokobanBoxesOnTargets, sokobanIsSolved, sokobanMove, sokobanReplay, sokobanStep,
   sokobanTrackBoxes, type SokobanBoard as SokobanBoardModel, type SokobanContent, type SokobanDirection,
@@ -13,7 +14,7 @@ import {
 } from '../src/board.js'
 import type { SokobanLevel, SokobanSave } from '../src/contracts.js'
 import {
-  displayTime, newGameLevel, presentationFacts, shareCode as makeShareCode, translate as makeTranslate,
+  newGameLevel, presentationFacts, shareCode as makeShareCode, translate as makeTranslate,
 } from './helpers.js'
 import { SokobanBoard, swipeDirection } from './ui/SokobanBoard.js'
 import { SOKOBAN_MOTION_MS, sokobanMotionDuration, type SokobanMotion } from './ui/SokobanArt.js'
@@ -555,14 +556,13 @@ export const RuntimeSokoban = forwardRef<RuntimeSokobanHandle, RuntimeSokobanPro
     up: t('Move up'), down: t('Move down'), left: t('Move left'), right: t('Move right'),
   }
 
-  return <section className="play-page sokoban-play" aria-labelledby="sokoban-title"
+  return <section className="cds cds-gameplay-page play-page sokoban-play" aria-labelledby="sokoban-title"
     onPointerDown={pointerDown}>
-    <header className="sokoban-heading">
-      <h1 id="sokoban-title">{t('Sokoban')}</h1>
-      <p className="sokoban-subtitle">{t('{mode} · {difficulty} · {width} × {height}', {
+    <GameplayHeader titleId="sokoban-title" title={t('Sokoban')}
+      subtitle={t('{mode} · {difficulty} · {width} × {height}', {
         mode, difficulty: t(difficulty), width: content.width, height: content.height,
-      })}</p>
-    </header>
+      })}
+      timeMs={clockMs} labels={init.platformLabels} locale={init.locale}/>
     <div className="sokoban-layout">
       <div className="sokoban-board-wrap">
         <SokobanBoard boardRef={boardRef} content={content} state={info.state} onMove={move}
@@ -570,30 +570,21 @@ export const RuntimeSokoban = forwardRef<RuntimeSokobanHandle, RuntimeSokobanPro
           boxSprites={boxSprites} facing={facing} motion={motion} translate={t}/>
       </div>
       <aside className="sokoban-panel">
-        <h2 className="sokoban-panel-title">{t('Puzzle status')}</h2>
-        <div className="sokoban-stats">
-          <div><span>{t('Time')}</span><strong>{displayTime(clockMs)}</strong></div>
-          <div><span>{t('Eggs home')}</span><strong>{homes}/{targets}</strong></div>
-        </div>
-        <div className="sokoban-panel-divider" aria-hidden="true"/>
-        <div className="sokoban-move">
-          <h3>{t('Move')}</h3>
-          <div className="sokoban-controls">
-            <div className="sokoban-dpad" role="group" aria-label={t('Movement')}>
-              <button type="button" className="sk-dpad-button sk-dpad-up" aria-label={directionLabels.up}
-                onClick={() => move('up')} disabled={disabled}><ArrowUp size={26} aria-hidden="true"/></button>
-              <button type="button" className="sk-dpad-button sk-dpad-left" aria-label={directionLabels.left}
-                onClick={() => move('left')} disabled={disabled}><ArrowLeft size={26} aria-hidden="true"/></button>
-              <button type="button" className="sk-dpad-button sk-dpad-down" aria-label={directionLabels.down}
-                onClick={() => move('down')} disabled={disabled}><ArrowDown size={26} aria-hidden="true"/></button>
-              <button type="button" className="sk-dpad-button sk-dpad-right" aria-label={directionLabels.right}
-                onClick={() => move('right')} disabled={disabled}><ArrowRight size={26} aria-hidden="true"/></button>
-            </div>
-            <div className="sokoban-actions">
-              <button type="button" className="cds-button cds-button--quiet secondary undo-button" onClick={undo} disabled={!save.history.length || disabled}>
-                <Undo2 size={17} aria-hidden="true"/> {t('Undo move')}
-              </button>
-            </div>
+        <div className="sokoban-controls">
+          <div className="sokoban-dpad" role="group" aria-label={t('Movement')}>
+            <button type="button" className="cds-button cds-button--primary sk-dpad-button sk-dpad-up" aria-label={directionLabels.up}
+              onClick={() => move('up')} disabled={disabled}><ArrowUp size={26} aria-hidden="true"/></button>
+            <button type="button" className="cds-button cds-button--primary sk-dpad-button sk-dpad-left" aria-label={directionLabels.left}
+              onClick={() => move('left')} disabled={disabled}><ArrowLeft size={26} aria-hidden="true"/></button>
+            <button type="button" className="cds-button cds-button--primary sk-dpad-button sk-dpad-down" aria-label={directionLabels.down}
+              onClick={() => move('down')} disabled={disabled}><ArrowDown size={26} aria-hidden="true"/></button>
+            <button type="button" className="cds-button cds-button--primary sk-dpad-button sk-dpad-right" aria-label={directionLabels.right}
+              onClick={() => move('right')} disabled={disabled}><ArrowRight size={26} aria-hidden="true"/></button>
+          </div>
+          <div className="sokoban-actions">
+            <button type="button" className="cds-button secondary undo-button" onClick={undo} disabled={!save.history.length || disabled}>
+              <Undo2 size={17} aria-hidden="true"/> {t('Undo')}
+            </button>
           </div>
         </div>
       </aside>

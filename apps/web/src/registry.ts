@@ -12,11 +12,11 @@ import { CartridgeGuideExample } from './CartridgeGuideExample.js'
 import { gameText } from './cartridge-text.js'
 import { isRuntimeMigrated } from './cartridge-runtime.js'
 import {
-  defaultConnectMessage, defaultFavoriteKey, defaultLevelTitle, defaultResultDetail,
+  defaultConnectMessage, defaultContinueLabel, defaultFavoriteKey, defaultLevelTitle, defaultResultDetail,
+  runtimePackPresentation,
 } from './game-defaults.js'
 import { minesweeperDemos, minesweeperWeb } from './minesweeper-web.js'
 import { nonogramsDemos, nonogramsWeb } from './nonograms-web.js'
-import { sudokuDemos, sudokuWeb } from './sudoku-web.js'
 import { twenty48Demos, twenty48Web } from './twenty48-web.js'
 import { zipDemos, zipWeb } from './zip-web.js'
 
@@ -26,7 +26,6 @@ interface WebCartridgeAdapter {
 }
 
 const adapters: Readonly<Record<string, WebCartridgeAdapter>> = {
-  sudoku: { game: sudokuWeb, demos: sudokuDemos },
   nonograms: { game: nonogramsWeb, demos: nonogramsDemos },
   '2048': { game: twenty48Web, demos: twenty48Demos },
   zip: { game: zipWeb, demos: zipDemos },
@@ -73,6 +72,7 @@ function quickPlay(manifest: CartridgeManifest, locales: CartridgeLocaleResource
       choices: field.choices.map(choice => ({
         value: choice.value,
         label: choice.label ? gameText(choice.label, locales) : String(choice.value) as Message,
+        ...(choice.requires ? { requires: choice.requires } : {}),
       })),
     })),
     defaults: manifest.options.quickPlay.defaults ?? {},
@@ -129,6 +129,7 @@ function compose(entry: GeneratedCartridge): WebGame {
     defaultLocale: manifest.localization.default,
     scoring: metadata.scoring,
     generation: metadata.generation,
+    favorite: metadata.favoriteKey ?? defaultFavoriteKey(manifest.id),
     quickPlay: quickPlay(manifest, locales),
     menuActions: menuActions(manifest, locales),
     playSeed: manifest.capabilities.optional.playSeed,
@@ -139,9 +140,10 @@ function compose(entry: GeneratedCartridge): WebGame {
   if (adapter) return { ...adapter.game, ...common } as WebGame
   return {
     ...common,
-    favorite: defaultFavoriteKey(manifest.id),
+    ...(manifest.capabilities.optional.packs ? { packs: runtimePackPresentation() } : {}),
     connectMessage: defaultConnectMessage(),
     levelTitle: defaultLevelTitle,
+    continueLabel: defaultContinueLabel,
     resultDetail: (t, level, attempt) => defaultResultDetail(metadata.scoring, t, level, attempt),
     history: true,
     leaderboards: manifest.capabilities.optional.leaderboards ? {} : undefined,

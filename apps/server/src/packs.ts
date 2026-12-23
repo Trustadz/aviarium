@@ -16,6 +16,22 @@ async function player(request: FastifyRequest) {
   if (loginEnabled || testEnvironment) return requireUser(request)
 }
 
+function levelsWithFacts(game: ServerGame, pack: PackRevision) {
+  return game.packs.levels(pack).map(level => {
+    const facts = game.presentation?.level?.(level)
+    return facts === undefined ? level : { ...level, presentation: facts }
+  })
+}
+
+function packPayload(game: ServerGame, pack: PackRevision, history: PackRevision['history']) {
+  const levels = levelsWithFacts(game, pack)
+  const boardKeys = Object.fromEntries(levels.flatMap(level => {
+    const key = game.leaderboards?.boardKey(level)?.key
+    return key ? [[level.id + ':' + level.revision, key]] : []
+  }))
+  return { ...pack, history, levels, boardKeys }
+}
+
 async function publishRevision(db: PoolClient, game: ServerGame, pack: PackRevision, owner?: string) {
   const packFacts = game.presentation?.pack?.(pack)
   await db.query('INSERT INTO pack_revisions(pack_id,revision,data,presentation) VALUES($1,$2,$3,$4)',
@@ -109,7 +125,7 @@ export function registerPacks(app: FastifyInstance, game: ServerGame, prefix: st
       FROM packs p JOIN pack_revisions r ON r.pack_id=p.id AND r.revision=p.published_revision
       WHERE p.game_id=$1 AND p.visible AND p.deleted_at IS NULL ORDER BY p.owner_id IS NOT NULL,r.data->>'title',p.id`, [game.id])
     const history = await packHistory(pool, rows)
-    return rows.map(pack => ({ ...pack, history: history.get(pack.id) }))
+    return rows.map(pack => packPayload(game, pack, history.get(pack.id)))
   })
   async function loadPack(request: FastifyRequest) {
     const id = idOf(request)
@@ -124,6 +140,6 @@ export function registerPacks(app: FastifyInstance, game: ServerGame, prefix: st
     await player(request)
     const pack = await loadPack(request)
     const history = (await packHistory(pool, [pack])).get(pack.id)
-    return { ...pack, history }
+    return packPayload(game, pack, history)
   })
 }

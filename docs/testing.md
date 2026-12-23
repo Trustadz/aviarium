@@ -14,7 +14,8 @@ generated registration.
 `npm test` includes the cartridge contract tests in `packages/cartridge-sdk`:
 manifest and registry validation, duplicate and incompatible versions, missing
 localization, guide demo references, theme token validation, presentation
-facts, build-time generation failures, and the repository boundary check. The
+facts, dependent Quick Play option validation and resolution, build-time
+generation failures, and the repository boundary check. The
 boundary check follows static imports, re-exports and dynamic imports through a
 TypeScript-aware graph and fails on game-to-game, game-to-platform,
 shared-package-to-game and undeclared platform-to-game edges, game CSS entering
@@ -136,7 +137,7 @@ To run the browser suites together, build the app and point the runner at a disp
 AVIARIUM_BROWSER_TEST_DATABASE_URL=postgresql://postgres:password@127.0.0.1:5432/postgres npm run test:browser
 ```
 
-The runner creates and removes separate databases for the OIDC, localization, and signed-in smoke tests. The signed-in run also executes `tests/leaderboards-smoke.mjs` with a second player fixture and the disposable database URL; it covers Sudoku and Nonograms boards, the per-exact-puzzle cooldown, 2048 same-seed replays posting again, the early 2048 time board and its existing-save backfill, the migration that promotes previously suppressed 2048 results, tie ranks, admin removal, the once-only notice, and playing a result's exact grid. The **Verify** workflow runs the same suite on pull requests and pushes to `main`. **Publish container** calls it again when you start a manual release.
+The runner creates and removes separate databases for the OIDC, localization, signed-in smoke, Sokoban and Sudoku tests. The signed-in run also executes `tests/leaderboards-smoke.mjs` with a second player fixture and the disposable database URL; it covers Sudoku and Nonograms boards, the per-exact-puzzle cooldown, 2048 same-seed replays posting again, the early 2048 time board and its existing-save backfill, the migration that promotes previously suppressed 2048 results, tie ranks, admin removal, the once-only notice, and playing a result's exact grid. The **Verify** workflow runs the same suite on pull requests and pushes to `main`. **Publish container** calls it again when you start a manual release.
 
 The browser suite also upgrades a database containing legacy Sudoku publications and checks that old revisions, saves, completions and hidden packs survive while the Editor role and authoring routes are retired.
 
@@ -245,3 +246,186 @@ motion, 200% text for horizontal overflow, and viewport fit at 390×844,
 360×800, 320×568, 844×390, 768×1024 and 1280×800.
 `node --import tsx scripts/sokoban-evidence.ts` prints the difficulty
 calibration and startup evidence.
+
+
+## Sudoku
+
+`packages/sudoku/src/game.test.ts`, `contracts.ts` helpers and
+`runtime-helpers.test.ts` cover deterministic generation, all rulesets and
+rules, existing save compatibility, level/pack presentation facts, pause-aware
+hint cooldowns, seed descriptors and share codes.
+`packages/sudoku/src/completion.test.ts` covers the board-radius completion wave
+on both board sizes. The repository checks enforce the runtime boundary and
+require Sudoku's architecture exception to stay at the server adapter only.
+
+For the browser, start from `/games/sudoku` in a test-mode preview. Check the
+shared Quick Play form (Classic and Mini Sudoku; Mini offers only its supported
+difficulties, and invalid saved combinations resolve automatically), that
+Quick Play prepares in the runtime worker without calling the server Quick Play
+route, and that the platform top bar owns Back, Pause/Resume, Reset, Share,
+Auto Solve in test mode and the result sheet. Check the number pad and tools with
+keyboard, pointer, long-press held digits and touch; auto notes and note deletion;
+undo/redo; Reset confirmation preserving elapsed time and hint accounting;
+conflict highlighting and mistake/lives feedback; Pause hiding the board and
+stopping active time; Share code generation and Play Seed replay; the simplified shared
+strategic hint panel through all three stages, including each stage's own
+cooldown, pause freezing and resume, dismiss/reopen, Escape dismissal,
+unrelated-move persistence, invalidation and resolution, a fresh hint after the
+cooldown, Hint-button reopen/highlight/shake feedback, the circular cooldown
+ring, revealed-stage previous/next and swipe/keyboard navigation, hidden end
+arrows, one container with title-row close and centered dots, no
+carousel/padlock/resistance, stable navigation row and board/control positions,
+use accounting, the absence of drag/used chrome or a visible countdown, and
+hint-state persistence across full close/offline resume and language switch;
+internal hint scrolling at 200% text; hint readability with automatic and
+manually entered notes; the two number-pad layouts and equal six-cell secondary
+grid;
+reduced-motion and
+reader-mode non-motion feedback; guide examples for groups, first move and held
+digit; a completed run's result sheet and leaderboard annotation;
+and the Budgies pack trail opening, completing and unlocking the next stop.
+Check Classic and Mini Sudoku, historical saves and pack levels, a historical
+generated Mini level, a Diagonal pack level, reader mode, dark mode, Dutch copy,
+reduced motion, 200% text and viewport fit at phone portrait and landscape,
+tablet, desktop and ultrawide widths. Confirm that seed review has no visible
+preview board, offline Quick Play and seed review use the cached package, and
+Sokoban remains functional after the shared changes.
+
+`tests/sudoku-smoke.mjs` automates the focused browser checks. Its test server
+uses port 4400 and `AVIARIUM_SUDOKU_TEST_DATABASE_URL`. The full browser suite
+runs it with its own disposable database.
+
+## Shared gameplay presentation
+
+`packages/cartridge-design-system/src/header.test.ts` covers the shared
+minutes:seconds timer format, localized score formatting, the shared header
+component, the standard vocabulary and the simplified hint panel/trigger
+structure (lightbulb/title/close, explanation, revealed-stage navigation, hidden
+end arrows, circular cooldown ring, optional final action and no
+carousel/padlock/drag/used-counter chrome). `packages/sudoku/src/hint-state.test.ts`
+covers game-owned hint restoration, historical saves without hint state and
+invalid identities. `packages/sudoku/src/grid-hint.test.ts` checks candidate
+emphasis with pencil marks. `packages/cartridge-sdk/src/repository.test.ts`
+requires every runtime-migrated gameplay package to render `GameplayHeader` and
+use the `cds-gameplay-page` shell, and checks that the shared CSS defines both.
+
+The Sudoku and Sokoban browser tests check the rendered game-name heading,
+context subtitle, compact timer, shared primary/secondary/toggle classes,
+`aria-pressed` active state, Undo terminology, shared corner radius and
+44 px minimum control height. They also check at 393×852 that the header title
+and bottom controls stay inside the cartridge viewport, covering the Sudoku
+title/Hint clipping regression. Sudoku additionally checks the hint panel's
+header replacement, stable board/control geometry, non-overlap, stage/cooldown
+feedback, accounting, both number-pad arrangements and the equal six-cell
+secondary grid. `tests/smoke.mjs` covers the reduced-motion/reader non-motion
+feedback and the hint panel fit at phone landscape width; the Sudoku smoke
+covers the 393×852 phone portrait layout.
+
+
+## Phase 4 refinement verification
+
+The 2026-12-22 Sudoku migration refinement round adds these focused checks:
+
+- **Hint panel and trigger behavior.** `tests/sudoku-smoke.mjs` drives the
+  shared panel through title/close placement, explanation, compact revealed-stage
+  navigation, previous/forward and horizontal pointer swipes, keyboard
+  left/right navigation, hidden end-stage arrows, subtle stage motion,
+  cooldown ring, pause-aware cooldown, accounting and layout stability. It checks
+  the panel-open Hint button always glows without shaking or advancing, the
+  closed trigger shows a non-numeric fill with unchanged dimensions after
+  dismissal, final-stage closure and resolution, unresolved hints reopen during
+  cooldown, and cleanup before a fresh hint. 200% text scrolls inside the panel
+  while board and controls remain fixed. `tests/smoke.mjs` repeats target
+  readability with notes in dark reader mode and checks reduced-motion/reader
+  stage and feedback behavior. `packages/sudoku/src/grid-hint.test.ts` covers
+  candidate emphasis directly.
+- **Play Seed intake and preparation.** The Sudoku smoke checks automatic
+  preparation, no Load seed/board/option/preference editor, preparation and
+  retry states, fresh preparation after re-entering the same normalized code,
+  no sender-option adoption, clear invalid/wrong-game/unsupported/unsupported
+  board-setting messages, puzzle information, receiver settings and no attempt
+  before Start. The failure/retry check removes the cached game package, goes
+  offline, waits for the bounded failure, reconnects, retries and starts. The
+  broader smoke suite still covers offline seed preparation from the cached
+  package. `tests/sokoban-smoke.mjs` and
+  `tests/cartridge-runtime-smoke.mjs` cover the same intake on Sokoban.
+- **Per-game settings.** `apps/web/src/game-settings.test.ts` covers namespace
+  precedence, legacy flat fallback and preservation of other games. The Sudoku
+  smoke checks the Game settings surface, persistence, removed Quick Play
+  switches, resume of an earlier attempt with its captured settings, a new
+  attempt with the current settings, and Play Seed receiver settings. The
+  challenge smoke gives the Sudoku challenge a mandatory `autoNotes: off`
+  restriction and verifies that it overrides the player setting. A Sudoku pack
+  unit test checks a pack puzzle's `hints: false` rule overrides captured
+  preferences. Sokoban's smoke verifies that no Game settings destination is
+  invented. `tests/smoke.mjs` checks the shared menu icon mapping and the
+  platform Game settings destination.
+- **Play Seed identity and options.** The existing Play Seed tests preserve
+  sender options in the AVS1 code, while the receiver's runtime ignores those
+  options for a new attempt and uses receiver preferences. The platform does
+  not rewrite the seed format. The runtime rejects unknown board keys.
+- **Interactive guides.** The Dutch Sudoku guide smoke checks the held-number
+  example and the main guide page for natural height and no nested scroll. The
+  Sokoban smoke checks its own guide frame. The platform-host sizing mechanism is
+  internal, not a protocol message.
+- **Challenge Back behavior.** Runtime challenge review/replay buttons now read
+  Back and use the normal leave/browser-back behavior; the challenge smoke
+  verifies the return path.
+- **Dependent Quick Play options.** The product owner approved the optional
+  per-choice `requires` manifest extension; it is implemented for Sudoku.
+  `packages/cartridge-sdk/src/quick-play-options.test.ts` covers filtering,
+  closest-valid-lower resolution, stale selection handling, self/unknown/invalid
+  references, field cycles, unsatisfiable choices and inconsistent defaults.
+  `packages/cartridge-sdk/src/manifest.test.ts` enforces the same checks through
+  `validateCartridgeManifest`. `tests/sudoku-smoke.mjs` checks that Mini offers
+  only Easy/Medium, Classic/Hard followed by Mini resolves to Medium, a saved
+  Mini/Hard combination resolves on reload and persists, and a Mini/Hard Play
+  Seed code is rejected. Runtime and server validation remain authoritative and
+  are covered by the existing runtime-helper and challenge-option tests.
+
+### 2026-12-23 hint interaction, modal and completion round
+
+- **Game menu Back priority.** Both `tests/sudoku-smoke.mjs` and
+  `tests/sokoban-smoke.mjs` sample the complete Back hit area at mobile width,
+  confirm decorative/title layers never win hit testing, and check keyboard
+  focus. The shared menu layout owns the fix.
+- **Share modal backdrop and focus.** `tests/sudoku-smoke.mjs` checks the native
+  platform dialog covers the viewport, has a visible backdrop, covers/inertizes
+  the gameplay top bar, keeps focus inside, traps Tab, closes with Escape,
+  releases the top bar and returns focus to the gameplay frame. Reset uses the
+  same platform modal in the Sudoku, Sokoban and cartridge-runtime smokes.
+- **Completed-game layout and inactive controls.** `tests/sudoku-smoke.mjs` and
+  `tests/sokoban-smoke.mjs` measure the board and gameplay controls before and
+  after completion, then assert every gameplay control is disabled and the
+  board is non-actionable while the result sheet is open. The controls remain
+  rendered; the cartridge does not remove them or switch layout.
+- **Hints, trigger and persistence.** The Sudoku smoke verifies the simplified
+  panel: one container, dedicated title-row close, explanation priority,
+  centred compact dots, hidden arrows at the ends without layout shift, no
+  carousel/padlock/resistance, subtle stage transitions, keyboard/swipe
+  reveal-only navigation and stable board/control geometry. It verifies the
+  Hint button's panel-open glow/no-shake/no-progress behavior, closed-trigger
+  fill after stage 1, final stage and resolution, immediate reopening of an
+  unresolved hint, no-hint cooldown shake and stable dimensions. A full app
+  close/reopen while offline checks the open panel, viewed stage, unlocked
+  stages, highlighting, usage and cooldown; a second close checks a dismissed
+  panel, reopening at the viewed stage and immediate reuse of the revealed
+  location without duplicate charges or a cooldown reset. Historical saves
+  without hint state and invalid identities are covered by the hint-state and
+  save-schema unit tests; they restore no hint. Reader/reduced-motion stage and
+  feedback behavior is checked in `tests/smoke.mjs`.
+- **Ownership.** Shared hint panel/navigation/stage-motion/trigger and
+  inactive-control presentation live in the design system. Hint content,
+  identity, validity, highlighting, cooldown policy, accounting and persistence
+  stay game-owned. Game-menu Back priority, the Share modal and completed-game
+  lifecycle stay platform-owned. No platform-to-cartridge message was added for
+  these presentation rules; no cartridge DOM inspection was added. The hint
+  state uses the game-owned attempt save, not a separate hint store.
+
+The final refinement verification run must include `npm run typecheck`,
+`npm test`, `npm run build`, `npm run cartridges:check`,
+`npm run architecture:check`, and the full browser suite
+(`AVIARIUM_BROWSER_TEST_DATABASE_URL=... npm run test:browser`). Focused
+commands used while iterating were `AVIARIUM_SUDOKU_TEST_DATABASE_URL=...
+node tests/sudoku-smoke.mjs`, the analogous Sokoban, localization and challenge
+commands, and `tests/smoke.mjs` through the combined runner.

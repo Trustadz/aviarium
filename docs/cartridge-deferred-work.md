@@ -1,21 +1,26 @@
 # Cartridge migration deferred work
 
 Status: tracking record for requirements intentionally deferred beyond Phase 1,
-updated with the Phase 2 implementation and the Phase 3 implementation. Phase 3
-is complete on its branch and a pull request is open for product-owner review;
-Phase 4 must not start without explicit approval. The authoritative source remains
+updated with the Phase 2, Phase 3 and Phase 4 implementations. Phase 3 was
+approved by the product owner and merged into `main`. Phase 4 was approved by
+the product owner on 2026-12-23 after confirming historical-save and
+shared-seed-code compatibility; Phase 5 has not started and must not start
+without explicit approval. The authoritative source remains
 [the migration specification](cartridge-architecture.md). This file records
 where each deferred architectural requirement is completed; it does not add,
 remove or reinterpret a requirement. Phase 2 was approved by the product owner
 on 2026-12-18 after the mandatory Android/iOS installed-PWA gate and merged
-into `main`. Phase 3 was authorized; its implementation is described below and
-is open for review.
+into `main`. Phase 3 was authorized, approved and merged into `main`. Phase 4
+was implemented, approved by the product owner on 2026-12-23 after confirming
+historical-save and shared-seed-code compatibility, and is described below.
 
 The preserved specification body is unchanged except that section 3.20 was
 strengthened by product-owner direction in Phase 3 to record the permanent
-contract-governance rules; the top provenance note records this. The Phase 0
-report is byte-identical to the supplied evidence. No deferred requirement was
-removed.
+contract-governance rules, section 3.14 records the Phase 4 product-owner
+direction for the shared gameplay header and control variants, and section 3.15
+records the Phase 4 product-owner direction for the shared strategic hint panel.
+The top provenance note records this. The Phase 0 report is byte-identical to
+the supplied evidence. No deferred requirement was removed.
 
 Phase 1 completed the baseline, data-only manifests, generated registration,
 game-owned locale resources, guide/demo references, theme declarations,
@@ -102,7 +107,7 @@ has confirmed the Android and iOS installed-PWA gate; BOOX is deferred by the
 owner for now. The owner approved Phase 2 on 2026-12-18. Phase 2 was merged
 into `main` through PR #106.
 
-## Phase 3 — Sokoban migration (implemented; awaiting owner review)
+## Phase 3 — Sokoban migration (approved and merged into main)
 
 The Phase 3 implementation on branch `agent/cartridge-phase3` completes
 Sokoban's migration. The product owner approved the prepared-level handoff and
@@ -128,13 +133,13 @@ implementation follows that approval:
   package shape through Cache Storage.
 
 The evidence is in [the Phase 3 report](cartridge-phase-3-report.md) and
-[verification record](cartridge-phase-3-verification.md). Automated checks pass;
-the owner's manual preview and play-testing review is pending. No Phase 4 work
-has started and no push or PR has been created.
+[verification record](cartridge-phase-3-verification.md). Automated checks
+passed, the owner's manual preview and play-testing review completed, and the
+branch was merged through PR #107. No Phase 4 work had started at that point.
 
-Remaining transitional items after Phase 3:
+Remaining transitional items after Phase 3 (updated by Phase 4):
 
-- The other five games' non-gameplay surfaces remain on their legacy browser
+- The other four games' non-gameplay surfaces remain on their legacy browser
   adapters until their phases: Quick Play menu/forms and browser-side level
   generation, Play Seed/seed review, guide demo components, legacy player
   chunks and labels, leaderboard board-key/tag computation and mutation extras.
@@ -143,13 +148,123 @@ Remaining transitional items after Phase 3:
   the other legacy players (Minesweeper and Zip); the migrated gameplay shell
   uses the platform share sheet and does not use it. It is scheduled for the
   final legacy cleanup.
+- Platform-owned game-menu mascot sizing and marketing copy that names Sudoku
+  remain shared-surface styling/copy, matching the Phase 3 treatment; they do
+  not execute game code. The shared challenge-row theme for Sudoku now comes
+  from the manifest palette rather than a game-specific CSS block.
 - BOOX expectations and per-device performance remain outstanding; the Android
   and iOS installed-PWA gate and cache persistence across full termination were
   owner-confirmed for Phase 2.
-- Phases 4–8 migrate the remaining games; phase 9 completes cleanup and final
+- Phases 5–8 migrate the remaining games; phase 9 completes cleanup and final
   enforcement.
 
-## Phases 4–8 — remaining game migrations
+## Phase 4 — Sudoku migration (approved, including the 2026-12-22 refinement and 2026-12-23 simplification)
+
+The Phase 4 implementation on branch `agent/cartridge-phase4` completes
+Sudoku's migration without a contract change. It uses the approved runtime
+modes, prepared-level handoff, presentation facts, executable game contract and
+standard controls already present on `main`:
+
+- Sudoku's gameplay, number pad and tools, undo/redo, strategic hint flow,
+  guide demos, theme/reader CSS, worker generation and completion feedback run
+  in `packages/sudoku/runtime/`. The legacy `apps/web` Sudoku modules, browser
+  CSS and messages are removed, and the architecture exception is reduced to
+  the server adapter.
+- Quick Play and seed review prepare levels in the package's declared worker,
+  online and offline. Existing approved level data is reused without
+  regeneration. The browser does not call the server Quick Play endpoint.
+- Existing saves, historical levels, rulesets, generator versions and seed
+  identity remain valid. The optional game-save field `hintCooldownPausedAt`
+  freezes a hint cooldown while the platform holds the paused state; older
+  saves omit it. Historical generated levels keep their titles; new Mini
+  Sudoku titles localize from the game locale.
+- Packs remain playable and progressive. Pack APIs include server-materialized
+  levels and platform-resolved board keys, cached with the pack for offline
+  playback; shared pack surfaces no longer execute a game definition. Sudoku
+  supplies level/pack facts for authored levels and completion facts for hint
+  usage. Shared leaderboard annotations use the declared `Hints used` fact;
+  historical rows without facts keep their stored shape.
+- The platform shell forwards Daily Challenge rules to the runtime preferences,
+  keeps the legacy favorite key, Continue detail and replay notice, and retains
+  the standard Pause/Resume, Reset confirmation, Share, Auto Solve and result
+  flows.
+- The 2026-12-23 carousel prototype was rejected by the product owner and
+  removed. Strategic hints use a single compact shared panel: title row with a
+  dedicated close, explanation area, and bottom previous/next arrows with
+  centred dots. Arrows have no separate backgrounds/borders and are hidden
+  without shifting layout when no stage exists; the forward arrow keeps the
+  circular cooldown ring and no numeric countdown. Simple swipes and keyboard
+  left/right revisit revealed stages only. The Hint button glows an open panel
+  without shaking or advancing it and shows a non-numeric closed-button cooldown
+  fill; unresolved hints reopen. Sudoku now persists the unresolved hint
+  identity, revealed/viewed stages, open/dismissed panel, usage and cooldown in
+  its game-owned attempt save; restore revalidates identity and historical saves
+  without hint state restore none. Phase 4 is approved. Nonograms has not been
+  migrated.
+- Completed games keep their gameplay controls rendered in the same positions
+  and use the shared disabled presentation; board/control geometry remains
+  stable while the platform result sheet is open. Sudoku and Sokoban both have
+  browser coverage for this lifecycle. The platform result-sheet path does not
+  inspect cartridge DOM.
+- Share and Reset now use a shared native platform modal with a full-viewport
+  backdrop, background inertness, focus containment and focus restoration after
+  closing; the gameplay top bar, header, board and controls cannot be used
+  behind it. Shared game-menu layout also keeps Back interactive where
+  decorative mascot/title artwork overlaps its hit area. Both migrated menus
+  are covered.
+- The 2026-12-22 refinement moves personal gameplay settings into Aviarium's
+  platform-owned per-game Game settings surface, persisted in the
+  `gameSettings` preference namespace with legacy flat-key fallback. New
+  attempts capture the receiver's current settings; existing attempts retain
+  their save's settings; pack and Challenge rules still override. Sokoban
+  declares no settings and no destination is invented.
+- Play Seed is a platform-owned raw-code intake with debounced cartridge
+  preparation, puzzle information and bounded retryable failures. There is no
+  Load seed, board-setting or gameplay-option editor, and no attempt before
+  Start. The receiver ignores sender options and uses its current settings. The
+  repeated-same-code stall was fixed by removing the Load control and keying
+  preparation by request. Seed identity and the AVS1 code format are unchanged.
+- Isolated guide examples auto-size to content through the platform host; the
+  example wrappers do not impose fixed heights or nested scrolling. Game-menu
+  actions use the shared platform icon mapping, the Game settings destination
+  is platform-owned, and runtime challenge review/replay uses Back.
+- **Approved contract extension:** dependent Quick Play option availability is
+  declared with optional per-choice `requires` dependencies. The product owner
+  approved this extension on 2026-12-22; Sudoku declares that Hard, Extreme and
+  Genius require Classic size, the platform filters and resolves choices, and
+  manifest validation rejects invalid/cyclic/unsatisfiable dependencies. The
+  runtime and server still validate combinations. This was the only known
+  dependent-option gap.
+- The expanded Phase 4 direction also reduces Sudoku's secondary action grid to
+  exactly `Undo`, `Redo`, `Notes` / `Auto notes`, `Erase`, `Hint`, with six
+  equal grid cells and no spanning or pushed row. Mini uses a 3 × 2 number pad;
+  Standard uses 5 top / 4 bottom centered number rows. These remain
+  game-owned layout while using the shared buttons.
+- The expanded Phase 4 product-owner direction adds the shared gameplay page
+  shell and `GameplayHeader` to the design system. Sudoku and Sokoban render it
+  inside their isolated runtimes: the game name is the primary heading, the
+  context line carries mode/difficulty/pack/level metadata, and the compact
+  timer (and optional score) stay local to the runtime. Sokoban's Time and Eggs
+  home statistic cards and its panel headings are removed; its timer is in the
+  shared header. Primary inputs use the filled primary button, secondary
+  actions the outlined button, and toggles the shared `aria-pressed` state.
+  `Undo move` is replaced by `Undo`. The shared page padding also fixes the
+  Sudoku title and bottom Hint clipping at the cartridge viewport. Contract and
+  protocol were not changed. Future phases inherit these standards.
+- Pause stops gameplay time and freezes the hint cooldown; Resume continues the
+  same attempt and the same remaining cooldown. Reset keeps attempt identity,
+  elapsed time and hint accounting.
+- The other four games remain on their legacy browser adapters. Sokoban's
+  runtime gameplay and controls remain functional and are covered by the
+  browser suite; its presentation now uses the shared header/control
+  standards.
+
+The evidence is in [the Phase 4 report](cartridge-phase-4-report.md) and
+[verification record](cartridge-phase-4-verification.md). Automated checks pass;
+the owner's manual preview and play-testing review is pending. No Phase 5 work
+has started.
+
+## Phases 5–8 — remaining game migrations
 
 Each game phase migrates its game completely, removes its legacy browser
 presentation, verifies its gameplay and shared surfaces, supplies its
@@ -158,7 +273,6 @@ approval. In addition to the per-game items in the specification:
 
 | Phase | Game | Deferred requirements completed |
 | --- | --- | --- |
-| 4 | Sudoku | Migrate; workers and online/offline generation; packs and historical saves; seed sharing/review; guide demos; localization/reader/accessibility; results/leaderboards/Challenges/offline; Pause/Resume; test completion; Reset; Share; keyboard forwarding; shared strategic hint presentation and pause-aware hint cooldown; level/pack presentation facts; verify Sokoban compatibility; remove Sudoku's legacy browser files |
 | 5 | Nonograms | Migrate; Pause/Resume; test completion; Reset; Share; shared strategic hint presentation; packs; guide demos; localization; result/leaderboard/Challenge/offline/teardown; level/pack presentation facts; remove Nonograms' legacy browser files |
 | 6 | 2048 | Migrate; Pause/Resume (new); test completion (new); no Reset/Share/Play Seed/Hints; score and time boards; milestone flow; internal deterministic generation and seeds; historical saves; guide accuracy and removal of seed-sharing references (the Phase 1 manifest still preserves the legacy guide text until this phase); remove all user-facing seed-code surfaces and exact-board replay; preserve seed data/Challenges/validation/tests; remove 2048's legacy browser files |
 | 7 | Zip | Migrate; Pause/Resume; test completion including actual completion; Reset; Share; next-step hint and pause-aware cooldown; pointer/drag; leaderboards/Challenges/offline/teardown; remove Zip's legacy browser files; remove the Zip-specific cache-floor branch from the shared seed pool |

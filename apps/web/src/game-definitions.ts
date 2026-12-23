@@ -75,6 +75,8 @@ export function createGameAttempt(gameId: string, level: GameLevel, pack?: PackR
 }
 
 export function packLevels(gameId: string, pack: PackRevision): GameLevel[] {
+  const cached = (pack as PackRevision & { levels?: readonly GameLevel[] }).levels
+  if (Array.isArray(cached) && cached.length) return [...cached]
   const definition = gameDefinition(gameId)
   if (!definition) return []
   return definition.packs.materialize(pack as never) as GameLevel[]

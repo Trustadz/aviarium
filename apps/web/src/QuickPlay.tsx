@@ -26,9 +26,10 @@ function isChoice(option: QuickPlayOption): option is QuickPlayChoice {
   return 'choices' in option
 }
 
-export function QuickPlayCard({ title, primary, options, summary, actionLabel, busyLabel, busy, disabled,
+export function QuickPlayCard({ title, icon, primary, options, summary, actionLabel, busyLabel, busy, disabled,
   problem, onSubmit, footer, children }: {
   title?: string
+  icon?: ReactNode
   primary?: QuickPlayChoice | readonly QuickPlayChoice[]
   options?: readonly QuickPlayOption[]
   summary?: string
@@ -48,7 +49,7 @@ export function QuickPlayCard({ title, primary, options, summary, actionLabel, b
   const hasOptions = Boolean(options?.length)
   return <section className="quick-play-card" aria-labelledby={id}>
     <form onSubmit={(event: FormEvent) => { event.preventDefault(); onSubmit() }}>
-      <div className="quick-play-card-heading"><h2 id={id}>{title ?? t('Quick Play')}</h2></div>
+      <div className="quick-play-card-heading">{icon && <span className="quick-play-card-icon">{icon}</span>}<h2 id={id}>{title ?? t('Quick Play')}</h2></div>
       {children}
       <div className={'quick-play-card-main' + (fields.length ? '' : ' is-single')}>
         {fields.map(field => <label className="quick-play-choice" key={field.key}>

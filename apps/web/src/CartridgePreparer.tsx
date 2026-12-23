@@ -14,7 +14,7 @@ export interface CartridgePreparerProps {
   locales: CartridgeLocaleResources
   theme: 'light' | 'dark'
   reader: boolean
-  preferences: Record<string, string | number | boolean | null | undefined>
+  preferences: Record<string, unknown>
   playOptions: Record<string, boolean | number | string | null>
   seedInput: PreparationSeedInput
   onPrepared: (level: GameLevel) => void

@@ -2,7 +2,7 @@ import type { Difficulty, GameLevel } from '../../game-sdk/src/index.js'
 import { difficulties } from '../../game-sdk/src/index.js'
 import type { LeaderboardBoardKey } from '../../game-sdk/src/leaderboards.js'
 import { miniDifficulties } from './contracts.js'
-import { formatSeedCode } from './seed-code.js'
+import { formatSeedCode } from '../../game-sdk/src/seed-code.js'
 
 /**
  * Quick Play is ranked per difficulty, not per seed. Every completed grid of a
@@ -49,7 +49,9 @@ export function sudokuPuzzleContent(level: PuzzleLevel) {
 
 export function sudokuSeedCode(level: { seed?: string | null; difficulty?: string | null; generatorVersion?: number | null; ruleset?: number }) {
   const difficulty = difficulties.find(value => value === level.difficulty) as Difficulty | undefined
-  return level.seed && difficulty && level.generatorVersion
-    ? formatSeedCode(level.seed, difficulty, level.generatorVersion, level.ruleset === 3 ? 6 : undefined)
-    : undefined
+  if (!level.seed || !difficulty || !level.generatorVersion) return undefined
+  return formatSeedCode({
+    game: 'sudoku', version: level.generatorVersion, seed: level.seed,
+    board: { difficulty, ...(level.ruleset === 3 ? { size: 6 } : {}) }, options: {},
+  })
 }

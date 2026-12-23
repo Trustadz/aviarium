@@ -87,6 +87,7 @@ export function prepareLevel(init: RuntimeInit) {
       seed = crypto.randomUUID()
     }
     if (version !== sokobanGeneratorVersion) throw new Error('seed_unsupported-version')
+    if (board && Object.keys(board).some(key => key !== 'difficulty')) throw new Error('seed_invalid_options')
     const rawDifficulty = board?.difficulty
     if (rawDifficulty !== undefined && typeof rawDifficulty !== 'string') throw new Error('seed_invalid_options')
     const difficulty = rawDifficulty === undefined ? 'Easy' : rawDifficulty

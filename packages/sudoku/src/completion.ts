@@ -1,4 +1,4 @@
-import { conflicts, sudokuGeometry, sudokuSize } from '../../../packages/sudoku/src/rules.js'
+import { conflicts, sudokuGeometry, sudokuSize } from './rules.js'
 
 export const sudokuPulseDurationMs = 420
 

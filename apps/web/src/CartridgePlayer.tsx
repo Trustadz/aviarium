@@ -13,8 +13,11 @@ import { usePlatformLabels } from './platform-labels.js'
 import type { WebGame } from './game-web.js'
 import type { LocalSession, ProfilePreferences } from './storage.js'
 import { CartridgeHost, cartridgeNonce } from './cartridge-host.js'
+import { PlatformModal } from './PlatformModal.js'
+import { runtimePreferences as selectRuntimePreferences } from './cartridge-preparation.js'
 import '../../../packages/cartridge-design-system/src/design-system.css'
 import './cartridge-player.css'
+import './platform-modal.css'
 
 export interface CartridgePlayerProps {
   game: WebGame
@@ -28,6 +31,7 @@ export interface CartridgePlayerProps {
   theme: 'light' | 'dark'
   testMode?: boolean
   challenge?: boolean
+  challengeRules?: Record<string, string | number | boolean | null>
   replay?: { label: string; backLabel?: string }
   bestMs?: number
   bestScore?: number
@@ -43,8 +47,8 @@ export interface CartridgePlayerProps {
 type RuntimeStatus = { controls: RuntimeControlAvailability; completed: boolean }
 
 export function CartridgePlayer(props: CartridgePlayerProps) {
-  const { game, manifest, locales, session, level, pack, preferences, reader, theme, testMode, challenge, replay,
-    bestMs, bestScore, initialState, review, reportResult, celebrateMilestone, persist, leave, newGame } = props
+  const { game, manifest, locales, session, level, pack, preferences, reader, theme, testMode, challenge, challengeRules,
+    replay, bestMs, bestScore, initialState, review, reportResult, celebrateMilestone, persist, leave, newGame } = props
   const t = useT()
   const { locale } = useIntl()
   const mode = review ? 'review' : 'gameplay'
@@ -87,8 +91,10 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
   shuttingDownRef.current = shuttingDown
 
   const platformLabels = usePlatformLabels()
-  const runtimePreferences = useMemo(() => Object.fromEntries(Object.entries(preferences)
-    .filter(([, value]) => value !== undefined)) as Record<string, string | number | boolean | null>, [preferences])
+  const runtimePreferences = useMemo(() => selectRuntimePreferences({
+    ...preferences,
+    ...(challengeRules ?? {}),
+  }), [preferences, challengeRules])
   const reducedMotion = typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -121,11 +127,15 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
     setOverlay('reset')
   }
 
+  function focusHostAfterOverlay() {
+    window.requestAnimationFrame(() => hostRef.current?.focus())
+  }
+
   function cancelReset() {
     setOverlay(undefined)
     if (overlayPausedRef.current && hostRef.current?.sendCommand('resume')) {
       setPaused(false)
-      hostRef.current.focus()
+      focusHostAfterOverlay()
     }
     setOverlayPaused(false)
   }
@@ -138,7 +148,7 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
     setPaused(false)
     host.sendCommand('reset')
     setOverlayPaused(false)
-    host.focus()
+    focusHostAfterOverlay()
   }
 
   function openShare() {
@@ -167,7 +177,7 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
     setShareCopied(false)
     if (overlayPausedRef.current && hostRef.current?.sendCommand('resume')) {
       setPaused(false)
-      hostRef.current.focus()
+      focusHostAfterOverlay()
     }
     setOverlayPaused(false)
   }
@@ -313,24 +323,6 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
     return () => document.removeEventListener('visibilitychange', visibility)
   }, [mode])
 
-  useEffect(() => {
-    if (!overlay) return
-    const frame = window.requestAnimationFrame(() => dialogRef.current?.focus())
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      if (overlay === 'reset') cancelReset()
-      else closeShare()
-    }
-    document.addEventListener('keydown', closeOnEscape)
-    return () => {
-      window.cancelAnimationFrame(frame)
-      document.removeEventListener('keydown', closeOnEscape)
-    }
-    // The dialog actions use the current render's overlay state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overlay])
-
   async function copyShare() {
     if (!share) return
     try {
@@ -364,7 +356,7 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
   const controls = status?.controls
   const completed = status?.completed ?? false
   const hidden = paused || overlay !== undefined
-  const backLabel = replay?.backLabel ?? t(challenge ? 'Back to challenges' : 'Back')
+  const backLabel = t('Back')
   const showAutoSolve = Boolean(testMode) && mode === 'gameplay'
   const showReset = mode === 'gameplay' && capabilities.reset
   const showShare = capabilities.seedSharing
@@ -400,6 +392,7 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
     </div>
     {notice && <p className="cartridge-notice" role="alert">{notice}
       <button type="button" className="text-button" onClick={() => setNotice(undefined)}>{t('Close')}</button></p>}
+    {replay && <p className="notice replay-notice" role="status">{replay.label}</p>}
     <div className="cartridge-stage">
       <div ref={stageRef} className="cartridge-frame-host" data-hidden={hidden ? 'true' : 'false'}
         inert={hidden || undefined} aria-hidden={hidden || undefined}/>
@@ -410,29 +403,29 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
       {loading && !fatal && <div className="cartridge-handoff"><p role="status">{t('Loading…')}</p></div>}
       {!loading && !fatal && paused && !overlay && mode === 'gameplay' && <div className="cartridge-pause"
         role="dialog" aria-modal="true" aria-labelledby="cartridge-pause-title">
-        <div className="cartridge-pause-card">
+        <div className="cartridge-pause-card platform-modal-card">
           <h2 id="cartridge-pause-title">{t('Game paused')}</h2>
           <button type="button" className="cds-button cds-button--primary" autoFocus onClick={resumeGame}>
             <Play size={17} aria-hidden="true"/><span>{t('Resume game')}</span>
           </button>
         </div>
       </div>}
-      {overlay === 'reset' && <div className="cartridge-dialog" role="dialog" aria-modal="true"
-        aria-labelledby="cartridge-reset-title">
-        <div className="cartridge-dialog-card" ref={dialogRef} tabIndex={-1}>
+      <PlatformModal open={overlay === 'reset'} labelledBy="cartridge-reset-title" onClose={cancelReset}
+        initialFocusRef={dialogRef} className={reader ? 'reader' : undefined} style={style}>
+        {overlay === 'reset' && <div className="platform-modal-card" ref={dialogRef} tabIndex={-1}>
           <h2 id="cartridge-reset-title">{t('Reset')}</h2>
-          <div className="cartridge-dialog-actions">
+          <div className="platform-modal-actions">
             <button type="button" className="cds-button" onClick={cancelReset}>{t('Cancel')}</button>
             <button type="button" className="cds-button cds-button--primary" onClick={confirmReset}>{t('Reset')}</button>
           </div>
-        </div>
-      </div>}
-      {overlay === 'share' && share && <div className="cartridge-dialog" role="dialog" aria-modal="true"
-        aria-labelledby="cartridge-share-title">
-        <div className="cartridge-dialog-card" ref={dialogRef} tabIndex={-1}>
+        </div>}
+      </PlatformModal>
+      <PlatformModal open={overlay === 'share' && Boolean(share)} labelledBy="cartridge-share-title" onClose={closeShare}
+        initialFocusRef={dialogRef} className={reader ? 'reader' : undefined} style={style}>
+        {share && <div className="platform-modal-card" ref={dialogRef} tabIndex={-1}>
           <h2 id="cartridge-share-title">{t('Share seed')}</h2>
           <p className="cartridge-share-code">{share.code}</p>
-          <div className="cartridge-dialog-actions">
+          <div className="platform-modal-actions">
             <button type="button" className="cds-button" onClick={closeShare}>{t('Close')}</button>
             <button type="button" className="cds-button" onClick={() => { void copyShare() }}>
               {shareCopied ? t('Copied') : t('Copy code')}
@@ -442,8 +435,8 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
                 {t('Share')}
               </button>}
           </div>
-        </div>
-      </div>}
+        </div>}
+      </PlatformModal>
     </div>
   </section>
 }

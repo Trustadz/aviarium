@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { validateGameRegistry } from '../../game-sdk/src/game.js'
-import { hintCooldownMs, hintCooldownRemaining } from './contracts.js'
+import {
+  hintCooldownForStage, hintCooldownMs, hintCooldownRemaining, hintCooldownRemainingWhilePaused,
+  hintStageCooldownMs, pauseHintCooldown, resumeHintCooldown,
+} from './contracts.js'
 import { sudokuGame } from './game.js'
 import { formatSeedCode, parseSeedCode } from './seed-code.js'
 import { gradePuzzle } from './logic.js'
@@ -81,6 +84,54 @@ test('a used hint cools down before another hint is available', () => {
   assert.equal(hintCooldownRemaining({ hintCooldownUntil: 20_000 }, 20_000), 0)
   assert.equal(hintCooldownRemaining({ hintCooldownUntil: 19_000 }, 20_000), 0)
   assert.equal(hintCooldownRemaining({}, 20_000), 0)
+})
+
+test('each hint stage can configure its own cooldown duration', () => {
+  assert.deepEqual([...hintStageCooldownMs], [10_000, 10_000, 10_000])
+  assert.deepEqual(([1, 2, 3] as const).map(stage => hintCooldownForStage(stage)), [10_000, 10_000, 10_000])
+  assert.deepEqual(([1, 2, 3] as const).map(stage => hintCooldownForStage(stage, [4_000, 6_000, 8_000])),
+    [4_000, 6_000, 8_000])
+})
+
+test('pack level and pack presentation facts describe difficulty and the Mini variation', async () => {
+  const generation = sudokuGame.generation!
+  const content = await generation.generate(seed, { difficulty: 'Medium' })
+  assert.ok(content)
+  const level = await generation.materialize!(seed, { difficulty: 'Medium' }, content)
+  assert.equal(sudokuGame.presentation?.level?.(level), undefined)
+  const packLevel = {
+    id: 'pack:test:1', revision: 3, ruleset: 1, title: 'Test', source: 'Built-in' as const, difficulty: 'Hard',
+    pack: { id: 'test', revision: 1, stop: 1 },
+  }
+  const levelFacts = sudokuGame.presentation?.level?.(packLevel as never)?.facts
+  assert.deepEqual(levelFacts, [{ key: 'difficulty', value: 'Hard', format: 'text' }])
+  const pack = { id: 'test', revision: 1, builtIn: true, data: { chapters: [
+    { puzzles: [{ difficulty: 'Easy' }, { difficulty: 'Hard' }] },
+  ] } } as never
+  const packFacts = sudokuGame.presentation?.pack?.(pack)?.facts
+  assert.deepEqual(packFacts, [{ key: 'difficulty', value: 'Easy-Hard', format: 'text' }])
+  const miniGeneration = generation.options.schema.parse({ size: 6, difficulty: 'Easy' })
+  const miniContent = await generation.generate(seed, miniGeneration)
+  assert.ok(miniContent)
+  assert.equal((await generation.materialize!(seed, miniGeneration, miniContent)).title, 'Mini Sudoku')
+})
+
+test('hint cooldowns pause and resume from the same remaining time', () => {
+  const paused = pauseHintCooldown({ hintCooldownUntil: 12_000 }, 5_000)
+  assert.equal(paused.hintCooldownPausedAt, 5_000)
+  assert.equal(paused.hintCooldownUntil, 12_000)
+  assert.equal(hintCooldownRemainingWhilePaused(paused, 30_000), 7_000)
+  assert.equal(hintCooldownRemaining(paused, 30_000), 0)
+  const resumed = resumeHintCooldown(paused, 30_000)
+  assert.equal(resumed.hintCooldownUntil, 37_000)
+  assert.equal(resumed.hintCooldownPausedAt, undefined)
+  assert.equal(hintCooldownRemaining(resumed, 32_000), 5_000)
+  assert.equal(pauseHintCooldown({ hintCooldownUntil: 4_000 }, 5_000).hintCooldownPausedAt, undefined)
+  assert.doesNotThrow(() => sudokuGame.play.save.schema.parse({
+    game: 'sudoku', level: 'quick-test', levelRevision: 1, ruleset: 1, format: 1,
+    board: { entries: Array(81).fill(0), notes: Array(81).fill(0) }, undo: [], redo: [],
+    elapsedMs: 0, completed: false,
+  }))
 })
 
 test('a changed given is rejected with a typed rule error', async () => {

@@ -5,9 +5,9 @@ Status: **provisional during the cartridge migration.** The executable
 packs and results. Its data-only discovery surface is the cartridge manifest
 described in [the cartridge contract](cartridge-contract.md); the approved
 architecture is [the migration specification](cartridge-architecture.md). The
-shared `GameDefinition`, the Sudoku and Nonograms adapters, the game
-registry and a fake third-game fixture are implemented on `agent/game-platform`,
-and merged with daily challenges on `agent/integration`. The server builds its
+shared `GameDefinition`, the server game adapters, the game registry and a
+fake game fixture are implemented. The browser implementation is now behind the
+cartridge runtime for Sokoban and, from Phase 4, Sudoku. The server builds its
 compatibility `serverGames` map from the registry and injects it into progress,
 leaderboards, packs, auth, app and migration. No platform module imports a global
 game map. The definitions drive packs, saves, leaderboards and generated levels
@@ -275,9 +275,11 @@ branch. If one does, the contract is missing a hook.
   replacements. The legacy `/api/sudoku/quick-play`, `/api/sudoku/level/*`,
   `/api` pack aliases and old Sudoku authoring routes are removed.
 - The web still consumes `WebGame` for the transitional legacy player and
-  menu/seed/guide bridges for games not yet migrated. Sokoban's gameplay shell is
-  now the Phase 2 runtime proof; its remaining non-gameplay surfaces and the
-  other five games are migrated in later phases. Board identity, saves, pack
-  levels, catalog and Quick Play extras remain platform/definition-owned.
+  menu/seed/guide bridges for the four games not yet migrated. Sokoban
+  (Phase 3) and Sudoku (Phase 4) run as cartridge packages; their remaining
+  non-gameplay surfaces and the other four games are migrated in later phases.
+  Board identity, saves, pack levels, catalog and Quick Play extras remain
+  platform/definition-owned. Server pack responses include materialized levels
+  and board keys so runtime games do not need a browser definition.
 - J6 turns the fixture into a package-backed proof and adds a source-scan test
   that no platform module names a game id.

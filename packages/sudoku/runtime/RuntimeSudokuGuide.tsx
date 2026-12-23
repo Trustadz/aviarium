@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
-import { box, cells, column, row } from '../../../packages/sudoku/src/rules.js'
-import { useT } from './i18n.js'
+import { box, cells, column, row } from '../src/rules.js'
+import type { GridTranslate } from './Grid.js'
 
 const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 const solution = cells.map(cell => (row(cell) * 3 + Math.floor(row(cell) / 3) + column(cell)) % 9 + 1)
@@ -21,8 +21,7 @@ function boxEdges(cell: number) {
     row(cell) % 3 === 2 && row(cell) < 8 && 'box-bottom'].filter(Boolean).join(' ')
 }
 
-export function SudokuGroups() {
-  const t = useT()
+export function SudokuGroups({ translate: t }: { translate: GridTranslate }) {
   const [group, setGroup] = useState<(typeof groups)[number]>('Row')
   const index = groupIndex[group]
   return <>
@@ -32,14 +31,13 @@ export function SudokuGroups() {
       </span>)}
     </div>
     <div className="guide-buttons" role="group" aria-label={t('Highlight a Sudoku group')}>
-      {groups.map(option => <button type="button" key={option} aria-pressed={group === option}
+      {groups.map(option => <button type="button" className="cds-button" key={option} aria-pressed={group === option}
         onClick={() => setGroup(option)}>{t(option)}</button>)}
     </div>
   </>
 }
 
-export function SudokuFirstMove() {
-  const t = useT()
+export function SudokuFirstMove({ translate: t }: { translate: GridTranslate }) {
   const [guess, setGuess] = useState<number>()
   const solved = guess === 7
   return <>
@@ -47,20 +45,19 @@ export function SudokuFirstMove() {
       {digits.map(digit => <span key={digit} data-group={digit === 7}>{digit === 7 && !solved ? '·' : digit}</span>)}
     </div>
     <div className="guide-buttons guide-number-buttons" role="group" aria-label={t('Choose the missing number')}>
-      {digits.map(digit => <button type="button" key={digit} aria-pressed={guess === digit}
+      {digits.map(digit => <button type="button" className="cds-button cds-button--primary" key={digit} aria-pressed={guess === digit}
         onClick={() => setGuess(digit)}>{digit}</button>)}
     </div>
     <p className="guide-feedback" role="status">{guess === undefined ? t('Choose the missing number.')
       : solved ? t('Exactly. The row now has each digit from 1 to 9.')
         : t('{digit} is already in this row. Try another number.', { digit: guess })}</p>
-    <button type="button" className="text-button" onClick={() => setGuess(undefined)}>
+    <button type="button" className="cds-button cds-button--quiet" onClick={() => setGuess(undefined)}>
       <RotateCcw size={16} aria-hidden="true"/> {t('Reset example')}
     </button>
   </>
 }
 
-export function SudokuHeldDigit() {
-  const t = useT()
+export function SudokuHeldDigit({ translate: t }: { translate: GridTranslate }) {
   const [held, setHeld] = useState(false)
   const [filled, setFilled] = useState<number[]>([])
   const [message, setMessage] = useState<'locked' | 'unlocked' | 'first' | 'done' | 'holdFirst'>()
@@ -102,7 +99,7 @@ export function SudokuHeldDigit() {
       })}
     </div>
     <div className="guide-buttons">
-      <button type="button" className="guide-hold" aria-pressed={held}
+      <button type="button" className="cds-button guide-hold" aria-pressed={held}
         aria-describedby="guide-hold-instructions" onContextMenu={event => event.preventDefault()}
         onPointerDown={event => {
           if (!event.isPrimary || event.button !== 0) return
@@ -130,7 +127,7 @@ export function SudokuHeldDigit() {
           } else if (event.detail === 0) lock()
           else setMessage('holdFirst')
         }}>7</button>
-      <button type="button" className="text-button" onClick={() => {
+      <button type="button" className="cds-button cds-button--quiet" onClick={() => {
         clearPress()
         setHeld(false)
         setFilled([])
@@ -140,4 +137,10 @@ export function SudokuHeldDigit() {
     <p id="guide-hold-instructions">{t('Press and hold 7, or focus it and press Enter.')}</p>
     <p className="guide-feedback" role="status">{message ? t(feedback[message]) : ''}</p>
   </>
+}
+
+export const guideDemoContent = {
+  groups: SudokuGroups,
+  'first-move': SudokuFirstMove,
+  'held-digit': SudokuHeldDigit,
 }

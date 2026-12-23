@@ -67,8 +67,9 @@ export type {
   ChallengeSlotStatus, ChallengeSlotView, ChallengeStandings,
 } from './challenges.js'
 export {
-  betaGamesEnabled, platformPreferences, showBetaGamesKey, visibleGames,
+  betaGamesEnabled, gameSettingsKey, gameSettingsSchema, platformPreferences, showBetaGamesKey, visibleGames,
 } from './preferences.js'
+export type { GameSettings } from './preferences.js'
 export {
   GameRuleError, gameContractVersion, validateGameRegistry,
 } from './game.js'

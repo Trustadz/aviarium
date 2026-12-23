@@ -87,20 +87,46 @@ try {
 
   async function resetGame() {
     await page.getByRole('button', { name: 'Reset', exact: true }).click()
-    await page.locator('.cartridge-dialog').waitFor({ timeout: 5000 })
-    await page.locator('.cartridge-dialog').getByRole('button', { name: 'Reset', exact: true }).click()
-    await page.locator('.cartridge-dialog').waitFor({ state: 'detached', timeout: 5000 })
+    await page.locator('.platform-modal').waitFor({ timeout: 5000 })
+    await page.locator('.platform-modal').getByRole('button', { name: 'Reset', exact: true }).click()
+    await page.locator('.platform-modal').waitFor({ state: 'detached', timeout: 5000 })
+  }
+
+  async function assertMenuBackHitArea() {
+    const back = page.locator('.game-menu-back')
+    await back.waitFor()
+    const box = await back.boundingBox()
+    assert.ok(box)
+    const missed = await page.evaluate(({ x, y, width, height }) => {
+      const points = []
+      for (let column = 1; column <= 9; column += 1) {
+        for (let row = 1; row <= 5; row += 1) {
+          const px = x + width * column / 10
+          const py = y + height * row / 6
+          const hit = document.elementFromPoint(px, py)
+          if (!hit?.closest('.game-menu-back')) points.push({ px, py, tag: hit?.tagName, cls: hit?.className })
+        }
+      }
+      return points
+    }, box)
+    assert.deepEqual(missed, [], 'the shared game-menu Back owns its complete intended hit area')
+    await back.focus()
+    assert.equal(await back.evaluate(element => document.activeElement === element), true,
+      'the shared game-menu Back remains keyboard accessible')
   }
 
   async function openMenu() {
     await page.goto(origin + '/games/sokoban', { waitUntil: 'networkidle' })
     await page.getByRole('heading', { name: 'Sokoban', level: 1 }).waitFor()
+  await assertMenuBackHitArea()
+    assert.equal(await page.getByRole('link', { name: 'Game settings', exact: true }).count(), 0,
+      'Sokoban declares no personal gameplay settings, so none are invented')
   }
 
   async function startSeed(code) {
-    await page.goto(origin + '/games/sokoban/seed', { waitUntil: 'networkidle' })
+    await page.goto(origin + '/games/sokoban/seed', { waitUntil: 'domcontentloaded' })
     await page.getByLabel('Seed code').fill(code)
-    await page.getByRole('button', { name: 'Load seed' }).click()
+    await page.getByRole('button', { name: 'Start puzzle' }).waitFor({ timeout: 20_000 })
     await page.getByRole('button', { name: 'Start puzzle' }).click()
     return runtimeFrame()
   }
@@ -121,11 +147,37 @@ try {
   assert.equal(await page.locator('.quick-play-preparation').count(), 0,
     'Quick Play does not render a preparation preview')
   let frame = await runtimeFrame()
-  assert.match(await frame.locator('.sokoban-heading').innerText(), /Genius/)
+  assert.match(await frame.locator('.cds-gameplay-header').innerText(), /Genius/)
   assert.equal(await frame.locator('.sk-entity-egg').count(), 6)
   assert.equal(await frame.locator('.sk-entity-galah').count(), 1)
-  const fit = await frame.evaluate(() => ({ width: document.documentElement.scrollWidth, innerWidth }))
+  assert.equal(await frame.locator('.cds-gameplay-header h1').innerText(), 'Sokoban')
+  assert.match(await frame.locator('.cds-gameplay-header-subtitle').innerText(), /Genius/)
+  assert.match(await frame.locator('.cds-gameplay-header-time').innerText(), /\d+:\d{2}/)
+  assert.equal(await frame.locator('.sokoban-stats').count(), 0)
+  assert.equal(await frame.locator('.sokoban-heading').count(), 0)
+  assert.equal(await frame.locator('.cds-button--primary.sk-dpad-button').count(), 4,
+    'Sokoban movement inputs use the shared filled primary control variant')
+  assert.equal(await frame.locator('.sokoban-actions .cds-button').evaluate(element =>
+    element.classList.contains('cds-button--primary')), false,
+  'Undo uses the shared outlined secondary control variant')
+  const fit = await frame.evaluate(() => ({
+    width: document.documentElement.scrollWidth, innerWidth,
+    height: document.documentElement.scrollHeight, innerHeight,
+    titleLeft: document.querySelector('.cds-gameplay-header h1').getBoundingClientRect().left,
+    undoBottom: document.querySelector('.undo-button').getBoundingClientRect().bottom,
+    dpad: (() => { const style = getComputedStyle(document.querySelector('.sk-dpad-button')); return {
+      radius: style.borderTopLeftRadius, minHeight: style.minHeight } })(),
+    undo: (() => { const style = getComputedStyle(document.querySelector('.undo-button')); return {
+      radius: style.borderTopLeftRadius, minHeight: style.minHeight } })(),
+  }))
   assert.equal(fit.width, fit.innerWidth, 'Sokoban play does not scroll horizontally on a phone')
+  assert.ok(fit.height <= fit.innerHeight, 'Sokoban play does not scroll vertically on a phone')
+  assert.ok(fit.titleLeft >= 8, 'the gameplay title is inset from the cartridge edge')
+  assert.ok(fit.undoBottom <= fit.innerHeight - 8, 'the Undo control is not clipped by the cartridge viewport')
+  assert.equal(fit.dpad.radius, '12px')
+  assert.equal(fit.dpad.minHeight, '44px')
+  assert.equal(fit.undo.radius, '12px')
+  assert.equal(fit.undo.minHeight, '44px')
   const pageFit = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, innerWidth }))
   assert.equal(pageFit.width, pageFit.innerWidth, 'the platform player fits the phone')
   const centered = await frame.evaluate(() => {
@@ -142,47 +194,36 @@ try {
   // Try every direction so this undo/reset check does not depend on the random
   // Genius start happening to allow both of two particular moves.
   await press(frame, ['left', 'down', 'right', 'up'])
-  await frame.getByRole('button', { name: 'Undo move', exact: true }).click()
+  await frame.getByRole('button', { name: 'Undo', exact: true }).click()
   await resetGame()
 
-  // Seed review validates shared codes, prepares the level in the background
-  // and applies the player's board choices without regenerating an approved level.
-  await page.goto(origin + '/games/sokoban/seed', { waitUntil: 'networkidle' })
+  // Play Seed validates shared codes and prepares the level automatically.
+  await page.goto(origin + '/games/sokoban/seed', { waitUntil: 'domcontentloaded' })
+  assert.equal(await page.getByRole('button', { name: 'Load seed' }).count(), 0)
   await page.getByLabel('Seed code').fill('AVS1.broken')
-  await page.getByRole('button', { name: 'Load seed' }).click()
   await page.getByText('This seed code is invalid.').waitFor()
   const wrongGame = 'AVS1.' + Buffer.from(JSON.stringify({
     game: 'zip', version: 1, seed: 'wrong-game-seed', board: {}, options: {},
   })).toString('base64url')
   await page.getByLabel('Seed code').fill(wrongGame)
-  await page.getByRole('button', { name: 'Load seed' }).click()
   await page.getByText('This seed code is for a different game.').waitFor()
   const unsupported = 'AVS1.' + Buffer.from(JSON.stringify({
     game: 'sokoban', version: 2, seed: 'unsupported-seed', board: { difficulty: 'Easy' }, options: {},
   })).toString('base64url')
   await page.getByLabel('Seed code').fill(unsupported)
-  await page.getByRole('button', { name: 'Load seed' }).click()
   await page.getByText('This seed code uses an unsupported version.').waitFor({ timeout: 10000 })
   const invalidOptions = 'AVS1.' + Buffer.from(JSON.stringify({
     game: 'sokoban', version: 1, seed: 'bad-options', board: { difficulty: 'Impossible' }, options: {},
   })).toString('base64url')
   await page.getByLabel('Seed code').fill(invalidOptions)
-  await page.getByRole('button', { name: 'Load seed' }).click()
-  await page.getByText('This seed code has options this game cannot use.').waitFor()
+  await page.getByText('This seed code uses a board setting this game cannot generate.').waitFor()
   await page.getByLabel('Seed code').fill(solveCode)
-  await page.getByRole('button', { name: 'Load seed' }).click()
   await page.getByRole('button', { name: 'Start puzzle' }).waitFor({ timeout: 20000 })
-  assert.equal(await page.locator('.seed-preview').count(), 0,
-    'seed review does not render a board preview')
-  assert.equal(await page.locator('.cartridge-preparer').evaluate(element => getComputedStyle(element).opacity), '0',
-    'the seed preparation runtime is headless')
-  await page.locator('.seed-board-settings summary').click()
-  await page.locator('.seed-board-fields').getByRole('combobox', { name: 'Difficulty' }).click()
-  await page.getByRole('option', { name: 'Hard' }).click()
-  await page.getByText('Board settings changed').waitFor()
+  assert.equal(await page.locator('.seed-board-settings').count(), 0)
+  assert.match(await page.locator('.seed-result').innerText(), /Sokoban[\s\S]*Easy/)
   await page.getByRole('button', { name: 'Start puzzle' }).click()
   frame = await runtimeFrame()
-  assert.match(await frame.locator('.sokoban-heading').innerText(), /Hard/)
+  assert.match(await frame.locator('.cds-gameplay-header').innerText(), /Easy/)
   await page.goto(origin + '/games/sokoban/seed', { waitUntil: 'networkidle' })
 
   frame = await startSeed(solveCode)
@@ -198,7 +239,7 @@ try {
   await until(async () => /\b0 moves,/.test(await liveMoves.innerText()), 'same-attempt reset')
 
   await press(frame, ['left'])
-  assert.match(await liveMoves.innerText(), /\b1 push(?:es)?\b/)
+  await until(async () => /\b1 push(?:es)?\b/.test(await liveMoves.innerText()), 'one push after reset')
   const approach = await frame.locator('.sk-entity-galah .sk-motion-layer').evaluate(layer =>
     layer.getAnimations()[0].effect.getKeyframes().map(item => item.transform))
   assert.notEqual(approach[1], approach[2], 'the galah keeps moving through contact')
@@ -233,7 +274,7 @@ try {
   // A swipe beginning on a game control must move the player instead of
   // triggering the control. The platform Reset is outside the runtime and is
   // not game content; the in-runtime control is Undo.
-  const undoButton = frame.getByRole('button', { name: 'Undo move', exact: true })
+  const undoButton = frame.getByRole('button', { name: 'Undo', exact: true })
   const undoBox = await undoButton.boundingBox()
   const touch = await context.newCDPSession(page)
   const startX = undoBox.x + undoBox.width / 2
@@ -271,6 +312,8 @@ try {
   assert.equal(await frame.locator('.sk-entity-galah .sk-galah').first().getAttribute('data-galah'), 'left')
   await resetGame()
   await until(async () => /\b0 moves,/.test(await liveMoves.innerText()), 'mouse-swipe reset')
+  const boardBeforeSolve = await frame.locator('.sokoban-board').boundingBox()
+  const controlsBeforeSolve = await frame.locator('.sokoban-controls').boundingBox()
   await press(frame, solveMoves)
   await page.waitForTimeout(415)
   assert.equal(await page.getByRole('heading', { name: 'Puzzle solved!' }).count(), 0,
@@ -290,6 +333,16 @@ try {
     'visible', 'the game board remains visible while the result sheet is open')
   assert.equal(await page.locator('.cartridge-topbar').evaluate(element => getComputedStyle(element).visibility),
     'visible', 'the game header row remains visible while the result sheet is open')
+  assert.equal(await frame.locator('.sokoban-controls').count(), 1,
+    'completed Sokoban keeps the gameplay controls rendered')
+  assert.deepEqual(await frame.locator('.sokoban-board').boundingBox(), boardBeforeSolve,
+    'completed Sokoban board position and size')
+  assert.deepEqual(await frame.locator('.sokoban-controls').boundingBox(), controlsBeforeSolve,
+    'completed Sokoban control position and size')
+  assert.equal(await frame.locator('.sokoban-controls button').evaluateAll(buttons => buttons.every(button => button.disabled)),
+    true, 'every Sokoban control is inactive after completion')
+  assert.equal(await frame.locator('.sokoban-board').getAttribute('tabindex'), '-1',
+    'the completed Sokoban board is not keyboard-actionable')
   await page.getByRole('button', { name: 'Back to menu' }).click()
   await page.goto(origin + '/games/sokoban/leaderboards/board/' + encodeURIComponent('quick:easy'),
     { waitUntil: 'networkidle' })
@@ -304,6 +357,21 @@ try {
   // The interactive guide teaches a legal push, blocked push and undo.
   await page.goto(origin + '/games/sokoban/how-to', { waitUntil: 'networkidle' })
   const pushFrame = await guideFrame('push')
+  const pushGuide = page.locator('.cartridge-guide-example[data-demo="push"]')
+  const pushMetrics = await pushGuide.evaluate(element => {
+    const guide = element.querySelector('.cartridge-guide-frame')
+    return { overflow: guide ? getComputedStyle(guide).overflowY : null,
+      height: guide?.getBoundingClientRect().height ?? 0 }
+  })
+  const pushDocument = await pushFrame.evaluate(() => ({
+    scrollHeight: document.documentElement.scrollHeight, clientHeight: document.documentElement.clientHeight,
+    bodyOverflow: getComputedStyle(document.body).overflowY,
+  }))
+  assert.equal(pushMetrics.overflow, 'visible')
+  assert.ok(pushMetrics.height > 0)
+  assert.equal(pushDocument.bodyOverflow, 'visible')
+  assert.ok(pushDocument.scrollHeight <= pushDocument.clientHeight + 1,
+    'the Sokoban guide example grows without a nested scroll')
   await pushFrame.getByRole('button', { name: 'Move right' }).click()
   assert.match(await pushFrame.locator('.guide-feedback').innerText(), /egg is in its nest/)
   const blockedFrame = await guideFrame('blocked')
@@ -327,7 +395,7 @@ try {
   assert.match(await blockedFrame.locator('.guide-feedback').innerText(), /hedge stops the egg/)
   const undoFrame = await guideFrame('undo')
   await undoFrame.getByRole('button', { name: 'Move right' }).click()
-  await undoFrame.getByRole('button', { name: 'Undo move' }).click()
+  await undoFrame.getByRole('button', { name: 'Undo' }).click()
   assert.match(await undoFrame.locator('.guide-feedback').innerText(), /Undo puts the egg back/)
 
   // A guide practice board keeps its own swipe handling.

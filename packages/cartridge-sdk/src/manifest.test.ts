@@ -100,6 +100,47 @@ test('guide demos, option schemas and localization keys are validated', () => {
   badDefault.manifest.options.quickPlay.defaults = { size: 999 }
   rejection(() => validateCartridgeManifest(badDefault.manifest, badDefault.locales), /not a choice/)
 
+  const selfDependency = clone(entries[0])
+  ;(selfDependency.manifest.options.quickPlay.fields[0]!.choices[0] as {
+    requires?: Record<string, (string | number | boolean)[]>
+  }).requires = { size: [9] }
+  rejection(() => validateCartridgeManifest(selfDependency.manifest, selfDependency.locales), /cannot require itself/)
+
+  const unknownDependency = clone(entries[0])
+  const unknownDifficulty = unknownDependency.manifest.options.quickPlay.fields
+    .find(field => field.key === 'difficulty')!
+  const unknownHard = unknownDifficulty.choices.find(choice => choice.value === 'Hard')!
+  ;(unknownHard as { requires?: Record<string, (string | number | boolean)[]> }).requires = { board: [9] }
+  rejection(() => validateCartridgeManifest(unknownDependency.manifest, unknownDependency.locales), /undeclared option/)
+
+  const invalidDependency = clone(entries[0])
+  const invalidDifficulty = invalidDependency.manifest.options.quickPlay.fields
+    .find(field => field.key === 'difficulty')!
+  const invalidHard = invalidDifficulty.choices.find(choice => choice.value === 'Hard')!
+  ;(invalidHard as { requires?: Record<string, (string | number | boolean)[]> }).requires = { size: [12] }
+  rejection(() => validateCartridgeManifest(invalidDependency.manifest, invalidDependency.locales), /invalid value/)
+
+  const circular = clone(entries[0])
+  const circularSize = circular.manifest.options.quickPlay.fields
+    .find(field => field.key === 'size')!
+  ;(circularSize.choices.find(choice => choice.value === 9) as {
+    requires?: Record<string, (string | number | boolean)[]>
+  }).requires = { difficulty: ['Hard'] }
+  rejection(() => validateCartridgeManifest(circular.manifest, circular.locales), /must not be circular/)
+
+  const unsatisfiable = clone(entries[0])
+  const label = { source: 'platform' as const, key: 'Variation' }
+  unsatisfiable.manifest.options.quickPlay.fields.push(
+    { key: 'a', label, choices: [{ value: 'a1' }, { value: 'a2' }] },
+    { key: 'b', label, choices: [
+      { value: 'b1', requires: { a: ['a1'] } }, { value: 'b2', requires: { a: ['a2'] } },
+    ] },
+    { key: 'c', label, choices: [
+      { value: 'c1', requires: { b: ['b1'], a: ['a2'] } }, { value: 'c2' },
+    ] },
+  )
+  rejection(() => validateCartridgeManifest(unsatisfiable.manifest, unsatisfiable.locales), /cannot satisfy its dependencies/)
+
   const rawKey = clone(entries.find(entry => entry.manifest.id === 'nonograms')!)
   delete rawKey.locales.nl[rawKey.manifest.description.key]
   rejection(() => validateCartridgeManifest(rawKey.manifest, rawKey.locales), /no nl resource/)

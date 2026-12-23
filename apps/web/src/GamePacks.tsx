@@ -185,17 +185,19 @@ export function PackChapters({ presentation, pack, completed, sessions, leave, o
  * current stop; the design adds the chapter progress line and ordering pill.
  */
 export function PackRoadmap({ game, presentation, pack, chapterId, completed, sessions, canPlay, leave, play,
-  playedLevelId, returnScrollY, accountId, online, syncResult, header, navigation }: {
+  playedLevelId, returnScrollY, accountId, online, syncResult, header, navigation, facts }: {
   game: string; presentation: PackPresentation; pack: PackRevision; chapterId: string; completed: ReadonlySet<string>
   sessions: readonly SavedAttempt[]; canPlay: boolean; leave: () => void; play: (level: GameLevel) => void
   playedLevelId?: string; returnScrollY?: number; accountId?: string; online?: boolean; syncResult?: () => Promise<unknown>
-  header?: ReactNode; navigation?: ReactNode
+  header?: ReactNode; navigation?: ReactNode; facts?: (facts: PresentationFacts | null | undefined) => string[]
 }) {
   const t = useT()
   const chapter = pack.data.chapters.find(item => item.id === chapterId) ?? pack.data.chapters[0]
   const chapterIndex = chapter ? Math.max(0, pack.data.chapters.findIndex(item => item.id === chapter.id)) : 0
   const levels = chapter ? packLevels(game, pack).filter(level => level.pack?.chapter === chapter.id) : []
-  const boardKeys = levels.map(level => puzzleBoardKey(game, level))
+  const cachedBoardKeys = (pack as PackRevision & { boardKeys?: Readonly<Record<string, string>> }).boardKeys
+  const boardKeys = levels.map(level =>
+    cachedBoardKeys?.[level.id + ':' + level.revision] ?? puzzleBoardKey(game, level))
   const { windows } = useBoardWindows(game, boardKeys.filter(Boolean).join(','), accountId,
     online, playedLevelId ? syncResult : undefined)
   const starter = pack.builtIn && pack.revision > 1 ? pack.history?.find(path => path.revision === 1) : undefined
@@ -211,7 +213,8 @@ export function PackRoadmap({ game, presentation, pack, chapterId, completed, se
     const saved = matching.some(item => !item.archived && !item.data.completed && item.data.lives !== 0)
     const action = t(saved ? 'Resume' : solved[index] ? 'Replay' : 'Play')
     const title = presentation.levelTitle(t, level)
-    const detail = presentation.detail(t, level)
+    const detail = [presentation.detail(t, level), ...(facts?.(level.presentation) ?? [])]
+      .filter(Boolean).join(' · ')
     const previous = index > 0 ? levels[index - 1] : undefined
     const introduction = entry?.introduction
     const standings = windows?.[boardKeys[index] ?? '']

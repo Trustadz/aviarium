@@ -136,7 +136,6 @@
 .sokoban-play {
   display: flex;
   flex-direction: column;
-  gap: 14px;
   width: 100%;
   max-width: 1280px;
   height: 100%;
@@ -148,16 +147,6 @@
   color: var(--sokoban-ink);
 }
 .sokoban-play * { touch-action: none; }
-
-.sokoban-heading { display: flex; flex-direction: column; gap: 2px; }
-.sokoban-heading h1 {
-  margin: 0;
-  color: var(--sokoban-ink);
-  font-size: clamp(2rem, 4.4vw, 3.25rem);
-  line-height: 1;
-  letter-spacing: -.045em;
-}
-.sokoban-subtitle { margin: 4px 0 0; color: var(--sokoban-muted); font-size: 15px; font-weight: 600; }
 
 .sokoban-layout {
   flex: 1;
@@ -248,26 +237,6 @@
   border: 1px solid var(--sokoban-line);
   border-radius: 18px;
 }
-.sokoban-panel-title { margin: 0; color: var(--sokoban-ink); font-size: 22px; line-height: 1.2; }
-.sokoban-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.sokoban-stats > div {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  padding: 9px 12px;
-  border-radius: 11px;
-  background: var(--sokoban-metric);
-}
-.sokoban-stats span { color: var(--sokoban-muted); font-size: 12px; font-weight: 700; }
-.sokoban-stats strong {
-  color: var(--sokoban-ink);
-  font-size: 20px;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
-.sokoban-panel-divider { height: 1px; background: var(--sokoban-line); }
-.sokoban-move { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.sokoban-move h3 { margin: 0; color: var(--sokoban-ink); font-size: 20px; font-weight: 700; }
 .sokoban-controls { display: flex; flex-direction: column; align-items: center; gap: 14px; min-width: 0; }
 .sokoban-dpad {
   display: grid;
@@ -275,34 +244,12 @@
   grid-template-columns: repeat(3, 52px);
   grid-template-rows: repeat(2, 52px);
 }
-.sk-dpad-button {
-  display: grid;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  border: 1px solid var(--sokoban-line);
-  border-radius: 11px;
-  background: var(--sokoban-surface);
-  color: var(--sokoban-ink);
-  cursor: pointer;
-}
-.sk-dpad-button:hover:not(:disabled) { background: var(--sokoban-accent-soft); }
-.sk-dpad-button:focus-visible { outline: 3px solid var(--sokoban-focus); outline-offset: 2px; }
-.sk-dpad-button:disabled { opacity: .45; cursor: default; }
+.sk-dpad-button { display: grid; place-items: center; padding: 0; }
 .sk-dpad-up { grid-column: 2; grid-row: 1; }
 .sk-dpad-left { grid-column: 1; grid-row: 2; }
 .sk-dpad-down { grid-column: 2; grid-row: 2; }
 .sk-dpad-right { grid-column: 3; grid-row: 2; }
 .sokoban-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; width: 100%; }
-.sokoban-actions .secondary {
-  min-height: 45px;
-  border: 1px solid var(--sokoban-line);
-  border-radius: 11px;
-  background: var(--sokoban-surface);
-  color: var(--sokoban-ink);
-}
-.sokoban-actions .secondary:disabled { opacity: .45; }
-
 
 /* How to play: the same board and galah in the guide's lesson cards. */
 .guide-sokoban { width: min(100%, 300px); margin-inline: auto; }
@@ -317,11 +264,6 @@
 .sokoban-theme .sokoban-guide-buttons button:nth-child(4) { grid-column: 5 / span 2; grid-row: 2; }
 .sokoban-theme .sokoban-guide-buttons button:nth-child(5) { grid-column: 1 / span 3; grid-row: 3; }
 .sokoban-theme .sokoban-guide-buttons button:nth-child(6) { grid-column: 4 / span 3; grid-row: 3; }
-.sokoban-theme .guide-buttons button {
-  border-color: var(--sokoban-line);
-  background: var(--sokoban-surface);
-  color: var(--sokoban-ink);
-}
 
 .app.reader .sokoban-board { filter: grayscale(1); }
 .app.reader .sk-terrain { display: none; }
@@ -336,56 +278,28 @@
 }
 
 @media (max-width: 760px), (orientation: portrait) {
-  .sokoban-play { max-width: none; gap: 9px; }
-  .sokoban-heading h1 { font-size: 34px; }
-  .sokoban-subtitle { margin-top: 2px; font-size: 14px; }
+  .sokoban-play { max-width: none; }
   .sokoban-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
     gap: 9px;
   }
   .sokoban-panel { display: contents; }
-  .sokoban-panel-title, .sokoban-panel-divider, .sokoban-move h3 { display: none; }
-  .sokoban-stats { grid-row: 1; width: 100%; }
-  .sokoban-stats > div { padding: 8px 10px; }
-  .sokoban-stats strong { font-size: 19px; }
-  .sokoban-board-wrap { grid-row: 2; align-self: stretch; justify-content: center; }
-  .sokoban-move { grid-row: 3; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .sokoban-controls { gap: 9px; }
+  .sokoban-board-wrap { grid-row: 1; align-self: stretch; justify-content: center; }
+  .sokoban-controls { grid-row: 2; gap: 9px; }
   .sokoban-dpad { grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 48px); gap: 4px; }
   .sokoban-actions { width: min(100%, 280px); gap: 8px; }
-  .sokoban-actions .secondary { min-height: 42px; }
 }
 
 @media (max-width: 390px) {
-  .sokoban-heading h1 { font-size: 30px; }
   .sokoban-dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(2, 44px); }
-  .sokoban-actions .secondary { min-height: 38px; padding-inline: 8px; font-size: .82rem; }
-  .sokoban-stats > div { padding: 7px 9px; }
-  .sokoban-stats strong { font-size: 17px; }
 }
 
-@media (orientation: landscape) and (max-height: 540px) {
-  .sokoban-heading { grid-column: 1; grid-row: 2; align-self: start; }
-  .sokoban-heading h1 { font-size: 30px; }
-  .sokoban-subtitle { font-size: 12px; }
-  .sokoban-layout { display: contents; }
-  .sokoban-board-wrap { grid-column: 2; grid-row: 2; }
-  .sokoban-panel {
-    grid-column: 3;
-    grid-row: 2;
-    display: flex;
-    gap: 10px;
-    padding: 14px;
-    align-self: start;
-  }
-  .sokoban-panel-title, .sokoban-panel-divider, .sokoban-move h3 { display: none; }
-  .sokoban-move { gap: 8px; flex: 1; justify-content: center; }
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 761px) {
+  .sokoban-layout { grid-template-columns: minmax(0, 1fr) minmax(190px, .7fr); gap: 14px; }
+  .sokoban-panel { display: flex; gap: 10px; padding: 14px; align-self: center; }
   .sokoban-controls { gap: 8px; }
   .sokoban-dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(2, 44px); gap: 4px; }
-  .sokoban-actions { gap: 6px; }
-  .sokoban-actions .secondary { min-height: 38px; padding-inline: 8px; font-size: .82rem; }
-  .sokoban-stats > div { padding: 6px 9px; }
-  .sokoban-stats strong { font-size: 17px; }
+  .sokoban-actions { width: min(100%, 190px); gap: 6px; }
 }

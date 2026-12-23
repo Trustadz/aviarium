@@ -1,4 +1,5 @@
 import { gameContractVersion } from '../../game-sdk/src/game.js'
+import { validateQuickPlayDependencies } from './quick-play-options.js'
 import {
   cartridgeManifestSchema, cartridgeManifestVersion, cartridgePackageFormatVersion,
   mandatoryCapabilitiesSchema, optionalCapabilitiesSchema, runtimeModes, supportedRuntimeContractVersions,
@@ -156,6 +157,9 @@ export function validateCartridgeManifest(input: unknown, locales: CartridgeLoca
     if (field && !field.choices.some(choice => choice.value === value))
       fail('invalid_option_default', prefix + 'default is not a choice of option ' + key)
   }
+  const dependencyError = validateQuickPlayDependencies(manifest.options.quickPlay.fields,
+    manifest.options.quickPlay.defaults ?? {})
+  if (dependencyError) fail(dependencyError.code, prefix + dependencyError.message)
   const playKeys = new Set<string>()
   for (const option of manifest.options.playOptions) {
     if (playKeys.has(option.key))

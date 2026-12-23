@@ -1,8 +1,23 @@
-import { ArrowLeft, BookOpen, ChevronRight, History, Settings2, Trophy } from 'lucide-react'
+import { ArrowLeft, BookOpen, ChevronRight, CircleHelp, History, KeyRound, Package, Play, Settings2, Trophy } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { GameFavorite } from './GameFavorite.js'
+import type { MenuActionId } from '../../../packages/cartridge-sdk/src/manifest.js'
 import { useT } from './i18n.js'
 import './game-menu.css'
+
+/** Shared platform-owned iconography for game-menu actions. */
+export function GameMenuActionIcon({ action, size = 24 }: { action: MenuActionId | 'settings'; size?: number }) {
+  switch (action) {
+    case 'quick-play': return <Play size={size} aria-hidden="true"/>
+    case 'play-seed': return <KeyRound size={size} aria-hidden="true"/>
+    case 'packs': return <Package size={size} aria-hidden="true"/>
+    case 'leaderboards': return <Trophy size={size} aria-hidden="true"/>
+    case 'history': return <History size={size} aria-hidden="true"/>
+    case 'how-to-play': return <CircleHelp size={size} aria-hidden="true"/>
+    case 'settings': return <Settings2 size={size} aria-hidden="true"/>
+  }
+  return null
+}
 
 export function GameNavigation({ leave, history, settings, leaderboard, extraTools }: {
   leave: () => void

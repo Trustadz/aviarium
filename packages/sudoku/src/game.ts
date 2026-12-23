@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { GameRuleError, gameContractVersion, type GameDefinition, type StoredLevel } from '../../game-sdk/src/game.js'
-import { difficulties } from '../../game-sdk/src/index.js'
+import { difficulties, type Difficulty } from '../../game-sdk/src/index.js'
 import { builtInPacks } from './built-in-packs.js'
 import { defaults, preferenceSchema, quickPlayOptionsSchema, quickPlayDescriptorSchema, saveSchema, quickPlayVersion, type PublishedLevel, type SudokuSave } from './contracts.js'
 import { effectiveChapterRules, upgradePackDocument, type PackDocument } from '../../game-sdk/src/packs.js'
@@ -61,6 +61,14 @@ const difficultyGroup = {
 
 type SudokuEntry = PackDraftData['chapters'][number]['puzzles'][number]
 type QuickPlayOptions = z.infer<typeof quickPlayOptionsSchema>
+
+function difficultyRange(levels: readonly { difficulty?: string | null }[]) {
+  const present = new Set(levels.map(level => level.difficulty)
+    .filter((value): value is Difficulty => typeof value === 'string' && (difficulties as readonly string[]).includes(value)))
+  const ordered = difficulties.filter(difficulty => present.has(difficulty))
+  if (!ordered.length) return undefined
+  return ordered.length === 1 ? ordered[0] : ordered[0] + '-' + ordered[ordered.length - 1]
+}
 
 export function verifySudokuPack(input: unknown, prior: readonly StoredLevel[] = []): GradedPack {
   const draft = authoringPack(packDraftSchema.parse(upgradePackDocument(input)))
@@ -141,7 +149,8 @@ export const sudokuGame: GameDefinition<PublishedLevel, SudokuSave, PackRules, Q
         choices: difficulties.map(difficulty => ({ value: difficulty, label: difficulty })) }],
     },
     generate: async (seed, options) => ({
-      ruleset: options.size === 6 ? 3 : 1, title: 'Quick Play', difficulty: options.difficulty,
+      ruleset: options.size === 6 ? 3 : 1, title: options.size === 6 ? 'Mini Sudoku' : 'Classic',
+      difficulty: options.difficulty,
       grid: generateQuickPuzzle(seed, options.difficulty, options.size), rules: {}, generatorVersion: quickPlayVersion,
     }),
     materialize: async (seed, options, content) => {
@@ -171,6 +180,25 @@ export const sudokuGame: GameDefinition<PublishedLevel, SudokuSave, PackRules, Q
         rulesVersion: sudokuLeaderboardRulesVersion, puzzleContent: sudokuPuzzleContent(level),
         seedCode: sudokuSeedCode(level),
       }
+    },
+  },
+  presentation: {
+    level(level) {
+      // Quick Play and challenge levels already show their title and difficulty
+      // through the shared player/save surfaces. Authored pack stops add the
+      // declared difficulty and Mini variation to pack navigation and History.
+      if (!level.pack) return undefined
+      const facts = level.difficulty
+        ? [{ key: 'difficulty', value: level.difficulty, format: 'text' as const }]
+        : []
+      return facts.length ? { version: 1, facts } : undefined
+    },
+    pack(pack) {
+      const puzzles = (pack as PublishedPack).data.chapters.flatMap(chapter => chapter.puzzles)
+      const difficulty = difficultyRange(puzzles)
+      return difficulty
+        ? { version: 1, facts: [{ key: 'difficulty', value: difficulty, format: 'text' as const }] }
+        : undefined
     },
   },
   challenge: {

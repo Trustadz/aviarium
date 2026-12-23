@@ -108,7 +108,7 @@ export function RuntimeSokobanGuide({ init, content, onMounted }: RuntimeSokoban
     boardRef.current?.focus()
   }
 
-  return <section className="sokoban-guide-runtime" aria-label={t('Sokoban practice board')}>
+  return <section className="cds sokoban-guide-runtime" aria-label={t('Sokoban practice board')}>
     <SokobanBoard boardRef={boardRef} content={content} state={state} onMove={move} onUndo={undo}
       onReset={reset}
       label={t(mode === 'blocked' ? 'Sokoban practice board for a blocked push'
@@ -117,7 +117,7 @@ export function RuntimeSokobanGuide({ init, content, onMounted }: RuntimeSokoban
       translate={t}/>
     <div className="guide-buttons sokoban-guide-buttons" role="group" aria-label={t('Practice controls')}>
       {(['up', 'left', 'down', 'right'] as const).map(direction => <button type="button"
-        className="cds-button cds-button--icon" key={direction}
+        className="cds-button cds-button--primary cds-button--icon" key={direction}
         aria-label={t(direction === 'up' ? 'Move up' : direction === 'down' ? 'Move down'
           : direction === 'left' ? 'Move left' : 'Move right')}
         onClick={() => move(direction)} disabled={done}>
@@ -127,7 +127,7 @@ export function RuntimeSokobanGuide({ init, content, onMounted }: RuntimeSokoban
               : <ArrowRight size={18} aria-hidden="true"/>}
       </button>)}
       <button type="button" className="cds-button" onClick={undo} disabled={!history.length || done}>
-        <Undo2 size={17} aria-hidden="true"/> {t('Undo move')}
+        <Undo2 size={17} aria-hidden="true"/> {t('Undo')}
       </button>
       <button type="button" className="cds-button" onClick={reset}>
         <RotateCcw size={17} aria-hidden="true"/> {t('Reset')}

@@ -12,6 +12,23 @@ Object.assign(process.env, {
   PUBLIC_ORIGIN: origin, HOST: '127.0.0.1', AVIARIUM_ENABLED_LOCALES: 'en,nl',
 })
 
+async function sudokuRuntimeFrame(page) {
+  const handle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
+    { state: 'attached', timeout: 20000 })
+  const frame = await handle.contentFrame()
+  if (!frame) throw new Error('The Sudoku runtime frame is unavailable.')
+  await frame.locator('.sudoku-play').waitFor({ timeout: 20000 })
+  return frame
+}
+async function sudokuGuideFrame(page, demo) {
+  const handle = await page.waitForSelector('.cartridge-guide-example[data-demo="' + demo +
+    '"] iframe.cartridge-frame', { state: 'attached', timeout: 20000 })
+  const frame = await handle.contentFrame()
+  if (!frame) throw new Error('The Sudoku guide frame is unavailable: ' + demo)
+  await frame.locator('.sudoku-guide-runtime').waitFor({ timeout: 20000 })
+  return frame
+}
+
 const { migrate } = await import('../dist/apps/server/src/migrate.js')
 const { makeApp } = await import('../dist/apps/server/src/app.js')
 const { pool } = await import('../dist/apps/server/src/config.js')
@@ -44,26 +61,62 @@ try {
   await page.goto(origin + '/games/sudoku/how-to')
   await page.getByRole('heading', { name: 'Zo speel je Sudoku' }).waitFor()
   await page.getByRole('heading', { name: 'Het doel' }).waitFor()
-  const example = page.getByRole('group', { name: 'Kies het ontbrekende cijfer' })
+  const guideFrame = await sudokuGuideFrame(page, 'first-move')
+  const example = guideFrame.getByRole('group', { name: 'Kies het ontbrekende cijfer' })
   await example.getByRole('button', { name: '7', exact: true }).click()
-  await page.getByText('Precies. De rij bevat nu alle cijfers van 1 tot en met 9.').waitFor()
+  await guideFrame.getByText('Precies. De rij bevat nu alle cijfers van 1 tot en met 9.').waitFor()
+  // Dutch held-number copy can be taller than the old fixed guide example.
+  // The isolated example must grow, with no nested scroll inside it.
+  const heldGuide = page.locator('.cartridge-guide-example[data-demo="held-digit"]')
+  await heldGuide.scrollIntoViewIfNeeded()
+  const heldFrame = await sudokuGuideFrame(page, 'held-digit')
+  await page.waitForTimeout(300)
+  const heldMetrics = await heldGuide.evaluate(element => {
+    const guide = element.querySelector('.cartridge-guide-frame')
+    const iframe = guide?.querySelector('iframe')
+    return {
+      frameOverflow: guide ? getComputedStyle(guide).overflowY : null,
+      iframeHeight: iframe?.getBoundingClientRect().height ?? 0,
+    }
+  })
+  const heldDocument = await heldFrame.evaluate(() => ({
+    scrollHeight: document.documentElement.scrollHeight,
+    clientHeight: document.documentElement.clientHeight,
+    bodyOverflow: getComputedStyle(document.body).overflowY,
+  }))
+  assert.equal(heldMetrics.frameOverflow, 'visible')
+  assert.equal(heldDocument.bodyOverflow, 'visible')
+  assert.ok(heldMetrics.iframeHeight > 0)
+  assert.ok(heldDocument.scrollHeight <= heldDocument.clientHeight + 1,
+    'the Dutch held-number guide example has no nested scroll')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight),
+    'the guide page itself scrolls normally')
   const budgies = (await (await player.request.get(origin + '/api/games/sudoku/packs')).json())
     .find(pack => pack.id === 'budgies')
   await page.goto(origin + '/games/sudoku/packs/budgies/' + budgies.revision + '/chapters/chapter-1')
   await page.getByRole('button', { name: 'Spelen: Zitstok in de tuin' }).click()
-  await page.getByRole('heading', { name: 'Zitstok in de tuin' }).waitFor()
-  assert.equal(await page.locator('.pack-play .play-heading .eyebrow').count(), 0)
+  let runtime = await sudokuRuntimeFrame(page)
+  await runtime.getByRole('heading', { name: 'Sudoku', level: 1 }).waitFor()
+  await runtime.locator('.cds-gameplay-header-subtitle').filter({ hasText: 'Zitstok in de tuin' }).waitFor()
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
-  await page.waitForFunction(async () => Boolean(await caches.match('/__aviarium/last-played', { cacheName: 'aviarium-game-sudoku' })))
-  const board = page.getByLabel('Sudokubord', { exact: true })
+  await page.waitForFunction(async () => {
+    for (const name of await caches.keys()) {
+      if (!name.startsWith('aviarium-game-sudoku-')) continue
+      if (await caches.match('/__aviarium/last-played', { cacheName: name })) return true
+    }
+    return false
+  })
+  const board = runtime.getByLabel('Sudokubord', { exact: true })
   const firstCell = board.locator('button').first()
   await firstCell.waitFor()
-  await page.getByRole('button', { name: 'Notities', exact: true }).click()
+  await runtime.getByRole('button', { name: 'Notities', exact: true }).click()
   await firstCell.press('1')
   await firstCell.getByText('1', { exact: true }).waitFor()
   const before = await board.locator('button').allTextContents()
   assert.equal(before.length, 81)
-  await page.getByRole('button', { name: 'Hint', exact: true }).click()
+  await runtime.getByRole('button', { name: 'Hint', exact: true }).click()
+  await runtime.locator('.cds-hint-panel').waitFor()
+  assert.match(await runtime.locator('.cds-hint-trigger').getAttribute('aria-label'), /Hint, stap 1 van 3/)
   assert.equal(await page.getByRole('button', { name: 'Accountinstellingen', exact: true }).count(), 0)
   await admin.setOffline(false)
   await page.goto(origin)
@@ -76,13 +129,21 @@ try {
   const savedPuzzle = page.getByRole('region', { name: 'Continue' }).getByRole('listitem')
     .filter({ hasText: 'Garden Perch' })
   await savedPuzzle.getByRole('button', { name: 'Resume', exact: true }).click()
-  await page.getByRole('heading', { name: 'Garden Perch', level: 1 }).waitFor()
+  runtime = await sudokuRuntimeFrame(page)
+  await runtime.locator('.cds-hint-panel').waitFor()
   assert.equal(await page.locator('html').getAttribute('lang'), 'en')
-  assert.deepEqual(await page.getByLabel('Sudoku board', { exact: true }).locator('button').allTextContents(), before)
-  await page.locator('.hint-trigger:not([disabled])').waitFor()
-  await page.getByRole('button', { name: 'Hint', exact: true }).click()
-  await page.locator('.hint-drawer[data-open=true]').waitFor()
-  await page.locator('.hint-drawer').getByText(/Hint/).first().waitFor()
+  await runtime.getByRole('button', { name: 'Close hint' }).click()
+  await runtime.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await runtime.getByRole('heading', { name: 'Sudoku', level: 1 }).waitFor()
+  await runtime.locator('.cds-gameplay-header-subtitle').filter({ hasText: 'Garden Perch' }).waitFor()
+  assert.deepEqual(await runtime.getByLabel('Sudoku board', { exact: true }).locator('button').allTextContents(), before)
+  const hintTrigger = runtime.locator('.cds-hint-trigger')
+  await hintTrigger.waitFor()
+  await hintTrigger.click()
+  await runtime.locator('.cds-hint-panel').waitFor()
+  assert.equal(await runtime.locator('.cds-hint-dots .cds-hint-dot').count(), 3)
+  assert.match(await runtime.locator('.cds-hint-trigger').getAttribute('aria-label'), /Hint, step 1 of 3/)
+  assert.equal(await runtime.getByRole('button', { name: 'Close hint' }).count(), 1)
   assert.deepEqual(errors, [])
   await admin.setOffline(false)
   let remoteLocale

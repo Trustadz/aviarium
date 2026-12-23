@@ -1,33 +1,21 @@
 /**
  * Platform-supplied shared design-system primitives.
  *
- * This package is game-agnostic and framework-free. It is bundled into each
- * cartridge runtime and also provides the same control styles to the platform
- * top bar. Colours come from the current game's validated theme tokens; the
- * design system standardizes shape, type, spacing, states and touch targets.
+ * This package is game-agnostic. It is bundled into each cartridge runtime and
+ * also provides the same control styles to the platform top bar. Colours come
+ * from the current game's validated theme tokens; the design system standardizes
+ * shape, type, spacing, states and touch targets.
  */
-export const designSystemVersion = 1
-
-/**
- * Platform-owned standard vocabulary the runtime may render. The platform
- * resolves these per locale and passes the result in the runtime handshake;
- * game-owned labels come from the cartridge locale resources.
- */
-export const standardPlatformLabelKeys = [
-  'Back', 'Close', 'Copied', 'Loading…', 'Pause', 'Resume', 'Game paused', 'Resume game',
-  'Time', 'Moves', 'Undos', 'Undo', 'Undo move', 'Reset', 'Move',
-  'Movement', 'Move up', 'Move down', 'Move left', 'Move right',
-  'Daily challenge', 'Quick Play', 'Share', 'Share seed', 'Puzzle solved!', 'Practice controls',
-  'Easy', 'Medium', 'Hard', 'Extreme', 'Genius',
-  'row {row}, column {column}',
-  '{mode} · {difficulty} · {width} × {height}',
-] as const
-export type StandardPlatformLabelKey = typeof standardPlatformLabelKeys[number]
-
-export const designSystemClassName = 'cds'
-
-/** Read a platform label passed through the runtime handshake, without raw-key prose. */
-export function platformLabel(labels: Readonly<Record<string, string>>, key: StandardPlatformLabelKey | string): string {
-  const value = labels[key]
-  return typeof value === 'string' && value ? value : key
-}
+export { designSystemVersion } from './version.js'
+export {
+  designSystemClassName, formatPlatformLabel, platformLabel, standardPlatformLabelKeys,
+  type StandardPlatformLabelKey,
+} from './labels.js'
+export {
+  formatGameplayScore, formatGameplayTime, GameplayHeader,
+  type GameplayHeaderProps,
+} from './GameplayHeader.js'
+export {
+  StrategicHintPanel, StrategicHintTrigger,
+  type StrategicHintAction, type StrategicHintPanelProps, type StrategicHintTriggerProps,
+} from './StrategicHint.js'

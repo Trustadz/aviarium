@@ -7,8 +7,7 @@ import { I18n, LanguageSelector, knownMessage, useT } from './i18n.js'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { useIntl } from 'react-intl'
 import { createRoot } from 'react-dom/client'
-import { ArrowLeft, BookOpen, CalendarDays, CircleHelp, History, KeyRound, LogIn, LogOut,
-  Package, Trophy, Users, WifiOff } from 'lucide-react'
+import { ArrowLeft, BookOpen, CalendarDays, LogIn, LogOut, Trophy, Users, WifiOff } from 'lucide-react'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { GameResultSubmission } from '../../../packages/game-sdk/src/game.js'
 import type { PresentationFacts } from '../../../packages/game-sdk/src/presentation.js'
@@ -24,11 +23,13 @@ import { GameHistory } from './GameHistory.js'
 import { GameLeaderboards, LeaderboardBoardView, LeaderboardCatalog, LeaderboardNotice, LeaderboardPackView } from './Leaderboards.js'
 import { ChallengesPage, ChallengeBoard, formatChallengeDate, type ChallengeDayView, type ChallengeSlotView, type ChallengeReplayView } from './Challenges.js'
 import type { WebGame } from './game-web.js'
-import { GameHeading, GameMenu, GameMenuLinks, type GameMenuItem } from './GameMenu.js'
+import { GameHeading, GameMenu, GameMenuActionIcon, GameMenuLinks, type GameMenuItem } from './GameMenu.js'
 import { GameGuide } from './GameGuide.js'
 import { SeedScreen, SeedShare } from './SeedScreen.js'
 import { CartridgeSeedScreen } from './CartridgeSeedScreen.js'
+import { GameSettings } from './GameSettings.js'
 import { GameQuickPlay } from './GameQuickPlay.js'
+import { resolveAttemptGamePlayOptions, resolveGamePlayOptions } from './game-settings.js'
 import { seedCode } from './seed.js'
 import { CelebrationPreview } from './CelebrationPreview.js'
 import type { CelebrationVariant } from './celebrations.js'
@@ -490,8 +491,11 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     if (!existing && pack && location && chapterId &&
         !packProgress(pack, completionEvents, chapterId).playable[location.chapterStop - 1])
       throw new Error('Solve the previous stop in this chapter first.')
+    const capturedPlayOptions = !existing && hasCartridgeRuntime(game.id)
+      ? resolveGamePlayOptions(game.id, game.playOptions ?? [], prefs ?? {})
+      : options.playOptions
     const freshData = hasCartridgeRuntime(game.id)
-      ? placeholderAttempt(game.id, level, options.playOptions)
+      ? placeholderAttempt(game.id, level, Object.keys(capturedPlayOptions ?? {}).length ? capturedPlayOptions : undefined)
       : await legacyAttempt(game, level, pack, options.playOptions)
     const session = existing ?? { id: randomId(), revision: 0, data: freshData,
       archived: false, profile, updated: Date.now(), dirty: true }
@@ -580,7 +584,12 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         ? { id: response.sessionId, revision: response.save.revision, data: response.save.data as GameAttempt,
             archived: response.save.archived, profile, updated: response.save.updatedAt ?? Date.now(), dirty: false, challenge }
         : { id: response.sessionId, revision: 0,
-            data: hasCartridgeRuntime(game.id) ? placeholderAttempt(game.id, level) : await legacyAttempt(game, level),
+            data: hasCartridgeRuntime(game.id)
+              ? placeholderAttempt(game.id, level, (() => {
+                const settings = resolveGamePlayOptions(game.id, game.playOptions ?? [], prefs ?? {})
+                return Object.keys(settings).length ? settings : undefined
+              })())
+              : await legacyAttempt(game, level),
             archived: false, profile, updated: Date.now(), dirty: true, challenge }
     if (!freshRuntime) await saveLocal(session)
     await openChallengeSession(session, level, game, { persisted: !freshRuntime })
@@ -620,8 +629,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     await open(game, level, undefined, undefined, {
       ...(replay.occurrenceId ? { parent: '/challenges/' + replay.occurrenceId } : {}),
       replay: { label: t('Replay · {date} · daily board closed', {
-        date: replay.periodKey ? formatChallengeDate(intl, replay.periodKey + 'T12:00:00Z', replay.timeZone ?? 'UTC') : '' }),
-        backLabel: t('Back to challenge') },
+        date: replay.periodKey ? formatChallengeDate(intl, replay.periodKey + 'T12:00:00Z', replay.timeZone ?? 'UTC') : '' }) },
     })
   }
 
@@ -910,7 +918,12 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const playingCartridge = playing ? hasCartridgeRuntime(playing.game.id) : false
   const playingManifest = playing && playingCartridge ? cartridgeManifest(playing.game.id) : undefined
   const playingLocales = playing && playingCartridge ? cartridgeLocales(playing.game.id) : undefined
-  const playingPreferences = playing ? { ...prefs, ...playing.session.data.playOptions } : {}
+  const playingPreferences = playing
+    ? { ...prefs, ...(hasCartridgeRuntime(playing.game.id)
+      ? resolveAttemptGamePlayOptions(playing.game.id, playing.game.playOptions ?? [], prefs ?? {},
+        playing.session.data.playOptions)
+      : (playing.session.data.playOptions ?? {})) }
+    : {}
   const bestMs = playing ? Math.min(...sessions.filter(item => item.id !== playing.session.id &&
     item.data.game === playing.game.id && item.data.level === playing.level.id &&
     item.data.levelRevision === playing.level.revision && item.data.completed).map(item => item.data.elapsedMs)) : Number.POSITIVE_INFINITY
@@ -990,7 +1003,8 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         game={playing.game} manifest={playingManifest} locales={playingLocales}
         session={playing.session} level={playing.level} pack={playing.pack}
         preferences={playingPreferences} reader={reader} theme={theme}
-        testMode={Boolean(account?.testRole)} challenge={Boolean(playing.challenge)} replay={playing.replay}
+        testMode={Boolean(account?.testRole)} challenge={Boolean(playing.challenge)}
+        challengeRules={playing.challenge?.rules} replay={playing.replay}
         bestMs={playing.challenge ? undefined : Number.isFinite(bestMs) ? bestMs : undefined}
         bestScore={playing.challenge ? undefined : bestScore || undefined}
         initialState={playing.review || playing.persisted ? playing.session.data : undefined}
@@ -1047,12 +1061,16 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
           ? <CartridgeSeedScreen key={openGame.id + ':' + (seedCodeParam ?? '')}
             game={openGame} manifest={cartridgeManifest(openGame.id)!} locales={cartridgeLocales(openGame.id)}
             initialCode={seedCodeParam} preferences={prefs ?? {}} theme={theme} reader={reader}
-            launch={(level, options) => open(openGame, level, undefined, undefined, { playOptions: options?.playOptions })}
+            launch={level => open(openGame, level, undefined, undefined)}
             back={() => back(openGame.url)}/>
           : <SeedScreen key={openGame.id + ':' + (seedCodeParam ?? '')} game={openGame} initialCode={seedCodeParam}
             launch={async (level, options) => { await open(openGame, level, undefined, undefined,
               { playOptions: options?.playOptions }) }}
             back={() => back(openGame.url)}/>)
+      : openGame && path === openGame.url + '/settings' && hasCartridgeRuntime(openGame.id) &&
+          (openGame.playOptions?.length ?? 0) > 0
+        ? <GameSettings game={openGame} preferences={prefs ?? {}} updatePreferences={changePrefs}
+          back={() => back(openGame.url)}/>
       : inGameLeaderboards && openGame?.beta && !showBetaGames ? <section className="panel">
         <h1>{t('Standings unavailable.')}</h1>
         <a className="secondary" href="/leaderboards" onClick={event => link(event, '/leaderboards')}>{t('Leaderboards')}</a>
@@ -1082,7 +1100,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
           completed={completed} sessions={sessions} canPlay={canPlay(openGame)}
           playedLevelId={roadmapReturn?.path === path ? roadmapReturn.levelId : undefined}
           returnScrollY={roadmapReturn?.path === path ? roadmapReturn.scrollY : undefined}
-          accountId={accountId} online={online} syncResult={syncSavedProgress}
+          accountId={accountId} online={online} syncResult={syncSavedProgress} facts={packFacts}
           navigation={packNavigation?.(t('{pack} pack', { pack: openGame.packs.title(t, viewedPack) }),
             () => back(packPath(viewedPack)))}
           header={packHeading?.(viewedChapter
@@ -1105,43 +1123,47 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         const menuItems: GameMenuItem[] = []
         if (openGame.menu) {
           if (openGame.seed) menuItems.push({ key: 'seed', label: t('Play a seed'),
-            icon: <KeyRound size={24}/>, href: openGame.url + '/seed',
+            icon: <GameMenuActionIcon action="play-seed"/>, href: openGame.url + '/seed',
             open: event => link(event, openGame.url + '/seed') })
           if (openGame.packs) menuItems.push({ key: 'packs', label: t('Packs'),
-            icon: <Package size={24}/>, href: openGame.url + '/packs',
+            icon: <GameMenuActionIcon action="packs"/>, href: openGame.url + '/packs',
             open: event => link(event, openGame.url + '/packs') })
           if (openGame.leaderboards && (showBetaGames || !openGame.beta)) menuItems.push({ key: 'leaderboards', label: t('Leaderboards'),
-            icon: <Trophy size={24}/>, href: openGame.url + '/leaderboards',
+            icon: <GameMenuActionIcon action="leaderboards"/>, href: openGame.url + '/leaderboards',
             open: event => link(event, openGame.url + '/leaderboards') })
           if (openGame.history) menuItems.push({ key: 'history', label: t('History'),
-            icon: <History size={24}/>, href: openGame.url + '/history',
+            icon: <GameMenuActionIcon action="history"/>, href: openGame.url + '/history',
             open: event => link(event, openGame.url + '/history') })
           if (openGame.guide) menuItems.push({ key: 'guide', label: t('How to play'),
-            icon: <CircleHelp size={24}/>, href: openGame.url + '/how-to',
+            icon: <GameMenuActionIcon action="how-to-play"/>, href: openGame.url + '/how-to',
             open: event => link(event, openGame.url + '/how-to') })
         } else {
           for (const action of openGame.menuActions ?? []) {
             if (action.id === 'play-seed') {
               if (!openGame.playSeed) continue
-              menuItems.push({ key: 'seed', label: t(action.label), icon: <KeyRound size={24}/>,
+              menuItems.push({ key: 'seed', label: t(action.label), icon: <GameMenuActionIcon action="play-seed"/>,
                 href: openGame.url + '/seed', open: event => link(event, openGame.url + '/seed') })
             } else if (action.id === 'packs') {
               if (!openGame.packs) continue
-              menuItems.push({ key: 'packs', label: t(action.label), icon: <Package size={24}/>,
+              menuItems.push({ key: 'packs', label: t(action.label), icon: <GameMenuActionIcon action="packs"/>,
                 href: openGame.url + '/packs', open: event => link(event, openGame.url + '/packs') })
             } else if (action.id === 'leaderboards') {
               if (!openGame.leaderboards || (!showBetaGames && openGame.beta)) continue
-              menuItems.push({ key: 'leaderboards', label: t(action.label), icon: <Trophy size={24}/>,
+              menuItems.push({ key: 'leaderboards', label: t(action.label), icon: <GameMenuActionIcon action="leaderboards"/>,
                 href: openGame.url + '/leaderboards', open: event => link(event, openGame.url + '/leaderboards') })
             } else if (action.id === 'history') {
               if (!openGame.history) continue
-              menuItems.push({ key: 'history', label: t(action.label), icon: <History size={24}/>,
+              menuItems.push({ key: 'history', label: t(action.label), icon: <GameMenuActionIcon action="history"/>,
                 href: openGame.url + '/history', open: event => link(event, openGame.url + '/history') })
             } else if (action.id === 'how-to-play') {
               if (!openGame.guide) continue
-              menuItems.push({ key: 'guide', label: t(action.label), icon: <CircleHelp size={24}/>,
+              menuItems.push({ key: 'guide', label: t(action.label), icon: <GameMenuActionIcon action="how-to-play"/>,
                 href: openGame.url + '/how-to', open: event => link(event, openGame.url + '/how-to') })
             }
+          }
+          if (hasCartridgeRuntime(openGame.id) && (openGame.playOptions?.length ?? 0) > 0) {
+            menuItems.push({ key: 'settings', label: t('Game settings'), icon: <GameMenuActionIcon action="settings"/>,
+              href: openGame.url + '/settings', open: event => link(event, openGame.url + '/settings') })
           }
         }
         const menuManifest = !openGame.menu ? cartridgeManifest(openGame.id) : undefined
@@ -1158,9 +1180,8 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
               { playOptions: launchOptions?.playOptions }) }, perform })}
           {quickPlay && menuManifest && <GameQuickPlay game={openGame} manifest={menuManifest}
             locales={cartridgeLocales(openGame.id)} profile={profile} canPlay={canPlay(openGame)}
-            preferences={menuPreferences} updatePreferences={changePrefs}
-            launch={(level, launchOptions) => open(openGame, level, undefined, undefined,
-              { playOptions: launchOptions?.playOptions })} theme={theme} reader={reader}/>}
+            preferences={menuPreferences}
+            launch={level => open(openGame, level, undefined, undefined)} theme={theme} reader={reader}/>}
           {!openGame.menu && !quickPlay && openGame.packs && <PacksPrimary gameTitle={openGame.title}
             packs={packs.filter(pack => pack.data.game === openGame.id && packVisible(pack))}
             status={packStatuses[openGame.id] ?? 'loading'} retry={() => setPackRetry(attempt => attempt + 1)}

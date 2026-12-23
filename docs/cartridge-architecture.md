@@ -2,11 +2,16 @@
 
 > Repository note: the approved specification is preserved here in full except
 > that its contract-governance section (3.20) was strengthened by
-> product-owner direction to record the permanent approval rules. Its final
-> "Current assignment" section records the pre-Phase-1 authorization state.
-> Phase 1, Phase 2 and Phase 3 were subsequently authorized; see the phase
-> reports and [the deferred-work record](cartridge-deferred-work.md). Phase 2
-> was approved and merged into `main`. The specification remains authoritative
+> product-owner direction to record the permanent approval rules, section 3.14
+> records the Phase 4 product-owner direction for the shared gameplay header
+> and control variants, and section 3.15 records the Phase 4 product-owner
+> direction for the shared strategic hint panel. Its final "Current assignment" section records
+> the pre-Phase-1 authorization state.
+> Phase 1, Phase 2, Phase 3 and Phase 4 were subsequently authorized; see the
+> phase reports and [the deferred-work record](cartridge-deferred-work.md).
+> Phase 2 and Phase 3 were approved and merged into `main`. Phase 4 was
+> approved by the product owner on 2026-12-23 after confirming historical-save
+> and shared-seed-code compatibility. The specification remains authoritative
 > for scope, sequencing and approval rules.
 
 You are a senior software architect and full-stack engineer working in the Aviarium repository.
@@ -541,6 +546,24 @@ Games retain control over:
 
 Games do not have to include controls they do not need.
 
+Phase 4 adds the standard gameplay header and page shell to this shared
+surface. The game name is the primary heading; the secondary line carries the
+mode, difficulty, pack/level and applicable board metadata. A compact timer and
+an optional score sit right-aligned and appear only when applicable. The
+header is rendered by the shared component inside the isolated runtime, not by
+the platform: the runtime already owns the live timer and score, so this avoids
+continuous runtime protocol traffic. The page shell provides safe inner
+spacing from the cartridge viewport and consistent spacing before the
+game-owned layout. Games retain their board rendering, control arrangement and
+appropriate sizing.
+
+Gameplay controls map to shared variants: filled primary inputs, outlined
+secondary actions, and outlined toggles with the shared active state. Equivalent
+actions use consistent terminology, for example Undo rather than Undo move. Do
+not add dedicated statistics cards or redundant progress indicators by default;
+preserve genuinely necessary game-specific information. Do not impose
+conventional buttons on game mechanics that do not require them.
+
 C. **Game-owned interactive elements**
 
 Game-specific interactive elements are not automatically conventional UI controls. Examples:
@@ -582,6 +605,9 @@ Automated enforcement and testing:
 - Check dependency boundaries and shared-package usage.
 - Use component/integration tests for shared primitives.
 - Use targeted visual regression and conformance checks for shared controls and states.
+- Check that runtime gameplay pages render the shared gameplay header and page
+  shell, and cover header content, absent-information behavior, control variants
+  and viewport clipping in browser checks.
 - Do not claim that browser isolation or import checks guarantee visual design consistency.
 
 ### 3.15 Hints
@@ -626,6 +652,67 @@ Pause suspends hint cooldowns; paused time must not consume cooldown duration. T
 
 Do not build a universal hint engine, arbitrary hint UI description language or shared solving framework.
 
+Phase 4 product-owner direction (Sudoku implementation; 2026-12-23 simplification round):
+
+- The shared strategic hint surface is one compact panel that temporarily
+  replaces the gameplay header and timer and fills the available space above
+  the board, not a drawer over the controls. Opening, closing and navigating
+  must not move or resize the board or gameplay controls, and the panel must
+  never cover them. Its content scrolls inside on short, reader or
+  enlarged-text viewports. Close and Escape dismiss only the panel.
+- The panel has one container with consistent padding: a compact title row with
+  the lightbulb, technique name and a dedicated close button that cannot overlap
+  the explanation; the explanation using the remaining height; and a compact
+  bottom navigation row with previous/next arrows and centred stage indicators.
+  Navigation arrows have no separate button backgrounds or borders. An arrow
+  with no corresponding previous/next stage is hidden without shifting the
+  dots or the other slot. The forward arrow carries the circular cooldown
+  indicator with no numeric countdown. Simple horizontal swipes, previous and
+  keyboard left/right revisit revealed stages only; the forward control is the
+  only progression action and only when the game's cooldown permits. There is
+  no carousel, neighbouring-card preview, padlock, swipe resistance/bounce,
+  nested card or drag handle. Stage changes may use subtle content motion.
+- The game owns strategy content, solving, identity, validity, highlight
+  targeting, stage counts, configured cooldown durations/policy and accounting.
+  It also owns persistence of the unresolved hint state in its attempt save:
+  hint identity, revealed and viewed stages, open/dismissed panel, remaining
+  cooldown and usage. A restored hint is revalidated against the restored board;
+  historical saves without hint state restore no invented hint. The platform's
+  existing save/restore/sync infrastructure stores the game-owned data; there is
+  no separate hint store or new runtime protocol.
+- The Hint button opens a new hint when available, reopens a dismissed
+  unresolved hint at its viewed stage even during cooldown, and never advances
+  progression. While the panel is visible, pressing Hint always draws attention
+  to it with the subtle background glow, regardless of whether the next stage
+  is cooling; it never shakes while open. While closed, the remaining cooldown
+  is shown directly on the Hint button as the Zip-style gradual bottom fill,
+  without numeric text or dimension changes. With no unresolved hint, a
+  cooldown request gives short shake feedback. The active visual state remains
+  while the panel is visible. Each newly revealed stage counts as one hint use
+  and starts its own game-configured cooldown. Manual package and attempt-save
+  navigation must not bypass the cooldown or create a new hint.
+- Cooldown timing is pause-aware and continues after a suggested move. It is not
+  restarted by dismissal, reopening, navigation, swiping, time passing or
+  unrelated moves. A valid hint persists until explicitly dismissed, resolved,
+  invalidated by a board change or ended. Hint content and staged state remain
+  available across app restart when the game has saved them under this round's
+  persistence rules.
+- Hint targets use a subtle contrasting cell background and a solid outline at
+  the cell perimeter. They must not draw dashed lines through candidate
+  positions. Auto notes and manually entered notes stay legible above the
+  highlight; candidate emphasis is appropriate where a deduction eliminates a
+  specific candidate. Ordinary selection, matching digits, conflicts and hint
+  targets remain distinguishable.
+- The shared component owns presentation, navigation, stage motion, cooldown
+  visualization, trigger feedback and accessibility. The game owns solving,
+  content, highlighting, validation, stage counts, revealed/viewed/open state,
+  cooldown policy, accounting and persistence in its own attempt save. This is
+  the approved simplified Phase 4 direction after the carousel prototype was
+  rejected and removed.
+- Phase 4 applies this shared panel to Sudoku only. Zip's simpler next-step hint
+  and Nonograms' existing hint presentation remain unchanged; Nonograms will
+  adopt the shared panel in its migration.
+
 ### 3.16 Seed sharing and Play Seed
 
 User-facing seed sharing and Play Seed are optional capabilities, independent of internal deterministic seed generation.
@@ -636,6 +723,14 @@ User-facing seed sharing and Play Seed are optional capabilities, independent of
 - The game remains responsible for producing and interpreting its seed information.
 - Preserve offline seed sharing and Play Seed functionality for games that support it.
 - Seed sharing and Play Seed are separate optional capabilities.
+- Play Seed presents a single raw-code intake, validates the code through the
+  cartridge, and starts only after explicit Start. It does not edit generation
+  parameters or gameplay preferences. The receiver's own gameplay settings are
+  captured for a new attempt; historical options in a shared seed code do not
+  make the receiver adopt the sender's preferences. Puzzle identity continues
+  to be game, seed, generator version, variant/board size, difficulty and the
+  other generation parameters represented by the existing seed format. The
+  format is not redesigned.
 - Do not infer user-facing seed capabilities from internal generation support.
 
 Future deep linking:
@@ -657,6 +752,69 @@ Future deep linking:
 - Do not remove 2048’s game definition or internal seed machinery.
 - Update the 2048 guide, documentation and tests.
 
+Platform modal rule (2026-12-23): Share and Reset use the platform's shared
+modal infrastructure. The native modal dialog supplies a full-viewport top-layer
+backdrop, makes the gameplay top bar, header, board and controls inert, and
+contains focus. Escape/cancel and the close actions restore focus only after
+the modal has closed. Do not implement this backdrop or focus management inside
+a cartridge.
+
+### 3.16.1 Personal gameplay settings, Play Seed, guides and menu presentation
+
+- Games declare personal gameplay settings through the approved data-only
+  `options.playOptions` manifest field. Aviarium owns the per-game **Game
+  settings** surface, its controls and layout, per-player/per-game persistence,
+  and the capture of current settings into new attempts. Platform
+  infrastructure must not contain game-id settings branches. Sokoban currently
+  declares no personal gameplay settings; none are invented.
+- Settings are persisted in the platform-owned `gameSettings` preference
+  namespace. Legacy flat game preference keys remain readable as a fallback.
+  The `gameSettings` object is platform storage and is filtered out of the
+  runtime handshake; the runtime receives only the applicable flat values
+  merged for the attempt. Capturing a new attempt uses the receiver's current
+  settings. Existing attempts keep the play options in their save. A historical
+  attempt without captured play options falls back to the player's current
+  values. Mandatory pack and Challenge rules still override captured values
+  and are not overwritten by the settings surface.
+- Quick Play is primarily variant/difficulty generation. Personal gameplay
+  switches are no longer rendered there or in Play Seed. Play Seed takes only
+  a raw seed code: the platform debounces input, remounts preparation for each
+  request, lets the cartridge validate and prepare the code, and shows only
+  cartridge-supplied game/variant/difficulty information. Sender gameplay
+  options in a shared code are ignored; the receiver's preferences are used.
+  No attempt exists until Start. The previous repeated Load-seed stall was
+  caused by resetting parent state while an already-handled preparer stayed
+  mounted; removing that control and keying preparation by request fixes it.
+  Preparation is bounded and reports invalid, unavailable, invalid-level and
+  timeout failures with Retry. The platform does not edit board-generation
+  parameters or send stale preparation results over newer input.
+- Isolated guide examples must adapt to translated and enlarged content.
+  The platform host sizes the demo iframe to the isolated document's natural
+  height and the example wrapper must not impose a fixed height, clip content
+  or create a nested scroll. The main guide page scrolls normally. The sizing
+  hook is platform-host-internal and is not a game-facing runtime protocol
+  addition.
+- Game-menu actions use the shared platform-owned icon mapping. The Game
+  settings destination is platform-owned and is not added to the game's manifest
+  menu-action vocabulary. Existing manifest menu actions retain their
+  vocabulary and icons.
+- Decorative game-menu title and mascot artwork may visually overlap Back, but
+  the Back button retains pointer/touch priority for its complete hit area.
+  The shared menu layout excludes decorative layers from hit testing and keeps
+  Back above them; keyboard access is unchanged. Do not add game-specific
+  positioning or z-index workarounds.
+- Quick Play choices may declare optional per-choice `requires` dependencies on
+  other generation fields and values. The product owner approved this optional
+  manifest extension on 2026-12-22. The platform filters choices and resolves
+  stale or invalidated selections to the nearest valid lower choice/default;
+  the game remains authoritative and runtime/server validation is unchanged.
+  Validation rejects self, unknown, invalid, circular and unsatisfiable
+  dependencies and inconsistent defaults. Existing games without dependencies
+  are unchanged; the other four games were not modified. The decision record is
+  [the Quick Play dependency record](cartridge-contract-proposal-quick-play-dependencies.md).
+  Runtime protocol, save format, seed format and executable game contract were
+  not changed.
+
 ### 3.17 Saves, results and leaderboard integrity
 
 Preserve local-first saves, save formats, attempt identities, generator versions, rulesets and historical progress.
@@ -668,6 +826,15 @@ Games report state; Aviarium owns persistence, synchronization and lifecycle.
 - Milestones remain distinct from completion.
 - Preserve compact/expanded result-sheet states, final-board inspection, celebrations, navigation, leaderboard comparison and Back/Share availability.
 - Games must not render their own completion screens or duplicate celebrations.
+- On completion, gameplay controls remain rendered in their existing positions
+  and dimensions and become inactive through real disabled semantics. The game
+  does not remove the control region or switch the board layout when the result
+  sheet appears; board/control positions stay stable for continuity. All
+  gameplay interactions invalid after completion, including gameplay through
+  retained controls, must be disabled. Applicable platform-owned Back and Share
+  remain available. The shared design system owns the inactive control
+  presentation; the platform result sheet owns the completion lifecycle. The
+  platform must not inspect or manipulate cartridge DOM to achieve this.
 - Server-side game definitions remain authoritative for ranking and result validation.
 - Make retries idempotent; do not create duplicate completions or leaderboard entries.
 - Test-generated results may rank in test environments.

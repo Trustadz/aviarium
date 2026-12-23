@@ -1,0 +1,19 @@
+/* Shared platform-owned Game settings surface. */
+.main-frame.game-content > .catalog.game-settings {
+  max-width: 470px;
+  margin-inline: auto;
+}
+.game-settings { padding-bottom: 28px; }
+.game-settings-back { justify-content: flex-start; margin-bottom: 4px; }
+.game-settings-back .back { color: var(--text); font-weight: 600; }
+.game-settings h1 {
+  margin: 2px 0 6px; color: var(--text); font-size: 36px; line-height: 1.04; letter-spacing: -.055em;
+}
+.game-settings-game { margin: 0 0 16px; color: var(--muted); font-size: .94rem; }
+.game-settings-card {
+  padding: 4px 13px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface);
+}
+.game-settings-row { border-bottom: 1px solid var(--border); }
+.game-settings-row:last-child { border-bottom: 0; }
+@media (max-width: 899px) { .game-settings { padding-inline: 7px; } }
+@media (max-width: 359px) { .game-settings h1 { font-size: 32px; } }
