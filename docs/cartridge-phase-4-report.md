@@ -71,7 +71,10 @@ optional hint-state field; historical saves load without it.
   taller. The Sudoku tools now use tighter horizontal padding and icon gap so
   the label stays on one line; the smoke explicitly checks that line count and
   allows one CSS pixel of grid-geometry rounding. The focused test and the full
-  browser suite are verified under Playwright Chromium with DejaVu Sans.
+  browser suite are verified under Playwright Chromium with DejaVu Sans. A
+  second CI run exposed a separate test race: the reset check waited for any
+  empty cell instead of the cell it had just filled. It now waits for that
+  specific cell to be empty before asserting, removing the timing dependence.
 
 ## Authorization and baseline
 

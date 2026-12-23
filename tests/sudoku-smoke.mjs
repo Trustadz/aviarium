@@ -368,7 +368,10 @@ try {
   await availableDigit.tap()
   assert.equal((await firstBlank.textContent()).trim(), placedDigit)
   await confirmReset()
-  await frame.locator('.board button[aria-label$=", empty"]').first().waitFor()
+  await frame.waitForFunction(index => {
+    const cell = document.querySelectorAll('.board button')[index]
+    return cell?.getAttribute('aria-label')?.endsWith(', empty')
+  }, firstBlankIndex)
   assert.equal((await firstBlank.textContent()).trim(), '')
 
   // Platform Pause hides the runtime and Resume continues the same attempt.

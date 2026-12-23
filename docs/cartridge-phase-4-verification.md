@@ -272,7 +272,10 @@ Sudoku, Sokoban, localization and cartridge-runtime smokes.
   asserts the one-line label and allows one CSS pixel of grid-geometry rounding.
   The focused Sudoku smoke reproduces and passes with Playwright Chromium plus
   DejaVu Sans, not only the locally installed Chrome/Noto fallback. The full
-  browser suite also passed under that CI-style browser/font combination.
+  browser suite also passed under that CI-style browser/font combination. A
+  second CI run exposed a separate reset-test race: the check waited for any
+  empty board cell rather than the specific cell just filled. The test now waits
+  for that cell's empty state, removing the timing dependence.
 
 - **Hint persistence.** The Sudoku smoke closes the page completely, goes
   offline, reopens it and resumes the same attempt. It verifies the open panel,
