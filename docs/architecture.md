@@ -46,7 +46,8 @@ an origin.
   no top header. On phones a non-sticky header carries the brand, account, and
   offline status, and a fixed bottom destination bar stays visible. Pack screens
   reuse the game menu header structure: Back, the game tools, and a title block.
-  How to play stays on the game menu. The Back/tools row stays
+  How to play, when the game declares guide support, stays on the game menu.
+  The Back/tools row stays
   pinned while a long chapter trail scrolls; the title scrolls with the page.
   Back returns to the game menu from the pack overview and to the pack overview
   from a chapter trail. Browser, hardware, and in-app back pop the screen the player actually
@@ -238,33 +239,34 @@ an origin.
 ## Application and game registration
 
 The library, account permissions, and game workflows are modules inside the
-application. Adding a game contributes a data-only cartridge manifest, a
-self-contained runtime entry, a server definition and the transitional legacy
-browser adapter for surfaces not yet migrated. All game packages use these
-registration points.
+application. A new game contributes a data-only cartridge manifest, a
+self-contained runtime entry and a server `GameDefinition`. It does not
+contribute a legacy browser adapter. The generated manifest registry supplies
+its browser metadata and runtime discovery.
 
 - Declare a game in a data-only cartridge manifest under `packages/<game>/cartridge.manifest.json`, with its game-owned locale resources. The generated registration in [generated.ts](../packages/cartridge-sdk/src/generated.ts) is built by `npm run cartridges:generate`; do not hand-edit it. Aviarium assigns the `/games/<id>` route and derives library metadata, artwork, theme tokens, guides, options and capabilities from the manifest. See the provisional [cartridge contract](cartridge-contract.md).
-- Register the browser adapter in [registry.ts](../apps/web/src/registry.ts). For games not yet migrated, the adapter still supplies the player, menu form, seed bridge and guide demo components; preview content was removed in Phase 2. The proof game's gameplay runs in its isolated runtime while its remaining non-gameplay surfaces stay on this legacy bridge until Phase 3. It is looked up by manifest id, and its shared metadata is validated against the manifest. Aviarium owns the Library and card presentation, the game menu, result sheet, leaderboards, Challenges and pack chrome; games do not supply their markup or CSS. See [presentation ownership](game-contract.md#presentation-ownership).
-- Register the executable server definition through [cartridge-adapters.ts](../apps/server/src/cartridge-adapters.ts) and [games.ts](../apps/server/src/games.ts). The definition supplies content and save parsers, pack verification, optional generated-level resolution, optional leaderboard board grouping and result interpretation, and any game-specific routes. Shared pack routes are under `/api/games/:game/packs`.
-- A game's self-contained runtime entry, workers, styles and declared resources are declared in the manifest and built by `scripts/build-cartridges.ts` when the entry lives under `packages/<game>/runtime/`. The production service worker caches each package generation and serves app-route requests from the cached shell while auth and other server routes remain network-only. Legacy game entries still use the manifest runtime metadata and [game-assets.ts](../apps/web/game-assets.ts) offline list until their migration phase.
+- Register the executable server definition through [cartridge-adapters.ts](../apps/server/src/cartridge-adapters.ts). The registry and [games.ts](../apps/server/src/games.ts) derive their runtime/compatibility views from the definitions and generated manifests. The definition supplies content and save parsers, pack verification, optional generated-level resolution, optional leaderboard board grouping and result interpretation, and any game-specific routes. Shared pack routes are under `/api/games/:game/packs`.
+- A new runtime game does **not** register in [registry.ts](../apps/web/src/registry.ts) or [cartridge-definitions.ts](../apps/web/src/cartridge-definitions.ts). Those maps and the legacy `Player`, preview, guide, seed and offline bridges are temporary for the four inherited games that have not migrated. Do not add a new game or copy those mechanisms. Aviarium owns the Library and card presentation, the game menu, result sheet, leaderboards, Challenges and pack chrome; games do not supply their markup or CSS. See [presentation ownership](game-contract.md#presentation-ownership).
+- A game's self-contained runtime entry, workers, styles and declared resources are declared in the manifest and built by `scripts/build-cartridges.ts` when the entry lives under `packages/<game>/runtime/`. Runtime games have no browser game implementation outside that package; the production service worker caches each package generation and serves app-route requests from the cached shell while auth and other server routes remain network-only. Only the four inherited unmigrated games still use the manifest runtime metadata and [game-assets.ts](../apps/web/game-assets.ts) offline list.
 
 The shared types, pack progression rules, and attempt metadata live in `packages/game-sdk`. A game can supply a different puzzle and board representation. Sudoku keeps its existing flat save and pack fields. New games can store a published level's game-specific payload in the `content` column. Level and pack identifiers are unique across the library. Prefix new built-in and generated IDs with the game ID. Existing Sudoku IDs stay valid.
 
-## Cartridge architecture migration (Phase 2, Phase 3 and Phase 4 complete and approved)
+## Cartridge architecture migration (Phases 1–4 complete and merged; Phase 5 not started)
 
 Aviarium is moving from an executable browser game registry to data-only
 cartridge manifests, self-contained game packages and an isolated runtime host.
 The approved architecture and phased plan are preserved in
 [the migration specification](cartridge-architecture.md);
 [the Phase 0 report](cartridge-phase-0-report.md) records the browser mechanism
-evidence. Phase 1 established the data contracts. Phase 2 implements the
+evidence. Phase 1 established the data contracts. Phase 2 implemented the
 platform-supplied opaque runtime host, protocol, packaging, production service
 worker integration, platform gameplay shell and the Sokoban proof. Phase 2 was
 approved by the product owner on 2026-12-18 after the mandatory Android/iOS
 installed-PWA gate and merged into `main`. Phase 3 completed the Sokoban
-migration and was merged into `main`. Phase 4 completes the Sudoku migration and
-was approved by the product owner on 2026-12-23 after confirming historical-save
-and shared-seed-code compatibility. Contract changes follow
+migration and was merged into `main`. Phase 4 completed the Sudoku migration, was approved by the product owner on
+2026-12-23 after confirming historical-save and shared-seed-code compatibility,
+and was merged into `main` through PR #108. Phase 5 has not started. Contract
+changes follow
 [the cartridge contract governance](cartridge-contract.md#contract-governance);
 approval of a game migration, a new game, a phase or a PR does not authorize
 one.
@@ -285,11 +287,14 @@ one.
   data only: metadata, artwork references, theme tokens, capabilities, standard
   controls, menu actions, Quick Play options, guide content with demo
   references, localization resources and runtime package metadata.
-- `packages/game-sdk` remains the shared executable game contract. The browser
-  and server registries join manifest ids to explicit adapter maps. Sokoban's
-  gameplay lives in `packages/game-sokoban/runtime/` and Sudoku's in
-  `packages/sudoku/runtime/`; the other four games and the remaining non-gameplay
-  surfaces stay on the legacy adapters until their phases. The game runtime UI may use permitted framework libraries (React)
+- `packages/game-sdk` remains the shared executable game contract. The server
+  registry joins manifest ids to explicit `GameDefinition` adapters; browser
+  runtime games are composed from the generated manifests, while the legacy
+  browser adapter maps cover only the four unmigrated games. Sokoban's gameplay
+  lives in `packages/game-sokoban/runtime/` and Sudoku's in
+  `packages/sudoku/runtime/`; the other four games stay on the legacy adapters
+  until their phases. The game runtime UI may use permitted framework libraries
+  (React)
   and game-agnostic shared packages, but it may not import platform modules or
   the legacy game UI. The shared game logic under `packages/<game>/src` remains
   framework-free; the boundary checker classifies the runtime directory
@@ -488,11 +493,14 @@ with `generation` and `leaderboard` is eligible without a challenge adapter. Gam
 modules no longer own routes: generic `/api/games/:game/quick-play` and
 `/api/games/:game/levels/:id/:revision` live in `game-routes.ts`; the old
 Sudoku authoring routes, quick-play, level and `/api` pack aliases are removed.
-The legacy `ServerGame` adapter remains. On the web, board identity, initial save
-creation and pack level materialization now come from the shared definitions for
-legacy games; runtime games use server-materialized pack levels and board keys
-cached with the pack. The remaining `WebGame` surface is the player and
-presentation surface, pack presentation labels and Quick Play extras.
+The legacy `ServerGame` compatibility adapter remains for transitional server
+composition; a new game supplies a `GameDefinition`, not a separate server
+adapter shape. On the web, board identity, initial save creation and pack level
+materialization come from the shared definitions for legacy games; runtime
+games use server-materialized pack levels and board keys cached with the pack.
+Only the four inherited unmigrated games still have a `WebGame` player,
+presentation or bridge surface. Runtime games have none, and new games must not
+add one.
 
 ## Current scope
 

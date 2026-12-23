@@ -2,9 +2,9 @@
 
 Status: Phase 4 is approved by the product owner (2026-12-23) after confirming
 that historical Sudoku saves and previously shared seed codes remain compatible,
-with dedicated automated coverage and final verification. This branch is the
-approved Phase 4 PR. The work is on local branch `agent/cartridge-phase4` in
-`worktrees/cartridge-phase4`, based on `main` at `396014d` (the Phase 3 merge).
+with dedicated automated coverage and final verification. Phase 4 was merged
+into `main` through PR #108. The implementation was delivered on branch
+`agent/cartridge-phase4`, based on `main` at `396014d` (the Phase 3 merge).
 Phase 5 has not started. The product owner rejected the earlier carousel
 prototype; it was removed. The simplified hint panel and game-owned hint
 persistence are approved.
@@ -354,14 +354,14 @@ and the configured public HTTPS test origin were used. `/health/ready` returned
 `{"status":"ok"}` locally and over the HTTPS test route. The public package
 metadata listed Sudoku and Sokoban packages; the final Sudoku generation is
 `504bb1028cc90e37` (main 419,673 B, worker 141,792 B, style 25,866 B, total
-587,331 B). The preview address is shared in the handoff message and is not
-committed here.
+587,331 B). It was stopped after the merge and cleanup; the preview address is
+shared in the handoff message and is not committed here.
 
 ## Known verification gaps
 
 - Automated browser checks are desktop Chromium against the production build.
-  The owner's manual preview and real-device pass remain the human gate; no
-  Phase 4 Android/iOS installed-PWA pass is claimed here.
+  The product owner approved Phase 4 on 2026-12-23 after the manual preview and
+  play-testing review; no Phase 4 Android/iOS installed-PWA pass is claimed here.
 - BOOX expectations remain deferred by the owner from the earlier gate.
 - No new Phase 5 work was started. The other four games remain on legacy browser
   adapters, and the final platform cleanup/enforcement remains scheduled for
@@ -381,7 +381,7 @@ committed here.
 - The runtime Back label is applied to the cartridge player used by Sudoku and
   Sokoban. Legacy challenge components in the other four games retain their
   existing labels until their own phases.
-- Phase 4 is approved. The rejected carousel prototype was removed; the
+- Phase 4 is approved and merged. The rejected carousel prototype was removed; the
   simplified hint panel and game-owned hint persistence are the approved
   design.
 - Game settings and the simplified Play Seed apply to the runtime-migrated

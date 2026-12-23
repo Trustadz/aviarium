@@ -10,11 +10,87 @@ Read [the game contract](game-contract.md),
 [the result sheet](result-sheet.md), and
 [the architecture](architecture.md#application-and-game-registration) first.
 The contract is the interface; this document is the working agreement around
-it. The cartridge migration is in progress: the target gameplay path is a
-self-contained runtime entry packaged by `scripts/build-cartridges.ts`. The
-legacy browser `Player`/preview path described in older checkpoints is being
-removed game by game; new games must use the runtime path and static manifest
-artwork, not add a live preview.
+it. Phase 4 (Sudoku) is complete and merged; the cartridge migration is
+continuing through the four inherited games that are not yet migrated. The
+approved gameplay path for every new game is a self-contained runtime entry
+packaged by `scripts/build-cartridges.ts`, with static manifest artwork. Do not
+add the legacy browser `Player`/preview path, a `WebGame` adapter or a live
+preview.
+
+## Minimum requirements and optional capabilities
+
+Every new game must supply:
+
+- a `GameDefinition` with the required `contractVersion`, `id`, `meta`, `scoring`,
+  `play` and `packs` members. `generation`, `leaderboard`, `preferences`,
+  `challenge` and `presentation` are optional. Pack schemas, `verify`,
+  `materialize` and (possibly empty) built-in packs are required even when the
+  game has no packs;
+- a manifest with all required fields: `schemaVersion`, `id`, `order`, `title`,
+  `description`, `input`, `artwork`, `theme`, `capabilities` (all mandatory and
+  optional declarations), `standardControls`, at least one `menuActions` entry,
+  `options`, `localization` and `runtime` metadata. Supply the artwork, concrete
+  theme tokens and game-owned locale resources beside it. `beta`, `guide` and
+  `presentationFacts` are optional;
+- a self-contained runtime entry (plus any declared workers, styles and
+  resources) under `packages/<game>/runtime/`, with the required `gameplay` and
+  `review` runtime modes. Add `seed-review` when the game uses platform level
+  preparation (including Quick Play and Play Seed), and `guide-demo` only for
+  declared guide demos;
+- the server adapter registration and generated manifest registration. A new
+  game does not register a browser adapter. The server `GameDefinition` and
+  manifest are required contract inputs; the transitional browser maps are not;
+- Pause/Resume, test completion, save/restore, completion reporting, the theme
+  palette and shared controls. The game records active gameplay time in every
+  attempt as described in [the game contract](game-contract.md#attempts-active-time-and-runtime-boundary);
+- the shared gameplay page shell/header and standard button variants, and no
+  platform game-id branch, platform import, private route/table or game-specific
+  copy of platform chrome.
+
+At runtime the host sends initialization, commands, settings and checkpoint
+acknowledgements; the runtime sends readiness/status, checkpoints, results,
+milestones, share payloads, prepared levels in `seed-review`, control requests,
+new-game requests, errors and closure. The exact direction, timing and payloads
+are in the [runtime protocol summary](cartridge-contract.md#runtime-protocol-summary)
+and [the game contract](game-contract.md#attempts-active-time-and-runtime-boundary).
+The runtime receives no platform DOM, storage, cookies or general-purpose fetch,
+only the declared resources and workers of its verified package.
+
+No optional capability is required for a new game. Declare `false`/`none` and do
+not build the feature when it is absent. The optional `GameDefinition` members
+(`generation`, `leaderboard`, `preferences`, `challenge`, `presentation`),
+manifest capabilities (`reset`, `seedSharing`, `playSeed`, `hints`, `milestones`,
+`packs`, `guide`, `readerMode`, `leaderboards`, `dailyChallenges`), personal
+settings (`options.playOptions`), and timer visibility all have additional
+requirements when enabled. Manifest capability obligations are in
+[the cartridge contract](cartridge-contract.md#capabilities); the optional
+`GameDefinition` members, settings and timer behavior are described in the
+[game contract](game-contract.md) and the sections below. In particular:
+
+- `playSeed` requires the `seed-review` mode and a `play-seed` menu action;
+  `dailyChallenges` requires leaderboards plus the game's generation and a
+  leaderboard result; guide demos require `guide-demo`.
+- A game may be Quick Play-only or pack-only. The `packs` capability is
+  optional; when declared, provide verified pack content and the Packs menu. The
+  pack schemas and interfaces are required even when no packs are offered.
+- Guide content and the `how-to-play` action are optional and required only when
+  the `guide` capability is enabled. Reader/e-reader support is optional and
+  required only when `readerMode` is declared.
+- Timer visibility is an optional presentation setting. Active gameplay time is
+  still recorded; see the game contract.
+- Do not add hints, packs, guides, leaderboards, seed controls or settings merely
+  to make every game look alike.
+
+### Temporary legacy support
+
+Sokoban and Sudoku have no browser game implementation. Nonograms, 2048, Zip and
+Minesweeper still use the temporary legacy `WebGame`/`Player`, preview, guide,
+seed and offline bridges until Phases 5–8. Those maps and bridges are migration
+scaffolding, not interfaces for a new game. Do not add a new game to
+`apps/web/src/cartridge-definitions.ts`, the legacy adapter map in
+`apps/web/src/registry.ts`, or `apps/web/game-assets.ts`, and do not copy the
+legacy executable presentation pattern. The executable `GameDefinition` and the
+server adapter map are not legacy; they remain required.
 
 ## 1. Identity and registration
 
@@ -27,7 +103,7 @@ artwork, not add a live preview.
 - The game package lives under `packages/<name>` with a private
   `@aviarium/<name>` package name. Shared game code must not import React,
   Fastify, or `pg`.
-- Register the definition in these places (see the provisional
+- Register the runtime game in these places (see the provisional
   [cartridge contract](cartridge-contract.md)):
   1. `packages/<name>/src/game.ts` exports the `GameDefinition`.
   2. `packages/<name>/cartridge.manifest.json` declares the data-only manifest,
@@ -35,38 +111,40 @@ artwork, not add a live preview.
      `npm run cartridges:generate` to refresh the generated registration.
   3. `apps/server/src/cartridge-adapters.ts` adds the definition to the server
      adapter map.
-  4. `apps/web/src/cartridge-definitions.ts` adds it to the browser definition
-     adapter map, and `apps/web/src/registry.ts` joins its transitional
-     `WebGame` adapter to the manifest id until the legacy surfaces are removed.
-  5. Do not hand-edit `packages/cartridge-sdk/src/generated.ts`. The boundary
-     test rejects new platform imports outside the declared adapters.
-- Supply square Library icons based on the game's banner art for both themes.
-  Register them as `WebGame.appIcon` and `WebGame.darkAppIcon`. Follow the
+  4. `packages/<name>/runtime/entry.tsx` (or the entry declared by the
+     manifest) supplies the self-contained runtime entry. The manifest declares
+     it and any workers, styles and resources.
+  5. Do not hand-edit `packages/cartridge-sdk/src/generated.ts`. Do not add a
+     browser definition or legacy adapter in
+     `apps/web/src/cartridge-definitions.ts` or `apps/web/src/registry.ts`; the
+     generated manifest registry composes a runtime game automatically. The
+     browser maps are temporary for the four inherited unmigrated games.
+  The boundary test rejects new platform imports outside the declared adapters.
+- Supply square Library icons based on the game's banner art for both themes
+  through `artwork.appIcon` and `artwork.darkAppIcon` in the manifest. Follow the
   [Library app icon style](game-menu-design.md#library-app-icons) and check both
   variants in the four-column layout on a phone.
-- Supply square Continue-card artwork and register it as `WebGame.continueArt`.
+- Supply square Continue-card artwork through the manifest's `artwork.continueArt`.
   The shared Continue row renders it for saved-game cards; do not supply a live
-  board preview for those cards. Supply `continueLabel` when `levelTitle` is not
-  the right short label for a saved game; Quick Play cards show their variant
-  (when available) and difficulty on separate lines, and pack levels show their
-  level title.
-- Mark a game that is still being tested with `beta: true` in its shared
-  `meta`. The Library adds a Beta badge to the card art, four-column icon, and
-  game menu. Beta games stay hidden until an
-  account enables **Show beta games** in Account settings; test environments
-  default that preference on. The flag is per game, so several games can be in
-  beta at once without a shared list. Remove the flag when the game is ready.
-- Declare a unique boolean favorite key in the game's preferences schema and
-  expose that key as `WebGame.favorite`. The shared Library and game menu use
-  that key to display and update the same favorite. The Library's favorites-first
-  toggle orders favorites first without hiding other games; the game supplies
-  only the favorite key.
+  board preview for those cards. The platform derives the Continue label from the
+  level and difficulty; do not add legacy `WebGame` label properties.
+- Mark a game that is still being tested with `beta: true` in its manifest and
+  the matching `GameDefinition.meta`. The Library adds a Beta badge to the card
+  art, four-column icon, and game menu. Beta games stay hidden until an account
+  enables **Show beta games** in Account settings; test environments default that
+  preference on. The flag is per game, so several games can be in beta at once
+  without a shared list. Remove the flag when the game is ready.
+- Declare a unique boolean favorite key in the game's preferences schema. The
+  generated game metadata discovers exactly one favorite-prefixed key and uses it
+  for the shared Library and game menu; do not add a legacy `WebGame.favorite`
+  property. The Library's favorites-first toggle orders favorites first without
+  hiding other games; the game supplies only the favorite key.
 - Put the self-contained runtime entry at
-  `packages/<game>/runtime/entry.ts` (and workers under the same package) and
+  `packages/<game>/runtime/entry.tsx` (and workers under the same package) and
   declare it in the manifest runtime metadata. `npm run cartridges:build` emits
   the package; the production service worker caches its generation. The legacy
-  `apps/web/game-assets.ts` entry is only for a game that still uses a legacy
-  browser entry; the runtime package does not use it.
+  `apps/web/game-assets.ts` entry is only for an inherited game that still uses a
+  legacy browser entry; a new runtime game does not use it or add to it.
 - No platform module may name the game id. If a shared route or service needs a
   game-specific branch, add a contract hook or a flag instead.
 
@@ -85,9 +163,10 @@ The game supplies:
 - pack schemas, even when the game has no packs;
 - a self-contained runtime entry (gameplay surface) that imports shared
   game-agnostic packages, permitted framework libraries and its own code, but
-  not platform modules or the legacy game UI, plus the manifest's presentation copy,
-  optional level/pack presentation-fact hooks, and an
-  [interactive How to play guide](interactive-game-guides.md). The player-facing
+  not platform modules or the legacy game UI, plus the manifest's presentation copy
+  and optional level/pack presentation-fact hooks. When the `guide` capability is
+  declared, supply an [interactive How to play guide](interactive-game-guides.md).
+  The player-facing
   Library card is platform-rendered from metadata and static artwork, not
   supplied by the game; live preview components are not part of the contract.
 
@@ -209,8 +288,12 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   screen is a result screen, not a special platform state.
 - A completed attempt is not resumable. Every unfinished attempt is resumable
   and stays in the Continue row until the player deletes it.
-- `elapsedMs` is always recorded. The game decides whether to show a timer.
-  Hidden timers still advance.
+- `elapsedMs` records active gameplay time for every attempt. It advances only
+  while gameplay is active; Pause/Resume, platform dialog/visibility suspension
+  and completion stop it, and resuming continues from the same time. The game may
+  hide the timer and may use a score rather than time as the primary result, but
+  neither choice stops or suppresses `elapsedMs`. The game owns the measurement;
+  the platform stores and reports it and validates the save shape.
 - Reset means "clear the player's input while keeping the attempt". New game
   means "create a new attempt". Do not overload one for the other.
 - A game-over result must be a completed attempt. Do not leave a finished board
@@ -243,15 +326,16 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
 
 ## 5. Results, scores, and leaderboards
 
-- A completed attempt produces its primary `GameResult` through
-  `definition.leaderboard.result`. The platform assigns that board key. A game
-  can additionally declare `leaderboard.extraResults(...)` for results that
-  become eligible before completion, such as a time to a milestone. Each extra
-  result names its own board through `GameBoardResult.board`. The platform
-  evaluates extra results for every accepted attempt, including challenge
-  attempts, and stores at most one row per save and board. 2048 uses this for
-  its Time to 2048 board while keeping its score as the completed-run primary
-  result.
+- A game that declares `leaderboard` produces its primary `GameResult` through
+  `definition.leaderboard.result`; the platform assigns that board key. Without
+  `leaderboard` the game has no boards or Leaderboards menu, but its runtime
+  still submits the result sheet's primary measurement. A game can additionally
+  declare `leaderboard.extraResults(...)` for results that become eligible before
+  completion, such as a time to a milestone. Each extra result names its own board
+  through `GameBoardResult.board`. The platform evaluates extra results for every
+  accepted attempt, including challenge attempts, and stores at most one row per
+  save and board. 2048 uses this for its Time to 2048 board while keeping its
+  score as the completed-run primary result.
 - `GameResult.unit` is `'ms'` (lower is better) or `'score'` (higher is better).
   Use `lowerIsBetter: false` for scores. Both units are stored in the same
   `leaderboard_results` table; `rank_value` already handles the direction.
@@ -344,9 +428,10 @@ per-game challenge route.
 
 ## 8. Packs are optional
 
-- A game may be Quick Play-only. It still supplies pack schemas (the contract
-  requires them for validation), but `packs.builtIn` may be empty and
-  `WebGame.packs` may be omitted.
+- A game may be Quick Play-only or pack-only. It must still supply pack schemas
+  (`GameDefinition.packs` is required for validation), but `packs.builtIn`
+  may be empty and the manifest `packs` capability/menu action may be absent. A
+  new runtime game does not declare a legacy `WebGame` or `WebGame.packs`.
 - Packs are shipped with the app as built-in snapshots. There is no authoring
   UI or API; do not add one. Supply schema-compatible pack data, verify every
   snapshot, and give every level a stable id and revision. Do not reuse the
@@ -369,11 +454,11 @@ per-game challenge route.
   A game never supplies the Library card, game menu, result sheet, leaderboard
   or Challenge chrome; it supplies content and artwork for the platform to
   render.
-- A game must remain usable in reader mode. Do not encode required information
-  in color alone; use numbers, symbols, borders, or text. Reader mode also
-  disables decorative motion. Shared chrome must follow the same rule: rank
-  medals, current-player badges, and score chips become plain ink in reader
-  mode rather than keeping their accent colors.
+- When the `readerMode` capability is declared, the game must remain usable in
+  reader mode. Do not encode required information in color alone; use numbers,
+  symbols, borders, or text. Reader mode also disables decorative motion. Shared
+  chrome must follow the same rule: rank medals, current-player badges, and score
+  chips become plain ink in reader mode rather than keeping their accent colors.
 - Support reduced motion. Slide, merge, and pop animations are welcome, but
   must have a no-motion fallback.
 - The play surface must fit the viewport from phone portrait through ultrawide
@@ -382,9 +467,11 @@ per-game challenge route.
 - Support keyboard and touch where the input metadata says so. Keep focus
   visible, announce state changes to assistive technology, and avoid
   color-only feedback.
-- Every new user-visible string goes in `apps/web/src/messages.ts` with English
-  and Dutch entries. Use the shared `Message` type; do not hardcode English in
-  a component if it needs translation.
+- Platform-owned user-visible strings go in `apps/web/src/messages.ts` with
+  English and Dutch entries. Game-owned strings declared by the manifest go in
+  the game's locale resources beside the manifest; shared components use platform
+  labels and game-specific labels stay game-owned. Use the shared text types; do
+  not hardcode translatable prose in a component.
 - Shared surfaces use static manifest artwork (`cardArt`, `appIcon`,
   `continueArt`, `wideArt`). A game does not supply a live preview component,
   preview-generation helper, card markup, CSS or its own card background. The
@@ -401,9 +488,10 @@ per-game challenge route.
 - The service worker installs a game when it is opened. For the cartridge path,
   declare the runtime entry and resources in the manifest and run
   `npm run cartridges:build`; the build emits a self-contained package and the
-  service worker caches its versioned generation. Legacy games still use the
-  `apps/web/game-assets.ts` list. The runtime document does not require the
-  service worker to control it.
+  service worker caches its versioned generation. Only the four inherited legacy
+  games still use the `apps/web/game-assets.ts` list; a new runtime game must not
+  add to it. The runtime document does not require the service worker to control
+  it.
 - Offline play uses the same save schema and the same generator. Do not add a
   second offline-only state model.
 - A completion may sync later. The server verifies it with the same rules. If a
@@ -414,35 +502,75 @@ per-game challenge route.
 
 ## 11. Verification checklist
 
-Before requesting review, a new game must have:
+### Required for every new game
 
-- unit tests for generation determinism, start board, moves/merges, score,
-  game over, seed reproduction, and server rejection of forged/invalid saves;
-- a registry test proving the server and web registries see the game, and that
-  it is challenge-capable exactly when it should be;
-- a contract smoke test through the real HTTP paths: generic Quick Play,
-  progress/save, leaderboard posting, cooldown, seed pool list/draw/report (if
-  rated), and (if capable) a challenge
-  slot;
-- a browser check for keyboard and touch play, viewport fit, reload/resume,
-  game over, new best, leaderboard link, offline reopen, and reader mode;
-- a browser check of the [interactive guide](interactive-game-guides.md#verification)
-  from the shared game menu;
-- protocol/package/isolation coverage for the runtime path: the runtime entry is
-  packaged and verified, the top bar and pause/reset/share/test-completion shell
-  work, offline close/reopen and queued sync are verified, and test completion is
-  absent in production;
-- `npm run typecheck`, `npm test`, `npm run build`, and the browser suite for
-  application changes;
-- a changelog fragment under `changelog.d/` for the user-visible game;
-- the game design document in `docs/games/`, and any durable platform change
-  recorded in `docs/architecture.md` or this document.
+- unit tests for the game's save/rules contract and legal state transitions,
+  server rejection of invalid/forged saves, elapsed active time stop/resume
+  semantics, and the required pack schema/`verify`/`materialize` interface
+  (including an empty built-in pack list);
+- a registry/contract test proving the server adapter, generated manifest and
+  web registry see the game, and that challenge eligibility is exactly the
+  `generation` + `leaderboard` capability combination;
+- a contract smoke test through real HTTP paths for save/restore and completion
+  that the game supports. Verify the top bar, pause/resume, test completion and
+  shared controls; check that test completion is absent in production;
+- a browser check for the declared input modes, viewport fit, reload/resume,
+  completion/result presentation, Pause/Resume, offline close/reopen and queued
+  sync. Declare the reader check only when `readerMode` is supported, the guide
+  check only when `guide` is supported, and the leaderboard link/new-best checks
+  only when `leaderboards` is supported;
+- protocol/package/isolation coverage for the runtime path: the entry is
+  packaged and verified, host mode/command restrictions hold, declared resources
+  and workers stay confined, and the runtime has no platform DOM, storage, cookie
+  or general network access;
+- `npm run typecheck`, `npm test`, `npm run build`, `npm run cartridges:check`,
+  `npm run architecture:check` and the browser suite;
+- a changelog fragment under `changelog.d/` for the user-visible game, the game
+  design document in `docs/games/`, and any durable platform change recorded in
+  `docs/architecture.md` or this document.
+
+### Additional checks for enabled capabilities
+
+Run the applicable checks only when the capability is declared; a game without
+the capability does not need the feature or its checks. The detailed suites are
+in [verification](testing.md).
+
+- **Generation / Quick Play / seed review** — generation determinism, start
+  board, seed reproduction, server rejection and worker/offline preparation;
+  Quick Play and seed-review handoff; rated seed-pool list/draw/report when
+  `rate` is declared.
+- **Leaderboards** — result interpretation, board grouping, cooldown, posting,
+  annotations and the result-sheet comparison; new best and leaderboard links.
+- **Daily Challenges** — requires leaderboards plus generation; admin option
+  groups, challenge slots/attempts, active-time results and replay.
+- **Packs** — pack schema/verification, built-in snapshots, pack catalog/trail,
+  progression and offline playback.
+- **Guide** — guide content and the shared How to play page; guide-demo
+  components and the `guide-demo` mode when demos are declared.
+- **Share / Play Seed** — seed-code round trip, receiver setting capture,
+  sender-option ignoring, raw-code intake, bounded preparation/failure/Retry,
+  and no attempt before Start.
+- **Strategic hints** — shared trigger/panel behavior, cooldown, pause/resume,
+  highlighting and persisted unresolved hint state. `next-step` hints retain a
+  game-owned simpler flow. Do not add hints to a game without them.
+- **Reset** — platform confirmation, same-attempt semantics, elapsed-time and
+  hint-accounting preservation, and disabled state where applicable.
+- **Milestones** — runtime milestone celebration without a result sheet or
+  completion.
+- **Personal settings** — Game settings persistence, capture into new attempts,
+  reuse of existing captured settings and pack/Challenge overrides.
+- **Reader mode and reduced motion** — reader presentation when `readerMode` is
+  declared and the no-motion fallback for all games.
+- **Presentation facts** — data-only validation and rendering on declared shared
+  surfaces, with historical fallback.
 
 ## 12. The short version
 
 If you remember one rule, remember this: **the game supplies a pure, versioned
-description of play; the platform supplies everything around it, including the
-result sheet.** A score is just another result unit. A game over is just a
-completed attempt. A daily challenge is just another caller of the same
-generator. A new screen is not a reason to add a game-id branch, and a custom
-result screen is not supported.
+description of play and its isolated runtime content; the platform supplies
+everything around it, including the result sheet.** A score is just another
+result unit. A game over is just a completed attempt. A daily challenge is just
+another caller of the same generator. A new screen is not a reason to add a
+game-id branch, and a custom result screen is not supported. A new game never
+uses a legacy browser adapter; those remain only for the four inherited
+unmigrated games.

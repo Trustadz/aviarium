@@ -1,8 +1,9 @@
 # Interactive How to play guides
 
-Every new game supplies a How to play guide with at least one playable example.
-Aviarium owns the guide page, navigation, and layout. The game owns what it
-teaches and how its practice board works.
+A new game supplies a How to play guide with at least one playable example only
+when it declares the `guide` capability. Guide support is optional. When it is
+enabled, Aviarium owns the guide page, navigation, and layout. The game owns what
+it teaches and how its practice board works.
 
 ## Design the lesson
 
@@ -26,10 +27,12 @@ teaches and how its practice board works.
   [`cartridge.manifest.json`](cartridge-contract.md). Each section has
   a localized title, localized paragraphs and an optional demo id. Declare the
   demo ids in the manifest's `guide.demos`.
-- Add game-owned example components alongside the game's runtime entry (or its
-  legacy browser adapter until that game's migration) and export them through
-  its demo map (for example `guideDemoContent`). The repository test checks that
-  manifest demo references and adapter/runtime exports match exactly.
+- Add game-owned example components alongside the game's runtime entry and
+  export them through its runtime demo map. Only an inherited game that has not
+  migrated may continue to use its legacy browser adapter for guide demos until
+  its phase. The repository test checks that manifest demo references and
+  runtime/adapter exports match exactly. A new game must not add a legacy guide
+  adapter.
 - Add game-owned English and Dutch guide copy to the package's locale resources.
   Use `{ source: 'game', key }` references in the manifest; platform standard
   labels stay in the platform messages. The platform merges game resources into
