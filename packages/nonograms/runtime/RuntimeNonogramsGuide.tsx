@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import { RotateCcw } from 'lucide-react'
-import { fillsFitClues, fromPicture, matchesClues, type Cell } from '../../../packages/nonograms/src/puzzles.js'
-import { useT } from './i18n.js'
-import { markValue, useNonogramStroke } from './nonogram-stroke.js'
+import { fillsFitClues, fromPicture, matchesClues, type Cell } from '../src/puzzles.js'
+import type { RuntimeTranslate } from './copy.js'
+import { markValue, useNonogramStroke } from './stroke.js'
 
 const picture = ['##.#.', '.###.', '..#..', '.###.', '..#..']
 const puzzle = fromPicture(picture)
+// The top row starts empty so the player can finish it; every other row is given.
 const start: Cell[] = picture.flatMap((line, row) => Array.from(line, pixel => row > 0 && pixel === '#' ? 1 : 0))
 const tools = [['Fill', '■', 1], ['Mark blank', '×', 2], ['Erase', '□', 0]] as const
 
-export function NonogramExample() {
-  const t = useT()
+/** How to play practice board: finish the top row, drag to paint and reset it. */
+export function NonogramExample({ translate: t }: { translate: RuntimeTranslate }) {
   const [marks, setMarks] = useState<number[]>(start)
   const [tool, setTool] = useState<Cell>(1)
   const { cells, isPainting, pointerHandlers } = useNonogramStroke(marks, tool, false, setMarks)
@@ -51,13 +52,17 @@ export function NonogramExample() {
       </div>)}
     </div>
     <div className="guide-buttons" role="group" aria-label={t('Mark squares')}>
-      {tools.map(([label, symbol, value]) => <button type="button" key={value}
+      {tools.map(([label, symbol, value]) => <button type="button" key={value} className="cds-button"
         aria-pressed={tool === value} onClick={() => setTool(value)}><span aria-hidden="true">{symbol}</span> {t(label)}</button>)}
     </div>
     <p className="guide-feedback" role="status">{solved ? t('Picture complete! The filled squares match all the clues.')
       : conflicts.some(Boolean) ? t('Check the underlined column clues. Those columns have filled squares that do not fit.') : ''}</p>
-    <button type="button" className="text-button" onClick={() => { setMarks(start); setTool(1) }}>
+    <button type="button" className="cds-button cds-button--quiet" onClick={() => { setMarks(start); setTool(1) }}>
       <RotateCcw size={16} aria-hidden="true"/> {t('Reset example')}
     </button>
   </>
+}
+
+export const guideDemoContent = {
+  goal: NonogramExample,
 }

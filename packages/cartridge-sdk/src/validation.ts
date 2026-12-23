@@ -155,6 +155,12 @@ export function validateCartridgeManifest(input: unknown, locales: CartridgeLoca
   const dependencyError = validateQuickPlayDependencies(manifest.options.quickPlay.fields,
     manifest.options.quickPlay.defaults ?? {})
   if (dependencyError) fail(dependencyError.code, prefix + dependencyError.message)
+  if (manifest.betaPacks?.length) {
+    if (!optional.packs)
+      fail('beta_pack_unavailable', prefix + 'betaPacks requires the packs capability')
+    if (new Set(manifest.betaPacks).size !== manifest.betaPacks.length)
+      fail('duplicate_beta_pack', prefix + 'beta pack IDs must be unique')
+  }
   const playKeys = new Set<string>()
   for (const option of manifest.options.playOptions) {
     if (playKeys.has(option.key))

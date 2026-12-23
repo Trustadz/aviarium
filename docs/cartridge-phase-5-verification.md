@@ -1,0 +1,428 @@
+# Cartridge migration Phase 5 verification
+
+Status: **Phase 5 (Nonograms) is implemented locally on branch
+`agent/cartridge-phase5` and is awaiting product-owner preview, review and
+approval; it is not pushed or merged, and Phase 6 has not started.** Phases 1–4
+are complete, approved and merged (Phase 4 through PR #108). The branch is based
+on `main` at `dd2bede` (after PR #109). Results in this record are from the
+final runs on the branch head; the full browser-suite result and any remaining
+gaps are recorded below.
+
+The two approved contract extensions (beta declarations and conditional Quick
+Play fields, approved 2026-12-23 and limited exclusively to those extensions) are
+recorded in
+[the decision record](cartridge-contract-proposal-beta-and-conditional-quick-play.md).
+The implementation report and owner checklist are in
+[the Phase 5 report](cartridge-phase-5-report.md).
+
+## Environment
+
+- Linux development VM, Node v24.22.3, npm 11.19.1 (same VM as the Phase 4
+  verification).
+- Automated browser runs use Playwright with the locally installed Google Chrome
+  `159.0.8154.107` (`AVIARIUM_CHROMIUM=/usr/bin/google-chrome`); Playwright's
+  bundled Chromium binary is not installed in this VM.
+- Disposable PostgreSQL 15.20 container at `127.0.0.1:55432`; separate databases
+  per suite.
+- Production build from this worktree: `dist/web`, `dist/apps/server` and
+  `dist/cartridges`.
+
+## Commands and results
+
+| Command | Result |
+| --- | --- |
+| `npm run typecheck` | Passed: no diagnostics. |
+| `npm test` | 430 tests passed, 0 failed. |
+| `npm run cartridges:generate` | Passed: generated registry, game metadata and runtime theme CSS written. |
+| `npm run cartridges:check` | Passed: generated registry current for all six games. |
+| `npm run build` | Passed: cartridge check/build, Vite production build and server TypeScript build. |
+| `npm run architecture:check` | Passed: 271 files and 1,245 imports. |
+| `npm run changelog:check` | Passed: 37 fragments valid. |
+| `npm run test:browser` | Passed (exit 0) on the final build: pack migration, OIDC/downloads/local play/test environment, localization, beta defaults, `smoke.mjs`, leaderboards, challenges, platform fixture, Sokoban, Sudoku, `nonograms-smoke.mjs`, isolation and cartridge runtime test/production flows all passed. |
+| Focused `tests/nonograms-smoke.mjs` | Passed (exit 0): all nine sections and the final `Passed Nonograms smoke…` marker; command/env and build in the section below. |
+
+The final documentation draft added one changelog fragment; `npm run
+changelog:check` passed with 37 fragments valid. Re-run and record the final
+count after all branch changes. The test runs create and drop their own
+databases. `tests/nonograms-smoke.mjs` is registered in `tests/browser-suite.mjs`
+with its own isolated database; the smoke's server defaults to port 4401 and
+`AVIARIUM_NONOGRAMS_TEST_DATABASE_URL`, and accepts
+`AVIARIUM_CHROMIUM`; `tests/browser-suite.mjs` runs it after the Sudoku suite and
+before the isolation/runtime checks. The final browser run must cover the Nonograms smoke, the
+adapted smoke suite and the shared runtime/isolation checks.
+
+Focused regression runs by the lead against the same production build (each
+with its own disposable database and browser where applicable) all passed:
+
+| Focused check | Result |
+| --- | --- |
+| `tests/pack-migration.mjs` | Passed: legacy pack revisions, saves and completions preserved. |
+| `tests/localization-smoke.mjs` | Passed: offline language switching and localized guides. |
+| `tests/challenges-smoke.mjs` (Nonogram challenge opened through the runtime frame) | Passed: challenge lifecycle, replay, review and badge. |
+| `tests/sudoku-smoke.mjs` | Passed: Sudoku worker, controls, hints, seed review, settings, packs. |
+| `tests/sokoban-smoke.mjs` | Passed: controls, seed replay, result and guide. |
+| `tests/leaderboards-smoke.mjs` | Passed: boards, cooldown, Nonograms tier board, 2048/Zip migrations, moderation, notices and exact-board play. |
+| `tests/oidc-smoke.mjs` | Passed: OIDC, local play, test-role and download/offline flows. |
+| `tests/platform-fixture-smoke.mjs` | Passed: third-game platform fixture. |
+| `tests/beta-test-environment-smoke.mjs` | Passed: beta defaults, opt-out and leaderboard visibility. |
+| `tests/cartridge-isolation.mjs` | Passed: sandbox, CSP, storage, workers and assets. |
+| `tests/cartridge-runtime-smoke.mjs` | Passed: production flow and normal runtime shell. |
+| Public HTTPS preview manual probes (Chrome) | Passed: beta/conditional Quick Play (including mounted beta toggling and saved Color/15 restoration), Classic v2 and Color v1 Quick Play, Color pack and trail facts, guide demo, Share, Play Seed, and legacy `aviarium-game-nonograms` cache migration. |
+
+Focused Nonogram smoke run on the 20:09 build (`dist/apps/server/src/app.js`
+20:09:13, web bundle `index-BWS0_641.js` 20:09:06, Nonograms package generation
+`bc950aac4c25c34b`):
+
+```sh
+AVIARIUM_NONOGRAMS_TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:55432/aviarium_nonograms_focus \
+  AVIARIUM_CHROMIUM=/usr/bin/google-chrome node tests/nonograms-smoke.mjs
+```
+
+Default port 4401, fresh disposable database, `TEST_ENVIRONMENT=true`,
+`LOGIN_ENABLED=false`, `TZ=UTC`. Exit 0; all nine section markers ran; the run
+ended with `Passed Nonograms smoke: Quick Play beta/conditional fields, guide,
+packs, hints, settings, result, offline package and legacy cache migration.`; no
+page errors. The temporary database was dropped and `tests/.tmp-*` removed after
+the run.
+
+The focused `tests/nonograms-smoke.mjs` run and the focused regression smokes
+above are green; `tests/smoke.mjs` passed standalone on the 19:33 build (fresh
+DB, `TEST_ENVIRONMENT=false`, `LOGIN_ENABLED=true`, port 4402; it printed
+`Nonograms checks passed: shared pack and progress routes, validation, drag, and
+offline Quick Play sync.`). The build7 change was `apps/web/src/storage.ts` plus
+the preference-sync files/tests, so the full browser suite is the final
+verification on build7. The full browser suite (`npm run test:browser`) remains
+to be recorded; the focused rows above are not a substitute for it.
+
+## Compatibility confirmation
+
+- **Historical Nonogram saves.** Format 1 Classic and format 2 Color saves
+  without `hintState`/`hintCooldownPausedAt` still parse and prepare through the
+  ordinary save path, keeping their board, marks, `hintsUsed` and historical
+  cooldown behavior. `packages/nonograms/src/hint-state.test.ts` covers historical
+  saves without hint state and invalid/incompatible persisted hints, which restore
+  no hint. `packages/nonograms/src/runtime-helpers.test.ts` covers the
+  pre-hint-state save shape and paused-cooldown helpers. The existing reset and
+  Color save-validation tests remain.
+- **Previously shared seed codes.** Fixed historical `AVS1.` v1 Classic, v1
+  Color and v2 Classic codes parse to their original descriptors and regenerate
+  the same boards and quick-play IDs (`packages/nonograms/src/runtime-helpers.test.ts`).
+  `tests/nonograms-smoke.mjs` opens fixed historical codes through the Play Seed
+  screen and verifies the prepared/restored board: v1 Classic seed
+  `11111111-1111-4111-8111-111111111111` (ID
+  `nonograms-quick-03c320aa59fc2c59ee6b2381b8e34473`, title `Random puzzle`),
+  v1 Color seed `33333333-3333-4333-8333-333333333333` (ID
+  `nonograms-quick-e027970cd25b23746c67ff5ac4ef9548`, title `Color`) and v2
+  Classic seed `22222222-2222-4222-8222-222222222222` (ID
+  `nonograms-quick-0bb95c3c6d50a6c47cdecdce6242a30f`, title `Classic`), plus
+  v2 Medium (`44444444-4444-4444-8444-444444444444`) and v1 Hard
+  (`77777777-7777-4777-8777-777777777777`) attempts. Sender options remain in the
+  format but are not adopted by the receiver. No previously supported version
+  (1 or 2) was dropped.
+- **Color beta boundary and existing data.** Color seed codes remain accepted
+  regardless of the **Show beta games** preference: seed parsing has no beta
+  gate, and `runtime-helpers.test.ts` replays fixed v1 Color codes. Existing
+  Color saves and Painted Aviary progress remain as before, and no per-board
+  leaderboard filter was added. `tests/nonograms-smoke.mjs` checks beta-off/on
+  Quick Play fields, Painted Aviary visibility and saved-selection resolution;
+  its fixed v1 Color Play Seed replay runs in the beta-enabled sequence. The
+  lead's manual preview probe with beta off prepared and played that same v1
+  Color code and showed all nine Color leaderboard boards; the seed-parse path
+  itself has no beta gate.
+- **Titles and facts.** New v2 Classic levels use `Classic`; frozen v1 Classic
+  keeps `Random puzzle`; v1 Color uses `Color`; historical stored titles remain.
+  `packages/nonograms/src/game.test.ts` and `runtime-helpers.test.ts` cover the
+  title and presentation-fact behavior (`gridSize` `5x5`, Color `colors`,
+  locally attached facts). History/Continue show server or locally attached
+  facts; legacy `5 × 5 · N colors` detail is replaced by the declared facts.
+- **Final verification.** `npm test` passed 430 tests; build, cartridges check
+  (generated registry current for all six games), architecture check (271 files
+  and 1,245 imports) and changelog check (37 fragments) passed. The focused
+  `tests/nonograms-smoke.mjs` run and the focused regression smokes passed;
+  `tests/smoke.mjs` passed standalone on the 19:33 build and again in the full
+  suite on the final build. The full browser suite (`npm run test:browser`)
+  passed (exit 0) on the final build (build7, Nonograms generation
+  `bc950aac4c25c34b`): pack migration, OIDC/download/local/test-env flows,
+  localization, beta defaults, `smoke.mjs`, leaderboards, challenges, platform
+  fixture, Sokoban, Sudoku, `nonograms-smoke.mjs`, isolation and runtime
+  test/production flows all passed. Package and preview details are below.
+
+## Focused evidence
+
+### Isolated Nonograms runtime and legacy removal
+
+- `packages/nonograms/cartridge.manifest.json` declares the runtime entry,
+  `nonogram-quick-play` worker, styles, modes and package version 2.
+  `packages/nonograms/runtime/` contains the entry, gameplay surface, shared
+  hint usage, guide demo, runtime helper integration, worker and CSS.
+- `packages/cartridge-sdk/src/architecture-config.ts` and
+  `repository.test.ts` reduce Nonograms to the server adapter and
+  `nonogram-boards.ts`, classify `packages/nonograms/runtime/` as game runtime
+  UI, list the runtime CSS as game CSS and freeze an empty legacy browser UI
+  list. The browser no longer imports the Nonograms game definition;
+  `cartridge-definitions.ts` has the three remaining legacy games.
+- The legacy Nonogram browser files (`Nonograms.tsx`, `nonograms-web.tsx`, guide,
+  hint drawer, worker, stroke/color helpers, CSS, seed test) and the
+  Nonogram platform CSS/messages are removed. `npm run architecture:check`
+  passed with 271 files and 1,245 imports; `tests/cartridge-isolation.mjs` and
+  `tests/cartridge-runtime-smoke.mjs` also passed.
+
+### Worker generation, seed review, Share and Play Seed
+
+- `packages/nonograms/src/runtime-helpers.test.ts` covers seed descriptors and
+  Play Seed codes (v1 Classic, v1 Color, v2 Classic, raw Quick Play, defaults,
+  unknown keys, wrong/unsupported versions), Share payloads and options,
+  effective preferences, pack location/rules, new-game levels, presentation
+  facts and historical saves.
+- `tests/nonograms-smoke.mjs` checks Quick Play starts without a server
+  `/api/games/nonograms/quick-play` request, worker generation, Color/Classic
+  selection behavior, Play Seed preparation/errors/repeat input/no attempt
+  before Start, receiver Game settings, Share round trip and historical code
+  replay; all passed in the green focused run.
+
+### Shared strategic hints, accounting and persistence
+
+- `packages/nonograms/src/hint-state.test.ts` covers restore validation,
+  historical saves, open/dismissed/viewed/revealed state, invalidation on forced
+  cells/changed lines, conflict/none, and reset clearing hint state.
+- `packages/nonograms/src/runtime-helpers.test.ts` and `contracts.ts` cover
+  pause/resume cooldown arithmetic, `hintCooldownForStage` (8 s per stage),
+  reset preserving accounting/cooldown and dropping the hint.
+- `packages/nonograms/src/game.test.ts`/`puzzles.test.ts`/`colors.test.ts`
+  cover hint selection/deductions (including Color), per-line recomputation and
+  unchanged solver behavior.
+- `tests/nonograms-smoke.mjs` exercises the shared panel through all three
+  stages, per-stage eight-second cooldowns, pause freeze/resume, dismiss/reopen,
+  Escape-only close, open-panel glow/no-shake/no-advance, closed cooldown fill,
+  no-hint shake, revealed-stage revisit/swipe/keyboard behavior, board/control
+  geometry and 200% text scrolling, unrelated-move persistence, invalidation and
+  Apply deduction, conflict/none ephemeral behavior, one-per-request `hintsUsed`
+  accounting, and full close/offline-reopen persistence of open/dismissed panel,
+  viewed/revealed stages, usage and cooldown. It checks that historical saves
+  without hint state restore no hint, no invented cooldown or panel, and that a
+  fresh request works normally. All passed in the green focused run; the
+  test-only fixture packs provide the `No hint available`, conflict, `hints:
+  false`, `hideClueConflicts` and `timeTrial` cases.
+
+### Saves, Pause/Resume, Reset and result lifecycle
+
+- `packages/nonograms/src/reset.test.ts`, `contracts.ts` and `hint-state.test.ts`
+  cover reset semantics and optional save fields.
+- `tests/nonograms-smoke.mjs` covers Pause/Resume (clock and cooldown stop/resume,
+  input blocking, checkpoint), Reset confirmation and same-attempt preservation,
+  Auto Solve test-only, result sheet, disabled/cells/controls stability, new game
+  and leaderboard behavior. All passed in the green focused run, including the
+  preference-sync regression (one PATCH per toggle) that previously kept the
+  result leaderboard on "Posting your result…".
+
+### Packs, beta content and conditional Quick Play
+
+- `packages/cartridge-sdk/src/quick-play-options.test.ts`,
+  `manifest.test.ts` and `repository.test.ts` cover beta choice/pack
+  declarations, conditional field activation, nearest-valid-lower resolution,
+  stale beta selections, hidden-field remembered state, defaults satisfiable
+  with beta on and off, and beta-pack ownership. The rendered hiding, omission
+  from generation input and persistence behavior is covered by the browser
+  smoke.
+- `tests/nonograms-smoke.mjs` covers beta off/on Quick Play and Painted Aviary
+  visibility, Classic-only defaults with beta off, Grid size only under Color,
+  Classic generation ignoring remembered size, Classic with Extreme or Genius
+  resolving to Hard on switching to Color, saved Color → Classic fallback, and
+  beta restore. All passed in the green focused run, including the assertions
+  that hidden fields are absent from the generation input and that beta-off
+  Classic generates a 10×10/15×15 Hard level without a remembered 5×5 size.
+- `tests/sudoku-smoke.mjs` remains the regression for the earlier per-choice
+  `requires` extension; it passed in the focused regression run (`tests/sudoku-smoke.mjs`
+  in the table above).
+
+### Offline package and legacy download-cache migration
+
+- `tests/nonograms-smoke.mjs` covers cached-package offline Quick Play/Play Seed/
+  save resume and the `aviarium-game-nonograms` legacy cache migration: the old
+  cache is kept while offline, the packaged generation installs on the online
+  check, the old cache is removed only after the package is stored, saves
+  survive, and the migrated package then plays offline. The service-worker logic
+  is `legacyPackagedCaches` / `migrateLegacyPackage` in `apps/web/sw.txt`; the
+  remove-game path deletes any legacy cache and package expiry runs only after
+  migration has removed it. The browser migration sequence passed: offline check
+  kept the legacy cache, online check installed and verified the package, the old
+  cache was deleted only after storage, saves survived and the migrated package
+  played offline. Removal/expiry cleanup paths were reviewed in code but not
+  separately browser-tested.
+- The broader smoke suite covers offline package preparation and resume for the
+  runtime path (including Nonogram offline Quick Play, resume and sync):
+  `tests/smoke.mjs` passed with the adapted Nonogram sections; the
+  Nonogram-specific seed/hint/settings/packs/cache coverage lives in
+  `tests/nonograms-smoke.mjs`.
+
+### Game settings and preference sync
+
+- `apps/web/src/game-settings.test.ts` covers namespaced resolution, legacy flat
+  fallback, captured attempt options and preserving other games/keys.
+- The nonograms browser smoke toggles Hints and Show timer through the
+  platform-owned Game settings screen; after each toggle it asserts exactly one
+  preferences PATCH, a revision increase of one and an empty local pending map,
+  then reloads to confirm persistence, checks the stored `gameSettings`
+  namespace and verifies existing attempts keep their captured settings while
+  new attempts capture the disabled values. Restoring both settings asserts two
+  further PATCHes, and the V2_EASY completion/result leaderboard resolves without
+  any IndexedDB workaround.
+- **Platform bug fixed:** `apps/web/src/preference-sync.test.ts` covers value
+  comparison of structured-cloned pending preferences and preservation of newer
+  edits/unsent keys. Before the fix, toggling a nested `gameSettings` value left
+  `pending.gameSettings` set forever, so `sendPreferences()` looped PATCHes and
+  `sync()` never resolved (holding the result leaderboard on "Posting your
+  result…" and blocking offline sync). `storage.ts sendPreferences()` now calls
+  `clearSentPreferences()` from `preference-sync.ts`. The lead's manual preview
+  probe confirmed one PATCH and cleared pending after each Hints toggle; the
+  focused smoke's settings/result/leaderboard checks confirm it in the browser
+  (results below).
+
+### Shared presentation, settings, localization and other games
+
+- `packages/cartridge-design-system/src/header.test.ts` covers the shared header,
+  timer format, standard vocabulary (including `Classic` and `Color`) and hint
+  panel/trigger structure. `repository.test.ts` requires runtime gameplay
+  packages to render `GameplayHeader` and the page shell.
+- `tests/nonograms-smoke.mjs` checks the shared page shell, the
+  `GameplayHeader` hierarchy/context/timer, `.cds-button` tool controls and
+  `aria-pressed` toggles, `Undo` terminology, viewport fit at 393×852,
+  812×375, 375×812, 1280×900 and the short 393×600 hint viewport, and guide
+  auto-size. All passed in the green focused run.
+- `tests/smoke.mjs` Nonogram sections and the Nonogram Daily Challenge flow in
+  `tests/challenges-smoke.mjs` were adapted to the runtime frame, shared
+  header/hints, package cache and legacy-cache migration; both passed (see the
+  focused table and the full-suite result above/below). `tests/nonograms-smoke.mjs`
+  is the new focused suite and `tests/browser-suite.mjs` runs it after Sudoku.
+  `tests/leaderboards-smoke.mjs`, `tests/oidc-smoke.mjs`,
+  `tests/localization-smoke.mjs`, `tests/pack-migration.mjs` and
+  `tests/cartridge-runtime-smoke.mjs` had no Nonogram UI selectors to change and
+  passed unchanged.
+
+## Package and performance
+
+The production build emitted Nonograms package generation
+`bc950aac4c25c34b`: main module 411,972 B, style 29,672 B and
+`nonogram-quick-play` worker 128,774 B (570,418 B total; package version 2,
+contract version 2, package format 1, four modes). The package metadata and
+integrity hashes are in `dist/cartridges/cartridges.json`; `dist/cartridges`
+measured 2.2 MB for Sudoku, Nonograms and Sokoban together. Phase 5 was not
+separately performance-profiled; the Phase 4 measurement method (cold/warm
+launch and runtime-frame heap) was not re-run for Nonograms, and no production
+RSS is claimed.
+
+## Preview
+
+A production-build, test-mode preview of the Phase 5 branch is running from
+this worktree with a disposable database (test environment, test-user
+auto-sign-in, no production data). The preview address is shared in the handoff
+message rather than committed here.
+
+- **Address:** the configured public HTTPS test origin (the same relay pattern
+  as Phases 2–4, reachable from the owner's devices) on the VM's loopback test
+  port through the host-PC relay. The preview address is shared in the handoff
+  message and is not committed here. The VM loopback and VM LAN address both
+  answered `/health/ready`.
+- **Why HTTPS:** cartridge packages are loaded and verified through Cache
+  Storage/service-worker infrastructure, which requires a secure context; a
+  plain LAN HTTP origin cannot run the installed/offline path. The configured
+  public HTTPS test origin is the working test-environment preview.
+- **Configuration:** database `aviarium_phase5_preview`, `TEST_ENVIRONMENT=true`,
+  `TEST_ENVIRONMENT_ALLOW_LAN=true`, `LOGIN_ENABLED=false`, `TZ=UTC`; the test
+  user is created on first use. No production data is used.
+- **Status at handoff:** the preview was restarted from the final build7
+  (`index-BWS0_641.js`, Nonograms generation `bc950aac4c25c34b`).
+  `/health/ready` returned `{"status":"ok"}` locally and at the public HTTPS
+  URL. Manual Chrome probes against the public URL confirmed beta/conditional
+  Quick Play (including beta toggles while mounted and saved Color/15
+  restoration), Classic v2 and Color v1 Quick Play, Color seed acceptance and
+  all 14 leaderboard boards with beta off, pack trail facts and Painted Aviary,
+  the guide demo, Share, Play Seed, Auto Solve/result/leaderboard,
+  Continue/History presentation (`Classic`, difficulty and
+  `Grid size: 10x10`), one preference PATCH per Game settings toggle (no loop),
+  and the `aviarium-game-nonograms` legacy-cache migration. The preview stays
+  running until the PR handoff/approval cleanup.
+- The manual acceptance checklist is in the
+  [Phase 5 report](cartridge-phase-5-report.md#preview-and-manual-acceptance-checklist).
+
+## Known verification gaps
+
+- Automated browser checks are desktop Chromium against the production build.
+  Phase 5 awaits the product-owner manual preview and play-testing review; no
+  Phase 5 Android/iOS installed-PWA pass or BOOX pass is claimed. Browser-level
+  offline close/reopen is not proof of an installed PWA surviving complete app
+  termination.
+- The legacy Nonogram download cache migration is exercised by the service
+  worker on an online check. An install upgraded while offline, or an
+  interrupted migration, keeps the old cache until the next online check; the
+  old legacy assets are not usable by the runtime player in the meantime.
+- The legacy single JSON Quick Play selection storage is not migrated; saved
+  selections start from manifest defaults. Selection persistence across beta
+  toggling retains remembered hidden values only as form state and never sends
+  them to generation.
+- Historical generated Classic levels stored with title `Random puzzle` display
+  that stored title in shared Continue/History until regenerated; historical
+  leaderboard rows retain their stored titles. Historical results without
+  presentation facts keep their fallback presentation.
+- `gridSize` renders as `5x5`/`Grid size: 5x5` rather than legacy `5 × 5`;
+  Nonograms adds no completion presentation facts and no leaderboard hint
+  annotation. Nonogram leaderboard rows have no `seedCode` (asserted null in the
+  smoke; pre-existing behaviour, so the generic copyable seed chip is absent).
+- 1–8 colour shortcuts are browser-tested as 1, 2, 3 and an 8-no-op on a
+  3-colour board; no built-in 8-colour Nonogram level exists. Guide drag is
+  pointer/mouse endpoint drag plus touch taps for cells; the adapted smoke does
+  not run a separate CDP touch-drag.
+- Beta declarations do not hide Color leaderboard boards, saved Color attempts
+  or Painted Aviary progress already held, and Color seed codes remain accepted
+  with beta off. This preserves existing behavior; no per-board beta gating was
+  approved. The focused smoke does not separately assert beta-off Color
+  leaderboard visibility; it follows from no leaderboard beta filter being
+  added. The lead's manual preview probe with **Show beta games** off showed all
+  14 Nonogram boards, including the nine Color boards, and a fixed v1 Color
+  Play Seed code preparing and playing while beta was off.
+- History/Continue rendering of the declared `gridSize`/`colors` facts is
+  covered by the unit tests for fact emission/local attachment, by the generic
+  platform renderer and by the lead's manual preview probe (Continue showed
+  `Classic`/`Medium`; History showed `Classic` and `Grid size: 10x10`). The
+  focused Nonogram smoke does not add a rendered-History assertion.
+- The Color generator was not migrated to v2; Color keeps its v1 size/difficulty
+  generation. Classic→Color with Extreme/Genius resolves to Hard (legacy used
+  Medium).
+- With **Show beta games** off, the Painted Aviary pack is hidden from pack
+  listings and does not open or play through a direct pack route. The direct
+  route does not show a dedicated unavailable/not-found state; like the previous
+  pack-beta hook it can remain on its loading view until navigation. No
+  Nonogram-specific route or error copy was added.
+- The service-worker legacy migration is platform code and is covered by the
+  focused Nonograms smoke; `tests/oidc-smoke.mjs` was not changed for the
+  Nonogram cache path (it passed unchanged for its existing OIDC/offline flows).
+- The `No hint available` and conflict ephemeral states and the `hints: false`,
+  `hideClueConflicts` and `timeTrial` pack rules are covered in the focused
+  smoke through test-only fixture packs inserted directly into its disposable
+  database (best-effort cleanup; not shipped content), because shipped
+  built-in/generated boards are line-deduction solvable and completed boards
+  hide hints. This is test-only data, not a product or contract change. The
+  fixture-pack cases passed in the green focused run.
+- The Nonogram Challenge is exercised by `tests/challenges-smoke.mjs` through
+  the runtime frame, but that scenario uses default challenge rules; a
+  Nonogram-specific challenge hints/timer rule override is not covered by the
+  focused Nonogram smoke and remains a verification gap; the server/unit tests
+  for challenge option groups and selection provide the contract coverage.
+- Color keyboard shortcuts are exercised as 1, 2 and 3 on the three-color built-in
+  board, plus 8 as a no-op; no shipped board uses all eight palette colors, so
+  shortcuts 4–7 are covered by the key-handling implementation/unit-level key
+  mapping rather than a browser board with eight colors. The guide's endpoint
+  drag is exercised with pointer events; touch taps are exercised on game cells,
+  not as a separate touch-drag gesture.
+- Nonogram leaderboard rows supply no `seedCode` (pre-existing gap G9), so the
+  generic leaderboard seed chip is not shown for them. Migrated package removal
+  and idle expiry are covered by the shared downloads/OIDC smoke and unit/SW
+  logic; a Nonogram-specific migrated-package removal/expiry browser case was
+  not added.
+- Phase 6 (2048) has not started; the 2048, Zip and Minesweeper legacy browser
+  surfaces, legacy bridges and Phase 9 cleanup remain scheduled.
+- `tests/nonograms-smoke.mjs` runs on default port 4401 with
+  `AVIARIUM_NONOGRAMS_TEST_DATABASE_URL` (optional
+  `AVIARIUM_NONOGRAMS_TEST_PORT`) and `AVIARIUM_CHROMIUM`; the final green run is
+  recorded above. `tests/smoke.mjs` and the full suite provide the remaining
+  browser coverage.

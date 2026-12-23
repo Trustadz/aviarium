@@ -105,8 +105,10 @@ labels passed in the runtime handshake for shared vocabulary (`Time`,
   saves without hint state restore no hint. The panel fills the available header
   space and must not move, resize or cover the board or gameplay controls;
   content scrolls inside short, reader or enlarged-text viewports. Close and
-  Escape dismiss only the panel. Zip's simpler next-step hint and Nonograms'
-  existing presentation remain unchanged until their migration.
+  Escape dismiss only the panel. Nonograms uses this shared panel from Phase 5
+  while keeping its game-owned hint policy (one use per requested hint and an
+  eight-second cooldown per newly revealed stage); Zip's simpler next-step hint
+  remains unchanged until its migration.
 - **Inactive gameplay controls.** A completed game keeps its gameplay controls
   rendered in the same positions and uses the shared disabled state. Do not
   remove the control region, switch the board layout, rely on platform DOM

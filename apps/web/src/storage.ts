@@ -7,6 +7,7 @@ import type { PresentationFacts } from '../../../packages/game-sdk/src/presentat
 export { isResumable, levelKey } from '../../../packages/game-sdk/src/progress.js'
 import { sameAttemptData } from './attempt.js'
 import { api, ApiError, json } from './api.js'
+import { clearSentPreferences } from './preference-sync.js'
 import { randomId } from './random.js'
 
 export const localProfile = 'local-play'
@@ -171,10 +172,9 @@ async function sendPreferences(profile: string) {
     await db.transaction('rw', db.prefs, async () => {
       const latest = await db.prefs.get(profile)
       if (!latest || saved.revision < (latest.revision ?? 0)) return
-      const pending = { ...latest.pending }
-      for (const key of Object.keys(prefs.pending) as (keyof ProfilePreferences)[]) {
-        if (pending[key] === prefs.pending[key]) delete pending[key]
-      }
+      // Pending values are structured-cloned by IndexedDB, so nested objects
+      // such as `gameSettings` must be compared by value, not by reference.
+      const pending = clearSentPreferences(latest.pending, prefs.pending)
       await db.prefs.put({ profile, revision: saved.revision, data: { ...saved.data, ...pending }, pending })
     })
   }

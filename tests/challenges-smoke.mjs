@@ -64,6 +64,15 @@ async function sudokuRuntimeFrame(page) {
   return frame
 }
 
+async function nonogramRuntimeFrame(page) {
+  const handle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
+    { state: 'attached', timeout: 20000 })
+  const frame = await handle.contentFrame()
+  if (!frame) throw new Error('The Nonograms runtime frame is unavailable.')
+  await frame.locator('.nonogram-play').waitFor({ timeout: 20000 })
+  return frame
+}
+
 function solve(level) {
   const result = validate(Array.from(level.grid, Number))
   assert.equal(result.kind, 'unique', 'challenge Sudoku has a unique solution')
@@ -471,7 +480,8 @@ try {
     await rankingPage.waitForURL(/\/challenges\/[^/]+\/nonograms\/play$/, { timeout: 10000 })
     // Let the in-game clock reach 0:09, then complete immediately so the
     // recorded active time places the viewer ninth, between 0:08 and 0:10.
-    await rankingPage.locator('.clock').filter({ hasText: '0:09' }).waitFor({ timeout: 20000 })
+    const rankingFrame = await nonogramRuntimeFrame(rankingPage)
+    await rankingFrame.locator('.cds-gameplay-header-time').filter({ hasText: '0:09' }).waitFor({ timeout: 20000 })
     await rankingPage.getByRole('button', { name: /Auto solve/ }).click()
     const rankedSheet = rankingPage.locator('.result-sheet-overlay')
     await rankedSheet.locator('.result-leaderboard-row').nth(5).waitFor({ timeout: 15000 })

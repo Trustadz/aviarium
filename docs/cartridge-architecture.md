@@ -10,19 +10,26 @@
 > `elapsedMs` and adds no field, protocol or schema. The mandatory How to Play
 > contract change separately approved by the product owner on 2026-12-23 requires
 > written guide content and a menu action for every game; interactive demos remain
-> optional and manifest schema version 2 records the change. The implementation
-> baseline was refreshed after Phase 4:
-> Phases 1–4 are complete, Phase 4 was approved and merged into `main` through
-> PR #108, and Phase 5 has not started or been authorized. The opening status and
-> final "Current implementation baseline" reflect this rather than the original
-> pre-Phase-1 assignment. The phase plan below remains the approved sequence
-> and working rules; do not implement a later phase without explicit approval.
+> optional and manifest schema version 2 records the change. Two optional manifest
+> extensions for beta content and conditional Quick Play fields were approved by
+> the product owner on 2026-12-23 for Phase 5; that approval is limited
+> exclusively to those extensions and is recorded in
+> [the beta and conditional Quick Play decision record](cartridge-contract-proposal-beta-and-conditional-quick-play.md).
+> The implementation baseline was refreshed after Phase 4 and again for the
+> Phase 5 branch: Phases 1–4 are complete and merged, Phase 4 was approved and
+> merged into `main` through PR #108, and Phase 5 (Nonograms) is implemented
+> locally on branch `agent/cartridge-phase5`, awaiting product-owner preview,
+> review and approval; it is not pushed or merged, and Phase 6 has not started.
+> The opening status and final "Current implementation baseline" reflect this
+> rather than the original pre-Phase-1 assignment. The phase plan below remains
+> the approved sequence and working rules; do not implement a later phase
+> without explicit approval.
 
 You are a senior software architect and full-stack engineer working in the Aviarium repository.
 
 This prompt is the final authoritative migration specification. It supersedes all previous migration prompts and is self-contained for a new conversation.
 
-Status: the architecture and Phase 0 direction have been accepted by the product owner. The implementation baseline is Phase 4 complete and merged; Phases 1–4 have been delivered and approved, and Phase 5 is not authorized. The mandatory Phase 2 real-device gate and the security and beta clarifications below were satisfied for the completed phases. The phase plan remains the approved sequence.
+Status: the architecture and Phase 0 direction have been accepted by the product owner. The implementation baseline is Phase 4 complete and merged, with Phase 5 implemented locally on branch `agent/cartridge-phase5` and awaiting product-owner preview, review and approval. Phases 1–4 have been delivered and approved; Phase 5 is not yet approved or merged, and Phase 6 is not authorized. The mandatory Phase 2 real-device gate and the security and beta clarifications below were satisfied for the completed phases. The phase plan remains the approved sequence.
 
 Supporting evidence: the Phase 0 experiment report and artifacts in the preflight experiment directory (`experiments/cartridge-preflight/`). The standalone experiment is supporting evidence, not proof that the production implementation works.
 
@@ -182,6 +189,8 @@ Offline operation is a core product requirement.
 
 The Phase 0 mechanism uses the platform's service worker for the application shell and the platform's Cache Storage for downloaded package resources. The platform reads cached package resources and initializes the isolated runtime. The opaque runtime itself is not a service-worker client and does not fetch its own assets.
 
+When an inherited legacy browser game migrates to a packaged runtime, an existing legacy download cache for that game is migrated on an online check. The platform stores the packaged runtime first and removes the old cache only after that succeeds; an offline or interrupted attempt leaves the old cache for the next check, and saves remain in IndexedDB independently. This is platform service-worker behaviour and needs no cartridge contract field.
+
 Preserve offline behaviour for launching games, switching games, closing and reopening the installed PWA, offline generation, resuming saves, offline completion and synchronization, game and application updates, reconnect, shared surfaces, guide content/demos, seed review and language switching.
 
 Asset packages:
@@ -259,6 +268,7 @@ A game package manifest describes, where applicable:
 - required structured guide content with optional demo-example references;
 - validated light and dark theme palette tokens;
 - supported capabilities, gameplay modes and option schemas;
+- optional declarative Quick Play choice dependencies, conditional field visibility and beta content declarations (`choices[].beta`, `betaPacks`), as described in section 3.16.1;
 - declarative menu actions;
 - supported runtime modes and package/runtime versions;
 - supported standard gameplay controls and test-completion capability;
@@ -717,9 +727,23 @@ Phase 4 product-owner direction (Sudoku implementation; 2026-12-23 simplificatio
   cooldown policy, accounting and persistence in its own attempt save. This is
   the approved simplified Phase 4 direction after the carousel prototype was
   rejected and removed.
-- Phase 4 applies this shared panel to Sudoku only. Zip's simpler next-step hint
-  and Nonograms' existing hint presentation remain unchanged; Nonograms will
-  adopt the shared panel in its migration.
+- Phase 4 applied this shared panel to Sudoku only. At that point Zip's simpler
+  next-step hint and Nonograms' existing hint presentation remained unchanged;
+  Nonograms adopts the shared panel in Phase 5 (below).
+- Phase 5 adopts the shared trigger/panel for Nonograms. Nonograms keeps its
+  historical hint policy: `hintsUsed` increments once per newly requested hint,
+  not once per revealed stage; every newly revealed stage starts its own
+  eight-second cooldown (each stage reset), pause freezes the cooldown and the
+  remaining time resumes in the same attempt, and the unresolved hint,
+  revealed/viewed stages, open/dismissed panel, usage and remaining cooldown are
+  persisted in Nonograms' game-owned attempt save and revalidated against the
+  restored board. Conflict and no-hint messages stay ephemeral, and historical
+  saves without hint state restore no hint. Nonograms' technique titles,
+  explanations and stage/conflict/no-hint copy live in its game locales; the
+  shared component contains no Nonogram solving logic. Hint accounting remains
+  game-owned policy rather than a shared-panel or platform rule; the shared
+  panel's presentation applies, but the per-stage accounting direction described
+  above remains Sudoku's implementation.
 
 ### 3.16 Seed sharing and Play Seed
 
@@ -818,10 +842,33 @@ a cartridge.
   the game remains authoritative and runtime/server validation is unchanged.
   Validation rejects self, unknown, invalid, circular and unsatisfiable
   dependencies and inconsistent defaults. Existing games without dependencies
-  are unchanged; the other four games were not modified. The decision record is
+  are unchanged; at the time of that extension the other four games were not
+  modified. The decision record is
   [the Quick Play dependency record](cartridge-contract-proposal-quick-play-dependencies.md).
   Runtime protocol, save format, seed format and executable game contract were
   not changed.
+- The product owner separately approved two further optional, data-only Quick
+  Play manifest extensions on 2026-12-23 for Phase 5, limited exclusively to
+  these two extensions (decision record:
+  [beta and conditional Quick Play](cartridge-contract-proposal-beta-and-conditional-quick-play.md)).
+  First, a Quick Play choice may declare `beta: true` and a stable game may
+  declare built-in beta packs in `betaPacks`; both use the existing **Show beta
+  games** preference and its test-environment default. The platform omits beta
+  choices when it is off, resolves stale beta selections to valid non-beta
+  choices and hides beta packs; it persists no hidden-field choice. This
+  replaces the browser-only `packIsBeta` hook and does not change a game's
+  `beta` status, saved attempts, shared seed codes, historical results or
+  leaderboard visibility. Second, a Quick Play field may reuse the approved
+  `requires` declaration shape at field level for conditional visibility. An
+  inactive field is hidden and omitted from generation input; its defaults and
+  remembered values are ignored; a multi-choice field filtered to one offerable
+  choice, or with none, is hidden; defaults must be satisfiable with beta on and
+  off. There are no expressions or separate condition system. Nonograms uses
+  the first for its beta Color choice and Painted Aviary pack, and the second to
+  offer Grid size only under Color (Classic keeps difficulty-owned size; Color
+  keeps the v1 generator). The 2026-12-22 per-choice `requires` semantics are
+  unchanged; no runtime protocol, save format, seed format or executable game
+  contract changed.
 
 ### 3.17 Saves, results and leaderboard integrity
 
@@ -870,6 +917,21 @@ Beta games:
 - Beta status does not exempt a game from the approved platform–game contract, runtime isolation, dependency restrictions, platform ownership boundaries, shared design-system requirements, offline functionality, security requirements or applicable accessibility standards.
 - A beta game may change gameplay and game-specific data formats more freely; it may not bypass the architecture.
 - Future extensions to the platform–game contract require explicit product-owner approval regardless of game status.
+
+Beta content within a stable game:
+
+- A stable game may contain beta content without becoming a beta game. Beta
+  Quick Play choices declare `beta: true` in the manifest and beta built-in
+  packs are listed in the manifest's `betaPacks`; both are data-only
+  declarations approved on 2026-12-23 and described in 3.16.1.
+- The existing **Show beta games** preference gates that content. It controls
+  what the platform offers and lists (beta choices and beta packs); it does not
+  change the game's beta/stable status, delete or rewrite existing saves or
+  shared seed codes, hide historical results or filter leaderboard boards,
+  and it creates no second release-status system.
+- Nonograms is the current example: it remains stable while its Color Quick
+  Play variation and Painted Aviary pack are beta content. Do not mark the
+  whole game beta to gate that content, and do not add a game-id branch.
 
 Beta graduation:
 
@@ -1170,13 +1232,26 @@ Verify gameplay, workers, online/offline generation, packs, historical saves, se
 
 Remove legacy browser presentation integration. Update the provisional contract only where necessary; verify Sokoban compatibility. Provide a play-testing checklist and wait for approval. Stop and report.
 
-### Phase 5 — Nonograms migration
+### Phase 5 — Nonograms migration (implemented locally; awaiting product-owner approval)
 
 Migrate Nonograms completely.
 
 Verify gameplay, Pause/Resume, test completion, Reset, Share, shared strategic hints, packs, guide demos, localization, result/leaderboard/Challenge behavior, offline play and teardown.
 
 Remove legacy browser presentation integration. Provide a play-testing checklist and wait for approval. Stop and report.
+
+Status: the Phase 5 implementation is on branch `agent/cartridge-phase5` and is
+awaiting product-owner preview, review and approval. It is not pushed or merged,
+and Phase 6 has not started and must not start without explicit approval. The
+implementation follows the 2026-12-23 authorizations: the two approved optional
+manifest extensions (beta declarations and conditional Quick Play fields, limited
+to those extensions) and the migration of Nonograms, including the shared
+strategic hint panel, the shared gameplay header/page shell, shared control
+variants, game-owned settings and save/hint state, built-in packs, seeds/share,
+presentation facts, service-worker legacy cache migration and removal of the
+legacy browser surface. The implementation and verification records are
+[the Phase 5 report](cartridge-phase-5-report.md) and
+[the Phase 5 verification](cartridge-phase-5-verification.md).
 
 ### Phase 6 — 2048 migration
 
@@ -1210,7 +1285,7 @@ Remove:
 - per-game top bars and redundant controls;
 - obsolete platform attempt-deleting Reset behavior;
 - unreachable Settings and unused Finish controls;
-- duplicate HintDrawer/NonogramHintDrawer implementations replaced by shared components;
+- duplicate HintDrawer implementations replaced by shared components (NonogramHintDrawer was removed with Nonograms' Phase 5 migration);
 - old game-specific pause panels and nav controls;
 - obsolete 2048 seed-sharing UI, Play Seed route, seed chips and guide text;
 - platform game CSS and other obsolete integration;
@@ -1303,10 +1378,12 @@ The migration is complete when:
 
 ## Current implementation baseline
 
-Phases 1–4 are complete. Phase 4 (Sudoku) was approved by the product owner on 2026-12-23 and merged into `main` through PR #108. Phase 5 has not started and is not authorized; stop and wait for explicit product-owner approval before starting it.
+Phases 1–4 are complete and merged. Phase 4 (Sudoku) was approved by the product owner on 2026-12-23 and merged into `main` through PR #108. Phase 5 (Nonograms) is implemented locally on branch `agent/cartridge-phase5` and awaits product-owner preview, review and approval; it is not pushed or merged, and Phase 6 has not started and must not start without explicit approval. Stop and wait for explicit approval before publishing or starting a later phase.
 
-Sokoban and Sudoku have no browser game implementation: their gameplay, level preparation, guides and demos run in packaged runtime packages. Nonograms, 2048, Zip and Minesweeper still use temporary legacy browser adapters and executable presentation until Phases 5–8. New games must use the approved runtime architecture and must not add legacy browser adapters; the temporary legacy surfaces are migrated and removed in those later phases and Phase 9.
+Sokoban, Sudoku and Nonograms have no browser game implementation: their gameplay, level preparation, guides and demos run in packaged runtime packages. Nonograms' legacy browser player, guide, hint drawer, CSS, messages, worker and adapter are removed. 2048, Zip and Minesweeper still use temporary legacy browser adapters and executable presentation until Phases 6–8. New games must use the approved runtime architecture and must not add legacy browser adapters; the temporary legacy surfaces are migrated and removed in those later phases and Phase 9.
 
-The separately approved mandatory How to Play contract change is implemented at manifest schema version 2: every game supplies required structured localized guide content and a menu action, written content renders offline without the runtime, and interactive examples remain optional. Runtime contract version 2 and package format 1 are unchanged, so cached runtime packages remain compatible.
+The separately approved mandatory How to Play contract change is implemented at manifest schema version 2: every game supplies required structured localized guide content and a menu action, written content renders offline without the runtime, and interactive examples remain optional. Two optional Quick Play extensions were approved by the product owner on 2026-12-23 for Phase 5, limited exclusively to beta declarations (`choices[].beta`, `betaPacks`) and conditional field visibility (`fields[].requires`); they are implemented and recorded in [the decision record](cartridge-contract-proposal-beta-and-conditional-quick-play.md). Manifest schema version 2, runtime contract version 2 and package format 1 are unchanged, so cached runtime packages remain compatible.
 
-The contract remains provisional until all six games are verified, as section 3.20 requires. No production phase beyond Phase 4 is authorized. Do not modify production application code, change any game's beta/stable status, wipe any leaderboards, push, merge, publish or open a PR without explicit approval.
+Nonograms remains a stable game. Its Color Quick Play variation and Painted Aviary pack are beta content declared in the manifest and gated by the existing **Show beta games** preference; Classic is unaffected. Its hint presentation uses the shared strategic trigger/panel while Nonograms keeps its own one-per-request hint accounting, eight-second per-stage cooldowns, per-stage resets, pause-aware cooldown and saved hint state. Its game save format (1/2), ruleset (1), seeds and generator versions (v1 Color/old Classic, v2 Classic) remain compatible; historical saves without hint state restore none.
+
+The contract remains provisional until all six games are verified, as section 3.20 requires. No production phase beyond Phase 4 is approved. Do not modify production application code past the current phase, change any game's beta/stable status, wipe any leaderboards, push, merge, publish or open a PR without explicit approval.

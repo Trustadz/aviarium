@@ -364,12 +364,17 @@ export interface HintLine {
   indexes: readonly number[]
 }
 
+export interface HintForced {
+  index: number
+  value: Mark
+}
+
 export interface HintDeduction extends HintLine {
   technique: HintTechnique
   /** Board width, so a cell index can be described as a row and column. */
   width: number
   /** Unmarked cells every compatible placement agrees on. */
-  forced: readonly { index: number; value: Mark }[]
+  forced: readonly HintForced[]
   /** Present for Color Nonograms: the palette a mark value refers to. */
   colors?: readonly PixelColor[]
 }
@@ -379,8 +384,103 @@ export type HintResult =
   | { kind: 'conflict'; conflict: HintLine }
   | { kind: 'none' }
 
+/**
+ * Recomputing one chosen line is the shared basis for both `findHint` and hint
+ * validation: a stored hint is only still valid while this line produces the
+ * same technique and forced cells from the current board.
+ */
+export type HintLineResult =
+  | { kind: 'conflict'; line: HintLine }
+  | { kind: 'none'; line: HintLine }
+  | { kind: 'deduction'; deduction: HintDeduction; placements: number }
+
 function hintScore(hasMarks: boolean, placements: number, forced: number) {
   return (hasMarks ? 10_000 : 0) + (100 - Math.min(100, placements)) * 10 + Math.min(9, forced)
+}
+
+function lineIndexes(width: number, height: number, orientation: HintLine['orientation'], line: number) {
+  const length = orientation === 'row' ? width : height
+  return Array.from({ length }, (_, offset) =>
+    orientation === 'row' ? line * width + offset : offset * width + line)
+}
+
+/**
+ * Recompute one row or column's compatible placements, technique and forced
+ * cells from the marks on the board. Returns `undefined` when the board or line
+ * does not fit the puzzle.
+ */
+export function hintLineDeduction(
+  puzzle: PuzzleContent, board: readonly Mark[], orientation: HintLine['orientation'], line: number,
+): HintLineResult | undefined {
+  const width = puzzle.columns.length
+  const height = puzzle.rows.length
+  if (orientation !== 'row' && orientation !== 'column') return undefined
+  if (board.length !== width * height) return undefined
+  const lineCount = orientation === 'row' ? height : width
+  if (!Number.isInteger(line) || line < 0 || line >= lineCount) return undefined
+  const hintLine: HintLine = { orientation, line, indexes: lineIndexes(width, height, orientation, line) }
+  return isColorPuzzle(puzzle)
+    ? colorLineHint(puzzle, board, hintLine)
+    : monoLineHint(puzzle, board, hintLine)
+}
+
+function monoLineHint(puzzle: Puzzle, board: readonly Mark[], hintLine: HintLine): HintLineResult {
+  const { orientation, line, indexes } = hintLine
+  const width = puzzle.columns.length
+  const runs = orientation === 'row' ? puzzle.rows[line] : puzzle.columns[line]
+  if (!runs) return { kind: 'none', line: hintLine }
+  const compatible = patterns(indexes.length, runs).filter(placement => indexes.every((index, offset) =>
+    !board[index] || board[index] === ((placement & (1 << offset)) ? 1 : 2)))
+  if (!compatible.length) return { kind: 'conflict', line: hintLine }
+  const filled = compatible.reduce((all, placement) => all & placement, -1)
+  const possible = compatible.reduce((any, placement) => any | placement, 0)
+  const forced: HintForced[] = []
+  indexes.forEach((index, offset) => {
+    if (board[index]) return
+    const bit = 1 << offset
+    if (filled & bit) forced.push({ index, value: 1 })
+    else if (!(possible & bit)) forced.push({ index, value: 2 })
+  })
+  if (!forced.length) return { kind: 'none', line: hintLine }
+  const hasMarks = indexes.some(index => board[index] !== 0)
+  const technique: HintTechnique = compatible.length === 1
+    ? compatible[0] === 0 ? 'empty'
+      : indexes.every((_, offset) => compatible[0] & (1 << offset)) ? 'full' : 'single'
+    : forced[0].value === 2 ? 'unreachable' : hasMarks ? 'marks' : 'overlap'
+  return {
+    kind: 'deduction', placements: compatible.length,
+    deduction: { orientation, line, indexes, technique, width, forced },
+  }
+}
+
+function colorLineHint(puzzle: ColorPuzzle, board: readonly Mark[], hintLine: HintLine): HintLineResult {
+  const { orientation, line, indexes } = hintLine
+  const width = puzzle.columns.length
+  const runs = orientation === 'row' ? puzzle.rows[line] : puzzle.columns[line]
+  if (!runs) return { kind: 'none', line: hintLine }
+  const compatible = colorLinePatterns(indexes.length, runs, puzzle.colors).filter(placement =>
+    indexes.every((index, offset) => !board[index] || colorValue(board[index]) === placement[offset]))
+  if (!compatible.length) return { kind: 'conflict', line: hintLine }
+  const first = compatible[0]
+  const mixed = new Uint8Array(first.length)
+  for (const placement of compatible)
+    for (let offset = 0; offset < mixed.length; offset++)
+      if (placement[offset] !== first[offset]) mixed[offset] = 1
+  const forced: HintForced[] = []
+  indexes.forEach((index, offset) => {
+    if (board[index] || mixed[offset]) return
+    forced.push({ index, value: first[offset] === blankColor ? 1 : first[offset] + 1 })
+  })
+  if (!forced.length) return { kind: 'none', line: hintLine }
+  const hasMarks = indexes.some(index => board[index] !== 0)
+  const technique: HintTechnique = compatible.length === 1
+    ? first.every(value => value === blankColor) ? 'empty'
+      : first.every(value => value !== blankColor) ? 'full' : 'single'
+    : forced[0].value === 1 ? 'unreachable' : hasMarks ? 'marks' : 'overlap'
+  return {
+    kind: 'deduction', placements: compatible.length,
+    deduction: { orientation, line, indexes, technique, width, forced, colors: puzzle.colors },
+  }
 }
 
 /**
@@ -393,99 +493,25 @@ export function findHint(puzzle: PuzzleContent, board: readonly Mark[]): HintRes
   const width = puzzle.columns.length
   const height = puzzle.rows.length
   if (board.length !== width * height) return { kind: 'none' }
-  return isColorPuzzle(puzzle) ? findColorHint(puzzle, board) : findMonoHint(puzzle, board)
-}
-
-function findMonoHint(puzzle: Puzzle, board: readonly Mark[]): HintResult {
-  const width = puzzle.columns.length
-  const height = puzzle.rows.length
-  const lines = [
-    ...puzzle.rows.map((runs, row) => ({
-      orientation: 'row' as const, line: row,
-      indexes: puzzle.columns.map((_, column) => row * width + column),
-      placements: patterns(width, runs),
-    })),
-    ...puzzle.columns.map((runs, column) => ({
-      orientation: 'column' as const, line: column,
-      indexes: puzzle.rows.map((_, row) => row * width + column),
-      placements: patterns(height, runs),
-    })),
-  ]
   let best: HintDeduction | undefined
   let bestScore = -1
-  for (const line of lines) {
-    const compatible = line.placements.filter(placement => line.indexes.every((index, offset) =>
-      !board[index] || board[index] === ((placement & (1 << offset)) ? 1 : 2)))
-    if (!compatible.length)
-      return { kind: 'conflict', conflict: { orientation: line.orientation, line: line.line, indexes: line.indexes } }
-    const filled = compatible.reduce((all, placement) => all & placement, -1)
-    const possible = compatible.reduce((any, placement) => any | placement, 0)
-    const forced: { index: number; value: Mark }[] = []
-    line.indexes.forEach((index, offset) => {
-      if (board[index]) return
-      const bit = 1 << offset
-      if (filled & bit) forced.push({ index, value: 1 })
-      else if (!(possible & bit)) forced.push({ index, value: 2 })
-    })
-    if (!forced.length) continue
-    const hasMarks = line.indexes.some(index => board[index] !== 0)
-    // Prefer a line the player has already touched, then the most constrained
-    // line. A later line only wins when it is genuinely easier to explain.
-    const score = hintScore(hasMarks, compatible.length, forced.length)
-    if (score <= bestScore) continue
-    const technique: HintTechnique = compatible.length === 1
-      ? compatible[0] === 0 ? 'empty'
-        : line.indexes.every((_, offset) => compatible[0] & (1 << offset)) ? 'full' : 'single'
-      : forced[0].value === 2 ? 'unreachable' : hasMarks ? 'marks' : 'overlap'
-    best = { orientation: line.orientation, line: line.line, indexes: line.indexes, technique, width, forced }
-    bestScore = score
-  }
-  return best ? { kind: 'deduction', deduction: best } : { kind: 'none' }
-}
-
-function findColorHint(puzzle: ColorPuzzle, board: readonly Mark[]): HintResult {
-  const width = puzzle.columns.length
-  const height = puzzle.rows.length
-  const lines = [
-    ...puzzle.rows.map((runs, row) => ({
-      orientation: 'row' as const, line: row,
-      indexes: puzzle.columns.map((_, column) => row * width + column),
-      placements: colorLinePatterns(width, runs, puzzle.colors),
-    })),
-    ...puzzle.columns.map((runs, column) => ({
-      orientation: 'column' as const, line: column,
-      indexes: puzzle.rows.map((_, row) => row * width + column),
-      placements: colorLinePatterns(height, runs, puzzle.colors),
-    })),
-  ]
-  let best: HintDeduction | undefined
-  let bestScore = -1
-  for (const line of lines) {
-    const compatible = line.placements.filter(placement => line.indexes.every((index, offset) =>
-      !board[index] || colorValue(board[index]) === placement[offset]))
-    if (!compatible.length)
-      return { kind: 'conflict', conflict: { orientation: line.orientation, line: line.line, indexes: line.indexes } }
-    const first = compatible[0]
-    const mixed = new Uint8Array(first.length)
-    for (const placement of compatible)
-      for (let offset = 0; offset < mixed.length; offset++)
-        if (placement[offset] !== first[offset]) mixed[offset] = 1
-    const forced: { index: number; value: Mark }[] = []
-    line.indexes.forEach((index, offset) => {
-      if (board[index] || mixed[offset]) return
-      forced.push({ index, value: first[offset] === blankColor ? 1 : first[offset] + 1 })
-    })
-    if (!forced.length) continue
-    const hasMarks = line.indexes.some(index => board[index] !== 0)
-    const score = hintScore(hasMarks, compatible.length, forced.length)
-    if (score <= bestScore) continue
-    const technique: HintTechnique = compatible.length === 1
-      ? first.every(value => value === blankColor) ? 'empty'
-        : first.every(value => value !== blankColor) ? 'full' : 'single'
-      : forced[0].value === 1 ? 'unreachable' : hasMarks ? 'marks' : 'overlap'
-    best = { orientation: line.orientation, line: line.line, indexes: line.indexes, technique, width, forced,
-      colors: puzzle.colors }
-    bestScore = score
+  // Rows first, then columns, so the reported conflict is deterministic.
+  for (const orientation of ['row', 'column'] as const) {
+    const count = orientation === 'row' ? height : width
+    for (let line = 0; line < count; line++) {
+      const result = hintLineDeduction(puzzle, board, orientation, line)
+      if (!result) continue
+      if (result.kind === 'conflict') return { kind: 'conflict', conflict: result.line }
+      if (result.kind === 'none') continue
+      const { deduction } = result
+      const hasMarks = deduction.indexes.some(index => board[index] !== 0)
+      // Prefer a line the player has already touched, then the most constrained
+      // line. A later line only wins when it is genuinely easier to explain.
+      const score = hintScore(hasMarks, result.placements, deduction.forced.length)
+      if (score <= bestScore) continue
+      best = deduction
+      bestScore = score
+    }
   }
   return best ? { kind: 'deduction', deduction: best } : { kind: 'none' }
 }

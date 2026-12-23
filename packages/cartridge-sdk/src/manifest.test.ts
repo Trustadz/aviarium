@@ -200,6 +200,52 @@ test('guide demos, option schemas and localization keys are validated', () => {
   rejection(() => validateCartridgeManifest(rawKey.manifest, rawKey.locales), /no nl resource/)
 })
 
+test('beta content and conditional fields are optional, generic and validated', () => {
+  const nonograms = entries.find(entry => entry.manifest.id === 'nonograms')!
+  assert.deepEqual(nonograms.manifest.betaPacks, ['nonograms-color-aviary'])
+  assert.equal(nonograms.manifest.beta, undefined, 'a stable game keeps beta content scoped')
+  const variation = nonograms.manifest.options.quickPlay.fields.find(field => field.key === 'variation')!
+  assert.deepEqual(variation.choices.map(choice => [choice.value, choice.beta ?? false]),
+    [['classic', false], ['color', true]])
+  const size = nonograms.manifest.options.quickPlay.fields.find(field => field.key === 'size')!
+  assert.deepEqual(size.requires, { variation: ['color'] })
+  assert.doesNotThrow(() => validateCartridgeManifest(nonograms.manifest, nonograms.locales))
+  // Games that do not use the extensions are unchanged.
+  const sudoku = entries.find(entry => entry.manifest.id === 'sudoku')!
+  assert.equal(sudoku.manifest.betaPacks, undefined)
+  assert.equal(sudoku.manifest.options.quickPlay.fields.some(field => field.requires || field.choices.some(choice => choice.beta)),
+    false)
+
+  const duplicatePacks = clone(nonograms)
+  duplicatePacks.manifest.betaPacks = ['nonograms-color-aviary', 'nonograms-color-aviary']
+  rejection(() => validateCartridgeManifest(duplicatePacks.manifest, duplicatePacks.locales), /beta pack IDs must be unique/)
+
+  const noPacks = clone(entries.find(entry => entry.manifest.id === '2048')!)
+  ;(noPacks.manifest as unknown as Record<string, unknown>).betaPacks = ['some-beta-pack']
+  rejection(() => validateCartridgeManifest(noPacks.manifest, noPacks.locales), /betaPacks requires the packs capability/)
+
+  const invalidPackId = clone(nonograms)
+  invalidPackId.manifest.betaPacks = ['Not A Pack']
+  rejection(() => validateCartridgeManifest(invalidPackId.manifest, invalidPackId.locales), /betaPacks|Invalid string/)
+
+  const unknownCondition = clone(nonograms)
+  unknownCondition.manifest.options.quickPlay.fields.find(field => field.key === 'size')!.requires = { board: ['color'] }
+  rejection(() => validateCartridgeManifest(unknownCondition.manifest, unknownCondition.locales), /undeclared option/)
+
+  const invalidCondition = clone(nonograms)
+  invalidCondition.manifest.options.quickPlay.fields.find(field => field.key === 'size')!.requires = { variation: ['sepia'] }
+  rejection(() => validateCartridgeManifest(invalidCondition.manifest, invalidCondition.locales), /invalid value/)
+
+  const selfCondition = clone(nonograms)
+  selfCondition.manifest.options.quickPlay.fields.find(field => field.key === 'size')!.requires = { size: [5] }
+  rejection(() => validateCartridgeManifest(selfCondition.manifest, selfCondition.locales), /cannot require itself/)
+
+  const badBeta = clone(nonograms)
+  ;(badBeta.manifest.options.quickPlay.fields.find(field => field.key === 'variation')!
+    .choices.find(choice => choice.value === 'color') as { beta?: unknown }).beta = 'yes'
+  rejection(() => validateCartridgeManifest(badBeta.manifest, badBeta.locales), /beta|Invalid input|manifest/)
+})
+
 test('theme tokens reject markup, URLs and arbitrary CSS', () => {
   for (const value of ['url(https://example.com/x)', 'red; background: black', '<script>']) {
     const invalid = clone(entries[0])

@@ -140,19 +140,28 @@ export type CartridgeMenuAction = z.infer<typeof menuActionSchema>
 
 const optionValue = z.union([z.string().min(1).max(120), z.number().finite(), z.boolean()])
 
+/**
+ * Other Quick Play generation options and values that must currently be
+ * selected. Shared by choice-level availability and field-level conditional
+ * visibility. Declarative only: no expressions or executable conditions.
+ */
+const optionRequiresSchema = z.record(
+  z.string().min(1).max(64).regex(/^[a-zA-Z][a-zA-Z0-9]*$/),
+  z.array(optionValue).min(1).max(32),
+)
+
 export const optionChoiceSchema = z.strictObject({
   value: optionValue,
   /** Optional when the platform formats a language-independent value such as a grid size. */
   label: localizedTextSchema.optional(),
+  /** See `optionRequiresSchema`. */
+  requires: optionRequiresSchema.optional(),
   /**
-   * Other Quick Play generation options and values that must currently be
-   * selected for this choice to be offered. Declarative only: no expressions
-   * or executable conditions.
+   * Optional beta-content declaration. The platform offers this choice only
+   * while the account's Show beta games preference is on. Data only; the
+   * referenced feature and its generator/format stay game-owned.
    */
-  requires: z.record(
-    z.string().min(1).max(64).regex(/^[a-zA-Z][a-zA-Z0-9]*$/),
-    z.array(optionValue).min(1).max(32),
-  ).optional(),
+  beta: z.boolean().optional(),
 })
 export type CartridgeOptionChoice = z.infer<typeof optionChoiceSchema>
 export type CartridgeOptionValue = CartridgeOptionChoice['value']
@@ -161,6 +170,13 @@ export const optionFieldSchema = z.strictObject({
   key: z.string().min(1).max(64).regex(/^[a-zA-Z][a-zA-Z0-9]*$/),
   label: localizedTextSchema,
   choices: z.array(optionChoiceSchema).min(1).max(32),
+  /**
+   * Conditional visibility: this field (and its choices) is offered only while
+   * the referenced Quick Play fields currently have one of the listed values.
+   * Reuses the approved `requires` declaration shape; no separate condition
+   * system. Hidden fields are omitted from generation input.
+   */
+  requires: optionRequiresSchema.optional(),
 })
 export type CartridgeOptionField = z.infer<typeof optionFieldSchema>
 
@@ -241,6 +257,12 @@ export const cartridgeManifestSchema = z.strictObject({
   title: localizedTextSchema,
   description: localizedTextSchema,
   beta: z.boolean().optional(),
+  /**
+   * Optional beta-content declaration for built-in packs of a stable game:
+   * the listed pack IDs are offered only while Show beta games is on. The
+   * game's Quick Play beta choices use the per-choice `beta` declaration.
+   */
+  betaPacks: z.array(z.string().regex(/^[a-z0-9-]{1,64}$/)).max(32).optional(),
   input: z.array(z.enum(['keyboard', 'pointer', 'touch'])).min(1),
   artwork: artworkSchema,
   theme: cartridgeThemeSchema,

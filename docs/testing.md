@@ -1,6 +1,6 @@
 # Verification
 
-Run `npm run typecheck`, `npm test`, and `npm run build`. Core tests cover the solver outcomes, difficulty, generated puzzle reproducibility, move rules, leaderboard board grouping and cooldowns, and backup settings. Nonogram tests also cover Classic and Color clue derivation, touching colors and same-color gaps, format 2 save validation, Color hints, deterministic random Color generation, separate Classic/Color quick boards, and verification of all six Painted Aviary boards. `npm test` also runs the changelog compiler and pull-request diff-rule tests in `scripts/*.test.mjs`; `npm run changelog:check` validates the actual fragments. The separate **Changelog** workflow runs on pull requests and pushes to `main` without the browser suite.
+Run `npm run typecheck`, `npm test`, and `npm run build`. Core tests cover the solver outcomes, difficulty, generated puzzle reproducibility, move rules, leaderboard board grouping and cooldowns, and backup settings. Nonogram tests also cover Classic and Color clue derivation, touching colors and same-color gaps, format 2 save validation, Color hints, deterministic random Color generation, separate Classic/Color quick boards, verification of all six Painted Aviary boards, the runtime seed/share/pack/save helpers, saved hint state and invalidation, paused hint cooldowns, level presentation facts, and the Phase 5 runtime title/level behavior. `npm test` also runs the changelog compiler and pull-request diff-rule tests in `scripts/*.test.mjs`; `npm run changelog:check` validates the actual fragments. The separate **Changelog** workflow runs on pull requests and pushes to `main` without the browser suite.
 
 For a new game, the [new-game verification checklist](new-game-rules.md#11-verification-checklist) separates the checks required for every game from checks required only for enabled capabilities. The commands and suites below are the repository-wide minimum; run the capability-specific suites only when the game declares that capability.
 
@@ -18,9 +18,10 @@ exist.
 `npm test` includes the cartridge contract tests in `packages/cartridge-sdk`:
 manifest and registry validation, duplicate and incompatible versions, missing
 localization, required guide content and menu actions, optional guide demo
-references and implementations, theme token validation, presentation
-facts, dependent Quick Play option validation and resolution, build-time
-generation failures, and the repository boundary check. The
+references and implementations, theme token validation, presentation facts,
+dependent Quick Play option validation and resolution, the approved beta
+declarations and conditional Quick Play fields, build-time generation failures,
+and the repository boundary check. The
 boundary check follows static imports, re-exports and dynamic imports through a
 TypeScript-aware graph and fails on game-to-game, game-to-platform,
 shared-package-to-game and undeclared platform-to-game edges, game CSS entering
@@ -52,8 +53,10 @@ declared workers, bundled styles and declared resources, with SHA-256 integrity
 and byte metadata in `dist/cartridges/cartridges.json`. The Vite production
 build embeds the package catalog as the shell asset `/cartridge-packages.json`
 and copies the package files under `dist/web/cartridges/`; the service worker
-caches versioned package generations. Legacy games still use the manifest
-runtime metadata and `apps/web/game-assets.ts` offline list until their phases.
+caches versioned package generations. The three inherited legacy games (2048,
+Zip and Minesweeper) still use the manifest runtime metadata and
+`apps/web/game-assets.ts` offline list until their phases. Nonograms is
+packaged from Phase 5.
 
 `npm test` includes the Phase 2 protocol, package, host-fallback and
 presentation-fact tests. The browser suite runs two additional scripts against
@@ -88,7 +91,8 @@ the production build and actual service worker:
 The existing `tests/sokoban-smoke.mjs` now runs gameplay through the runtime and
 keeps its motion, gesture, seed, result and guide checks. The regular smoke suite
 asserts that the Nonogram featured hero uses the classic cockatoo pack cover, not
-the colour pack.
+the colour pack. The Nonograms checks run through the runtime package; see
+[Nonograms](#nonograms).
 
 These are desktop Chromium checks against the production build. They do not
 replace the mandatory Android/iOS installed-PWA real-device gate (BOOX was
@@ -97,13 +101,15 @@ has its owner manual preview and device play-testing checklist in the
 [Phase 3 report](cartridge-phase-3-report.md). Phase 4 has its owner manual
 preview and play-testing record in the
 [Phase 4 report](cartridge-phase-4-report.md); Phase 4 was approved and merged
-through PR #108. No Phase 4 real-device pass is claimed. Browser-level offline
-close/reopen is not proof of an installed PWA surviving a complete app
-termination.
+through PR #108. Phase 5 (Nonograms) is implemented locally and awaits
+product-owner preview, review and approval; its checklist is in the
+[Phase 5 report](cartridge-phase-5-report.md). No Phase 4 or Phase 5
+real-device pass is claimed. Browser-level offline close/reopen is not proof of
+an installed PWA surviving a complete app termination.
 
 For a local Compose smoke test, install Chromium or run `npx playwright install chromium`. Set `AVIARIUM_CHROMIUM` if using a system Chromium executable. Set `AVIARIUM_TEST_URL` to the local running app. The script defaults to `http://localhost:4183`. Point it at a disposable deployment. It creates saves and exercises packs and Quick Play when administrator and player fixtures are supplied.
 
-The localization smoke also verifies that a hanging `/api/me` cold-start request falls back to the cached session and Library, covering the iOS offline session-check case. `npm run test:smoke` tests the signed-out gate, touch and keyboard controls, undo/redo, pause, e-reader, offline reload, and starting random or seeded Quick Play puzzles offline and syncing them on reconnect. Its Nonogram section checks that Color and the Painted Aviary pack stay hidden without the beta preference, enables beta games, then opens the pack, checks the palette and a colored fill, verifies the darkened completed clues and the conflict shake, starts a random Color Quick Play, and verifies that the color play surface fits a phone viewport. Set `AVIARIUM_TEST_PLAYER` or `AVIARIUM_TEST_ADMIN` to a raw session cookie for a test account. Supply both for server permissions and privileged-browser coverage. Set `AVIARIUM_TEST_BACKUPS=1` to also exercise Run now and rolling retention in a smoke subfolder. `AVIARIUM_SCREENSHOTS` can name an existing directory for browser screenshots.
+The localization smoke also verifies that a hanging `/api/me` cold-start request falls back to the cached session and Library, covering the iOS offline session-check case. `npm run test:smoke` tests the signed-out gate, touch and keyboard controls, undo/redo, pause, e-reader, offline reload, and starting random or seeded Quick Play puzzles offline and syncing them on reconnect. Its Nonogram section now runs through the runtime package and shared guide frame: it checks that Color and the Painted Aviary pack stay hidden without the beta preference and become available when it is enabled, that Grid size is offered only for Color, the palette and colored fills, completed/conflict feedback, offline Quick Play/resume and phone viewport fit. The focused Nonogram checks (hints, seeds, settings, packs and legacy-cache migration) live in `tests/nonograms-smoke.mjs` and are described under [Nonograms](#nonograms). Set `AVIARIUM_TEST_PLAYER` or `AVIARIUM_TEST_ADMIN` to a raw session cookie for a test account. Supply both for server permissions and privileged-browser coverage. Set `AVIARIUM_TEST_BACKUPS=1` to also exercise Run now and rolling retention in a smoke subfolder. `AVIARIUM_SCREENSHOTS` can name an existing directory for browser screenshots.
 
 For the result sheet, complete a run and confirm that only the primary
 measurement is visible during the platform celebration, that the sheet expands
@@ -154,7 +160,7 @@ To run the browser suites together, build the app and point the runner at a disp
 AVIARIUM_BROWSER_TEST_DATABASE_URL=postgresql://postgres:password@127.0.0.1:5432/postgres npm run test:browser
 ```
 
-The runner creates and removes separate databases for the OIDC, localization, signed-in smoke, Sokoban and Sudoku tests. The signed-in run also executes `tests/leaderboards-smoke.mjs` with a second player fixture and the disposable database URL; it covers Sudoku and Nonograms boards, the per-exact-puzzle cooldown, 2048 same-seed replays posting again, the early 2048 time board and its existing-save backfill, the migration that promotes previously suppressed 2048 results, tie ranks, admin removal, the once-only notice, and playing a result's exact grid. The **Verify** workflow runs the same suite on pull requests and pushes to `main`. **Publish container** calls it again when you start a manual release.
+The runner creates and removes separate databases for the OIDC, localization, signed-in smoke, Sokoban, Sudoku and Nonograms tests. The signed-in run also executes `tests/leaderboards-smoke.mjs` with a second player fixture and the disposable database URL; it covers Sudoku and Nonograms boards, the per-exact-puzzle cooldown, 2048 same-seed replays posting again, the early 2048 time board and its existing-save backfill, the migration that promotes previously suppressed 2048 results, tie ranks, admin removal, the once-only notice, and playing a result's exact grid. The **Verify** workflow runs the same suite on pull requests and pushes to `main`. **Publish container** calls it again when you start a manual release.
 
 The browser suite also upgrades a database containing legacy Sudoku publications and checks that old revisions, saves, completions and hidden packs survive while the Editor role and authoring routes are retired.
 
@@ -312,6 +318,92 @@ Sokoban remains functional after the shared changes.
 uses port 4400 and `AVIARIUM_SUDOKU_TEST_DATABASE_URL`. The full browser suite
 runs it with its own disposable database.
 
+## Nonograms
+
+`packages/nonograms/src/game.test.ts`, `puzzles.test.ts`, `colors.test.ts` and
+`reset.test.ts` cover Classic and Color clues, solvers and hints, deterministic
+generation, the v1/v2 descriptor split, save formats 1 and 2, forged-save
+rejection, reset semantics and the new level title/presentation-fact behavior.
+`packages/nonograms/src/hint-state.test.ts` covers saved unresolved hint state,
+restore validation, historical saves without hint state and invalidation on a
+board change. `packages/nonograms/src/runtime-helpers.test.ts` covers seed
+descriptors and Play Seed codes (including fixed historical v1 Classic, v1 Color
+and v2 Classic codes), share codes, effective preferences, pack location/rules,
+new-game levels, locally attached presentation facts and paused cooldown
+resume. The server-side Nonogram board migration and campaign tests remain in
+`apps/server/src`.
+
+The approved Quick Play extensions are covered by
+`packages/cartridge-sdk/src/quick-play-options.test.ts`,
+`manifest.test.ts` and `repository.test.ts`: beta choice filtering, conditional
+field activation, single-offerable-choice availability, nearest-valid-lower
+resolution for stale beta and conditional selections, hidden-field remembered
+state, defaults valid with beta on and off, and beta-pack ownership.
+`tests/nonograms-smoke.mjs` covers the rendered behavior: hidden-field omission
+from generation input and hidden-choice persistence; only Classic may be offered
+without the beta preference, Color and Painted Aviary stay hidden until it is
+enabled, Grid size appears only for Color, and Classic generation ignores a
+remembered Grid size; switching from Classic with Extreme/Genius selected to
+Color resolves to Hard; a saved Color selection resolves back to a valid
+non-beta choice when beta is off.
+
+For the browser, `tests/nonograms-smoke.mjs` runs the production build against
+its own disposable database and exercises the runtime package end to end:
+worker-backed Quick Play without a server Quick Play request, the shared
+gameplay header/page shell and shared button controls, board/clue/palette/pointer/
+keyboard behavior, shared strategic hints (three stages, eight-second per-stage
+cooldowns, pause, dismiss/reopen, invalidation and Apply deduction, one
+`hintsUsed` per requested hint, persisted open/viewed/revealed/usage/cooldown
+state across close/offline resume, and ephemeral conflict/no-hint messages),
+Pause/Resume and Reset confirmation, Share and Play Seed (including historical
+v1/v2 codes, error cases and receiver settings), Auto Solve/result sheet/
+leaderboard, pack trail progression and Painted Aviary beta gating, Game
+settings persistence and capture, guide-demo auto-size, localization/Dutch
+copy and viewport fit. It also checks the cached-package offline path and the
+service-worker migration of a legacy `aviarium-game-nonograms` download cache.
+The suite is registered in `tests/browser-suite.mjs` after the Sudoku suite with
+an isolated database; its own server defaults to port 4401 and uses
+`AVIARIUM_NONOGRAMS_TEST_DATABASE_URL` for its database. After `npm run build`,
+run it directly with
+`AVIARIUM_NONOGRAMS_TEST_DATABASE_URL=postgresql://… node tests/nonograms-smoke.mjs`
+(optional `AVIARIUM_NONOGRAMS_TEST_PORT` and `AVIARIUM_CHROMIUM`), or as part of
+`npm run test:browser`. The regular `tests/smoke.mjs` Nonogram sections and the
+Nonogram Daily Challenge flow in `tests/challenges-smoke.mjs` were adapted to the
+runtime frame, shared header/hints and packaged-cache model rather than keeping
+the removed legacy selectors. `tests/leaderboards-smoke.mjs`,
+`tests/localization-smoke.mjs`, `tests/oidc-smoke.mjs`,
+`tests/pack-migration.mjs` and `tests/cartridge-runtime-smoke.mjs` needed no
+Nonogram selector changes; they remain valid and passed against the migrated
+build. The dedicated smoke is the source of truth for exact assertions.
+
+The focused smoke inserts three test-only built-in fixture packs into its
+disposable database (best-effort cleanup; never shipped content) to reach states
+that shipped Nonogram boards cannot: `No hint available` (built-in and generated
+boards are line-deduction solvable, and completed boards hide hints) and the
+`hints: false`, `hideClueConflicts` and `timeTrial` pack rules. Its 200% text
+check confirms the short "Full line" stage fits at 393×852, while internal panel
+scrolling is asserted on a short viewport at stage 2. The Nonogram Challenge is
+exercised by `tests/challenges-smoke.mjs` through the runtime frame; a
+Nonogram-specific challenge hints/timer rule override is not covered by the
+focused Nonogram smoke and remains a verification gap (see the
+[Phase 5 verification record](cartridge-phase-5-verification.md)). The focused
+smoke's Game settings checks also assert exactly one preferences PATCH per
+toggle (two on restore, with an empty local pending map) and that the completion
+leaderboard resolves; `apps/web/src/preference-sync.test.ts` unit-tests the
+shared value-based pending-clearing fix this guards.
+
+To check the Nonograms migration manually, start from `/games/nonograms` in a
+test-mode preview: confirm the menu, Quick Play (Classic available with beta
+off; Color/Painted Aviary after enabling **Show beta games**; Grid size only
+under Color), Game settings, the shared header/controls/hint panel and its
+persistence, Pause/Resume, Reset, Share/Play Seed, packs, leaderboards,
+History/Continue presentation facts, the guide demo, offline package playback
+and the legacy cache migration. Phase 5 is implemented locally and awaits
+product-owner preview, review and approval; exact final command results,
+package details and known verification gaps are in the
+[Phase 5 verification record](cartridge-phase-5-verification.md), and the
+owner-facing checklist is in the [Phase 5 report](cartridge-phase-5-report.md).
+
 ## Shared gameplay presentation
 
 `packages/cartridge-design-system/src/header.test.ts` covers the shared
@@ -319,12 +411,15 @@ minutes:seconds timer format, localized score formatting, the shared header
 component, the standard vocabulary and the simplified hint panel/trigger
 structure (lightbulb/title/close, explanation, revealed-stage navigation, hidden
 end arrows, circular cooldown ring, optional final action and no
-carousel/padlock/drag/used-counter chrome). `packages/sudoku/src/hint-state.test.ts`
-covers game-owned hint restoration, historical saves without hint state and
-invalid identities. `packages/sudoku/src/grid-hint.test.ts` checks candidate
-emphasis with pencil marks. `packages/cartridge-sdk/src/repository.test.ts`
-requires every runtime-migrated gameplay package to render `GameplayHeader` and
-use the `cds-gameplay-page` shell, and checks that the shared CSS defines both.
+carousel/padlock/drag/used-counter chrome). The header test also checks the
+platform vocabulary includes `Classic` and `Color`.
+`packages/sudoku/src/hint-state.test.ts` and
+`packages/nonograms/src/hint-state.test.ts` cover game-owned hint restoration,
+historical saves without hint state and invalid identities.
+`packages/sudoku/src/grid-hint.test.ts` checks candidate emphasis with pencil
+marks. `packages/cartridge-sdk/src/repository.test.ts` requires every
+runtime-migrated gameplay package to render `GameplayHeader` and use the
+`cds-gameplay-page` shell, and checks that the shared CSS defines both.
 
 The Sudoku and Sokoban browser tests check the rendered game-name heading,
 context subtitle, compact timer, shared primary/secondary/toggle classes,
@@ -334,9 +429,14 @@ and bottom controls stay inside the cartridge viewport, covering the Sudoku
 title/Hint clipping regression. Sudoku additionally checks the hint panel's
 header replacement, stable board/control geometry, non-overlap, stage/cooldown
 feedback, accounting, both number-pad arrangements and the equal six-cell
-secondary grid. `tests/smoke.mjs` covers the reduced-motion/reader non-motion
-feedback and the hint panel fit at phone landscape width; the Sudoku smoke
-covers the 393×852 phone portrait layout.
+secondary grid. The Nonograms smoke checks the shared page shell and
+`GameplayHeader` hierarchy/context/timer, `.cds-button` tool controls,
+`aria-pressed` toggles, `Undo` terminology, viewport fit at phone portrait,
+phone landscape and desktop, and the shared hint panel with Nonogram content,
+one-per-request accounting, eight-second per-stage cooldown, pause-aware time,
+invalidation and persistence behavior. `tests/smoke.mjs` covers the
+reduced-motion/reader non-motion feedback and the hint panel fit at phone
+landscape width; the Sudoku smoke covers the 393×852 phone portrait layout.
 
 
 ## Phase 4 refinement verification
@@ -399,6 +499,15 @@ The 2026-12-22 Sudoku migration refinement round adds these focused checks:
   Mini/Hard combination resolves on reload and persists, and a Mini/Hard Play
   Seed code is rejected. Runtime and server validation remain authoritative and
   are covered by the existing runtime-helper and challenge-option tests.
+- **Beta declarations and conditional Quick Play fields (2026-12-23).** The
+  product owner approved these two optional manifest extensions for Phase 5,
+  limited exclusively to those extensions. `manifest.test.ts`,
+  `quick-play-options.test.ts` and `repository.test.ts` cover beta choices and
+  `betaPacks`, field-level `requires`, hidden-field omission, one-offerable-
+  choice hiding, resolution with beta on/off, invalid/cyclic references and
+  defaults. `tests/nonograms-smoke.mjs` covers the rendered beta and Grid size
+  behavior, and the Sudoku smoke remains the regression for the earlier
+  per-choice `requires` extension.
 
 ### 2026-12-23 hint interaction, modal and completion round
 

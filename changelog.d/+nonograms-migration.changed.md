@@ -1,0 +1,27 @@
+**Nonograms runs as an isolated game cartridge.** Nonograms now uses the
+platform-owned gameplay shell for Pause/Resume, Reset confirmation, Share, Auto
+Solve in test environments, the result sheet and offline package restore. Quick
+Play and Play a seed prepare puzzles in the cartridge worker; packs, historical
+saves, saved Color puzzles and existing Classic/Color seed codes keep working.
+The play screen uses the shared game-name header, shared control styling and the
+shared strategic hint panel, while Nonograms keeps its existing hint accounting
+and eight-second per-stage cooldown. Hints and Show timer now live in the
+platform-owned **Game settings** surface. The platform no longer loads
+Nonograms' legacy browser player, hint card, guide, worker or game CSS, and an
+existing Nonograms download moves to the packaged cartridge on the next online
+check.
+
+**Quick Play keeps Color beta and shows Grid size only for Color.** Color
+Nonograms and the Painted Aviary pack remain beta content inside the stable
+Nonograms game and stay hidden unless **Show beta games** is on. Grid size is
+offered only with the Color variation; Classic chooses its board size through
+difficulty. Quick Play no longer shows an Options section, and previously saved
+Quick Play selections start from the default choices. Newly generated Classic
+levels show the `Classic` title, while historical generated levels keep their
+stored title; History and pack trails show `Grid size: 5x5` (and `Colors` for
+Color levels) instead of the previous `5 × 5` wording.
+
+
+**Per-game settings save without a preference loop.** Toggling a Game setting
+now sends one preference update and clears the pending value; nested Game
+settings no longer resend the same update or hold up result and offline sync.

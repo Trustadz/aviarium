@@ -22,15 +22,12 @@ export const architectureConfig: BoundaryConfig = {
   },
   gameRuntimePackages: {
     sudoku: 'packages/sudoku/runtime/',
+    nonograms: 'packages/nonograms/runtime/',
     sokoban: 'packages/game-sokoban/runtime/',
   },
   gameUiFiles: {
     sudoku: [],
-    nonograms: [
-      'apps/web/src/NonogramGuide.tsx', 'apps/web/src/NonogramHintDrawer.tsx', 'apps/web/src/Nonograms.tsx',
-      'apps/web/src/nonogram-color.ts', 'apps/web/src/nonogram-quick-worker.ts',
-      'apps/web/src/nonograms-web.tsx',
-    ],
+    nonograms: [],
     '2048': [
       'apps/web/src/Twenty48.tsx', 'apps/web/src/Twenty48Board.tsx', 'apps/web/src/Twenty48Guide.tsx',
       'apps/web/src/twenty48-web.tsx',
@@ -47,8 +44,7 @@ export const architectureConfig: BoundaryConfig = {
   allowedGameImporters: {
     sudoku: ['apps/server/src/cartridge-adapters.ts'],
     nonograms: [
-      'apps/web/src/registry.ts', 'apps/web/src/cartridge-definitions.ts', 'apps/server/src/cartridge-adapters.ts',
-      'apps/server/src/nonogram-boards.ts',
+      'apps/server/src/cartridge-adapters.ts', 'apps/server/src/nonogram-boards.ts',
     ],
     '2048': [
       'apps/web/src/registry.ts', 'apps/web/src/cartridge-definitions.ts', 'apps/server/src/cartridge-adapters.ts',
@@ -63,7 +59,7 @@ export const architectureConfig: BoundaryConfig = {
   },
   gameCss: {
     sudoku: ['packages/sudoku/runtime/sudoku.css', 'packages/sudoku/runtime/runtime.css'],
-    nonograms: ['apps/web/src/nonograms.css'],
+    nonograms: ['packages/nonograms/runtime/nonograms.css', 'packages/nonograms/runtime/runtime.css'],
     '2048': ['apps/web/src/twenty48.css'],
     zip: ['apps/web/src/zip.css'],
     minesweeper: ['apps/web/src/minesweeper.css'],

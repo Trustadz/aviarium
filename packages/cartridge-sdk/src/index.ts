@@ -18,7 +18,9 @@ export {
   availableQuickPlayChoices, quickPlayOptionsSatisfiable, quickPlaySelectionIsValid, resolveQuickPlayValues,
   validateQuickPlayDependencies,
 } from './quick-play-options.js'
-export type { QuickPlayDependencyError, QuickPlayOptionChoice, QuickPlayOptionField, QuickPlayValues } from './quick-play-options.js'
+export type {
+  QuickPlayDependencyError, QuickPlayOptionChoice, QuickPlayOptionField, QuickPlayOptionsOptions, QuickPlayValues,
+} from './quick-play-options.js'
 export type { CartridgeAdapterMetadata, RegistryValidationOptions } from './validation.js'
 export { analyzeCartridgeBoundaries, buildModuleGraph, moduleOwner, repositoryBoundaryReport } from './boundary.js'
 export type { BoundaryConfig, BoundaryRule, BoundaryViolation, ModuleGraph, ModuleOwner, RepositoryBoundaryReport } from './boundary.js'

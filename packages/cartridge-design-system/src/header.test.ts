@@ -105,4 +105,6 @@ test('shared labels provide the header vocabulary and keep the compatibility lab
   assert.ok(labels.includes('Time'))
   assert.ok(labels.includes('Undo'))
   assert.ok(labels.includes('Undo move'))
+  assert.ok(labels.includes('Classic'))
+  assert.ok(labels.includes('Color'))
 })

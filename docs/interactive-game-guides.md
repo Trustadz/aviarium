@@ -107,10 +107,11 @@ held-number example. See [guide smoke coverage](../tests/smoke.mjs) and
 - [Sokoban](../packages/game-sokoban/runtime/RuntimeSokobanGuide.tsx) teaches a
   legal push, a blocked push and undo with the real board and shared input
   variants in the isolated runtime.
-- [Nonograms](../apps/web/src/NonogramGuide.tsx) uses a partially solved 5×5
-  board to teach marking and clue feedback with the real stroke helper. A
-  text-only section explains how Color clues add a color to each run and how
-  Quick Play supports Classic and Color variations.
+- [Nonograms](../packages/nonograms/runtime/RuntimeNonogramsGuide.tsx) uses a
+  partially solved 5×5 board in the isolated runtime to teach marking and clue
+  feedback with the real stroke helper. The written guide explains the shared
+  hint panel, how Color clues add a color to each run, and how Quick Play
+  supports Classic and Color variations.
 - [2048](../apps/web/src/Twenty48Guide.tsx) starts with two mergeable tiles
   and uses the real board and move logic to teach movement and scoring.
 - [Zip](../apps/web/src/ZipGuide.tsx) starts on a 5 × 5 board with four
