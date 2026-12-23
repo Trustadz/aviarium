@@ -1,6 +1,6 @@
 # Cartridge migration Phase 4 report
 
-Status: **Phase 4 is approved by the product owner (2026-12-23) after confirming that historical Sudoku saves and previously shared seed codes remain compatible. That compatibility is covered by dedicated automated tests and final verification. This branch is the approved Phase 4 PR; Phase 5 has not started.** The product owner expanded Phase 4 to establish shared gameplay
+Status: **Phase 4 is approved by the product owner (2026-12-23) after confirming that historical Sudoku saves and previously shared seed codes remain compatible. That compatibility is covered by dedicated automated tests and final verification. Phase 4 was merged into `main` through PR #108; Phase 5 has not started.** The product owner expanded Phase 4 to establish shared gameplay
 presentation for Sudoku and Sokoban, then refined the strategic hint panel, Play
 Seed intake, per-game settings, guide examples, menu icons and challenge Back
 behavior. The product owner accepted the Share dialog/backdrop, the closed
@@ -500,9 +500,10 @@ The product owner approved Phase 4 on 2026-12-23 after reviewing this preview
 and confirming historical-save and shared-seed-code compatibility. The
 checklist remains as the manual review record.
 
-A production-build, test-mode preview is running on the VM's loopback test port
-with a disposable database and the configured public HTTPS test origin. The
-local `/health/ready` and the public route were verified; the preview address
+A production-build, test-mode preview was used for the owner's review on the
+VM's loopback test port with a disposable database and the configured public
+HTTPS test origin. The local `/health/ready` and the public route were verified;
+the preview was stopped after the merge and cleanup. The preview address
 is shared in the handoff message rather than committed here. The preview
 auto-signs in a test user.
 
@@ -606,7 +607,7 @@ Manual checklist:
 
 ## Remaining work
 
-- Phase 4 is approved. The simplified single hint panel and game-owned hint
+- Phase 4 is approved and merged. The simplified single hint panel and game-owned hint
   persistence are the approved behavior; no further Phase 4 hint or
   platform–game contract change is proposed.
 - Phases 5–8 migrate the other four games. Phase 9 completes the final legacy

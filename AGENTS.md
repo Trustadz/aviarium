@@ -27,23 +27,44 @@ it specifies a narrower scope or a different workflow.
   provisional [cartridge contract](docs/cartridge-contract.md) before changing
   game registration, shared surfaces, manifests or the runtime host. The
   current implementation baseline is the
-  [Phase 3 report](docs/cartridge-phase-3-report.md) and
-  [verification](docs/cartridge-phase-3-verification.md); Phase 2 and Phase 3
-  were approved by the product owner and merged into `main`. The historical
+  [Phase 4 report](docs/cartridge-phase-4-report.md) and
+  [verification](docs/cartridge-phase-4-verification.md): Phase 2, Phase 3 and
+  Phase 4 were approved by the product owner and merged into `main` (Phase 4
+  through PR #108); Phase 5 has not begun and must not begin without explicit
+  product-owner approval. The historical
   [Phase 1 baseline](docs/cartridge-baseline.md) and the phase-by-phase
   deferred work record in
   [cartridge-deferred-work.md](docs/cartridge-deferred-work.md) remain the
-  migration record. Phase 4 (Sudoku) is implemented on local branch
-  `agent/cartridge-phase4`; it was approved by the product owner on
-  2026-12-23 after confirming historical-save and shared-seed-code
-  compatibility. See the [Phase 4 report](docs/cartridge-phase-4-report.md) and
-  [verification](docs/cartridge-phase-4-verification.md). Phase 5 has not begun
-  and must not begin without explicit product-owner approval.
+  migration record. The current runtime baseline has Sokoban and Sudoku as
+  packaged runtime games; Nonograms, 2048, Zip and Minesweeper still use
+  temporary legacy browser `WebGame`/`Player` adapters and their legacy preview,
+  guide-demo, seed and offline bridges until Phases 5–8.
+- The approved runtime path is mandatory for new games. Do not add a new game to
+  the legacy browser maps or copy those mechanisms. The executable
+  `GameDefinition` and server adapters are not legacy: they remain required
+  server/shared contract inputs. The deprecated part is executable browser
+  presentation and the transitional browser integration itself. The interface
+  exception list and legacy bridges are scheduled for removal in the later
+  migration phases. Register a new runtime game's `GameDefinition` through the
+  server adapter map and its manifest/runtime as described in
+  [the new-game rules](docs/new-game-rules.md).
 - Game metadata, artwork, theme tokens, capabilities, options, menu actions,
   guide content and localization for shared surfaces come from data-only
   `packages/<game>/cartridge.manifest.json` files. The generated registry is
-  `packages/cartridge-sdk/src/generated.ts`; change the manifest, then run
-  `npm run cartridges:generate`. Never hand-edit the generated file.
+  `packages/cartridge-sdk/src/generated.ts`; after all required files, assets and
+  server adapter registration exist, run `npm run cartridges:generate`. Never
+  hand-edit the generated file.
+- Every game must provide structured, localized How to Play content and a
+  `how-to-play` menu action. Written instructions render from manifest and locale
+  data, including offline, without starting the runtime. Aviarium owns the guide
+  page, navigation, layout, styling and presentation. Interactive demonstrations
+  are optional: only a game that declares demos needs game-owned demo components
+  and mappings, the `guide-demo` runtime mode and a demo implementation; a game
+  without demos must not require those. The manifest's `guide` capability flag
+  must be true. The mandatory How to Play change was approved by the product
+  owner on 2026-12-23 and uses manifest schema version 2; runtime contract
+  version 2 and package format 1 remain unchanged for cached-package
+  compatibility.
 - Quick Play generation options may declare optional per-choice `requires`
   dependencies on other option fields and values (approved 2026-12-22). The
   declaration is data only: no expressions, conditions or rules engine.
@@ -58,6 +79,12 @@ it specifies a narrower scope or a different workflow.
   game. Do not add a game-id branch to generic platform infrastructure. The
   boundary list in `packages/cartridge-sdk/src/architecture-config.ts` is a
   shrinking legacy exception, not a place to add new bridges without review.
+  A new game must not add a legacy `WebGame`/`Player` adapter, executable browser
+  preview, or legacy guide-demo, seed or offline bridge, or an entry in
+  `apps/web/src/cartridge-definitions.ts` or `apps/web/game-assets.ts`;
+  those are temporary entries for the four inherited unmigrated games. A runtime
+  guide uses required manifest content; its runtime demo map and `guide-demo`
+  mode exist only when the game declares interactive demonstrations.
 - Shared strategic hint presentation lives in
   `packages/cartridge-design-system`; solving logic, hint identity, stage
   content, board highlighting, validation, stage counts, configured cooldown
@@ -116,7 +143,8 @@ it specifies a narrower scope or a different workflow.
   preparation for each request). Preparation failures are bounded, explain
   themselves and offer Retry; no attempt exists before Start. Failed or
   cancelled preparation must never overwrite a newer request.
-- Isolated guide examples are auto-sized by the platform host: the guide
+- Isolated guide examples, when a game declares interactive demonstrations, are
+  auto-sized by the platform host: the guide
   runtime document grows with its content and the host sets the iframe height.
   Example wrappers must not impose a fixed height, clip or create a nested
   scroll; the main guide page scrolls normally. This is platform-host layout,
@@ -160,8 +188,9 @@ it specifies a narrower scope or a different workflow.
   bypass them. Phase 2 was approved on 2026-12-18 after the Android/iOS
   installed-PWA gate and merged into `main`. Phase 3 was approved and merged
   into `main`. Phase 4 was approved by the product owner on 2026-12-23 after
-  confirming historical-save and shared-seed-code compatibility. Phase 5 has
-  not started and must not start without explicit owner authorization.
+  confirming historical-save and shared-seed-code compatibility and was merged
+  into `main` through PR #108. Phase 5 has not started and must not start
+  without explicit owner authorization.
 
 ## Beta games
 

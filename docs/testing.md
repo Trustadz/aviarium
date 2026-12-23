@@ -2,18 +2,23 @@
 
 Run `npm run typecheck`, `npm test`, and `npm run build`. Core tests cover the solver outcomes, difficulty, generated puzzle reproducibility, move rules, leaderboard board grouping and cooldowns, and backup settings. Nonogram tests also cover Classic and Color clue derivation, touching colors and same-color gaps, format 2 save validation, Color hints, deterministic random Color generation, separate Classic/Color quick boards, and verification of all six Painted Aviary boards. `npm test` also runs the changelog compiler and pull-request diff-rule tests in `scripts/*.test.mjs`; `npm run changelog:check` validates the actual fragments. The separate **Changelog** workflow runs on pull requests and pushes to `main` without the browser suite.
 
+For a new game, the [new-game verification checklist](new-game-rules.md#11-verification-checklist) separates the checks required for every game from checks required only for enabled capabilities. The commands and suites below are the repository-wide minimum; run the capability-specific suites only when the game declares that capability.
+
 ## Cartridge data contracts and boundaries
 
 Run `npm run cartridges:check` after changing a manifest or its locale
 resources. It discovers the manifests, validates capabilities, versions,
-options, guides, localization keys and referenced files, and fails when the
-committed `packages/cartridge-sdk/src/generated.ts` is stale. `npm run build`
-runs the same check before Vite. `npm run cartridges:generate` refreshes the
-generated registration.
+options, required guide content and menu actions, optional demo references,
+localization keys and referenced files, and fails when the committed
+`packages/cartridge-sdk/src/generated.ts` is stale. `npm run build` runs the same
+check before Vite. `npm run cartridges:generate` refreshes the generated
+registration after all required files, assets and server adapter registration
+exist.
 
 `npm test` includes the cartridge contract tests in `packages/cartridge-sdk`:
 manifest and registry validation, duplicate and incompatible versions, missing
-localization, guide demo references, theme token validation, presentation
+localization, required guide content and menu actions, optional guide demo
+references and implementations, theme token validation, presentation
 facts, dependent Quick Play option validation and resolution, build-time
 generation failures, and the repository boundary check. The
 boundary check follows static imports, re-exports and dynamic imports through a
@@ -29,10 +34,18 @@ violations and assert that each is reported; they are not only a check that the
 current tree passes. A repository test also rejects new game-id branches in
 generic platform modules (the three existing marketing/share/cache exceptions
 are named and must be removed with their owning migration phases), compares
-manifest theme tokens with the rendering CSS, compares manifest demo references
-with adapter exports, and verifies the generated registration is data-only.
+manifest theme tokens with the rendering CSS, compares declared guide demo
+references with runtime/adapter exports only when demos are declared, and
+verifies the generated registration is data-only.
 
-For Phase 2, `npm run cartridges:build` packages a game whose manifest runtime
+How to Play validation covers mandatory localized guide content and the
+`how-to-play` menu action, `guide` set to true, written-only guides with no demo
+implementation or `guide-demo` mode, declared demos requiring the mode and a
+game-owned implementation, and build-time rejection of missing guide content.
+The written guide is rendered by the platform from manifest and locale data; it
+does not start the game runtime.
+
+For runtime game packages, `npm run cartridges:build` packages a game whose manifest runtime
 entry lives under `packages/<game>/runtime/` into
 `dist/cartridges/<id>/<generation>/`. It emits a self-contained main module,
 declared workers, bundled styles and declared resources, with SHA-256 integrity
@@ -79,10 +92,14 @@ the colour pack.
 
 These are desktop Chromium checks against the production build. They do not
 replace the mandatory Android/iOS installed-PWA real-device gate (BOOX was
-deferred by the owner for now). The Phase 2 gate was owner-confirmed; Phase 3
+deferred by the owner for now). The Phase 2 gate was owner-confirmed. Phase 3
 has its owner manual preview and device play-testing checklist in the
-[Phase 3 report](cartridge-phase-3-report.md). Browser-level offline close/reopen
-is not proof of an installed PWA surviving a complete app termination.
+[Phase 3 report](cartridge-phase-3-report.md). Phase 4 has its owner manual
+preview and play-testing record in the
+[Phase 4 report](cartridge-phase-4-report.md); Phase 4 was approved and merged
+through PR #108. No Phase 4 real-device pass is claimed. Browser-level offline
+close/reopen is not proof of an installed PWA surviving a complete app
+termination.
 
 For a local Compose smoke test, install Chromium or run `npx playwright install chromium`. Set `AVIARIUM_CHROMIUM` if using a system Chromium executable. Set `AVIARIUM_TEST_URL` to the local running app. The script defaults to `http://localhost:4183`. Point it at a disposable deployment. It creates saves and exercises packs and Quick Play when administrator and player fixtures are supplied.
 

@@ -6,7 +6,7 @@ import { presentationFactKeyPattern } from '../../game-sdk/src/presentation.js'
  * discover, present and package one game. It never contains components,
  * callbacks, imports, game logic or executable presentation.
  */
-export const cartridgeManifestVersion = 1
+export const cartridgeManifestVersion = 2
 export const cartridgeRuntimeContractVersion = 2
 export const cartridgePackageFormatVersion = 1
 export const supportedRuntimeContractVersions = [2] as const
@@ -100,6 +100,8 @@ export const optionalCapabilitiesSchema = z.strictObject({
   hints: z.enum(['none', 'strategic', 'next-step']),
   milestones: z.boolean(),
   packs: z.boolean(),
+  // How to Play is mandatory, but this flag remains in the optional wire shape
+  // for compatibility with existing deployed runtime packages.
   guide: z.boolean(),
   readerMode: z.boolean(),
   leaderboards: z.boolean(),
@@ -246,7 +248,8 @@ export const cartridgeManifestSchema = z.strictObject({
   standardControls: standardControlsSchema,
   menuActions: z.array(menuActionSchema).min(1).max(menuActionIds.length),
   options: cartridgeOptionsSchema,
-  guide: cartridgeGuideSchema.optional(),
+  /** Required structured localized instructions; interactive demos are optional. */
+  guide: cartridgeGuideSchema,
   presentationFacts: z.array(presentationFactDeclarationSchema).max(32).optional(),
   localization: localizationSchema,
   runtime: runtimeSchema,

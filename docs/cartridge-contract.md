@@ -1,23 +1,29 @@
 # Cartridge data contract (provisional)
 
-Status: **provisional**. Phase 1 establishes the data-only foundation and
-Phase 2 establishes the isolated runtime host, self-contained package format,
-service-worker package lifecycle, platform palette consumption and level/pack
-presentation facts. Phase 3 establishes the prepared-level handoff, completes
-the first full game migration and removes that game's legacy browser surface.
-Phase 4 completes the second game migration (Sudoku) and removes its legacy
-browser surface without changing this contract. The approved final architecture is
+Status: **provisional until all six games are verified.** Phase 1 established the
+data-only foundation. Phase 2 established the isolated runtime host,
+self-contained package format, service-worker package lifecycle, platform
+palette consumption and level/pack presentation facts. Phase 3 established the
+prepared-level handoff, completed the first full game migration and removed that
+game's legacy browser surface. Phase 4 completed the second game migration
+(Sudoku) and removed its legacy browser surface without changing this contract;
+it was approved by the product owner on 2026-12-23 and merged into `main` through
+PR #108. The implementation baseline is Phase 4 complete and merged; Phase 5 has
+not started. The separately approved mandatory How to Play change is
+implemented at manifest schema version 2; runtime and package compatibility
+versions remain unchanged. The approved final architecture is
 [the migration specification](cartridge-architecture.md); deferred obligations
 and their responsible phases are recorded in
-[cartridge-deferred-work.md](cartridge-deferred-work.md). The existing
-executable [game contract](game-contract.md) remains the bridge for the games
-and non-gameplay surfaces that have not migrated yet. Phase 2's implementation
-evidence is in [the Phase 2 report](cartridge-phase-2-report.md). Phase 2 was
-approved by the product owner on 2026-12-18 and merged into `main`. Phase 3 was
-approved and merged into `main`. Phase 4 was approved by the product owner on
-2026-12-23 after confirming historical-save and shared-seed-code compatibility;
-see [the Phase 4 report](cartridge-phase-4-report.md). Contract changes follow
-the governance rules below.
+[cartridge-deferred-work.md](cartridge-deferred-work.md). The executable
+[game contract](game-contract.md) remains the shared semantic contract for every
+game, including runtime games; its data-only discovery surface is the manifest.
+The approved integration path for a new game is the runtime package. The old
+executable browser presentation (`WebGame` player, preview, guide-demo,
+seed and offline bridges) is temporary for the four inherited games that have not migrated
+and is not a new-game mechanism. Phase 2's implementation evidence is in [the
+Phase 2 report](cartridge-phase-2-report.md). Phase 2 was approved by the product
+owner on 2026-12-18 and merged into `main`; Phase 3 was approved and merged into
+`main`. Contract changes follow the governance rules below.
 
 ## Contract governance
 
@@ -47,10 +53,13 @@ routine part of developing or migrating games.
 A manifest is data, not code. It lives at
 `packages/<game>/cartridge.manifest.json` and describes what Aviarium needs to
 discover, present, validate and package one game. It contains no components,
-callbacks, imports, game logic or executable presentation. Game code remains in
-the executable adapters until its migration phase; from Phase 3 Sokoban has no
-browser game implementation, and its gameplay, preparation, guide demos and
-leaderboard facts run from its runtime package and manifest.
+callbacks, imports, game logic or executable presentation. A migrated game has no
+browser game implementation: all of its browser gameplay, preparation, guide
+demos and other game-specific computation runs from its runtime package. Sokoban
+(Phase 3) and Sudoku (Phase 4) already have no browser game implementation; the
+four inherited games not yet migrated still use temporary legacy browser
+adapters. The server-side `GameDefinition` remains the shared semantic contract
+for every game, including runtime games.
 
 The manifest schema and validation live in
 `packages/cartridge-sdk/src/manifest.ts` and `validation.ts`. The generated
@@ -71,7 +80,7 @@ The generated registry currently supplies:
   approved `options.playOptions` field is the player-settings declaration);
 - optional per-choice `requires` declarations for dependent Quick Play
   generation-option availability (see below);
-- structured guide content with demo references;
+- required structured guide content with optional demo references;
 - game-owned localization resource references;
 - runtime modes, package/contract versions, entry, workers, styles and declared
   resources.
@@ -111,10 +120,12 @@ conditions or general-purpose rules engine. Its semantics are:
 
 `validateCartridgeManifest` rejects self-references, unknown fields, invalid
 values, circular dependencies, unsatisfiable choices and unsatisfiable
-defaults. The manifest schema version remains 1; the field is optional, and a
-platform that does not understand the extension rejects a manifest containing
-it rather than silently offering invalid combinations. The approved decision
-record is [the Quick Play dependency record](cartridge-contract-proposal-quick-play-dependencies.md).
+defaults. The field is optional and absent from older manifests; a platform that
+does not understand the extension rejects a manifest containing it rather than
+silently offering invalid combinations. The manifest schema version was 1 when
+that optional extension was approved; the current schema version is 2 following
+the separately approved mandatory How to Play change. The approved decision record
+is [the Quick Play dependency record](cartridge-contract-proposal-quick-play-dependencies.md).
 
 ## Capabilities
 
@@ -122,7 +133,15 @@ Every manifest declares a `capabilities.mandatory` object. Its current fields
 are all literal `true`: `pauseResume`, `testCompletion`, `saveRestore`,
 `completionReporting`, `theme` and `sharedControls`.
 
-`capabilities.optional` declares the optional product capabilities:
+How to Play is mandatory for every game. Every manifest must contain structured,
+localized guide content and the `how-to-play` menu action. For compatibility with
+existing deployed runtime packages and runtime protocol v2, the `guide` flag
+remains in the optional-capability wire object and must be `true`; it is not an
+optional feature. Interactive demonstrations remain optional. A manifest with
+demos must declare them and provide their implementations; a game without demos
+needs no demo components, mappings, placeholders or `guide-demo` runtime mode.
+
+`capabilities.optional` declares the other optional product capabilities:
 
 | Capability | Values | Meaning |
 | --- | --- | --- |
@@ -132,27 +151,65 @@ are all literal `true`: `pauseResume`, `testCompletion`, `saveRestore`,
 | `hints` | `none`, `strategic`, `next-step` | hint mechanic |
 | `milestones` | boolean | non-completion celebration |
 | `packs` | boolean | authored/built-in packs |
-| `guide` | boolean | structured How to play content |
 | `readerMode` | boolean | e-reader/reader presentation |
 | `leaderboards` | boolean | result boards and annotations |
 | `dailyChallenges` | boolean | eligible for platform daily challenges |
 
+Every new game must declare the complete manifest, set all mandatory
+capabilities to `true`, set the required `guide` flag to `true`, include guide
+content and a `how-to-play` menu action, and support the `gameplay` and `review`
+runtime modes and the shared controls. The other optional capabilities are not
+required; declare `none`/`false` where the game does not offer them. Supporting
+one adds the following requirements:
+
+- `reset` — declare the matching standard Reset control, handle the Reset
+  command/confirmation through the platform, preserve the attempt and elapsed
+  time, and clear only game input.
+- `seedSharing` — declare the matching standard Share control and supply
+  game-owned share payloads through the runtime protocol. The platform displays
+  and copies the code; it does not interpret its game payload.
+- `playSeed` — add the `seed-review` runtime mode and `play-seed` menu action,
+  accept only a raw seed code, and let the game validate and prepare it. There
+  is no board/option editor; sender options are not adopted.
+- `hints` — choose `strategic` or `next-step`; `none` otherwise. Sudoku and
+  Nonograms use the shared strategic trigger/panel and own their solving,
+  content, validity, cooldowns, accounting and persistence. Zip retains its
+  simpler next-step hint. Do not add hints to games that have none.
+- `milestones` — send milestone messages for the platform celebration without
+  completing the run or opening the result sheet.
+- `packs` — declare `packs` capability and menu action and provide verified
+  pack content. Pack schemas, `verify` and `materialize` are required even when
+  the game has no packs.
+- `readerMode` — supply reader/e-reader presentation and keep required
+  information available without color or motion.
+- `leaderboards` — supply the optional `GameDefinition.leaderboard`
+  interpretation, result-sheet data and `leaderboards` menu action.
+- `dailyChallenges` — requires `leaderboards`, `generation` and a comparable
+  result; the platform owns the challenge scheduler. Do not add a per-game
+  challenge route.
+
 Validation keeps declarations consistent. For example, the standard Reset
 control must match the Reset capability, Share must match seed sharing,
-Play Seed requires the `seed-review` mode, guide-demo mode must match guide
-examples, and every declared menu action must be supported by the matching
-capability. `seed-review` is internal level preparation and may be declared
-without Play Seed or Share. `dailyChallenges` requires `leaderboards`.
+Play Seed requires the `seed-review` mode, and every declared menu action must be
+supported by the matching capability. `seed-review` is internal level preparation
+and may be declared without Play Seed or Share. `dailyChallenges` requires
+`leaderboards`. Guide content and the `how-to-play` action are mandatory; the
+`guide` capability flag must be true. The `guide-demo` runtime mode is present
+exactly when guide sections declare demonstrations; it is not required for
+written-only guides. The approved decision record is
+[the mandatory How to Play record](cartridge-contract-proposal-mandatory-how-to-play.md).
 
 The approved target matrix is encoded in the shipped manifests and tested:
 Sudoku, Nonograms, Sokoban and Zip support Reset; Minesweeper and 2048 do not.
 2048 declares no Share or Play Seed. Hints are strategic for Sudoku and
 Nonograms, next-step for Zip, and absent elsewhere. All six declare test
-completion and reader-mode support. Player migration phases must make the
+completion, reader-mode support and the mandatory How to Play content and menu
+action. Player migration phases must make the
 runtime/player behavior match these declarations. Phase 1 did not change the
 players; Phase 2 implemented Sokoban's runtime gameplay shell, Phase 3
-completed its migration and Phase 4 completed Sudoku's. The other four games and
-remaining surfaces follow in later phases.
+completed its migration and Phase 4 completed Sudoku's. The remaining four games
+follow in Phases 5–8. New games use the runtime path regardless of this
+existing-game matrix.
 
 ## Standard controls and runtime modes
 
@@ -230,6 +287,44 @@ and used without either; a game that offers Play Seed still requires it. The
 platform retains the user flows, server validation, offline packages and safe
 package updates. No extra runtime mode was added for this handoff.
 
+## Runtime protocol summary
+
+The manifest and `GameDefinition` are the static, build/server-side contract. A
+live runtime uses runtime protocol v2 over a private `MessageChannel`; the host
+validates every message, binds it to the runtime instance and attempt, and
+rejects stale or duplicated messages. The exact schemas live in
+[protocol.ts](../packages/cartridge-runtime/src/protocol.ts); the summary below
+records the direction and purpose of each message.
+
+| Direction | Message | When and purpose |
+| --- | --- | --- |
+| runtime → host | `hello` | Before the private-channel handshake; package, protocol, contract and supported-mode identity. |
+| host → runtime | `init` | Once at startup: mode, game, level/pack, optional restored save, preferences/play options, reader/reduced-motion/theme/locales/labels, declared resources and workers, capabilities/controls, test/challenge/replay/allow-new-game, best times/scores, `seedInput` for seed review and a guide demo id where applicable. |
+| host → runtime | `command` | Platform-owned actions: `pause`, `resume`, `suspend`, `reset`, `testComplete`, `requestShare`, `checkpoint`, `newGame`, `shutdown`. The host applies mode and confirmation rules. |
+| host → runtime | `settings` | Changed preferences, reader/reduced-motion state, theme mode or locale. |
+| host → runtime | `ack` | Acknowledges a checkpoint; the host stores the game-owned save data. |
+| runtime → host | `ready` | After `init`, with package/protocol/capability/control identity. |
+| runtime → host | `status` | When available controls or completion state change, so the platform top bar stays accurate. |
+| runtime → host | `checkpoint` | Game-owned save data, including the required attempt header, optional presentation facts and completion flag; on regular changes, checkpoints, pause/leave and completion. The host persists it and acknowledges. |
+| runtime → host | `result` | After a finished run; primary result data, optional title/metrics, celebration/ranking flags and the new-game hint for the platform result sheet. |
+| runtime → host | `milestone` | When a non-completion celebration is requested; it does not complete the run. |
+| runtime → host | `share` | When Share is supported and requested, with the game-owned share payload for the platform sheet. |
+| runtime → host | `prepared` | Only in `seed-review`; the prepared level envelope for the platform to validate and hand to gameplay or review. It does not create an attempt or save. |
+| runtime → host | `controlRequest` | When the game requests a platform-owned standard action: `back`, `reset`, `pause`, `resume`, `share` or `newGame`. It does not bypass platform confirmation. |
+| runtime → host | `newGame` | When the runtime asks for a new attempt, with a level and optional play options. |
+| runtime → host | `error` / `closed` | Report a runtime failure, then signal final teardown. |
+
+Every checkpoint attempt carries the required attempt header, including
+`elapsedMs` active gameplay time. Timer visibility (where the game offers it) and
+whether the primary score is elapsed time are separate choices; neither may stop
+or suppress the recording. See the [game contract](game-contract.md#attempts-active-time-and-runtime-boundary).
+
+State-changing messages are accepted only in `gameplay`; `seed-review` may only
+prepare a level. The runtime receives no platform DOM, storage, cookies or
+general-purpose fetch, and only the resources and worker sources declared by its
+current package. Timer and score values stay local to the runtime; the platform
+receives them in checkpoints and result data, not as per-tick messages.
+
 ## Theme tokens
 
 Each manifest declares its theme class and light and dark palette tokens for
@@ -273,15 +368,21 @@ chain is selected locale, then the declared default locale, then the platform
 message. Build-time validation rejects raw keys in shipped game content. Shared
 components use platform labels; truly game-specific labels stay game-owned.
 
-Guide content is structured data: sections with localized titles, paragraphs
-and optional demo ids. The manifest also declares the demo ids the game
-provides; every demo reference must be declared and every declared demo must be
-referenced. The browser adapter exports the matching components and a test
-compares the two sets. Guide demos are not a general tutorial programming
-framework. Runtime games provide their demo content in the runtime package;
-Sokoban runs its guide demos in the isolated guide-demo mode from Phase 3 and
-Sudoku from Phase 4. Legacy games continue to use their browser guide
-components until their phases.
+Guide content is required structured data: at least one section with localized
+titles and paragraphs, and an optional demo id per section. Written instructions
+are platform-rendered from the manifest and its localization resources, including
+offline, without starting a runtime. Interactive demonstrations are optional. The
+manifest declares the demo ids only when the game provides demonstrations; every
+demo reference must be declared, every declared demo must be referenced, and a
+game with demos needs the `guide-demo` runtime mode and its game-owned
+implementation. Games without demos need no demo components, mappings,
+placeholders or `guide-demo` mode. Legacy browser adapters export matching guide
+components only for games that still use the legacy path; runtime games provide
+their demo content in the runtime package. The repository test compares declared
+demos with the runtime/adapter implementation when demos are declared. Guide
+demos are not a general tutorial programming framework. Sokoban runs its guide
+demos in the isolated guide-demo mode from Phase 3 and Sudoku from Phase 4.
+Legacy games continue to use their browser guide-demo components until their phases.
 
 ## Runtime package metadata
 
@@ -304,8 +405,11 @@ and worker source declared by its current verified package; there is no general
 resource fetch proxy. Assets the runtime may need are declared rather than
 fetched from same-origin URLs. Sokoban is packaged this way from Phase 3 and
 Sudoku from Phase 4; the other four games remain on legacy source entries until
-their phases. Shipped manifests declare runtime contract version 2 and
-host-compatible supported versions [2]. The package format remains version 1.
+their phases. Shipped manifests declare manifest schema version 2, runtime
+contract version 2 and host-compatible supported versions [2]. The package
+format remains version 1; cached runtime packages are not invalidated by the
+How to Play change because they do not embed the manifest and their runtime
+contract is unchanged.
 Sokoban's and Sudoku's package versions are 2 because their runtimes use the
 prepared-level handoff.
 
@@ -406,18 +510,19 @@ null and continue to use platform fallbacks.
 
 ## Registration and adapters
 
-Server and browser registries are built by joining the generated manifest
-registry to explicit executable adapter maps:
+The server registry and the legacy browser registry are built by joining the
+generated manifest registry to explicit executable adapter maps. Runtime browser
+games are composed directly from their generated manifests and packages:
 
 - `apps/server/src/cartridge-adapters.ts` + `game-registry.ts`; Sokoban's and
   Sudoku's game packages are still imported by the server adapter for
   validation and generation.
 - `apps/web/src/cartridge-definitions.ts` + `game-definitions.ts` for the four
-  games whose browser adapters have not migrated yet. Sokoban and Sudoku are
-  absent from this legacy map; the registry composes them from their manifests
-  and runtimes.
+  inherited games whose browser adapters have not migrated yet. Sokoban and
+  Sudoku are absent from this legacy map; the registry composes them from their
+  manifests and runtimes. A new runtime game must not add an entry here.
 - `apps/web/src/registry.ts` composes runtime-game metadata and the remaining
-  legacy presentations.
+  legacy presentations. A new runtime game does not add a legacy adapter there.
 - `apps/web/src/cartridge-host.ts` and `CartridgePlayer.tsx` for the isolated
   runtime host and platform gameplay shell, driven by the manifest runtime data.
 
@@ -436,17 +541,23 @@ Legacy offline build entries and workers are derived from runtime metadata in
 `scripts/build-cartridges.ts` and cached by the production service worker. The
 shared `packages/cartridge-runtime` protocol/package helpers and
 `packages/cartridge-design-system` controls are game-agnostic packages. The
-game runtime entry lives inside its game package and imports only shared
-packages and its own game code; it is game UI, not a platform bridge.
+game runtime entry lives inside its game package and imports only permitted
+framework libraries, game-agnostic shared packages and its own game code; it is
+game UI, not a platform bridge.
 
-Adding a game does not require a platform game-id branch. The target cartridge
-form requires a manifest, locale resources, a shared game definition, a
+Adding a game does not require a platform game-id branch. The approved form for
+a new game requires a manifest, locale resources, a server `GameDefinition`, a
 self-contained runtime entry under `packages/<game>/runtime/`, and the
-corresponding registration entries. An existing game whose non-gameplay surfaces
-have not migrated still needs its transitional legacy web adapter. A fully
-migrated runtime game such as Sokoban or Sudoku has none. The boundary test rejects a
-platform module that imports a game package or game UI outside the declared
-adapters.
+corresponding server-adapter/generated-registration entries. Run
+`npm run cartridges:generate` only after all required files, assets and server
+adapter registration exist; never hand-edit the generated registration. It does
+not require or permit a legacy browser adapter. Only the four inherited games whose
+non-gameplay surfaces have not migrated still have entries in the transitional
+legacy web maps; Sokoban and Sudoku have none. A new game must not add entries to
+`apps/web/src/cartridge-definitions.ts`, the legacy adapter map in
+`apps/web/src/registry.ts`, or `apps/web/game-assets.ts`. The boundary test
+rejects a platform module that imports a game package or game UI outside the
+declared adapters.
 
 ## Automated enforcement
 
@@ -456,7 +567,10 @@ The migration adds these checks:
   `scripts/generate-cartridges.ts`; the build, unit tests and repository test
   fail if the generated registry is stale, a manifest is invalid, a referenced
   asset is missing, a capability contradicts a control/mode/menu declaration,
-  a locale key is missing, a source key is raw, or a version is incompatible.
+  a locale key is missing, a source key is raw, guide content, the
+  `how-to-play` action or the required true `guide` flag is missing, a
+  `guide-demo` declaration does not match the demo references, or a version is
+  incompatible.
 - **Registry validation:** duplicate ids/orders, duplicate options/resources,
   invalid defaults, unknown/duplicate guide demos, unsupported capability
   fields, invalid/cyclic/unsatisfiable Quick Play dependencies and

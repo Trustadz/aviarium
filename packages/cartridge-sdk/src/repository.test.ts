@@ -10,10 +10,14 @@ import { repositoryBoundaryReport } from './boundary.js'
 import { generatedCartridges } from './generated.js'
 import type { CartridgeManifest, GeneratedCartridge } from './manifest.js'
 import { themeTokenNames, requiredThemeTokenNames } from './manifest.js'
-import { validateCartridgeRegistry } from './validation.js'
+import { validateCartridgeManifest, validateCartridgeRegistry } from './validation.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const entries = generatedCartridges as unknown as GeneratedCartridge[]
+
+function clone<T>(value: T): T {
+  return structuredClone(value)
+}
 
 const adapterSources: Record<string, { file: string; demos: string }> = {
   nonograms: { file: 'apps/web/src/nonograms-web.tsx', demos: 'nonogramsDemos' },
@@ -158,28 +162,57 @@ test('runtime gameplay surfaces use the shared gameplay header and page shell', 
   assert.match(designSystem, /\.cds-gameplay-page\b/)
 })
 
-test('every guide demo reference resolves to a game-owned component or runtime demo map', () => {
-  for (const entry of entries) {
-    const manifest = entry.manifest
-    const adapter = adapterSources[manifest.id]
-    const runtime = runtimeDemoSources[manifest.id]
-    assert.ok(adapter || runtime, 'missing guide demo mapping for ' + manifest.id)
-    const mapping = adapter ?? runtime!
-    const source = readFileSync(join(root, mapping.file), 'utf8')
-    const match = source.match(runtime
-      ? new RegExp('export const ' + mapping.demos + '[^=]*= \\{([\\s\\S]*?)\\n\\}')
-      : new RegExp('export const ' + mapping.demos + ' = \\{([\\s\\S]*?)\\} as const'))
-    assert.ok(match, mapping.file + ' does not export ' + mapping.demos)
-    const keys = new Set<string>()
-    const pattern = runtime
-      ? /(?:^|\n)\s*(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*))\s*:/g
-      : /(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*))\s*:/g
-    for (const key of match[1].matchAll(pattern)) {
-      keys.add(key[1] ?? key[2] ?? key[3]!)
-    }
-    assert.deepEqual([...keys].sort(), [...(manifest.guide?.demos ?? [])].sort(),
-      manifest.id + ' guide demos and ' + mapping.demos + ' differ')
+function checkGuideDemoSources(manifest: CartridgeManifest): void {
+  const demos = manifest.guide.demos ?? []
+  // Written instructions require no demo source. Only a declared interactive
+  // demonstration needs a game-owned implementation.
+  if (!demos.length) return
+  const adapter = adapterSources[manifest.id]
+  const runtime = runtimeDemoSources[manifest.id]
+  assert.ok(adapter || runtime, 'missing guide demo mapping for ' + manifest.id)
+  const mapping = adapter ?? runtime!
+  const source = readFileSync(join(root, mapping.file), 'utf8')
+  const match = source.match(runtime
+    ? new RegExp('export const ' + mapping.demos + '[^=]*= \\{([\\s\\S]*?)\\n\\}')
+    : new RegExp('export const ' + mapping.demos + ' = \\{([\\s\\S]*?)\\} as const'))
+  assert.ok(match, mapping.file + ' does not export ' + mapping.demos)
+  const keys = new Set<string>()
+  const pattern = runtime
+    ? /(?:^|\n)\s*(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*))\s*:/g
+    : /(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*))\s*:/g
+  for (const key of match[1].matchAll(pattern)) {
+    keys.add(key[1] ?? key[2] ?? key[3]!)
   }
+  assert.deepEqual([...keys].sort(), [...demos].sort(),
+    manifest.id + ' guide demos and ' + mapping.demos + ' differ')
+}
+
+test('every declared guide demo resolves to a game-owned implementation', () => {
+  for (const entry of entries) checkGuideDemoSources(entry.manifest)
+})
+
+test('written-only games need no guide demo source mapping or runtime mode', () => {
+  const entry = clone(entries.find(candidate => candidate.manifest.id === '2048')!)
+  for (const section of entry.manifest.guide.sections) delete section.demo
+  delete entry.manifest.guide.demos
+  entry.manifest.runtime.modes = entry.manifest.runtime.modes.filter(mode => mode !== 'guide-demo')
+  ;(entry.manifest as unknown as Record<string, unknown>).id = 'written-guide-only'
+
+  assert.doesNotThrow(() => validateCartridgeManifest(entry.manifest, entry.locales))
+  assert.doesNotThrow(() => checkGuideDemoSources(entry.manifest))
+})
+
+test('declared guide demos need a matching game-owned implementation', () => {
+  const entry = clone(entries.find(candidate => candidate.manifest.id === '2048')!)
+  entry.manifest.guide.demos = ['missing']
+  entry.manifest.guide.sections[0]!.demo = 'missing'
+  assert.doesNotThrow(() => validateCartridgeManifest(entry.manifest, entry.locales))
+  assert.throws(() => checkGuideDemoSources(entry.manifest), /guide demos and .* differ/)
+
+  const unmapped = clone(entry.manifest)
+  ;(unmapped as unknown as Record<string, unknown>).id = 'unmapped-guide-demo'
+  assert.doesNotThrow(() => validateCartridgeManifest(unmapped, entry.locales))
+  assert.throws(() => checkGuideDemoSources(unmapped), /missing guide demo mapping/)
 })
 
 function cssThemeBlocks(files: readonly string[]): { selector: string; declarations: Map<string, string> }[] {

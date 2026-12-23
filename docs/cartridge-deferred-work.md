@@ -4,23 +4,29 @@ Status: tracking record for requirements intentionally deferred beyond Phase 1,
 updated with the Phase 2, Phase 3 and Phase 4 implementations. Phase 3 was
 approved by the product owner and merged into `main`. Phase 4 was approved by
 the product owner on 2026-12-23 after confirming historical-save and
-shared-seed-code compatibility; Phase 5 has not started and must not start
-without explicit approval. The authoritative source remains
+shared-seed-code compatibility, and was merged into `main` through PR #108;
+Phase 5 has not started and must not start without explicit approval. The
+authoritative source remains
 [the migration specification](cartridge-architecture.md). This file records
 where each deferred architectural requirement is completed; it does not add,
 remove or reinterpret a requirement. Phase 2 was approved by the product owner
 on 2026-12-18 after the mandatory Android/iOS installed-PWA gate and merged
 into `main`. Phase 3 was authorized, approved and merged into `main`. Phase 4
 was implemented, approved by the product owner on 2026-12-23 after confirming
-historical-save and shared-seed-code compatibility, and is described below.
+historical-save and shared-seed-code compatibility, merged through PR #108, and
+is described below.
 
-The preserved specification body is unchanged except that section 3.20 was
-strengthened by product-owner direction in Phase 3 to record the permanent
-contract-governance rules, section 3.14 records the Phase 4 product-owner
-direction for the shared gameplay header and control variants, and section 3.15
-records the Phase 4 product-owner direction for the shared strategic hint panel.
-The top provenance note records this. The Phase 0 report is byte-identical to
-the supplied evidence. No deferred requirement was removed.
+The preserved architectural requirements and phase sequence are unchanged
+except that section 3.20 was strengthened by product-owner direction in Phase 3
+to record the permanent contract-governance rules, section 3.14 records the
+Phase 4 product-owner direction for the shared gameplay header and control
+variants, and section 3.15 records the Phase 4 product-owner direction for the
+shared strategic hint panel. Sections 3.11 and 4 make the product-owner
+active-elapsed-time requirement explicit as a clarification of the required
+attempt `elapsedMs`, adding no field, protocol or schema. The
+implementation-baseline note, opening status and final current-baseline section
+were refreshed after Phase 4 merged; the top provenance note records this. No
+deferred requirement was removed.
 
 Phase 1 completed the baseline, data-only manifests, generated registration,
 game-owned locale resources, guide/demo references, theme declarations,
@@ -158,9 +164,10 @@ Remaining transitional items after Phase 3 (updated by Phase 4):
 - Phases 5–8 migrate the remaining games; phase 9 completes cleanup and final
   enforcement.
 
-## Phase 4 — Sudoku migration (approved, including the 2026-12-22 refinement and 2026-12-23 simplification)
+## Phase 4 — Sudoku migration (approved and merged, including the 2026-12-22 refinement and 2026-12-23 simplification)
 
-The Phase 4 implementation on branch `agent/cartridge-phase4` completes
+The Phase 4 implementation (delivered on branch `agent/cartridge-phase4` and
+merged through PR #108) completes
 Sudoku's migration without a contract change. It uses the approved runtime
 modes, prepared-level handoff, presentation facts, executable game contract and
 standard controls already present on `main`:
@@ -199,8 +206,8 @@ standard controls already present on `main`:
   fill; unresolved hints reopen. Sudoku now persists the unresolved hint
   identity, revealed/viewed stages, open/dismissed panel, usage and cooldown in
   its game-owned attempt save; restore revalidates identity and historical saves
-  without hint state restore none. Phase 4 is approved. Nonograms has not been
-  migrated.
+  without hint state restore none. Phase 4 is approved and merged. Nonograms has
+  not been migrated.
 - Completed games keep their gameplay controls rendered in the same positions
   and use the shared disabled presentation; board/control geometry remains
   stable while the platform result sheet is open. Sudoku and Sokoban both have
@@ -260,9 +267,9 @@ standard controls already present on `main`:
   standards.
 
 The evidence is in [the Phase 4 report](cartridge-phase-4-report.md) and
-[verification record](cartridge-phase-4-verification.md). Automated checks pass;
-the owner's manual preview and play-testing review is pending. No Phase 5 work
-has started.
+[verification record](cartridge-phase-4-verification.md). Automated checks passed;
+the product owner approved Phase 4 on 2026-12-23 and merged it through PR #108.
+No Phase 5 work has started.
 
 ## Phases 5–8 — remaining game migrations
 

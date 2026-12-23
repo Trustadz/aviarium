@@ -1,24 +1,28 @@
 # Aviarium — Game cartridge architecture migration
 
-> Repository note: the approved specification is preserved here in full except
-> that its contract-governance section (3.20) was strengthened by
-> product-owner direction to record the permanent approval rules, section 3.14
-> records the Phase 4 product-owner direction for the shared gameplay header
-> and control variants, and section 3.15 records the Phase 4 product-owner
-> direction for the shared strategic hint panel. Its final "Current assignment" section records
-> the pre-Phase-1 authorization state.
-> Phase 1, Phase 2, Phase 3 and Phase 4 were subsequently authorized; see the
-> phase reports and [the deferred-work record](cartridge-deferred-work.md).
-> Phase 2 and Phase 3 were approved and merged into `main`. Phase 4 was
-> approved by the product owner on 2026-12-23 after confirming historical-save
-> and shared-seed-code compatibility. The specification remains authoritative
-> for scope, sequencing and approval rules.
+> Repository note: the approved architectural requirements and phase plan are
+> preserved here. Section 3.20 was strengthened by product-owner direction to
+> record the permanent approval rules, section 3.14 records the Phase 4
+> product-owner direction for the shared gameplay header and control variants,
+> and section 3.15 records the Phase 4 product-owner direction for the shared
+> strategic hint panel. Sections 3.11 and 4 make the product-owner active
+> elapsed-time requirement explicit; this clarifies the required attempt
+> `elapsedMs` and adds no field, protocol or schema. The mandatory How to Play
+> contract change separately approved by the product owner on 2026-12-23 requires
+> written guide content and a menu action for every game; interactive demos remain
+> optional and manifest schema version 2 records the change. The implementation
+> baseline was refreshed after Phase 4:
+> Phases 1–4 are complete, Phase 4 was approved and merged into `main` through
+> PR #108, and Phase 5 has not started or been authorized. The opening status and
+> final "Current implementation baseline" reflect this rather than the original
+> pre-Phase-1 assignment. The phase plan below remains the approved sequence
+> and working rules; do not implement a later phase without explicit approval.
 
 You are a senior software architect and full-stack engineer working in the Aviarium repository.
 
 This prompt is the final authoritative migration specification. It supersedes all previous migration prompts and is self-contained for a new conversation.
 
-Status: the architecture and Phase 0 direction have been accepted by the product owner, subject to the mandatory Phase 2 real-device gate and the security and beta clarifications below. No production migration is authorized.
+Status: the architecture and Phase 0 direction have been accepted by the product owner. The implementation baseline is Phase 4 complete and merged; Phases 1–4 have been delivered and approved, and Phase 5 is not authorized. The mandatory Phase 2 real-device gate and the security and beta clarifications below were satisfied for the completed phases. The phase plan remains the approved sequence.
 
 Supporting evidence: the Phase 0 experiment report and artifacts in the preflight experiment directory (`experiments/cartridge-preflight/`). The standalone experiment is supporting evidence, not proof that the production implementation works.
 
@@ -36,7 +40,7 @@ The mental model is a game console with interchangeable cartridges:
 
 Aviarium is developed and maintained by AI coding agents. Boundaries must be technically enforced, not merely documented.
 
-This is a staged migration. Implement only the phase named at the end of this prompt. Stop after that phase, report, and wait for explicit instruction. Do not continue into later phases.
+This is a staged migration. Implement only the currently authorized phase, if any; the phase plan below is retained for the approved sequence. Stop after that phase, report, and wait for explicit instruction. Do not continue into later phases.
 
 Phase 0 feasibility is complete. It established the browser execution mechanism below. The previously considered approach of navigating a sandboxed iframe to a same-host game URL and relying on the parent service worker for offline delivery was not viable: opaque-origin sandboxed documents are not controlled by the parent service worker and cannot construct workers from same-origin script URLs. Do not reintroduce that approach without new evidence.
 
@@ -252,7 +256,7 @@ A game package manifest describes, where applicable:
 - title and description;
 - artwork references;
 - game-owned localization resources;
-- structured guide content and demo-example references;
+- required structured guide content with optional demo-example references;
 - validated light and dark theme palette tokens;
 - supported capabilities, gameplay modes and option schemas;
 - declarative menu actions;
@@ -292,9 +296,9 @@ Games supply relevant facts with checkpoints, completions, levels and pack data 
 
 ### 3.8 Guides, demo runtimes and localization
 
-Aviarium owns guide page chrome, navigation, typography and layout. Games supply structured localized guide content and demo-example references.
+Every game must supply structured, localized How to Play content and a `how-to-play` menu action. Aviarium owns the guide page chrome, navigation, typography and layout. The written guide renders from static manifest and locale data, including offline, without starting a runtime.
 
-Interactive examples that require game logic execute in an isolated demo runtime using the same platform-supplied host and protocol.
+Interactive examples remain optional. A game that provides them supplies demo-example references and game-owned implementations. Examples that require game logic execute in an isolated demo runtime using the same platform-supplied host and protocol. A game without demonstrations needs no demo components, mappings, placeholder implementations or `guide-demo` runtime mode.
 
 - Demo runtimes are active only while the example is displayed.
 - Destroy them when no longer needed.
@@ -411,6 +415,10 @@ Game responsibilities:
 
 - Actually suspend gameplay mechanics, timers, animations and progression.
 - Stop active gameplay time and all relevant timers, including hint cooldowns.
+- Record active gameplay time in the attempt's required `elapsedMs`, including
+  when no timer is displayed and when the primary result is not time. Timer
+  visibility and whether elapsed time contributes to scoring are separate
+  choices; neither may stop or suppress the recording.
 - Preserve the current attempt and gameplay state.
 - Resume the same attempt from the same state.
 - Checkpoint active time/state as needed so closing or backgrounding the app while paused preserves the attempt.
@@ -926,9 +934,12 @@ Mandatory:
 - Test completion / Auto Solve — every game, test environments only.
 - Save and Restore — every game, with game-owned format and checkpoint frequency.
 - Completion reporting — every game.
+- Active elapsed gameplay time — every game, recorded in the required attempt
+  `elapsedMs` regardless of timer visibility or scoring use; see 3.11.
 - Theme palette — every game.
 - Shared conventional UI components — where applicable.
 - Shared strategic hint interface — required where equivalent strategic hints are implemented.
+- How to Play — every game; structured localized instructions and menu action, with written content renderable offline without the runtime. The manifest retains its legacy `guide` capability flag for runtime compatibility and must set it to true.
 
 Optional:
 
@@ -937,7 +948,8 @@ Optional:
 - Play Seed — separate optional capability.
 - Hints — optional.
 - Milestones — optional.
-- Packs / guide content — optional.
+- Packs — optional.
+- Interactive guide demonstrations — optional; the `guide-demo` mode, demo components and demo mappings are required only when demos are declared.
 - Reader/e-reader support — optional; currently declared by all six.
 - Leaderboards — capability-dependent.
 - Daily Challenges — capability-dependent.
@@ -1289,8 +1301,12 @@ The migration is complete when:
 - known verification gaps are disclosed;
 - the product owner accepts the baseline contract.
 
-## Current assignment
+## Current implementation baseline
 
-No production phase is authorized.
+Phases 1–4 are complete. Phase 4 (Sudoku) was approved by the product owner on 2026-12-23 and merged into `main` through PR #108. Phase 5 has not started and is not authorized; stop and wait for explicit product-owner approval before starting it.
 
-Phase 0 feasibility is complete. Studio authoring removal remains a prerequisite for Phase 1 and is handled as a separate assignment; do not remove Studio as part of this work. Do not begin Phase 1. Do not modify production application code, change any game's beta/stable status, wipe any leaderboards, push, merge, publish or open a PR without explicit approval. Stop and wait.
+Sokoban and Sudoku have no browser game implementation: their gameplay, level preparation, guides and demos run in packaged runtime packages. Nonograms, 2048, Zip and Minesweeper still use temporary legacy browser adapters and executable presentation until Phases 5–8. New games must use the approved runtime architecture and must not add legacy browser adapters; the temporary legacy surfaces are migrated and removed in those later phases and Phase 9.
+
+The separately approved mandatory How to Play contract change is implemented at manifest schema version 2: every game supplies required structured localized guide content and a menu action, written content renders offline without the runtime, and interactive examples remain optional. Runtime contract version 2 and package format 1 are unchanged, so cached runtime packages remain compatible.
+
+The contract remains provisional until all six games are verified, as section 3.20 requires. No production phase beyond Phase 4 is authorized. Do not modify production application code, change any game's beta/stable status, wipe any leaderboards, push, merge, publish or open a PR without explicit approval.
