@@ -5,7 +5,9 @@ Status: **approved by the product owner on 2026-12-22 and implemented on branch
 `requires` manifest extension described here. The authoritative contract text
 is in [cartridge-contract.md](cartridge-contract.md#dependent-quick-play-generation-options).
 No runtime protocol, save format, seed format or executable game contract was
-changed.
+changed. The manifest schema was raised to version 2 by the separately approved
+mandatory How to Play contract change; this record's version note describes the
+state at this extension's approval.
 
 ## Why the extension was needed
 
@@ -54,9 +56,11 @@ unchanged and remain authoritative.
 - Manifests without `requires` behave exactly as before; the other games were
   not modified.
 - Older installed cartridges remain valid.
-- The manifest schema version remains 1. The field is optional and the schema
-  is strict: a platform that does not understand the extension rejects a
-  manifest that uses it rather than silently offering invalid combinations.
+- At the time of this extension the manifest schema version remained 1; it was
+  later raised to 2 by the separately approved mandatory How to Play change. The
+  field is optional and the schema is strict: a platform that does not understand
+  the extension rejects a manifest that uses it rather than silently offering
+  invalid combinations.
 - The platform now depends on this manifest extension for Quick Play; no
   runtime protocol or package contract version was bumped.
 

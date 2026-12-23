@@ -5,7 +5,7 @@ import type { GeneratedCartridge } from './manifest.js'
 export const generatedCartridges = [
   {
     "manifest": {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "sudoku",
       "order": 0,
       "title": {
@@ -836,7 +836,7 @@ export const generatedCartridges = [
   },
   {
     "manifest": {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "nonograms",
       "order": 1,
       "title": {
@@ -1244,7 +1244,7 @@ export const generatedCartridges = [
   },
   {
     "manifest": {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "2048",
       "order": 2,
       "title": {
@@ -1479,7 +1479,7 @@ export const generatedCartridges = [
   },
   {
     "manifest": {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "zip",
       "order": 3,
       "title": {
@@ -1767,7 +1767,7 @@ export const generatedCartridges = [
   },
   {
     "manifest": {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "minesweeper",
       "order": 4,
       "title": {
@@ -2100,7 +2100,7 @@ export const generatedCartridges = [
   },
   {
     "manifest": {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "sokoban",
       "order": 5,
       "title": {

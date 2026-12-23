@@ -1,11 +1,18 @@
 # Interactive How to play guides
 
-A new game supplies a How to play guide with at least one playable example only
-when it declares the `guide` capability. Guide support is optional. When it is
-enabled, Aviarium owns the guide page, navigation, and layout. The game owns what
-it teaches and how its practice board works.
+Every game supplies structured, localized How to Play instructions and exposes
+**How to play** from its menu. Aviarium owns the guide page, navigation, layout,
+styling and presentation. The game owns the instructional content and, when
+provided, how its practice example works.
+
+Interactive demonstrations are optional. Written instructions render from
+manifest and locale data, including offline, without starting the runtime. A game
+without demonstrations needs no demo components, runtime demo mappings,
+placeholder implementations or `guide-demo` runtime mode.
 
 ## Design the lesson
+
+These rules apply to interactive demonstrations when a game provides them.
 
 1. State the goal and how a run finishes. Explain the core rule and give the
    player one concrete action to try. Add a separate example for a control or
@@ -24,31 +31,36 @@ it teaches and how its practice board works.
 ## Register the guide
 
 - Add structured guide sections to the game's
-  [`cartridge.manifest.json`](cartridge-contract.md). Each section has
-  a localized title, localized paragraphs and an optional demo id. Declare the
-  demo ids in the manifest's `guide.demos`.
-- Add game-owned example components alongside the game's runtime entry and
-  export them through its runtime demo map. Only an inherited game that has not
-  migrated may continue to use its legacy browser adapter for guide demos until
-  its phase. The repository test checks that manifest demo references and
-  runtime/adapter exports match exactly. A new game must not add a legacy guide
-  adapter.
+  [`cartridge.manifest.json`](cartridge-contract.md). Every game needs at least
+  one section with a localized title and localized paragraphs; each section has
+  an optional demo id. The `how-to-play` menu action and `guide` capability flag
+  are mandatory. Interactive demonstrations remain optional.
+- A game that declares interactive demonstrations declares their ids in the
+  manifest's `guide.demos`, adds game-owned example components alongside its
+  runtime entry and exports them through its runtime demo map. Only an inherited
+  game that has not migrated may continue to use its legacy browser adapter for
+  guide demos until its phase. The repository test checks that declared demo
+  references and runtime/adapter exports match. A new game must not add a legacy
+  guide adapter. A game without demos adds no demo components, mappings or
+  placeholders and does not declare the `guide-demo` runtime mode.
 - Add game-owned English and Dutch guide copy to the package's locale resources.
   Use `{ source: 'game', key }` references in the manifest; platform standard
   labels stay in the platform messages. The platform merges game resources into
   its translation catalog.
 - Aviarium renders the sections in order and exposes **How to play** from the
-  game menu at `/games/<id>/how-to`. Reuse the guide layout and feedback styles;
-  runtime-migrated examples use the current design-system button variants and
-  standard labels, while the [legacy guide styles](../apps/web/src/game-guide.css)
-  apply only to games not yet migrated. The game supplies its board-specific
-  styling.
+  game menu at `/games/<id>/how-to`. The written instruction page renders from
+  static manifest/locale data and works offline without launching the runtime.
+  Reuse the guide layout and feedback styles; runtime-migrated examples use the
+  current design-system button variants and standard labels, while the
+  [legacy guide styles](../apps/web/src/game-guide.css) apply only to games not
+  yet migrated. The game supplies its board-specific styling.
 - The shared guide header shows the game's Library card art by default. A game
   can provide `wideArt` for a wider composition in the guide and any Featured
   slide. Keep the subject readable in the compact mobile crop.
-- Runtime-migrated guide demo components execute in the isolated demo runtime;
-  legacy adapter demos remain until their phases. Guide demos must not create
-  attempts, saves, completions, leaderboard entries or Challenge claims.
+- Runtime-migrated guide demo components, when provided, execute in the isolated
+  demo runtime; legacy adapter demos remain until their phases. Guide demos must
+  not create attempts, saves, completions, leaderboard entries or Challenge
+  claims.
 
 ## Match supported inputs and presentation modes
 
@@ -75,13 +87,16 @@ it teaches and how its practice board works.
 
 ## Verification
 
-Add browser coverage that opens **How to play** from the game menu and performs
-the taught action. Check the visible outcome, reset, and return to the menu.
-Exercise the inputs the lesson teaches, including a keyboard path and touch
-where supported. Check narrow viewport fit, reader mode, and localized copy and
-feedback. Check that the example frame tracks its content height with no nested
-scroll, including the longer Dutch held-number example. See
-[guide smoke coverage](../tests/smoke.mjs) and
+Every game needs browser coverage that opens **How to play** from the game menu,
+shows the localized written instructions, works offline, does not start the game
+runtime for that text, and returns to the menu.
+
+When interactive demonstrations are declared, also perform the taught action and
+check the visible outcome, reset, and return to the menu. Exercise the inputs the
+lesson teaches, including a keyboard path and touch where supported. Check narrow
+viewport fit, reader mode and localized copy and feedback. Check that the example
+frame tracks its content height with no nested scroll, including the longer Dutch
+held-number example. See [guide smoke coverage](../tests/smoke.mjs) and
 [Dutch localization coverage](../tests/localization-smoke.mjs).
 
 ## Existing examples

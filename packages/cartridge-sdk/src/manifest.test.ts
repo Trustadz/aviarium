@@ -83,7 +83,61 @@ test('mandatory capabilities and capability-dependent declarations cannot be omi
   rejection(() => validateCartridgeManifest(missingAction.manifest, missingAction.locales), /play-seed menu action/)
 })
 
+test('mandatory How to Play advances the manifest schema without breaking runtime-package compatibility', () => {
+  for (const entry of entries) {
+    assert.equal(entry.manifest.schemaVersion, 2)
+    assert.equal(entry.manifest.runtime.contractVersion, 2)
+    assert.deepEqual(entry.manifest.runtime.supportedContractVersions, [2])
+    assert.equal(entry.manifest.runtime.packageFormatVersion, 1)
+  }
+})
+
+test('How to Play content and its menu action are mandatory', () => {
+  const noGuide = clone(entries[0])
+  delete (noGuide.manifest as unknown as Record<string, unknown>).guide
+  rejection(() => validateCartridgeManifest(noGuide.manifest, noGuide.locales), /guide/)
+
+  const emptyGuide = clone(entries[0])
+  emptyGuide.manifest.guide.sections = []
+  rejection(() => validateCartridgeManifest(emptyGuide.manifest, emptyGuide.locales), /guide/)
+
+  const noGuideAction = clone(entries[0])
+  noGuideAction.manifest.menuActions = noGuideAction.manifest.menuActions
+    .filter(action => action.id !== 'how-to-play')
+  rejection(() => validateCartridgeManifest(noGuideAction.manifest, noGuideAction.locales),
+    /how-to-play menu action/)
+
+  const guideDisabled = clone(entries[0])
+  guideDisabled.manifest.capabilities.optional.guide = false
+  rejection(() => validateCartridgeManifest(guideDisabled.manifest, guideDisabled.locales),
+    /How to Play is mandatory/)
+})
+
+test('written guide content is accepted without interactive demonstrations', () => {
+  const written = clone(entries.find(entry => entry.manifest.id === '2048')!)
+  for (const section of written.manifest.guide.sections) delete section.demo
+  delete written.manifest.guide.demos
+  written.manifest.runtime.modes = written.manifest.runtime.modes
+    .filter(mode => mode !== 'guide-demo')
+
+  assert.doesNotThrow(() => validateCartridgeManifest(written.manifest, written.locales))
+  assert.equal(written.manifest.guide.sections.some(section => 'demo' in section), false)
+  assert.equal(written.manifest.runtime.modes.includes('guide-demo'), false)
+})
+
+test('declared interactive demonstrations require the guide-demo runtime mode', () => {
+  const missingMode = clone(entries.find(entry => entry.manifest.id === '2048')!)
+  missingMode.manifest.runtime.modes = missingMode.manifest.runtime.modes
+    .filter(mode => mode !== 'guide-demo')
+  rejection(() => validateCartridgeManifest(missingMode.manifest, missingMode.locales), /guide-demo/)
+})
+
 test('guide demos, option schemas and localization keys are validated', () => {
+  const missingGuideCopy = clone(entries[0])
+  const guideTitle = missingGuideCopy.manifest.guide.sections[0]!.title
+  delete missingGuideCopy.locales.nl[guideTitle.key]
+  rejection(() => validateCartridgeManifest(missingGuideCopy.manifest, missingGuideCopy.locales), /no nl resource/)
+
   const unknownDemo = clone(entries[0])
   unknownDemo.manifest.guide!.sections[0].demo = 'missing'
   rejection(() => validateCartridgeManifest(unknownDemo.manifest, unknownDemo.locales), /undeclared demo/)

@@ -31,7 +31,7 @@ initial save creation and pack level materialization come from the shared
 definitions for legacy games; runtime games use server-materialized pack levels
 and board keys cached with the pack. The remaining game-supplied `WebGame`
 adapter surface (player and presentation, pack labels,
-favorite/history/leaderboard-link overrides and guide components) exists only
+favorite/history/leaderboard-link overrides and guide-demo components) exists only
 for the four inherited unmigrated games; runtime games use platform-composed
 metadata and the runtime host instead. Quick
 Play mutation extras from `GameDefinition.generation.describe` are a legacy
@@ -109,14 +109,19 @@ A `GameDefinition` has:
   challenge scheduler.
 - `presentation` (optional) — data-only level/pack presentation-fact hooks.
 
-The browser additionally supplies a self-contained runtime entry for the
-gameplay surface, plus artwork and presentation metadata from the manifest. A
-guide is optional: provide manifest guide content and the `how-to-play` menu
-action only when the `guide` capability is declared. Only the four inherited
-games still on the transitional legacy path supply a legacy `Player` and the
-remaining menu/seed/guide bridges; a new game does not. The runtime submits
-data-only results to Aviarium's [result sheet](result-sheet.md); it does not
-render the sheet, success panels, metrics, actions or celebration.
+Every game supplies a self-contained runtime entry for the gameplay surface,
+plus artwork and presentation metadata from the manifest. It must also supply
+structured, localized guide content and the `how-to-play` menu action; the
+manifest's `guide` capability flag must be true. Written guide
+content is rendered by Aviarium from manifest data, including offline, without
+starting the runtime. Interactive demonstrations are optional; a game that
+declares demos needs game-owned implementations and the `guide-demo` mode, while a
+game without demos needs no demo components, mappings, placeholders or
+`guide-demo` mode. Only the four inherited games still on the transitional legacy
+path supply a legacy `Player` and the remaining menu/seed/guide-demo bridges; a new
+game does not. The runtime submits data-only results to Aviarium's
+[result sheet](result-sheet.md); it does not render the sheet, success panels,
+metrics, actions or celebration.
 
 ## Attempts, active time and runtime boundary
 
@@ -165,8 +170,9 @@ artwork; no game supplies a card component, card markup, or card CSS.
 
 A game supplies content and the game-wide data the platform renders: its id,
 title, description, artwork asset paths, concrete theme palette tokens for
-platform surfaces, its isolated runtime content, guide examples when the guide
-capability is declared, and the rule and result data in its `GameDefinition`.
+platform surfaces, its isolated runtime content, required written guide content
+and optional interactive examples, and the rule and result data in its
+`GameDefinition`.
 The runtime is game content rendered inside a platform-owned opaque surface; it
 may use shared game-agnostic design-system components but not platform internals.
 Live preview components are not part of the contract: shared surfaces use static
@@ -203,9 +209,8 @@ the presentation.
 Use this layout for new games and for the shared menu redesign. The platform
 owns the layout, navigation, markup, and CSS. Each game supplies its title,
 artwork, concrete light and dark palette tokens, any supported e-reader
-presentation, a short [interactive How to play guide](interactive-game-guides.md)
-when guide support is declared, and declared presentation facts for shared
-surfaces. Aviarium applies the
+presentation, structured [How to play instructions](interactive-game-guides.md),
+and declared presentation facts for shared surfaces. Aviarium applies the
 palette to the menu; the game does not supply menu selectors or layout. A title mascot, when
 supplied, should use the game palette and have a distinct, recognizable
 silhouette. Keep the title legible at narrow widths with or without the
@@ -240,8 +245,9 @@ Use one column in this order:
    sender options are ignored and the receiver's settings are captured when the
    attempt starts. No attempt exists before Start. Preparation failures are
    bounded and offer Retry.
-5. **Packs, Leaderboards, History, How to play.** Keep this order and show each
-   entry when supported. Packs opens a catalog, then an illustrated chapter
+5. **Packs, Leaderboards, History, How to play.** Keep this order. Show Packs,
+   Leaderboards and History when supported; How to play is required for every
+   game. Packs opens a catalog, then an illustrated chapter
    overview and its trail. Use the pack's artwork to set the scene, and let the
    trail alternate sides as the stops climb upward from the start. Open the
    trail at the current stop and explain how locked stops open. When there is no
@@ -338,8 +344,7 @@ challenge board.
    supported content and result capabilities.
 2. Add a data-only `cartridge.manifest.json` and its game-owned locale
    resources under the package. Declare its capabilities, theme tokens, options,
-   guide content, artwork and runtime metadata. Run
-   `npm run cartridges:generate`; do not hand-edit the generated registration.
+   required guide content, artwork and runtime metadata.
 3. Add the `GameDefinition` (see `packages/sudoku/src/game.ts` for the adapter
    pattern). Keep existing save formats, level ids, board keys and puzzle
    digests so old attempts and leaderboard rows stay valid.
@@ -347,8 +352,8 @@ challenge board.
    declare it with any workers/styles/resources in the manifest. Apply the
    [game menu UX contract](#game-menu-ux-contract) to the capabilities the game
    supplies. Shared surfaces read manifest data and declared presentation facts.
-   Guide content, guide demos and presentation-fact hooks are optional
-   capability-dependent additions.
+   Written guide content is required; guide demos and presentation-fact hooks
+   are optional capability-dependent additions.
 5. Add the definition to the server adapter map in
    `apps/server/src/cartridge-adapters.ts`; the server registry, compatibility
    views and build-time game metadata derive from it and the generated
@@ -356,7 +361,9 @@ challenge board.
    legacy registration, an offline asset entry or an import outside the
    declared adapter. A new game does not use the legacy maps in
    `apps/web/src/cartridge-definitions.ts`, `apps/web/src/registry.ts` or
-   `apps/web/game-assets.ts`.
+   `apps/web/game-assets.ts`. After all required files, assets and this server
+   adapter registration exist, run `npm run cartridges:generate`; do not
+   hand-edit the generated registration.
 6. Run the cartridge checks, architecture/game-contract tests, parity tests and
    browser suite. The provisional data contract is in
    [cartridge-contract.md](cartridge-contract.md).
@@ -369,7 +376,7 @@ branch. If one does, the contract is missing a hook.
 - Phase 4 is complete and merged. Sokoban and Sudoku have no browser game
   implementation; their gameplay, preparation, guides and demos are packaged
   runtimes. Nonograms, 2048, Zip and Minesweeper still use the transitional
-  `WebGame` player/presentation and legacy menu/seed/guide/offline bridges
+  `WebGame` player/presentation and legacy menu/seed/guide-demo/offline bridges
   until their phases. Do not add a new game to those legacy maps or copy those
   mechanisms.
 - The server compatibility map is injected and definition-backed; the

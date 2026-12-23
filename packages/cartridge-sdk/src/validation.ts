@@ -67,13 +67,15 @@ export function validateCartridgeManifest(input: unknown, locales: CartridgeLoca
     fail('control_capability_mismatch', prefix + 'standard share control does not match the seedSharing capability')
   if (optional.dailyChallenges && !optional.leaderboards)
     fail('capability_dependency', prefix + 'dailyChallenges requires leaderboards')
+  if (!optional.guide)
+    fail('guide_capability', prefix + 'How to Play is mandatory; the guide capability must be true')
 
   const modes = new Set(manifest.runtime.modes)
   if (modes.size !== manifest.runtime.modes.length)
     fail('duplicate_runtime_mode', prefix + 'runtime modes must be unique')
   if (!modes.has('gameplay') || !modes.has('review'))
     fail('missing_runtime_mode', prefix + 'every game must support gameplay and review runtime modes')
-  const guideDemos = manifest.guide?.sections.some(section => Boolean(section.demo)) ?? false
+  const guideDemos = manifest.guide.sections.some(section => Boolean(section.demo))
   // The seed-review mode is the generic level-preparation surface. It does
   // not imply user-facing Play Seed or Share; those capabilities remain
   // separate declarations. A game with Play Seed still needs the mode.
@@ -107,8 +109,6 @@ export function validateCartridgeManifest(input: unknown, locales: CartridgeLoca
       fail('menu_action_capability', prefix + 'packs action requires the packs capability')
     if (action.id === 'leaderboards' && !optional.leaderboards)
       fail('menu_action_capability', prefix + 'leaderboards action requires the leaderboards capability')
-    if (action.id === 'how-to-play' && !optional.guide)
-      fail('menu_action_capability', prefix + 'how-to-play action requires the guide capability')
   }
   if (optional.playSeed && !actionIds.has('play-seed'))
     fail('menu_action_capability', prefix + 'playSeed requires a play-seed menu action')
@@ -116,15 +116,10 @@ export function validateCartridgeManifest(input: unknown, locales: CartridgeLoca
     fail('menu_action_capability', prefix + 'packs requires a packs menu action')
   if (optional.leaderboards && !actionIds.has('leaderboards'))
     fail('menu_action_capability', prefix + 'leaderboards requires a leaderboards menu action')
-  if (optional.guide && !actionIds.has('how-to-play'))
-    fail('menu_action_capability', prefix + 'guide requires a how-to-play menu action')
+  if (!actionIds.has('how-to-play'))
+    fail('menu_action_missing', prefix + 'every game requires a how-to-play menu action')
 
-  if (optional.guide && !manifest.guide)
-    fail('guide_missing', prefix + 'guide capability requires guide content')
-  if (!optional.guide && manifest.guide)
-    fail('guide_capability', prefix + 'guide content requires the guide capability')
-
-  if (manifest.guide) {
+  {
     const demos = manifest.guide.demos ?? []
     if (new Set(demos).size !== demos.length)
       fail('duplicate_guide_demo', prefix + 'guide demos must be unique')

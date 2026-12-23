@@ -28,10 +28,15 @@ Every new game must supply:
   game has no packs;
 - a manifest with all required fields: `schemaVersion`, `id`, `order`, `title`,
   `description`, `input`, `artwork`, `theme`, `capabilities` (all mandatory and
-  optional declarations), `standardControls`, at least one `menuActions` entry,
-  `options`, `localization` and `runtime` metadata. Supply the artwork, concrete
-  theme tokens and game-owned locale resources beside it. `beta`, `guide` and
-  `presentationFacts` are optional;
+  optional declarations, with the guide flag set to true), `standardControls`,
+  at least one `menuActions` entry including `how-to-play`, `options`,
+  required `guide` content, `localization` and `runtime` metadata. Supply the
+  artwork, concrete theme tokens and game-owned locale resources beside it.
+  `beta` and `presentationFacts` are optional;
+- structured, localized How to Play content and a `how-to-play` menu action;
+  the written content must render offline without starting the runtime. Add
+  `guide-demo` and demo components/mappings only when interactive demonstrations
+  are declared; a written-only guide needs none of them;
 - a self-contained runtime entry (plus any declared workers, styles and
   resources) under `packages/<game>/runtime/`, with the required `gameplay` and
   `review` runtime modes. Add `seed-review` when the game uses platform level
@@ -56,36 +61,40 @@ and [the game contract](game-contract.md#attempts-active-time-and-runtime-bounda
 The runtime receives no platform DOM, storage, cookies or general-purpose fetch,
 only the declared resources and workers of its verified package.
 
-No optional capability is required for a new game. Declare `false`/`none` and do
-not build the feature when it is absent. The optional `GameDefinition` members
-(`generation`, `leaderboard`, `preferences`, `challenge`, `presentation`),
-manifest capabilities (`reset`, `seedSharing`, `playSeed`, `hints`, `milestones`,
-`packs`, `guide`, `readerMode`, `leaderboards`, `dailyChallenges`), personal
-settings (`options.playOptions`), and timer visibility all have additional
-requirements when enabled. Manifest capability obligations are in
+No optional capability is required for a new game; How to Play is mandatory, not
+optional. Declare `false`/`none` and do not build an optional feature when it is
+absent. The optional `GameDefinition` members (`generation`, `leaderboard`,
+`preferences`,
+`challenge`, `presentation`), manifest capabilities (`reset`, `seedSharing`,
+`playSeed`, `hints`, `milestones`, `packs`, `readerMode`, `leaderboards`,
+`dailyChallenges`), personal settings (`options.playOptions`), and timer
+visibility all have additional requirements when enabled. Manifest capability
+obligations are in
 [the cartridge contract](cartridge-contract.md#capabilities); the optional
 `GameDefinition` members, settings and timer behavior are described in the
 [game contract](game-contract.md) and the sections below. In particular:
 
 - `playSeed` requires the `seed-review` mode and a `play-seed` menu action;
   `dailyChallenges` requires leaderboards plus the game's generation and a
-  leaderboard result; guide demos require `guide-demo`.
+  leaderboard result. `guide-demo` and demo implementations/mappings are required
+  only when interactive demonstrations are declared.
 - A game may be Quick Play-only or pack-only. The `packs` capability is
   optional; when declared, provide verified pack content and the Packs menu. The
   pack schemas and interfaces are required even when no packs are offered.
-- Guide content and the `how-to-play` action are optional and required only when
-  the `guide` capability is enabled. Reader/e-reader support is optional and
+- How to Play content and the `how-to-play` action are mandatory; the `guide`
+  flag must be true. Interactive demonstrations are optional and do not by
+  themselves add a gameplay dependency. Reader/e-reader support is optional and
   required only when `readerMode` is declared.
 - Timer visibility is an optional presentation setting. Active gameplay time is
   still recorded; see the game contract.
-- Do not add hints, packs, guides, leaderboards, seed controls or settings merely
-  to make every game look alike.
+- Do not add hints, packs, leaderboards, seed controls or settings merely to make
+  every game look alike.
 
 ### Temporary legacy support
 
 Sokoban and Sudoku have no browser game implementation. Nonograms, 2048, Zip and
-Minesweeper still use the temporary legacy `WebGame`/`Player`, preview, guide,
-seed and offline bridges until Phases 5–8. Those maps and bridges are migration
+Minesweeper still use the temporary legacy `WebGame`/`Player`, preview,
+guide-demo, seed and offline bridges until Phases 5–8. Those maps and bridges are migration
 scaffolding, not interfaces for a new game. Do not add a new game to
 `apps/web/src/cartridge-definitions.ts`, the legacy adapter map in
 `apps/web/src/registry.ts`, or `apps/web/game-assets.ts`, and do not copy the
@@ -107,15 +116,17 @@ server adapter map are not legacy; they remain required.
   [cartridge contract](cartridge-contract.md)):
   1. `packages/<name>/src/game.ts` exports the `GameDefinition`.
   2. `packages/<name>/cartridge.manifest.json` declares the data-only manifest,
-     with game-owned locale resources beside it. Run
-     `npm run cartridges:generate` to refresh the generated registration.
+     with game-owned locale resources, required guide content and any assets
+     beside it.
   3. `apps/server/src/cartridge-adapters.ts` adds the definition to the server
      adapter map.
   4. `packages/<name>/runtime/entry.tsx` (or the entry declared by the
      manifest) supplies the self-contained runtime entry. The manifest declares
      it and any workers, styles and resources.
-  5. Do not hand-edit `packages/cartridge-sdk/src/generated.ts`. Do not add a
-     browser definition or legacy adapter in
+  5. After all required files, assets and server adapter registration exist, run
+     `npm run cartridges:generate` to refresh the generated registration. Do not
+     hand-edit `packages/cartridge-sdk/src/generated.ts`. Do not add a browser
+     definition or legacy adapter in
      `apps/web/src/cartridge-definitions.ts` or `apps/web/src/registry.ts`; the
      generated manifest registry composes a runtime game automatically. The
      browser maps are temporary for the four inherited unmigrated games.
@@ -164,9 +175,9 @@ The game supplies:
 - a self-contained runtime entry (gameplay surface) that imports shared
   game-agnostic packages, permitted framework libraries and its own code, but
   not platform modules or the legacy game UI, plus the manifest's presentation copy
-  and optional level/pack presentation-fact hooks. When the `guide` capability is
-  declared, supply an [interactive How to play guide](interactive-game-guides.md).
-  The player-facing
+  and optional level/pack presentation-fact hooks. Every game supplies structured
+  [How to Play content](interactive-game-guides.md); interactive examples are
+  optional. The player-facing
   Library card is platform-rendered from metadata and static artwork, not
   supplied by the game; live preview components are not part of the contract.
 
@@ -516,9 +527,11 @@ per-game challenge route.
   shared controls; check that test completion is absent in production;
 - a browser check for the declared input modes, viewport fit, reload/resume,
   completion/result presentation, Pause/Resume, offline close/reopen and queued
-  sync. Declare the reader check only when `readerMode` is supported, the guide
-  check only when `guide` is supported, and the leaderboard link/new-best checks
-  only when `leaderboards` is supported;
+  sync. Verify the How to Play menu action and written guide page, including
+  offline and without starting the runtime, for every game. Declare the reader
+  check only when `readerMode` is supported; add guide-demo interaction checks
+  only when demos are declared; add the leaderboard link/new-best checks only
+  when `leaderboards` is supported;
 - protocol/package/isolation coverage for the runtime path: the entry is
   packaged and verified, host mode/command restrictions hold, declared resources
   and workers stay confined, and the runtime has no platform DOM, storage, cookie
@@ -532,7 +545,8 @@ per-game challenge route.
 ### Additional checks for enabled capabilities
 
 Run the applicable checks only when the capability is declared; a game without
-the capability does not need the feature or its checks. The detailed suites are
+the capability does not need the feature or its checks. Written How to Play
+content and its menu action are required for every game. The detailed suites are
 in [verification](testing.md).
 
 - **Generation / Quick Play / seed review** — generation determinism, start
@@ -545,8 +559,9 @@ in [verification](testing.md).
   groups, challenge slots/attempts, active-time results and replay.
 - **Packs** — pack schema/verification, built-in snapshots, pack catalog/trail,
   progression and offline playback.
-- **Guide** — guide content and the shared How to play page; guide-demo
-  components and the `guide-demo` mode when demos are declared.
+- **Interactive guide demos** — demo components, runtime demo mappings, the
+  `guide-demo` mode, reset/feedback and isolation. Written guide content and the
+  menu action are mandatory checks for every game, not capability-dependent.
 - **Share / Play Seed** — seed-code round trip, receiver setting capture,
   sender-option ignoring, raw-code intake, bounded preparation/failure/Retry,
   and no attempt before Start.

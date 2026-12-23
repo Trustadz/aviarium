@@ -8,14 +8,17 @@ For a new game, the [new-game verification checklist](new-game-rules.md#11-verif
 
 Run `npm run cartridges:check` after changing a manifest or its locale
 resources. It discovers the manifests, validates capabilities, versions,
-options, guides, localization keys and referenced files, and fails when the
-committed `packages/cartridge-sdk/src/generated.ts` is stale. `npm run build`
-runs the same check before Vite. `npm run cartridges:generate` refreshes the
-generated registration.
+options, required guide content and menu actions, optional demo references,
+localization keys and referenced files, and fails when the committed
+`packages/cartridge-sdk/src/generated.ts` is stale. `npm run build` runs the same
+check before Vite. `npm run cartridges:generate` refreshes the generated
+registration after all required files, assets and server adapter registration
+exist.
 
 `npm test` includes the cartridge contract tests in `packages/cartridge-sdk`:
 manifest and registry validation, duplicate and incompatible versions, missing
-localization, guide demo references, theme token validation, presentation
+localization, required guide content and menu actions, optional guide demo
+references and implementations, theme token validation, presentation
 facts, dependent Quick Play option validation and resolution, build-time
 generation failures, and the repository boundary check. The
 boundary check follows static imports, re-exports and dynamic imports through a
@@ -31,8 +34,16 @@ violations and assert that each is reported; they are not only a check that the
 current tree passes. A repository test also rejects new game-id branches in
 generic platform modules (the three existing marketing/share/cache exceptions
 are named and must be removed with their owning migration phases), compares
-manifest theme tokens with the rendering CSS, compares manifest demo references
-with adapter exports, and verifies the generated registration is data-only.
+manifest theme tokens with the rendering CSS, compares declared guide demo
+references with runtime/adapter exports only when demos are declared, and
+verifies the generated registration is data-only.
+
+How to Play validation covers mandatory localized guide content and the
+`how-to-play` menu action, `guide` set to true, written-only guides with no demo
+implementation or `guide-demo` mode, declared demos requiring the mode and a
+game-owned implementation, and build-time rejection of missing guide content.
+The written guide is rendered by the platform from manifest and locale data; it
+does not start the game runtime.
 
 For runtime game packages, `npm run cartridges:build` packages a game whose manifest runtime
 entry lives under `packages/<game>/runtime/` into

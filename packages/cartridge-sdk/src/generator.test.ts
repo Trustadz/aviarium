@@ -33,6 +33,21 @@ test('build-time validation rejects a manifest with a missing asset', () => {
   }
 })
 
+test('build-time validation rejects missing How to Play content', () => {
+  const directory = temporaryRoot()
+  try {
+    const packageDirectory = join(directory, 'packages/sudoku')
+    mkdirSync(packageDirectory, { recursive: true })
+    const manifest = JSON.parse(readFileSync(join(root, 'packages/sudoku/cartridge.manifest.json'), 'utf8'))
+    delete manifest.guide
+    writeFileSync(join(packageDirectory, 'cartridge.manifest.json'), JSON.stringify(manifest))
+    cpSync(join(root, 'packages/sudoku/locales'), join(packageDirectory, 'locales'), { recursive: true })
+    assert.throws(() => generateCartridges(directory), /guide/)
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
 test('build-time validation rejects unused guide demos', () => {
   const directory = temporaryRoot()
   try {
