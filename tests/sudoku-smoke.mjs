@@ -366,6 +366,10 @@ try {
   const availableDigit = frame.locator('.number-pad button:not([disabled])').first()
   const placedDigit = (await availableDigit.innerText()).trim()
   await availableDigit.tap()
+  await frame.waitForFunction(({ index, value }) => {
+    const cell = document.querySelectorAll('.board button')[index]
+    return cell?.textContent?.trim() === value
+  }, { index: firstBlankIndex, value: placedDigit })
   assert.equal((await firstBlank.textContent()).trim(), placedDigit)
   await confirmReset()
   await frame.waitForFunction(index => {
@@ -825,6 +829,7 @@ try {
   await page.locator('.platform-modal').waitFor({ state: 'detached' })
   assert.equal(await page.evaluate(() => document.querySelector('.cartridge-topbar')?.inert), false,
     'Escape closes the share modal and releases the top bar')
+  await page.waitForFunction(() => document.activeElement?.tagName === 'IFRAME')
   assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'IFRAME',
     'the gameplay frame regains focus after the share modal')
   await page.getByRole('button', { name: 'Share', exact: true }).tap()

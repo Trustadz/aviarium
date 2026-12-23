@@ -74,7 +74,10 @@ optional hint-state field; historical saves load without it.
   browser suite are verified under Playwright Chromium with DejaVu Sans. A
   second CI run exposed a separate test race: the reset check waited for any
   empty cell instead of the cell it had just filled. It now waits for that
-  specific cell to be empty before asserting, removing the timing dependence.
+  specific cell to be empty before asserting, removing the timing dependence. A
+  third CI run exposed a share-focus assertion reading the active element before
+  the deferred post-modal focus restoration frame; it now waits for the gameplay
+  iframe. The digit-entry setup also polls the entered value before reset.
 
 ## Authorization and baseline
 

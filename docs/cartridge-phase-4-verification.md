@@ -275,7 +275,10 @@ Sudoku, Sokoban, localization and cartridge-runtime smokes.
   browser suite also passed under that CI-style browser/font combination. A
   second CI run exposed a separate reset-test race: the check waited for any
   empty board cell rather than the specific cell just filled. The test now waits
-  for that cell's empty state, removing the timing dependence.
+  for that cell's empty state, removing the timing dependence. A third CI run
+  exposed a share-focus assertion that read the active element before the
+  deferred post-modal focus restoration frame; it now waits for the gameplay
+  iframe. The digit-entry setup also polls the entered value before reset.
 
 - **Hint persistence.** The Sudoku smoke closes the page completely, goes
   offline, reopens it and resumes the same attempt. It verifies the open panel,
