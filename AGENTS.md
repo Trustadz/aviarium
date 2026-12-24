@@ -127,11 +127,23 @@ it specifies a narrower scope or a different workflow.
   header space above the board is as large as possible. Hints never include an
   action button that applies the deduction or solves the cell; the player makes
   the move themselves. The former optional final action was removed by owner
-  instruction on 2026-12-24. Close and Escape dismiss only the panel. A game persists the unresolved hint and its identity,
-  revealed/viewed stages, panel-open state, usage and remaining cooldown in its
-  own attempt save; restore only after validating the identity against the
-  saved board, and restore no invented hint from historical saves without that
-  state. Nonograms uses this shared panel from Phase 5 while keeping its own
+  instruction on 2026-12-24. Close and Escape dismiss only the panel. Applying
+  part or all of a deduction never closes the hint automatically; the player
+  explicitly dismisses it, and the panel must not add success feedback (no
+  changed copy, completion cue or highlight acknowledgement). Applying a
+  deduction never starts or resets a hint cooldown; cooldowns are triggered only
+  by revealing new information. Dismissing a pending (unresolved) hint preserves
+  its progression and allows free reopening. Dismissing a resolved hint clears
+  it, so the next request may generate a new hint after any remaining cooldown.
+  The game silently validates board changes: keep the panel open while a
+  deduction is pending or fully applied, clear it when changes make the advice
+  obsolete or incorrect, and preserve normal completion behavior. Validity and
+  resolution stay game-owned; do not add a universal hint-resolution engine. A
+  game persists a pending hint and its identity, revealed/viewed stages,
+  panel-open state, usage and remaining cooldown in its own attempt save; a
+  resolved hint persists only while its panel is open. Restore only after
+  validating against the saved board, and restore no invented hint from
+  historical saves without that state. Nonograms uses this shared panel from Phase 5 while keeping its own
   hint policy: one `hintsUsed` per newly requested hint (not per revealed
   stage), an eight-second cooldown on each newly revealed stage, per-stage
   cooldown resets, and a pause-aware cooldown persisted with the hint state.

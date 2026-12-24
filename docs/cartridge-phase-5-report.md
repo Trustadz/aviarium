@@ -104,23 +104,29 @@ details, preview probes and the known verification gaps are recorded in
   `hintCooldownForStage`). The cooldown is pause-aware: Pause freezes it,
   Resume continues the same remaining time, and the remaining time survives
   reloads and close/reopen through the attempt save.
-- The unresolved hint identity, revealed/viewed stages, open/dismissed panel,
+- A pending hint's identity, revealed/viewed stages, open/dismissed panel,
   usage and remaining cooldown persist in the game-owned attempt save. On
   restore the stored deduction is validated against the restored board (and
-  palette, geometry, technique and forced cells); a completed run, a changed
-  board or invalid/incompatible state restores no hint. Historical saves without
-  hint state restore no hint and never invent one.
+  palette, geometry, remaining forced cells); a completed run, changed board or
+  invalid state restores no hint. A resolved hint persists only while its panel
+  is open, so the player must dismiss it; a hint dismissed while pending and
+  resolved later is dropped. Historical saves without hint state restore no hint
+  and never invent one.
 - The Hint trigger opens or reopens a hint, glows an open panel without shaking
-  or advancing, shows the non-numeric closed-button cooldown fill, reopens an
-  unresolved hint during cooldown, and shakes without starting a hint when no
-  unresolved hint exists. Revisiting revealed stages or dismissing/reopening
-  costs nothing and does not restart the cooldown.
-- A hint stays open while the player marks unrelated squares. Marking a square
-  it points out (forced or wrong), applying the deduction, or any other board
-  change that changes the line's deduction/conflict invalidates it. Unrelated
-  marks keep it. This resolves the legacy card behavior (which remained open
-  through forced-cell marks and forgot dismissed hints) in favour of the
-  approved shared direction.
+  or advancing, shows the non-numeric closed-button cooldown fill, reopens a
+  pending hint during cooldown, and shakes without starting a hint when no
+  pending hint exists. Revisiting revealed stages or dismissing/reopening a
+  pending hint costs nothing and does not restart the cooldown.
+- A hint stays open while the player marks unrelated squares, applies some
+  forced squares, or applies all of them. Applying a deduction adds no success
+  feedback and never starts or resets the cooldown. The player explicitly
+  dismisses the panel: dismissing a pending hint preserves progress for free
+  reopening, while dismissing a resolved hint clears it so the next request may
+  generate a new hint after the remaining cooldown. Marks that contradict a
+  forced value or make the remaining deduction obsolete clear the hint so stale
+  advice is never presented as current; normal completion is unchanged. This
+  replaces the earlier migration behavior (which closed the hint when its first
+  forced square was marked) with the shared keep-open interaction requirement.
 - Game-owned copy moved out of `apps/web/src/messages.ts`: technique titles,
   explanations, stage/conflict/no-hint bodies, line naming (`row {line}` /
   `column {line}`), Color names, demo copy and hint controls now live in
@@ -395,9 +401,10 @@ The inventory's gaps and how Phase 5 resolved them:
 - **G8 — Compatibility/presentation divergences (reported for owner review).**
   Historical v1 Classic titles (`Random puzzle`) remain; saved Quick Play
   selections reset to manifest defaults; Classic→Color Extreme/Genius resolves to
-  Hard rather than legacy Medium; the hint card now invalidates on forced-cell
-  marks/apply and persists dismissed hints instead of staying open through
-  marks; completed controls use real disabled semantics; the hint trigger uses
+  Hard rather than legacy Medium; the initial migration hint card closed on a
+  forced-cell mark or apply, and the 2026-12-24 owner requirement now keeps
+  pending/resolved hints open until explicit dismissal (obsolete advice still
+  clears); completed controls use real disabled semantics; the hint trigger uses
   the shared non-numeric ring/fill and shake/reopen feedback; Reset confirmation
   uses the shared platform modal copy.
 - **G9 — Nonogram leaderboard seed code.** Left unchanged; Nonograms'
@@ -524,6 +531,29 @@ investigated and addressed on the branch before approval:
   a presentation-contract change explicitly instructed by the owner on
   2026-12-24, not one of the 2026-12-23 manifest extensions; the contract text
   and current game/design docs now state the rule.
+- **Hints stay open while the player applies a deduction (owner instruction
+  2026-12-24).** The owner reported that applying the first of several forced
+  squares closed the hint and appeared to start another cooldown. The shared
+  interaction requirement is now: hints never auto-close when a deduction is
+  partially or completely applied; the player explicitly dismisses them; no
+  visual/textual success feedback is added; applying never starts or resets a
+  cooldown (only revealing new information does); dismissing a pending hint
+  preserves progression and free reopening; dismissing a resolved hint clears it
+  so the next request may generate a new hint after any remaining cooldown; and
+  normal completion is unchanged. Each game keeps its own solving logic and
+  silently validates board changes: Nonograms' `hintProgress` treats forced
+  squares as pending/applied/invalid; Sudoku's `hintStepProgress` does the same
+  for placements and note eliminations. Pending and resolved-open hints stay
+  open; obsolete or contradictory advice is cleared; a resolved hint persists
+  only while its panel is open. No universal hint-resolution engine, new save
+  field, manifest change or runtime protocol change was added; `hintState`
+  fields are unchanged and resolution is derived from the saved board and
+  current game rules. A final-build Playwright Firefox probe confirmed partial
+  application keeps the Nonogram hint open with unchanged text and that closing
+  and reopening a pending hint preserves `step 3 of 3` during the cooldown. The
+  requirement is documented in `AGENTS.md`,
+  `docs/cartridge-contract.md`, architecture/new-game/design-system docs, game
+  docs and `docs/testing.md`.
 - **Library card background.** The Nonogram card image in the Library uses the
   platform card background and the game `tint`. The migration had left `tint` as
   the old cream, which matched the card and made Nonogram look background-less
@@ -531,8 +561,9 @@ investigated and addressed on the branch before approval:
   image has a blue backdrop at every column count in light and dark, and the
   menu controls use the same legacy blue tint.
 
-The fixes were committed after the first Phase 5 commit; the preview record and
-verification results below reflect the final build.
+The fixes were committed in follow-up commits after the first Phase 5 commit;
+the preview record and verification results below reflect the final build
+(build14) and full browser suite run.
 
 ## Contract review (2026-12-24)
 
@@ -548,12 +579,21 @@ Audit of the branch against the platform–game contract:
   prepared-level handoff, not a protocol change. Nonogram save/seed fields
   (`hintState`, `hintCooldownPausedAt`, generator versions, titles) are
   game-owned data, not platform contract.
-- **2026-12-24 owner instruction (presentation contract):** the optional final
-  hint action is removed from the shared panel and the contract; hints never
-  apply or solve for the player. This is a contract change, explicitly
-  instructed by the owner in this preview turn; it is recorded in
+- **2026-12-24 owner instructions (presentation contract):** first, the
+  optional final hint action is removed from the shared panel and the contract;
+  hints never apply or solve for the player. Second, the owner specified the
+  shared strategic hint interaction: applying part or all of a deduction never
+  auto-closes the hint or adds success feedback; the player dismisses it
+  explicitly; applying never starts or resets a cooldown; dismissing a pending
+  hint preserves progression and free reopening; dismissing a resolved hint
+  clears it for a future new hint after any remaining cooldown; and board
+  changes must not leave obsolete advice on screen. Both are contract changes
+  explicitly instructed by the owner in preview turns; they are recorded in
   [cartridge-contract.md](cartridge-contract.md) and current design/game docs.
-  It changes Sudoku's previously approved elimination Apply action as well.
+  The interaction change also applies to Sudoku (placements and note
+  eliminations) and keeps hint validity/resolution game-owned. No save schema,
+  manifest field, runtime protocol or package format changed; `hintState` keeps
+  its existing fields and resolution is derived at runtime.
 - **Additive platform/design-system changes, not manifest/runtime/package
   contract changes:** the `Color` standard platform label was added to
   `standardPlatformLabelKeys` and platform vocabulary (the English/Dutch
@@ -562,15 +602,13 @@ Audit of the branch against the platform–game contract:
   fix; Nonogram palette values, runtime internal paper/clue variables and
   bottom-aligned layout guidance. None adds a manifest field, runtime message,
   package format change or executable game hook.
-- **Flag for confirmation:** if the owner treats the standard platform label
-  list (`standardPlatformLabelKeys`) as part of the governed presentation
-  contract, the additive `Color` entry was not among the two 2026-12-23
-  approvals. It affects only platform vocabulary for leaderboard/Color badges
-  and leaves existing games unchanged; it can be reworked if a stricter reading
-  is preferred.
+- **`Color` standard label:** the owner confirmed on 2026-12-24 that adding
+  `Color` to the standard platform vocabulary is acceptable and no rework is
+  required. It remains an additive platform vocabulary entry (English/Dutch
+  platform messages already existed) and leaves existing games unchanged.
 - **No other contract change was found.** The contract text was updated for the
-  approved extensions, the owner-instructed hint-action removal and the
-  documented platform vocabulary; historical Phase 4 records are left as
+  approved extensions, the owner-instructed hint interaction/removal and the
+  accepted platform vocabulary; historical Phase 4 records are left as
   historical records.
 
 ## Owner review notes
@@ -578,16 +616,27 @@ Audit of the branch against the platform–game contract:
 Items for product-owner confirmation during preview:
 
 - The two 2026-12-23 manifest extensions were implemented as approved and only
-  as approved. The only additional contract change is the 2026-12-24 owner
-  instruction to remove the hint Apply/solve action; the contract audit above
-  lists the additive platform changes and the `Color` label flag for
-  confirmation.
+  as approved. The additional contract changes are the two 2026-12-24 owner
+  instructions: remove the hint Apply/solve action, and keep hints open until
+  explicit dismissal with game-owned validation/resolution and no cooldown reset
+  on applying. The contract audit above lists the additive platform changes;
+  `Color` in the standard platform vocabulary was accepted by the owner on
+  2026-12-24.
 - Color beta boundary: Color Quick Play and Painted Aviary are hidden when
   **Show beta games** is off; Nonograms remains stable; Color seed codes, held
   saves/pack progress and Color leaderboard boards are not gated by the beta
   preference.
 - Hint accounting: Nonograms keeps one `hintsUsed` per newly requested hint
   (not per stage), while each revealed stage has its own eight-second cooldown.
+- Hint interaction (2026-12-24): hints stay open through partial and complete
+  application without success feedback or a cooldown change; the player
+  dismisses them explicitly. Dismissing a pending hint keeps progress and free
+  reopening; dismissing a resolved hint allows a new hint after the remaining
+  cooldown; contradictory/obsolete marks clear the hint. The same rule applies
+  to Sudoku placements and note eliminations. Focused smokes and unit tests
+  cover both games; see manual checklist item 6.
+- `Color` in standard platform vocabulary was accepted by the owner on
+  2026-12-24; no rework was required.
 - Game settings toggles now persist with one preference PATCH per change and no
   pending loop. This was a pre-existing platform sync bug exposed when the
   nonograms smoke toggled the newly surfaced Game settings; it is fixed in shared
@@ -651,9 +700,9 @@ and a disposable test database at the configured public HTTPS test origin (the
 same relay pattern as Phases 2–4). **Preview status: running; the address is
 shared in the handoff message and is not committed here. `/health/ready` returned
 `{"status":"ok"}` locally and over the public route, `/cartridge-packages.json`
-listed Nonograms generation `c1fea34b892523ac`, and the preview serves the final
-build12 web bundle (`index-DbHlov-F.js`). The shared design-system action
-removal also rebuilt the Sudoku and Sokoban packages.** The preview auto-signs
+listed Nonograms generation `d64d3ff7b862f8d9`, and the preview serves the final
+build14 web bundle (`index-DbHlov-F.js`). The keep-open hint interaction also
+rebuilt the Sudoku package (`2aa801a0389313ae`); Sokoban is unchanged.** The preview auto-signs
 in a test user (test-mode, no production data). The implementation is not yet approved or merged. See the [verification record](cartridge-phase-5-verification.md#preview)
 for the route and manual probe record.
 
@@ -698,8 +747,14 @@ Owner-facing acceptance checklist (concrete steps and expected results):
    all three stages and confirm `Hints used` on the result sheet counts the hint
    once (not three times). Confirm each stage starts an eight-second cooldown
    and the Hint button shows the non-numeric cooldown fill when closed.
-   Challenge: mark unrelated squares (hint stays); mark a square the hint points
-   out or mark the named square (hint resolves). Confirm a conflicting/empty hint
+   Apply the deduction in parts: mark the first forced square and confirm the
+   hint stays open with the same text/highlights and unchanged cooldown (no
+   success feedback). Close the pending hint, reopen it, and confirm the viewed
+   stage and cooldown are preserved without a new charge. Mark the remaining
+   forced squares; the hint stays open, resolved. Close it explicitly and
+   confirm it clears while the remaining cooldown stays; after the cooldown a
+   new hint is generated. In a fresh hint, mark a forced square with the wrong
+   tool and confirm the obsolete advice clears. Confirm a conflicting/empty hint
    shows its message but is not persisted or charged, and no hint is invented
    from a historical save.
 7. **Hint persistence, pause and reset.** Unlock two stages, close Aviarium

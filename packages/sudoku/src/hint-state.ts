@@ -1,6 +1,6 @@
 import type { LogicalStep } from './logic.js'
 import type { HintState, SudokuSave } from './contracts.js'
-import { hintStepStillApplies } from './hints.js'
+import { hintStepProgress } from './hints.js'
 
 /** The stage hint content that an attempt save can restore. */
 export interface StoredHint {
@@ -37,9 +37,14 @@ export function restoreHint(save: SudokuSave, diagonal: boolean): { hint?: Store
   const invalid = state.originEntries.length !== size ||
     (state.originExcluded.length !== 0 && state.originExcluded.length !== size) ||
     state.step.updates.some(update => update.index < 0 || update.index >= size) ||
-    indices.some(index => index < 0 || index >= size) ||
-    !hintStepStillApplies(state.step, save.board.entries, diagonal, state.originEntries, state.originExcluded)
+    indices.some(index => index < 0 || index >= size)
   if (invalid) return { open: false }
+  const progress = hintStepProgress(
+    state.step, save.board.entries, save.board.notes, diagonal, state.originEntries)
+  if (progress === 'invalid') return { open: false }
+  // Resolved hints stay open only while the panel was open; once dismissed they
+  // are gone and the next request may generate a new hint after the cooldown.
+  if (progress === 'resolved' && !state.open) return { open: false }
   return {
     hint: {
       step: state.step, stage: state.stage, revealed: state.revealed,

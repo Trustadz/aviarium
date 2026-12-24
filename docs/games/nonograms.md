@@ -203,15 +203,23 @@ and technical decisions for the game. Platform-wide rules are in
     pause-aware: Pause freezes the remaining time, Resume continues it, and the
     remaining cooldown survives reloads and full close/offline reopen through
     the attempt save.
-  - The unresolved hint, its identity, revealed/viewed stages, open/dismissed
-    panel, usage and remaining cooldown persist in the game-owned save and are
+  - A pending hint, its identity, revealed/viewed stages, open/dismissed panel,
+    usage and remaining cooldown persist in the game-owned save and are
     revalidated against the restored board. Dismissing, reopening or revisiting
     a revealed stage does not charge another hint or restart the cooldown.
+    Applying part or all of the deduction never auto-closes the hint or adds
+    success feedback; the player dismisses it explicitly. Applying never starts
+    or resets the cooldown. Dismissing a pending hint preserves its progression
+    and free reopening; dismissing a resolved hint clears it so the next
+    request can generate a new hint after any remaining cooldown. A resolved
+    hint persists only while its panel is open.
   - Conflict and no-hint messages are ephemeral: they are not persisted and do
     not charge usage or start a cooldown.
-  - The hint stays open while the player marks unrelated squares. Marking a
-    square the hint points out, or applying the deduction, resolves it; any
-    board change that invalidates the line's deduction clears the hint.
+  - The hint stays open while the player marks unrelated squares, applies some
+    forced squares (remaining forced squares are still revalidated) or applies
+    all of them. Board changes that contradict a forced value or make the
+    remaining deduction obsolete clear the hint so stale advice is never shown;
+    normal completion keeps its normal result flow.
   - Some packs turn hints off; a pack's `hints: false` rule hides the trigger
     and the `Hints used` metric even if the player preference is on. The
     nonogram `nonogramHints` (Hints) and `nonogramTimer` (Show timer) settings
@@ -327,9 +335,13 @@ already held remain as before.
 - Open Painted Aviary, confirm the cover and six levels, play Blue Egg, choose
   each palette color, fill squares, and confirm the colored clues and completion.
 - Use a Color hint through all three stages and confirm the final instruction
-  names the color, and marking the named square resolves it; confirm the hint
-  offers no Apply/solve button and a new hint requires the eight-second cooldown.
-  Confirm marking a forced square invalidates the hint.
+  names the color; mark the named square (and some other forced squares first to
+  check partial application). Confirm the hint offers no Apply/solve button,
+  stays open without success feedback, and does not restart its cooldown. Close
+  it while pending and reopen it to confirm progression and free reopening; then
+  complete the deduction, dismiss it, and confirm a new hint waits for the
+  remaining eight-second cooldown. Mark a forced square with the wrong tool in a
+  fresh hint and confirm the obsolete advice clears.
 - Complete a row and a column and confirm their number boxes darken; create a
   conflict and confirm the affected clue rows/columns shake briefly, without
   an underline and without losing their colors.

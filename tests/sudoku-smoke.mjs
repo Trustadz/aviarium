@@ -757,15 +757,36 @@ try {
   await frame.locator('.cds-hint-panel').waitFor()
   await frame.waitForFunction(() => document.activeElement?.id === 'sudoku-hint-panel')
   assert.equal(await frame.locator('.cds-hint-progress').count(), 0)
+  const cooldownBeforeApply = (await waitForSave(save => save.hintState?.open === true && save.hintsUsed === 3,
+    'reopened final hint save')).hintCooldownUntil
 
-  // Performing the suggested move resolves the hint and leaves the cooldown in force.
+  // Performing the suggested move resolves the hint silently: the panel stays
+  // open, adds no success feedback and leaves the cooldown untouched until the
+  // player explicitly dismisses it.
+  const hintPanelBeforeMove = (await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim()
   await hintedTarget.press(String(hintValueUpdate.filledValue))
+  await frame.waitForFunction(({ index, value }) => {
+    const cells = document.querySelectorAll('.cell')
+    return cells[index]?.textContent?.trim() === String(value)
+  }, { index: hintValueUpdate.index, value: hintValueUpdate.filledValue })
+  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'applying the placement keeps the hint open')
+  assert.equal(await frame.locator('.sudoku-header-region').evaluate(element => getComputedStyle(element).visibility), 'hidden')
+  assert.equal((await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim(), hintPanelBeforeMove,
+    'applying the placement adds no success feedback')
+  const saveResolved = await waitForSave(save => save.board?.entries?.[hintValueUpdate.index] === hintValueUpdate.filledValue &&
+    save.hintState?.open === true, 'resolved open hint save')
+  assert.equal(saveResolved.hintsUsed, 3)
+  assert.equal(saveResolved.hintState?.stage, 3)
+  const resolvedUntil = saveResolved.hintCooldownUntil
+  assert.equal(resolvedUntil, cooldownBeforeApply, 'applying the placement does not start or reset the cooldown')
+  assert.ok(resolvedUntil > Date.now(), 'the cooldown remains after the suggested move')
+  // The player explicitly dismisses the resolved hint; the cooldown stays.
+  await frame.getByRole('button', { name: 'Close hint' }).click()
   await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   assert.equal(await frame.locator('.sudoku-header-region').evaluate(element => getComputedStyle(element).visibility), 'visible')
-  const saveResolved = await waitForSave(save => save.board?.entries?.[hintValueUpdate.index] === hintValueUpdate.filledValue,
-    'resolved hint save')
-  assert.equal(saveResolved.hintsUsed, 3)
-  assert.ok(saveResolved.hintCooldownUntil > Date.now(), 'the cooldown remains after the suggested move')
+  const saveAfterResolvedDismiss = await waitForSave(save => save.hintState === undefined, 'dismissed resolved hint save')
+  assert.equal(saveAfterResolvedDismiss.hintsUsed, 3)
+  assert.equal(saveAfterResolvedDismiss.hintCooldownUntil, resolvedUntil, 'dismissing a resolved hint keeps the cooldown')
   assert.match(await hintTrigger.getAttribute('aria-label'), /Hint available in \d+s/)
   assert.equal(await hintTrigger.getAttribute('aria-disabled'), 'true')
   assert.equal(await hintTrigger.evaluate(element => element.disabled), false, 'the Hint button stays interactive for cooldown feedback')

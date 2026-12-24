@@ -253,7 +253,16 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   space above the board and must not move, resize or cover the board or gameplay
   controls; its content scrolls inside on short, reader or enlarged-text
   viewports. Hints never include an action button that applies the deduction or
-  solves the cell; the player makes the move themselves. It has one container
+  solves the cell; the player makes the move themselves. Applying part or all of
+  a deduction never auto-closes the hint or adds success feedback; the player
+  explicitly dismisses it. Cooldowns are triggered only by revealing new
+  information, never by applying a deduction. Dismissing a pending hint
+  preserves its progression and free reopening; dismissing a resolved hint
+  clears it so the next request can generate a new hint after any remaining
+  cooldown. The game validates board changes silently: keep pending and
+  resolved-open hints, clear obsolete or incorrect advice, and preserve normal
+  completion. Validity/resolution stay game-owned; do not add a universal
+  hint-resolution engine. It has one container
   with a compact title row (lightbulb, technique
   name, dedicated non-overlapping close), an explanation taking the remaining
   height, and a compact bottom row of previous/next arrows with centred stage

@@ -695,7 +695,15 @@ Phase 4 product-owner direction (Sudoku implementation; 2026-12-23 simplificatio
   nested card or drag handle. Stage changes may use subtle content motion.
   Hints never include an action button that applies the deduction or solves the
   cell; the player makes the move themselves. The former optional final action
-  was removed by owner instruction on 2026-12-24.
+  was removed by owner instruction on 2026-12-24. Applying part or all of a
+  deduction never closes the hint or adds success feedback; the player
+  explicitly dismisses it. Cooldowns are triggered only by revealing new
+  information, never by applying a deduction. Dismissing a pending hint
+  preserves its progression and free reopening; dismissing a resolved hint
+  clears it for a future new hint after any remaining cooldown. Games validate
+  board changes silently, keep pending/resolved-open hints open, clear obsolete
+  or incorrect advice, and preserve normal completion. There is no universal
+  hint-resolution engine.
 - The game owns strategy content, solving, identity, validity, highlight
   targeting, stage counts, configured cooldown durations/policy and accounting.
   It also owns persistence of the unresolved hint state in its attempt save:

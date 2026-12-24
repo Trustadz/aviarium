@@ -293,8 +293,11 @@ conflict highlighting and mistake/lives feedback; Pause hiding the board and
 stopping active time; Share code generation and Play Seed replay; the simplified shared
 strategic hint panel through all three stages, including each stage's own
 cooldown, pause freezing and resume, dismiss/reopen, Escape dismissal,
-unrelated-move persistence, invalidation and resolution, a fresh hint after the
-cooldown, Hint-button reopen/highlight/shake feedback, the circular cooldown
+unrelated-move persistence, partial and complete application keeping the panel
+open without success feedback or a cooldown change, pending dismiss/reopen with
+preserved progression, explicit dismissal of a resolved hint, obsolete-advice
+invalidation and a fresh hint after the cooldown, Hint-button
+reopen/highlight/shake feedback, the circular cooldown
 ring, revealed-stage previous/next and swipe/keyboard navigation, hidden end
 arrows, one container with title-row close and centered dots, no
 carousel/padlock/resistance, stable navigation row and board/control positions,
@@ -366,7 +369,11 @@ through the deterministic main-thread fallback, checks the corrected blue-grey
 Nonogram palette (blue tint, cream runtime paper/clues) and asserts the Library
 card image has a distinct tinted backdrop at 1–2 columns in light mode. Hints
 are verified to offer no Apply/solve button: the player marks the named target
-themselves. The suite is registered in `tests/browser-suite.mjs` after the Sudoku suite with
+themselves. Partial application keeps the panel open without success feedback or
+a cooldown change; dismissing a pending hint preserves progression for free
+reopening; completing the deduction keeps the panel open until the player
+dismisses it, after which a fresh hint waits for the remaining cooldown; a
+contradictory mark clears obsolete advice. The suite is registered in `tests/browser-suite.mjs` after the Sudoku suite with
 an isolated database; its own server defaults to port 4401 and uses
 `AVIARIUM_NONOGRAMS_TEST_DATABASE_URL` for its database. After `npm run build`,
 run it directly with
@@ -434,7 +441,11 @@ and bottom controls stay inside the cartridge viewport, covering the Sudoku
 title/Hint clipping regression. Sudoku additionally checks the hint panel's
 header replacement, stable board/control geometry, non-overlap, stage/cooldown
 feedback, accounting, both number-pad arrangements and the equal six-cell
-secondary grid. The Nonograms smoke checks the shared page shell and
+secondary grid. Its hint flow checks that applying the suggested placement keeps
+the resolved hint open with no success feedback or cooldown change until the
+player dismisses it, after which a new hint respects the remaining cooldown.
+Unit tests cover partial multi-target elimination with notes, resolved-open
+restore, dismissed-resolved clearing and invalid advice. The Nonograms smoke checks the shared page shell and
 `GameplayHeader` hierarchy/context/timer, `.cds-button` tool controls,
 `aria-pressed` toggles, `Undo` terminology, viewport fit at phone portrait,
 phone landscape and desktop, and the shared hint panel with Nonogram content,

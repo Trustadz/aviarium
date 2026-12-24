@@ -1203,42 +1203,79 @@ try {
   await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('3 of 3'))
   const revisitedSave = (await waitForSave(eggLevelId, value => value.hintsUsed === 1, 'revisit accounting')).data
   assert.equal(revisitedSave.hintCooldownUntil, save.hintCooldownUntil, 'revisiting stages does not restart the cooldown')
-  // The player marks the forced target themselves; marking it clears the hint
-  // and keeps the cooldown.
+  // The player applies the deduction themselves in parts. The hint must stay
+  // open, keep its progression and cooldown, and add no success feedback.
+  const panelBeforeMove = await panelText()
   await frame.getByRole('button', { name: 'Fill', exact: true }).tap()
-  await frame.locator('.nonogram-cell[data-hint-target="true"]').tap()
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
-  await frame.waitForFunction(() => document.querySelectorAll('.nonogram-cell')[15]?.dataset.mark === '1')
-  save = (await waitForSave(eggLevelId, value => value.board[15] === 1, 'player-applied deduction save')).data
+  await frame.locator('.nonogram-cell').nth(15).tap()
+  await frame.locator('.nonogram-cell').nth(16).tap()
+  await frame.waitForFunction(() => document.querySelectorAll('.nonogram-cell')[16]?.dataset.mark === '1')
+  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'partial application keeps the hint open')
+  assert.equal(await stageLabel(), 'Hint, step 3 of 3')
+  assert.equal(await panelText(), panelBeforeMove, 'partial application adds no success feedback')
+  save = (await waitForSave(eggLevelId, value => value.board[15] === 1 && value.board[16] === 1,
+    'partial application save')).data
   assert.equal(save.hintsUsed, 1)
-  assert.equal(save.hintState, undefined, 'marking the named square clears the hint state')
-  assert.equal(save.hintCooldownUntil, revisitedSave.hintCooldownUntil, 'the cooldown remains after the move')
+  assert.equal(save.hintState?.open, true)
+  assert.equal(save.hintState?.stage, 3)
+  assert.equal(save.hintCooldownUntil, revisitedSave.hintCooldownUntil, 'applying keeps the cooldown')
+  // Explicitly dismissing an unresolved hint preserves progression; reopening is free.
+  await frame.getByRole('button', { name: 'Close hint' }).click()
+  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   assert.equal(await frame.locator('.nonogram-header-region').evaluate(element => getComputedStyle(element).visibility), 'visible')
+  save = (await waitForSave(eggLevelId, value => value.hintState?.open === false, 'dismissed pending hint save')).data
+  assert.equal(save.hintState?.stage, 3, 'dismissing keeps the viewed progression')
+  assert.equal(save.hintsUsed, 1, 'dismissing does not charge another hint')
+  assert.equal(save.hintCooldownUntil, revisitedSave.hintCooldownUntil, 'dismissing does not restart the cooldown')
+  assert.match(await hintTrigger.getAttribute('aria-label'), /Hint, step 3 of 3/)
+  assert.equal(await hintTrigger.getAttribute('aria-disabled'), null, 'an unresolved dismissed hint reopens during cooldown')
+  await hintTrigger.click()
+  await frame.locator('.cds-hint-panel').waitFor()
+  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  assert.equal(await stageLabel(), 'Hint, step 3 of 3', 'reopening preserves the revealed progression')
+  save = (await waitForSave(eggLevelId, value => value.hintState?.open === true && value.hintState?.stage === 3,
+    'reopened pending hint save')).data
+  assert.equal(save.hintsUsed, 1)
+  assert.equal(save.hintCooldownUntil, revisitedSave.hintCooldownUntil)
+  // Completing the forced squares resolves the hint silently; the panel stays
+  // open and the player explicitly dismisses it.
+  for (const index of [17, 18, 19]) await frame.locator('.nonogram-cell').nth(index).tap()
+  await frame.waitForFunction(() => [15, 16, 17, 18, 19]
+    .every(index => document.querySelectorAll('.nonogram-cell')[index]?.dataset.mark === '1'))
+  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'a fully applied deduction stays open')
+  assert.equal(await panelText(), panelBeforeMove, 'completing the deduction adds no success feedback')
+  assert.equal(await frame.locator('.nonogram-cell[data-hint-target="true"]').count(), 1,
+    'the target highlight stays until the player dismisses the hint')
+  assert.equal(await frame.locator('.nonogram-cell[data-hint-cell="true"]').count(), 5,
+    'the forced-square highlights stay until the player dismisses the hint')
+  save = (await waitForSave(eggLevelId, value => value.board[19] === 1 && value.hintState?.open === true,
+    'resolved open hint save')).data
+  assert.equal(save.hintsUsed, 1)
+  assert.equal(save.hintState?.stage, 3)
+  assert.equal(save.hintCooldownUntil, revisitedSave.hintCooldownUntil, 'applying does not start or reset the cooldown')
+  await frame.getByRole('button', { name: 'Close hint' }).click()
+  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  assert.equal(await frame.locator('.nonogram-header-region').evaluate(element => getComputedStyle(element).visibility), 'visible')
+  save = (await waitForSave(eggLevelId, value => value.hintState === undefined, 'resolved dismissed hint save')).data
+  assert.equal(save.hintsUsed, 1)
+  assert.equal(save.hintCooldownUntil, revisitedSave.hintCooldownUntil, 'dismissing resolved keeps the cooldown')
   assert.equal(await hintTrigger.getAttribute('aria-disabled'), 'true')
   assert.equal(await frame.locator('.cds-hint-trigger-fill').count(), 1)
   await hintTrigger.click({ force: true })
   await frame.locator('.cds-hint-trigger.is-shaking').waitFor({ timeout: 1500 })
   assert.equal(await frame.locator('.cds-hint-panel').count(), 0)
   // After the cooldown a fresh hint is requested and counts as one new hint.
-  await waitForHintReady(hintTrigger, 'post-move cooldown')
+  await waitForHintReady(hintTrigger, 'post-resolution cooldown')
   assert.equal(await frame.locator('.cds-hint-trigger-fill').count(), 0)
   await hintTrigger.click()
   await frame.locator('.cds-hint-panel').waitFor()
   await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
   assert.equal(await stageLabel(), 'Hint, step 1 of 3')
-  assert.equal(await frame.locator('.cds-hint-panel-head h2').innerText(), 'Full line')
   save = (await waitForSave(eggLevelId, value => value.hintsUsed === 2, 'fresh hint accounting')).data
   assert.equal(save.hintState?.stage, 1)
-  // Marking a forced square invalidates the hint.
-  await cells.nth(16).tap()
+  // Dismiss this unresolved hint before Auto Solve; completion still clears it.
+  await frame.getByRole('button', { name: 'Close hint' }).click()
   await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
-  await frame.waitForFunction(() => document.querySelectorAll('.nonogram-cell')[16]?.dataset.mark === '1')
-  save = (await waitForSave(eggLevelId, value => value.board[16] === 1, 'invalidated hint save')).data
-  assert.equal(save.hintsUsed, 2)
-  assert.equal(save.hintState, undefined, 'marking a forced square invalidates the hint')
-  assert.ok(save.hintCooldownUntil > Date.now(), 'the cooldown remains after invalidation')
-  assert.equal(await frame.locator('.cds-hint-trigger-fill').count(), 1)
-  assert.equal(await frame.locator('.nonogram-header-region').evaluate(element => getComputedStyle(element).visibility), 'visible')
 
   // Auto Solve: completed controls are disabled, the board stays put, the shared
   // result sheet shows the hint metric and the exact pack level leaderboard.
@@ -1618,39 +1655,87 @@ try {
   assert.equal(easySave.hintState?.revealed, 3)
   const easyStage3Until = easySave.hintCooldownUntil
   assert.ok(easyStage3Until > easyStage2Until)
+  const easyPanelBeforeMove = await easyPanelText()
   await frame.getByRole('button', { name: 'Fill', exact: true }).tap()
   await frame.locator('.nonogram-cell[data-hint-target="true"]').tap()
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  // The first forced square is only part of this deduction: the panel stays
+  // open, adds no success feedback and leaves the cooldown untouched.
+  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'applying the named square keeps the hint open')
+  assert.equal(await easyPanelText(), easyPanelBeforeMove, 'applying the named square adds no success feedback')
   await frame.waitForFunction(() => document.querySelectorAll('.nonogram-cell')[0]?.dataset.mark === '1')
-  easySave = (await waitForSave(easy.id, value => value.board[0] === 1, 'V2_EASY player-move save')).data
+  easySave = (await waitForSave(easy.id, value => value.board[0] === 1 && value.hintState?.open === true,
+    'V2_EASY partial application save')).data
   assert.equal(easySave.hintsUsed, 1)
-  assert.equal(easySave.hintState, undefined)
+  assert.equal(easySave.hintState?.stage, 3)
+  assert.equal(easySave.hintCooldownUntil, easyStage3Until, 'applying does not start or reset the cooldown')
+  // Dismissing the still-pending hint preserves progression and reopening is free.
+  await frame.getByRole('button', { name: 'Close hint' }).click()
+  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  easySave = (await waitForSave(easy.id, value => value.hintState?.open === false && value.hintState?.stage === 3,
+    'V2_EASY dismissed pending hint save')).data
+  assert.equal(easySave.hintsUsed, 1, 'dismissing a pending hint does not charge another hint')
+  assert.equal(easySave.hintCooldownUntil, easyStage3Until, 'dismissing does not restart the cooldown')
+  assert.match(await easyTrigger.getAttribute('aria-label'), /Hint, step 3 of 3/)
+  assert.equal(await easyTrigger.getAttribute('aria-disabled'), null, 'a pending dismissed hint can be reopened during cooldown')
+  await easyTrigger.click()
+  await frame.locator('.cds-hint-panel').waitFor()
+  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  assert.equal(await easyStage(), 'Hint, step 3 of 3', 'reopening preserves the progression')
+  easySave = (await waitForSave(easy.id, value => value.hintState?.open === true && value.hintState?.stage === 3,
+    'V2_EASY reopened hint save')).data
+  assert.equal(easySave.hintsUsed, 1)
   assert.equal(easySave.hintCooldownUntil, easyStage3Until)
-  await easyTrigger.click({ force: true })
-  await frame.locator('.cds-hint-trigger.is-shaking').waitFor({ timeout: 1500 })
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 0)
-  // Fresh hint after cooldown counts as a second hint; marking a forced square
-  // invalidates it and leaves the cooldown in force.
-  await waitForHintReady(easyTrigger, 'V2_EASY post-move cooldown')
+  // Apply the remaining forced squares. The hint stays open, resolved, with no
+  // success feedback and no cooldown change until the player dismisses it.
+  const easyForced = easySave.hintState.deduction.forced.filter(cell => cell.index !== 0)
+  assert.ok(easyForced.length > 0, 'V2_EASY hint forces more than the named square')
+  for (const cell of easyForced) {
+    await frame.getByRole('button', { name: cell.value === 1 ? 'Fill' : 'Mark blank', exact: true }).tap()
+    await frame.locator('.nonogram-cell').nth(cell.index).tap()
+    await waitForSave(easy.id, value => value.board[cell.index] === cell.value, 'V2_EASY forced square save')
+  }
+  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'a fully applied deduction stays open')
+  assert.equal(await easyPanelText(), easyPanelBeforeMove, 'completing the deduction adds no success feedback')
+  easySave = (await waitForSave(easy.id, value => easyForced.every(cell => value.board[cell.index] === cell.value) &&
+    value.hintState?.open === true, 'V2_EASY resolved open hint save')).data
+  assert.equal(easySave.hintsUsed, 1)
+  assert.equal(easySave.hintCooldownUntil, easyStage3Until, 'applying does not start or reset the cooldown')
+  await frame.getByRole('button', { name: 'Close hint' }).click()
+  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  easySave = (await waitForSave(easy.id, value => value.hintState === undefined, 'V2_EASY resolved dismiss save')).data
+  assert.equal(easySave.hintsUsed, 1)
+  assert.equal(easySave.hintCooldownUntil, easyStage3Until, 'dismissing resolved keeps the cooldown')
+  // Fresh hint after the cooldown counts as a second hint. Marking one of its
+  // forced squares with the wrong tool makes the advice obsolete, so it clears
+  // while the cooldown remains in force.
+  await waitForHintReady(easyTrigger, 'V2_EASY post-resolution cooldown')
   await easyTrigger.click()
   await frame.locator('.cds-hint-panel').waitFor()
   await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
   assert.equal(await easyStage(), 'Hint, step 1 of 3')
-  easySave = (await waitForSave(easy.id, value => value.hintsUsed === 2, 'V2_EASY fresh hint save')).data
-  assert.equal(easySave.hintState?.stage, 1)
+  easySave = (await waitForSave(easy.id, value => value.hintsUsed === 2 && value.hintState?.stage === 1,
+    'V2_EASY fresh hint save')).data
   const easySecondUntil = easySave.hintCooldownUntil
-  await frame.locator('.nonogram-cell').nth(1).tap()
+  const freshForced = easySave.hintState.deduction.forced[0]
+  const wrongValue = freshForced.value === 1 ? 2 : 1
+  await frame.getByRole('button', { name: freshForced.value === 1 ? 'Mark blank' : 'Fill', exact: true }).tap()
+  await frame.locator('.nonogram-cell').nth(freshForced.index).tap()
   await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
-  await frame.waitForFunction(() => document.querySelectorAll('.nonogram-cell')[1]?.dataset.mark === '1')
-  easySave = (await waitForSave(easy.id, value => value.board[1] === 1, 'V2_EASY invalidation save')).data
+  await frame.waitForFunction(({ index, mark }) => document.querySelectorAll('.nonogram-cell')[index]?.dataset.mark === mark,
+    { index: freshForced.index, mark: String(wrongValue) })
+  easySave = (await waitForSave(easy.id, value => value.board[freshForced.index] === wrongValue &&
+    value.hintState === undefined, 'V2_EASY invalidation save')).data
   assert.equal(easySave.hintsUsed, 2)
-  assert.equal(easySave.hintState, undefined, 'marking a forced square invalidates the hint')
+  assert.equal(easySave.hintState, undefined, 'a contradictory mark clears the obsolete hint')
   assert.equal(easySave.hintCooldownUntil, easySecondUntil)
   assert.equal(await frame.locator('.nonogram-cell[data-hint-line="true"]').count(), 0)
   // Reset: cancel keeps the board; confirm clears marks/undo and drops the hint
   // while keeping the attempt, elapsed time, hints used and cooldown.
-  await frame.locator('.nonogram-cell').nth(20).tap()
-  await waitForSave(easy.id, value => value.board[20] === 1, 'V2_EASY reset-prep save')
+  const resetPrep = frame.locator('.nonogram-cell[data-mark="0"]').first()
+  const resetPrepIndex = Number(await resetPrep.getAttribute('data-cell'))
+  await resetPrep.tap()
+  const resetPrepRow = await waitForSave(easy.id, value => value.board[resetPrepIndex] !== 0, 'V2_EASY reset-prep save')
+  const resetPrepMark = resetPrepRow.data.board[resetPrepIndex]
   const beforeResetRow = await readLocalSession(easy.id)
   await page.getByRole('button', { name: 'Reset', exact: true }).tap()
   await page.locator('.platform-modal').waitFor()
@@ -1658,9 +1743,9 @@ try {
   await page.locator('.platform-modal').getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.locator('.platform-modal').waitFor({ state: 'detached' })
   assert.equal(await frame.locator('.nonogram-cell').nth(0).getAttribute('data-mark'), '1', 'cancel keeps the board')
-  assert.equal(await frame.locator('.nonogram-cell').nth(20).getAttribute('data-mark'), '1')
-  const beforeResetRemaining = cooldownRemaining((await waitForSave(easy.id, value => value.board[20] === 1,
-    'V2_EASY cancel reset save')).data)
+  assert.equal(await frame.locator('.nonogram-cell').nth(resetPrepIndex).getAttribute('data-mark'), String(resetPrepMark))
+  const beforeResetRemaining = cooldownRemaining((await waitForSave(easy.id,
+    value => value.board[resetPrepIndex] === resetPrepMark, 'V2_EASY cancel reset save')).data)
   await confirmReset()
   await frame.waitForFunction(() => [...document.querySelectorAll('.nonogram-cell')].every(cell => cell.dataset.mark === '0'))
   const resetRow = await waitForSave(easy.id, value => value.board.every(mark => mark === 0) && value.undo.length === 0,
@@ -1675,6 +1760,7 @@ try {
     'Reset keeps the remaining hint cooldown')
   assert.equal(await tool('Undo').isDisabled(), true, 'Reset clears undo history')
   // Reduced-motion and reader conflict cues on the cleared board.
+  await frame.getByRole('button', { name: 'Fill', exact: true }).tap()
   const easyRowConflict = () => frame.locator('.nonogram-row-clue').nth(1)
   await frame.locator('.nonogram-cell').nth(5).tap()
   await frame.locator('.nonogram-cell').nth(6).tap()

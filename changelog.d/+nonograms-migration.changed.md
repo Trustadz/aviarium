@@ -52,3 +52,12 @@ which resolves the hint and keeps the cooldown.
 tinted backdrop again at every column count in light and dark mode. The legacy
 blue tint was restored, which also tints menu controls; the runtime board keeps
 its cream paper and blue clues.
+
+**Hints stay open while a deduction is applied.** In Nonograms and Sudoku a
+revealed strategic hint no longer closes automatically when the player applies
+part or all of its deduction, adds no success feedback, and does not start or
+reset a cooldown. The player dismisses it explicitly. Dismissing a pending hint
+keeps its progression and free reopening; dismissing a resolved hint clears it
+so the next request may generate a new hint after any remaining cooldown. The
+game validates board changes and silently clears obsolete advice; normal puzzle
+completion is unchanged.

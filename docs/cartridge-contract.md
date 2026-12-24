@@ -304,7 +304,15 @@ centered stage dots, a circular forward-arrow cooldown ring and open, reopen,
 highlight and shake feedback. Hints never include an action button that applies
 the deduction or solves the cell; the player makes the move themselves. This
 removed the former optional final action on 2026-12-24 by explicit owner
-instruction. Arrows have no separate backgrounds/borders and are hidden without
+instruction. Applying part or all of a deduction never closes the hint or adds
+visual/textual success feedback; the player explicitly dismisses it. Cooldowns
+are triggered only by revealing new information, never by applying a deduction.
+Dismissing a pending hint preserves its progression and free reopening;
+dismissing a resolved hint clears it so the next request may generate a new hint
+after any remaining cooldown. The game silently validates board changes: it
+keeps pending or resolved-open hints, clears obsolete or incorrect advice, and
+preserves normal completion. Validity and resolution stay game-owned; there is
+no universal hint-resolution engine. Arrows have no separate backgrounds/borders and are hidden without
 shifting layout at the ends. There is no carousel, neighbouring preview, padlock
 or swipe resistance/bounce. Simple horizontal swipes, previous and keyboard
 left/right revisit already-revealed stages; only the forward arrow can unlock a
@@ -732,14 +740,19 @@ The migration adds these checks:
 - **Sudoku migration:** `tests/sudoku-smoke.mjs` covers worker-backed Quick Play
   generation without a server call, platform Reset/Pause/Resume, seed review
   validation, the simplified shared strategic hint panel through its stages and
-  independent cooldowns, dismiss/reopen and unrelated-move behavior, hint-state
-  persistence across full close/offline resume, feedback, accounting, layout
-  stability and both number-pad layouts; Share code replay,
+  independent cooldowns, dismiss/reopen and unrelated-move behavior, keep-open
+  pending/resolved application with explicit dismissal and no cooldown reset,
+  obsolete-advice invalidation, hint-state persistence across full close/offline
+  resume, feedback, accounting, layout stability and both number-pad layouts;
+  Share code replay,
   Auto Solve, the result sheet and pack progression.
 - **Nonograms migration:** the Nonograms smoke and unit suites cover the runtime
   package, worker generation, seed review and historical seed codes, pack
   progression, strategic hints with Nonogram accounting and cooldown policy,
-  hint-state persistence, Pause/Resume, Reset, Share, result and leaderboard
+  partial/complete application keeping the panel open without success feedback
+  or cooldown reset, pending dismiss/reopen, resolved dismissal and obsolete
+  advice invalidation, hint-state persistence, Pause/Resume, Reset, Share,
+  result and leaderboard
   presentation, conditional Quick Play fields and beta content, Game settings,
   localization, offline package playback and the legacy Nonogram download-cache
   migration. Phase 5 is implemented locally pending product-owner approval; the

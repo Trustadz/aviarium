@@ -106,7 +106,14 @@ labels passed in the runtime handshake for shared vocabulary (`Time`,
   space and must not move, resize or cover the board or gameplay controls;
   content scrolls inside short, reader or enlarged-text viewports. Hints never
   include an action button that applies the deduction or solves the cell; the
-  player makes the move themselves. Games with
+  player makes the move themselves. Applying part or all of a deduction never
+  auto-closes the panel or adds success feedback; the player explicitly dismisses
+  it. Applying never starts or resets a cooldown; only revealing new information
+  does. Dismissing a pending hint preserves its progression and free reopening;
+  dismissing a resolved hint clears it for the next request after the remaining
+  cooldown. Games validate board changes themselves, keep pending/resolved-open
+  hints, clear obsolete advice and preserve normal completion; no universal
+  resolution engine is added. Games with
   multi-tiered/phased hints bottom-align the board and controls in the gameplay
   area so the header slot is as large as possible (Sudoku and Nonograms use this
   layout). Close and

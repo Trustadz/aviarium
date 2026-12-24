@@ -5,7 +5,7 @@ import {
   hintStageCooldownMs, nonogramSaveSchema, pauseHintCooldown, resumeHintCooldown,
   type HintState, type NonogramSave,
 } from './contracts.js'
-import { hintStateFrom, hintStillApplies, restoreHint, type StoredHint } from './hint-state.js'
+import { hintProgress, hintStateFrom, hintStillApplies, restoreHint, type StoredHint } from './hint-state.js'
 import { findHint, fromColorPicture, type Cell, type HintDeduction, type PuzzleContent } from './puzzles.js'
 
 type MonoNonogramSave = Extract<NonogramSave, { format: 1 }>
@@ -104,18 +104,41 @@ test('historical saves without hint state remain valid and restore no invented h
   assert.equal(nonogramSaveSchema.parse(prepared).hintsUsed, 2)
 })
 
-test('marking a forced cell or changing the hinted line invalidates the hint', () => {
+test('applying forced cells keeps the hint pending or resolved, while wrong marks invalidate it', () => {
+  assert.ok(monoHint.forced.length > 1, 'the fixture hint forces multiple cells')
   const forced = monoHint.forced[0]
   const wrongValue = forced.value === 1 ? 2 : 1
-  const cases: { label: string; board: Cell[] }[] = [
-    { label: 'forced cell marked with its forced value', board: marked(monoBoard, forced.index, forced.value) },
-    { label: 'forced cell marked with the wrong value', board: marked(monoBoard, forced.index, wrongValue) },
-    { label: 'a mark changes the line technique and forced cells', board: marked(monoBoard, 0, 1) },
-  ]
-  for (const { label, board } of cases) {
-    assert.equal(hintStillApplies(monoPuzzle, board, monoHint), false, label)
-    const save = monoSave({ board, hintState: hintStateFrom(storedHint(monoHint), true) })
-    assert.deepEqual(restoreHint(monoPuzzle, nonogramSaveSchema.parse(save)), { open: false }, label)
+
+  // Partial application: the remaining forced cells are still forced, so the
+  // hint stays pending and a dismissed hint can be restored with its progress.
+  const partial = marked(monoBoard, forced.index, forced.value)
+  assert.equal(hintProgress(monoPuzzle, partial, monoHint), 'pending')
+  assert.equal(hintStillApplies(monoPuzzle, partial, monoHint), true)
+  const pendingSave = nonogramSaveSchema.parse(
+    monoSave({ board: partial, hintState: hintStateFrom(storedHint(monoHint), false) }))
+  assert.deepEqual(restoreHint(monoPuzzle, pendingSave), { hint: storedHint(monoHint), open: false })
+
+  // Complete application: resolved; retained only while the panel is open.
+  const resolvedBoard = [...monoBoard]
+  for (const cell of monoHint.forced) resolvedBoard[cell.index] = cell.value as Cell
+  assert.equal(hintProgress(monoPuzzle, resolvedBoard, monoHint), 'resolved')
+  assert.equal(hintStillApplies(monoPuzzle, resolvedBoard, monoHint), false)
+  const openResolved = nonogramSaveSchema.parse(
+    monoSave({ board: resolvedBoard, hintState: hintStateFrom(storedHint(monoHint), true) }))
+  assert.deepEqual(restoreHint(monoPuzzle, openResolved), { hint: storedHint(monoHint), open: true })
+  const dismissedResolved = nonogramSaveSchema.parse(
+    monoSave({ board: resolvedBoard, hintState: hintStateFrom(storedHint(monoHint), false) }))
+  assert.deepEqual(restoreHint(monoPuzzle, dismissedResolved), { open: false })
+
+  // Wrong value or an unrelated change that alters the deduction is obsolete.
+  for (const [label, board] of [
+    ['forced cell marked with the wrong value', marked(monoBoard, forced.index, wrongValue)],
+    ['a mark changes the line technique and forced cells', marked(monoBoard, 0, 1)],
+  ] as const) {
+    assert.equal(hintProgress(monoPuzzle, board, monoHint), 'invalid', label)
+    const save = nonogramSaveSchema.parse(
+      monoSave({ board, hintState: hintStateFrom(storedHint(monoHint), true) }))
+    assert.deepEqual(restoreHint(monoPuzzle, save), { open: false }, label)
   }
 })
 
@@ -136,14 +159,24 @@ test('a color hint validates its palette and forced color marks', () => {
 
   const forced = colorHint.forced[0]
   assert.ok(forced.value >= 2, 'the fixture forces a colored square')
-  const sameMark = marked(colorBoard, forced.index, forced.value)
   const wrongMark = marked(colorBoard, forced.index, 1)
-  assert.equal(hintStillApplies(colorPuzzle, sameMark, colorHint), false)
-  assert.equal(hintStillApplies(colorPuzzle, wrongMark, colorHint), false)
-  for (const board of [sameMark, wrongMark]) {
-    const save = colorSave({ board, hintState: hintStateFrom(hint, true) })
-    assert.deepEqual(restoreHint(colorPuzzle, nonogramSaveSchema.parse(save)), { open: false })
-  }
+  const resolvedBoard = [...colorBoard]
+  for (const cell of colorHint.forced) resolvedBoard[cell.index] = cell.value
+  assert.equal(hintProgress(colorPuzzle, resolvedBoard, colorHint), 'resolved')
+  assert.equal(hintProgress(colorPuzzle, wrongMark, colorHint), 'invalid')
+  // A wrongly marked forced square invalidates; a resolved hint is kept only open.
+  assert.deepEqual(restoreHint(colorPuzzle, colorSave({ board: wrongMark, hintState: hintStateFrom(hint, true) })), { open: false })
+  assert.deepEqual(restoreHint(colorPuzzle, colorSave({ board: resolvedBoard, hintState: hintStateFrom(hint, true) })),
+    { hint, open: true })
+  assert.deepEqual(restoreHint(colorPuzzle, colorSave({ board: resolvedBoard, hintState: hintStateFrom(hint, false) })),
+    { open: false })
+  // A single correctly applied forced square can be pending or resolved;
+  // either way an open panel restores and a wrongly marked one does not.
+  const sameMark = marked(colorBoard, forced.index, forced.value)
+  const sameProgress = hintProgress(colorPuzzle, sameMark, colorHint)
+  assert.ok(sameProgress === 'pending' || sameProgress === 'resolved')
+  assert.deepEqual(restoreHint(colorPuzzle, colorSave({ board: sameMark, hintState: hintStateFrom(hint, true) })),
+    { hint, open: true })
 
   // A blank mark outside the hinted row leaves the row 0 deduction unchanged.
   const unrelated = marked(colorBoard, 24, 1)

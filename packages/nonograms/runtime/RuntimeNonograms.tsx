@@ -19,7 +19,7 @@ import {
   resetNonogramInput, resumeHintCooldown,
   type NonogramLevel, type NonogramPack, type NonogramSave,
 } from '../src/contracts.js'
-import { hintStateFrom, hintStillApplies, restoreHint, type StoredHint } from '../src/hint-state.js'
+import { hintProgress, hintStateFrom, restoreHint, type StoredHint } from '../src/hint-state.js'
 import { colorName, lineName, techniqueExplanation, techniqueTitles, type RuntimeTranslate } from './copy.js'
 import {
   effectivePreferences, levelTitle, newGameLevel, packLocationFor, packTitle, shareCode as makeShareCode,
@@ -377,23 +377,46 @@ export const RuntimeNonograms = forwardRef<RuntimeNonogramsHandle, RuntimeNonogr
   function dismissHint() {
     setHintOpen(false)
     focusHintTrigger()
-    if (isDeductionHint(hint)) void persistHintState(hint, false)
-    else setHint(undefined)
+    if (!isDeductionHint(hint)) { setHint(undefined); return }
+    // A still-pending hint keeps its progression for reopening without cost.
+    // A resolved (or obsolete) hint is cleared; any remaining cooldown is left
+    // untouched, so the next request can generate a new hint once it expires.
+    const progress = hintProgress(puzzle, saveRef.current.board, hint.deduction)
+    if (progress === 'pending') void persistHintState(hint, false)
+    else {
+      setHint(undefined)
+      void persistHintState(undefined, false)
+    }
   }
 
-  /** Any board change revalidates an open hint; ephemeral messages clear too. */
+  /**
+   * Board changes never auto-close a hint merely because the player applied
+   * part or all of its deduction. The game revalidates silently:
+   * - pending: keep the hint and its progression;
+   * - resolved: keep an open panel until the player dismisses it, and drop a
+   *   hint that was already dismissed once it resolves;
+   * - invalid/obsolete: clear it so stale advice is never presented as current;
+   * - completed: normal completion clears the hint and opens the result sheet.
+   * Cooldown is never started or reset here; only revealing a new stage does.
+   */
   function onBoardChange(board: number[], undo: number[][], dropHint = false) {
     const current = saveRef.current
     const completed = matchesPuzzle(puzzle, board)
     const deductionHint = isDeductionHint(hint) ? hint : undefined
-    let invalidHint = dropHint || completed || !deductionHint
-    if (!invalidHint && deductionHint) invalidHint = !hintStillApplies(puzzle, board, deductionHint.deduction)
-    if (hint && invalidHint) clearHint()
+    let drop = dropHint || completed || !deductionHint
+    if (!drop && deductionHint) {
+      const progress = hintProgress(puzzle, board, deductionHint.deduction)
+      if (progress === 'invalid' || (progress === 'resolved' && !hintOpen)) {
+        drop = true
+        if (progress === 'resolved') setHint(undefined)
+      }
+    }
+    if (hint && drop) clearHint()
     touched.current = true
     const next = buildSave(current, board, undo)
     next.completed = completed
     next.completedAt = completed ? Date.now() : undefined
-    if (invalidHint || !deductionHint) delete next.hintState
+    if (drop || !deductionHint) delete next.hintState
     else next.hintState = hintStateFrom(deductionHint, hintOpen)
     void snapshot(next)
   }

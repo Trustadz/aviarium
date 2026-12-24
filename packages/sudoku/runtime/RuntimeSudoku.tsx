@@ -25,7 +25,7 @@ import {
   presentationFacts, shareCode as makeShareCode, translator, newGameLevel,
 } from './helpers.js'
 import { hintErrorTitles, stepExplanation, technique } from './copy.js'
-import { hintStepStillApplies } from '../src/hints.js'
+import { hintStepProgress } from '../src/hints.js'
 import { hintStateFrom, restoreHint, type StoredHint } from '../src/hint-state.js'
 import { Grid } from './Grid.js'
 import { sudokuCompletionWave } from '../src/completion.js'
@@ -107,7 +107,6 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
   const [hintPanelGlow, setHintPanelGlow] = useState(0)
   const [hintTriggerShake, setHintTriggerShake] = useState(0)
   const [hintArea, setHintArea] = useState({ top: 0, maxHeight: 0 })
-  const [excluded, setExcluded] = useState<number[]>([])
   const [lostLife, setLostLife] = useState<number>()
   const [completionWave, setCompletionWave] = useState<NonNullable<ReturnType<typeof sudokuCompletionWave>> & { id: number }>()
   const completionWaveId = useRef(0)
@@ -265,7 +264,17 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
   function dismissHint() {
     setHintOpen(false)
     focusHintTrigger()
-    if (hint?.stage) void persistHintState(hint, false)
+    if (!hint?.stage) return
+    // Keep a pending hint for free reopening with its progression; clear a
+    // resolved (or obsolete) hint. The cooldown is never changed here.
+    const current = saveRef.current
+    const progress = hintStepProgress(
+      hint.step, current.board.entries, current.board.notes, diagonal, hint.originEntries)
+    if (progress === 'pending') void persistHintState(hint, false)
+    else {
+      setHint(undefined)
+      void persistHintState(undefined, false)
+    }
   }
 
   function clearHint() {
@@ -276,7 +285,6 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
   function resetInput() {
     if (!isGameplay || pausedRef.current || finished) return
     setCompletionWave(undefined)
-    setExcluded([])
     clearHint()
     setLostLife(undefined)
     setLockedDigit(0)
@@ -287,28 +295,39 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
     void snapshot(reset)
   }
 
+  /**
+   * Save a board change and silently revalidate the hint. Applying part or all
+   * of a deduction never auto-closes the panel: pending and resolved-open hints
+   * stay until the player dismisses them, a dismissed hint that resolves is
+   * dropped, and obsolete/invalid advice is cleared. Completion still follows
+   * the normal result-sheet path. Cooldowns only change when a stage is revealed.
+   */
   function saveBoard(board: Board, clearHintState = false) {
     const current = saveRef.current
     if (board === current.board) return
     const entriesChanged = board.entries !== current.board.entries
     const completed = boardRules.verify(givens, board.entries)
-    let invalidHint = false
-    if (entriesChanged) {
-      setExcluded([])
-      setLostLife(undefined)
-      if (hint) {
-        invalidHint = completed || !hint.stage ||
-          !hintStepStillApplies(hint.step, board.entries, diagonal, hint.originEntries, hint.originExcluded)
-        if (invalidHint) clearHint()
+    let dropHint = clearHintState || (!hint && Boolean(current.hintState))
+    if (hint) {
+      if (hint.stage) {
+        const progress = hintStepProgress(hint.step, board.entries, board.notes, diagonal, hint.originEntries)
+        if (completed || progress === 'invalid' || (progress === 'resolved' && !hintOpen)) {
+          dropHint = true
+          if (progress === 'resolved') setHint(undefined)
+        }
+      } else if (completed || entriesChanged) {
+        dropHint = true
       }
+      if (dropHint) clearHint()
     }
+    if (entriesChanged) setLostLife(undefined)
     if (!note && lockedDigit && digitUsedUp(board.entries, lockedDigit)) setLockedDigit(0)
     touched.current = true
     const next: SudokuSave = {
       ...current, board, undo: [...current.undo, current.board].slice(-40), redo: [],
       completed, completedAt: completed ? Date.now() : undefined,
     }
-    if (clearHintState || invalidHint) delete next.hintState
+    if (dropHint) delete next.hintState
     void snapshot(next, completed && !current.completed)
   }
 
@@ -361,13 +380,19 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
     const board = source.at(-1)
     if (!board) return
     const completed = boardRules.verify(givens, board.entries)
-    setExcluded([])
     setLostLife(undefined)
-    let invalidHint = false
+    let dropHint = Boolean(!hint && current.hintState)
     if (hint) {
-      invalidHint = completed || !hint.stage ||
-        !hintStepStillApplies(hint.step, board.entries, diagonal, hint.originEntries, hint.originExcluded)
-      if (invalidHint) clearHint()
+      if (hint.stage) {
+        const progress = hintStepProgress(hint.step, board.entries, board.notes, diagonal, hint.originEntries)
+        if (completed || progress === 'invalid' || (progress === 'resolved' && !hintOpen)) {
+          dropHint = true
+          if (progress === 'resolved') setHint(undefined)
+        }
+      } else {
+        dropHint = true
+      }
+      if (dropHint) clearHint()
     }
     if (!note && lockedDigit && digitUsedUp(board.entries, lockedDigit)) setLockedDigit(0)
     const other = direction === 'undo' ? 'redo' : 'undo'
@@ -376,7 +401,7 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
       ...current, board, [direction]: source.slice(0, -1), [other]: [...current[other], current.board].slice(-40),
       completed, completedAt: completed ? Date.now() : undefined,
     }
-    if (invalidHint) delete next.hintState
+    if (dropHint) delete next.hintState
     void snapshot(next, completed && !current.completed)
   }
 
@@ -424,14 +449,14 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
       showHint({ kind: 'unsolvable', message: 'The current entries cannot lead to a solution. Try undoing a move.' })
       return
     }
-    const step = logicalHint(board, excluded, diagonal)
+    const step = logicalHint(board, [], diagonal)
     if (!step) {
       showHint({ kind: 'none', message: 'No supported logical deduction was found for this board.' })
       return
     }
     const revealNow = Date.now()
     const nextHint: Hint = {
-      step, stage: 1, revealed: 1, originEntries: [...board], originExcluded: [...excluded],
+      step, stage: 1, revealed: 1, originEntries: [...board], originExcluded: [],
     }
     setHintNow(revealNow)
     setHintCooldownDuration(hintCooldownForStage(1))
