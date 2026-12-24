@@ -293,11 +293,12 @@ conflict highlighting and mistake/lives feedback; Pause hiding the board and
 stopping active time; Share code generation and Play Seed replay; the simplified shared
 strategic hint panel through all three stages, including each stage's own
 cooldown, pause freezing and resume, dismiss/reopen, Escape dismissal,
-unrelated-move persistence, partial and complete application keeping the panel
-open without success feedback or a cooldown change, pending dismiss/reopen with
-preserved progression, explicit dismissal of a resolved hint, obsolete-advice
-invalidation and a fresh hint after the cooldown, Hint-button
-reopen/highlight/shake feedback, the circular cooldown
+unrelated-move persistence, frozen open hints under correct, incorrect and
+unrelated moves and undo (no close, content/progression change, success feedback
+or cooldown change), close without evaluation or charges, reopen of still
+relevant/partially applied deductions, replacement by a new hint for fully
+applied or no-longer-relevant deductions while respecting the cooldown,
+Hint-button reopen/highlight/shake feedback, the circular cooldown
 ring, revealed-stage previous/next and swipe/keyboard navigation, hidden end
 arrows, one container with title-row close and centered dots, no
 carousel/padlock/resistance, stable navigation row and board/control positions,
@@ -369,11 +370,14 @@ through the deterministic main-thread fallback, checks the corrected blue-grey
 Nonogram palette (blue tint, cream runtime paper/clues) and asserts the Library
 card image has a distinct tinted backdrop at 1–2 columns in light mode. Hints
 are verified to offer no Apply/solve button: the player marks the named target
-themselves. Partial application keeps the panel open without success feedback or
-a cooldown change; dismissing a pending hint preserves progression for free
-reopening; completing the deduction keeps the panel open until the player
-dismisses it, after which a fresh hint waits for the remaining cooldown; a
-contradictory mark clears obsolete advice. The suite is registered in `tests/browser-suite.mjs` after the Sudoku suite with
+themselves. Partial, complete, wrong and unrelated moves — and undo — leave an
+open hint unchanged without success feedback or a cooldown change; pressing Hint
+while open only highlights it. Closing a pending hint and pressing Hint reopens
+the previous stage for free; closing a resolved hint keeps it stored until the
+next Hint press evaluates it and replaces it with a new hint while respecting
+the cooldown. A contradictory mark on a fresh hint is preserved while open; once
+closed and Hint is pressed, the old deduction is cleared and the next request
+reports the resulting conflict instead of reopening stale advice. The suite is registered in `tests/browser-suite.mjs` after the Sudoku suite with
 an isolated database; its own server defaults to port 4401 and uses
 `AVIARIUM_NONOGRAMS_TEST_DATABASE_URL` for its database. After `npm run build`,
 run it directly with
@@ -441,11 +445,15 @@ and bottom controls stay inside the cartridge viewport, covering the Sudoku
 title/Hint clipping regression. Sudoku additionally checks the hint panel's
 header replacement, stable board/control geometry, non-overlap, stage/cooldown
 feedback, accounting, both number-pad arrangements and the equal six-cell
-secondary grid. Its hint flow checks that applying the suggested placement keeps
-the resolved hint open with no success feedback or cooldown change until the
-player dismisses it, after which a new hint respects the remaining cooldown.
-Unit tests cover partial multi-target elimination with notes, resolved-open
-restore, dismissed-resolved clearing and invalid advice. The Nonograms smoke checks the shared page shell and
+secondary grid. Its hint flow checks that wrong moves and undo leave an open
+hint unchanged without success feedback or a cooldown change; that applying the
+placement keeps the resolved hint open until the player closes it; that pressing
+Hint while cooling evaluates the stored deduction and clears it without
+reopening or charging; and that a later press requests a new hint. A replay
+check confirms a wrong placement is preserved while open and, after closing and
+the cooldown, evaluates as no longer relevant and produces the conflict request.
+Unit tests cover partial multi-target elimination with notes, original-hint
+restore regardless of board changes, and pending/resolved/invalid evaluation. The Nonograms smoke checks the shared page shell and
 `GameplayHeader` hierarchy/context/timer, `.cds-button` tool controls,
 `aria-pressed` toggles, `Undo` terminology, viewport fit at phone portrait,
 phone landscape and desktop, and the shared hint panel with Nonogram content,

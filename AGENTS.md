@@ -127,23 +127,29 @@ it specifies a narrower scope or a different workflow.
   header space above the board is as large as possible. Hints never include an
   action button that applies the deduction or solves the cell; the player makes
   the move themselves. The former optional final action was removed by owner
-  instruction on 2026-12-24. Close and Escape dismiss only the panel. Applying
-  part or all of a deduction never closes the hint automatically; the player
-  explicitly dismisses it, and the panel must not add success feedback (no
-  changed copy, completion cue or highlight acknowledgement). Applying a
-  deduction never starts or resets a hint cooldown; cooldowns are triggered only
-  by revealing new information. Dismissing a pending (unresolved) hint preserves
-  its progression and allows free reopening. Dismissing a resolved hint clears
-  it, so the next request may generate a new hint after any remaining cooldown.
-  The game silently validates board changes: keep the panel open while a
-  deduction is pending or fully applied, clear it when changes make the advice
-  obsolete or incorrect, and preserve normal completion behavior. Validity and
-  resolution stay game-owned; do not add a universal hint-resolution engine. A
-  game persists a pending hint and its identity, revealed/viewed stages,
-  panel-open state, usage and remaining cooldown in its own attempt save; a
-  resolved hint persists only while its panel is open. Restore only after
-  validating against the saved board, and restore no invented hint from
-  historical saves without that state. Nonograms uses this shared panel from Phase 5 while keeping its own
+  instruction on 2026-12-24. While a hint is open, player moves (correct,
+  incorrect, unrelated, notes or undo/redo) must never close, replace or change
+  it: preserve the original deduction, stage, revealed progression, content and
+  highlights. Pressing Hint while it is open only highlights the existing
+  panel. Moves never start or reset the cooldown; cooldowns are triggered only by
+  requesting a hint or revealing new information. Close and Escape dismiss the
+  panel without evaluating it, charging a hint or adding correctness feedback;
+  a staged hint stays stored with its original deduction and progression. When
+  the player next presses Hint, evaluate the previous deduction against the
+  current board: if still relevant, including partially applied deductions,
+  reopen it immediately at the previous stage without additional charges or a
+  cooldown reset; if fully applied or no longer relevant, clear it and request a
+  new hint, respecting any remaining cooldown (the new hint is requested only
+  once the cooldown permits). Reset and puzzle completion (including Auto Solve)
+  clear the hint. Validity and resolution stay game-owned; do not add a
+  universal hint-resolution engine. A game persists the original hint identity,
+  revealed/viewed stages, open/dismissed state, usage and remaining cooldown in
+  its own attempt save; restore preserves that state regardless of later board
+  changes and evaluates it only at the next Hint press. Restore no invented hint
+  from historical saves without that state. Conflict/no-hint/unsolvable messages
+  are not deductions: they are never persisted and start no usage or cooldown,
+  but while open they are likewise not closed or changed by moves; closing
+  discards them and the next Hint evaluates fresh. Nonograms uses this shared panel from Phase 5 while keeping its own
   hint policy: one `hintsUsed` per newly requested hint (not per revealed
   stage), an eight-second cooldown on each newly revealed stage, per-stage
   cooldown resets, and a pause-aware cooldown persisted with the hint state.

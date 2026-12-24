@@ -71,7 +71,6 @@
   "Hanging Cloth": "Hanging Cloth",
   "Hawk in the Distance": "Hawk in the Distance",
   "Hilltop": "Hilltop",
-  "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you mark unrelated squares; marking a square it points out or applying the deduction resolves it. Each step has its own eight-second cooldown, and some packs turn them off.": "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you mark unrelated squares; marking a square it points out or applying the deduction resolves it. Each step has its own eight-second cooldown, and some packs turn them off.",
   "Hints are informational: they are saved with the puzzle and shown when you finish, but they never change your leaderboard rank.": "Hints are informational: they are saved with the puzzle and shown when you finish, but they never change your leaderboard rank.",
   "Hollow Entrance": "Hollow Entrance",
   "Home Together": "Home Together",
@@ -204,5 +203,6 @@
   "marked blank": "marked blank",
   "row {line}": "row {line}",
   "unmarked": "unmarked",
-  "{count, plural, one {# color} other {# colors}}": "{count, plural, one {# color} other {# colors}}"
+  "{count, plural, one {# color} other {# colors}}": "{count, plural, one {# color} other {# colors}}",
+  "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you play; close it when you are done. Asking for Hint again reopens it while still relevant, or starts a new hint once the cooldown allows. Each step has its own eight-second cooldown, and some packs turn them off.": "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you play; close it when you are done. Asking for Hint again reopens it while still relevant, or starts a new hint once the cooldown allows. Each step has its own eight-second cooldown, and some packs turn them off."
 }

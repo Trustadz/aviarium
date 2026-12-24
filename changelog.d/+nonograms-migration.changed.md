@@ -45,19 +45,25 @@ default for games with multi-tiered/phased hints.
 **Hints never solve the move for the player.** The Apply deduction button was
 removed from Nonogram hints (and from Sudoku's elimination hint under the same
 rule), along with the shared hint-panel action API. A hint names and highlights
-the target; the player marks the square or eliminates the candidate themselves,
-which resolves the hint and keeps the cooldown.
+the target; the player marks the square or eliminates the candidate themselves.
+The hint stays open until the player closes it, and the next Hint press
+evaluates the original deduction against the current board.
 
 **Library card backdrop.** The Nonogram card in the game library has a blue
 tinted backdrop again at every column count in light and dark mode. The legacy
 blue tint was restored, which also tints menu controls; the runtime board keeps
 its cream paper and blue clues.
 
-**Hints stay open while a deduction is applied.** In Nonograms and Sudoku a
-revealed strategic hint no longer closes automatically when the player applies
-part or all of its deduction, adds no success feedback, and does not start or
-reset a cooldown. The player dismisses it explicitly. Dismissing a pending hint
-keeps its progression and free reopening; dismissing a resolved hint clears it
-so the next request may generate a new hint after any remaining cooldown. The
-game validates board changes and silently clears obsolete advice; normal puzzle
-completion is unchanged.
+**Strategic hints stay unchanged while open.** In Nonograms and Sudoku, while a
+hint is open, player moves — correct, incorrect, unrelated, notes or undo/redo —
+never close, replace or change it, and never start or reset the cooldown;
+pressing Hint while open only highlights the panel. Close/Escape stores the
+original deduction and progression without evaluating it, charging a hint or
+adding correctness feedback. On the next Hint press the game evaluates the
+previous deduction against the current board: if still relevant, including
+partially applied deductions, it reopens immediately at the previous stage for
+free; if fully applied or no longer relevant, it clears the old hint and
+requests a new one, respecting the remaining cooldown. Reset and puzzle
+completion clear the hint. Persistence, hint accounting, cooldown durations and
+the existing UI are preserved; no new buttons or correctness feedback are
+added.

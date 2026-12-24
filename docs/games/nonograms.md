@@ -203,23 +203,26 @@ and technical decisions for the game. Platform-wide rules are in
     pause-aware: Pause freezes the remaining time, Resume continues it, and the
     remaining cooldown survives reloads and full close/offline reopen through
     the attempt save.
-  - A pending hint, its identity, revealed/viewed stages, open/dismissed panel,
-    usage and remaining cooldown persist in the game-owned save and are
-    revalidated against the restored board. Dismissing, reopening or revisiting
-    a revealed stage does not charge another hint or restart the cooldown.
-    Applying part or all of the deduction never auto-closes the hint or adds
-    success feedback; the player dismisses it explicitly. Applying never starts
-    or resets the cooldown. Dismissing a pending hint preserves its progression
-    and free reopening; dismissing a resolved hint clears it so the next
-    request can generate a new hint after any remaining cooldown. A resolved
-    hint persists only while its panel is open.
-  - Conflict and no-hint messages are ephemeral: they are not persisted and do
-    not charge usage or start a cooldown.
-  - The hint stays open while the player marks unrelated squares, applies some
-    forced squares (remaining forced squares are still revalidated) or applies
-    all of them. Board changes that contradict a forced value or make the
-    remaining deduction obsolete clear the hint so stale advice is never shown;
+  - The original hint, its revealed/viewed stages, open/dismissed panel, usage
+    and remaining cooldown persist in the game-owned save. Restore preserves
+    that state regardless of later board changes; relevance is evaluated only
+    when the player presses Hint again. Dismissing, reopening or revisiting a
+    revealed stage does not charge another hint or restart the cooldown.
+  - While a hint is open, player moves (correct, incorrect, unrelated, notes or
+    undo/redo) never close, replace or change it: the original deduction, stage,
+    content, highlights and cooldown stay exactly as revealed. Pressing Hint
+    while open only highlights the existing panel.
+  - Closing the hint (Close/Escape) evaluates nothing and adds no correctness
+    feedback; the original deduction and progression stay stored. On the next
+    Hint press the game evaluates it against the current board: still relevant,
+    including partially applied deductions, reopens immediately at the previous
+    stage without additional charges or a cooldown reset; fully applied or no
+    longer relevant clears it and requests a new hint, respecting any remaining
+    cooldown. Reset and puzzle completion (including Auto Solve) clear the hint;
     normal completion keeps its normal result flow.
+  - Conflict and no-hint messages are not deductions: they are not persisted,
+    charged or cooled down. While open they are likewise not closed or changed
+    by moves; closing discards them and the next Hint evaluates fresh.
   - Some packs turn hints off; a pack's `hints: false` rule hides the trigger
     and the `Hints used` metric even if the player preference is on. The
     nonogram `nonogramHints` (Hints) and `nonogramTimer` (Show timer) settings
@@ -234,8 +237,8 @@ and technical decisions for the game. Platform-wide rules are in
 - How to Play remains structured, localized content in the manifest and game
   locales. The `goal` interactive demo runs in the isolated `guide-demo` runtime
   mode using the real board/stroke helper and shared button variants; the host
-  auto-sizes it with no nested scroll. The guide copy explains the shared hint
-  behavior, Color runs and the Quick Play Color variation.
+  auto-sizes it with no nested scroll. The guide copy explains the keep-open
+  hint/evaluation behavior, Color runs and the Quick Play Color variation.
 
 ## Built-in Painted Aviary pack
 
@@ -337,11 +340,14 @@ already held remain as before.
 - Use a Color hint through all three stages and confirm the final instruction
   names the color; mark the named square (and some other forced squares first to
   check partial application). Confirm the hint offers no Apply/solve button,
-  stays open without success feedback, and does not restart its cooldown. Close
-  it while pending and reopen it to confirm progression and free reopening; then
-  complete the deduction, dismiss it, and confirm a new hint waits for the
-  remaining eight-second cooldown. Mark a forced square with the wrong tool in a
-  fresh hint and confirm the obsolete advice clears.
+  stays open without success feedback or a cooldown restart, and pressing Hint
+  only highlights it. Make a wrong mark and undo it while open; the original
+  hint, stage and highlights must stay unchanged. Close the hint while pending
+  and press Hint again to confirm the previous stage reopens for free; complete
+  the deduction, close it, and confirm the next Hint press replaces it with a
+  new hint once the remaining eight-second cooldown permits. Make a wrong mark
+  on a fresh hint, close it, and confirm the next Hint evaluates it as no longer
+  relevant (showing the conflict/new hint) rather than reopening the old advice.
 - Complete a row and a column and confirm their number boxes darken; create a
   conflict and confirm the affected clue rows/columns shake briefly, without
   an underline and without losing their colors.

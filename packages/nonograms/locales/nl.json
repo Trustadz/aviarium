@@ -71,7 +71,6 @@
   "Hanging Cloth": "Een doek aan de lijn",
   "Hawk in the Distance": "Havik in de verte",
   "Hilltop": "Heuveltop",
-  "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you mark unrelated squares; marking a square it points out or applying the deduction resolves it. Each step has its own eight-second cooldown, and some packs turn them off.": "Met Hint open je een paneel dat een rij of kolom aanwijst. Lees de techniek en onthul daarna de vakjes die de aanwijzingen forceren en het vakje dat je kunt vullen of wegstrepen. De hint blijft open terwijl je andere vakjes markeert; zodra je een aangewezen vakje markeert of de gevolgtrekking toepast, is de hint afgehandeld. Elke stap heeft een eigen afkoeltijd van acht seconden en sommige pakketten zetten hints uit.",
   "Hints are informational: they are saved with the puzzle and shown when you finish, but they never change your leaderboard rank.": "Hints zijn informatief: ze worden bij de puzzel opgeslagen en getoond als je klaar bent, maar ze veranderen je positie op het klassement nooit.",
   "Hollow Entrance": "De opening van het nest",
   "Home Together": "Samen thuis",
@@ -204,5 +203,6 @@
   "marked blank": "als leeg gemarkeerd",
   "row {line}": "rij {line}",
   "unmarked": "ongemarkeerd",
-  "{count, plural, one {# color} other {# colors}}": "{count, plural, one {# kleur} other {# kleuren}}"
+  "{count, plural, one {# color} other {# colors}}": "{count, plural, one {# kleur} other {# kleuren}}",
+  "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you play; close it when you are done. Asking for Hint again reopens it while still relevant, or starts a new hint once the cooldown allows. Each step has its own eight-second cooldown, and some packs turn them off.": "Met Hint open je een paneel dat een rij of kolom aanwijst. Lees de techniek en onthul daarna de vakjes die de aanwijzingen forceren en het vakje dat je kunt vullen of wegstrepen. De hint blijft open terwijl je speelt; sluit hem als je klaar bent. Als je opnieuw om Hint vraagt, wordt hij heropend zolang hij nog relevant is, of start je een nieuwe hint zodra de afkoeltijd dat toestaat. Elke stap heeft een eigen afkoeltijd van acht seconden en sommige pakketten zetten hints uit."
 }

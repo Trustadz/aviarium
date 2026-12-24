@@ -77,10 +77,13 @@ labels passed in the runtime handshake for shared vocabulary (`Time`,
   panel is closed and a cooldown is active, the remaining cooldown fills the
   trigger from the bottom using the Zip-style gradual fill; it has no numeric
   countdown and is absolutely positioned so it never changes the button's
-  dimensions. A dismissed unresolved hint remains immediately reopenable during
-  cooldown; if there is no unresolved hint, the trigger gives short shake
-  feedback and never starts a new hint while cooling. The game passes the
-  configured cooldown duration.
+  dimensions. A closed staged hint is evaluated by the game when Hint is pressed
+  again: still-relevant or partially applied advice reopens immediately at its
+  previous stage (even during cooldown); fully applied or no-longer-relevant
+  advice is cleared and the game requests a new hint, respecting the remaining
+  cooldown. If no hint is available and the cooldown runs, the trigger gives
+  short shake feedback and never starts a new hint while cooling. The game
+  passes the configured cooldown duration.
 - The panel is one container: a compact title row with the lightbulb, technique
   name and dedicated close button no longer overlapping the explanation; the
   explanation taking the remaining height; and a compact bottom navigation row
@@ -99,21 +102,27 @@ labels passed in the runtime handshake for shared vocabulary (`Time`,
   The game owns solving logic, stage text, board highlighting, validation, stage
   counts, configured cooldown durations/policy, accounted hint state and its
   persistence. The shared component never invents unrevealed content. A game
-  persists the unresolved hint's identity, unlocked/viewed stages, open or
+  persists the original hint's identity, unlocked/viewed stages, open or
   dismissed panel, cooldown and accounting in its own attempt save; restoring
-  must revalidate the saved hint against the restored board, and historical
-  saves without hint state restore no hint. The panel fills the available header
+  preserves that state and the game evaluates relevance against the current
+  board only when Hint is pressed again. Historical saves without hint state
+  restore no hint. The panel fills the available header
   space and must not move, resize or cover the board or gameplay controls;
   content scrolls inside short, reader or enlarged-text viewports. Hints never
   include an action button that applies the deduction or solves the cell; the
-  player makes the move themselves. Applying part or all of a deduction never
-  auto-closes the panel or adds success feedback; the player explicitly dismisses
-  it. Applying never starts or resets a cooldown; only revealing new information
-  does. Dismissing a pending hint preserves its progression and free reopening;
-  dismissing a resolved hint clears it for the next request after the remaining
-  cooldown. Games validate board changes themselves, keep pending/resolved-open
-  hints, clear obsolete advice and preserve normal completion; no universal
-  resolution engine is added. Games with
+  player makes the move themselves. While a hint is open, player moves (correct,
+  incorrect, unrelated, notes or undo/redo) never close, replace or change it,
+  and never start or reset its cooldown; pressing Hint while open only
+  highlights it. Close/Escape dismiss the panel without evaluating or charging
+  it and without correctness feedback, keeping the original deduction stored.
+  On the next Hint press the game evaluates it against the current board: still
+  relevant (including partially applied) reopens immediately at the previous
+  stage for free; fully applied or no longer relevant clears it and requests a
+  new hint, respecting any remaining cooldown. Reset and puzzle completion (and
+  Auto Solve) clear the hint. Conflict/no-hint/unsolvable messages are not
+  deductions: they are not persisted, charged or cooled down, but while open
+  they also stay unchanged under moves until closed. Games own validity and
+  resolution; no universal resolution engine is added. Games with
   multi-tiered/phased hints bottom-align the board and controls in the gameplay
   area so the header slot is as large as possible (Sudoku and Nonograms use this
   layout). Close and

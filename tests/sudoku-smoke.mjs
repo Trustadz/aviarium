@@ -42,9 +42,10 @@ const hintRelated = new Set([...(hintStep.patternCells ?? []), ...hintStep.updat
 const unrelatedIndex = hintEntries.findIndex((value, index) => value === 0 && !hintRelated.has(index))
 assert.ok(unrelatedIndex >= 0, 'the hint seed must have an unrelated empty cell')
 const unrelatedValue = hintSolution[unrelatedIndex]
-const wrongDigit = Array.from({ length: 9 }, (_, index) => index + 1)
-  .find(digit => digit !== hintValueUpdate.filledValue && hintEntries.filter(value => value === digit).length < 9)
-assert.ok(wrongDigit !== undefined, 'the hint seed must allow an invalid digit')
+const hintRowStart = Math.floor(hintValueUpdate.index / 9) * 9
+const wrongDigit = hintEntries.slice(hintRowStart, hintRowStart + 9)
+  .find(digit => digit !== 0 && digit !== hintValueUpdate.filledValue)
+assert.ok(wrongDigit !== undefined, 'the hint target row must contain a conflicting wrong digit')
 
 // A second deterministic board for the hint persistence scenarios.
 const persistDescriptor = { seed: 'sudoku-persist-a', difficulty: 'Medium', version: quickPlayVersion }
@@ -184,6 +185,67 @@ try {
     }
     throw new Error('Timed out waiting for ' + label)
   }
+  async function latestSudokuSession() {
+    return page.evaluate(async () => {
+      const database = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('aviarium')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      try {
+        const rows = await new Promise((resolve, reject) => {
+          const transaction = database.transaction('sessions', 'readonly')
+          const request = transaction.objectStore('sessions').getAll()
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+        return rows.filter(row => row.data?.game === 'sudoku')
+          .sort((left, right) => (right.updated ?? 0) - (left.updated ?? 0))[0]
+      } catch {
+        return undefined
+      } finally {
+        database.close()
+      }
+    })
+  }
+  async function readSessionById(id) {
+    return page.evaluate(async sessionId => {
+      const database = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('aviarium')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      try {
+        return await new Promise((resolve, reject) => {
+          const request = database.transaction('sessions', 'readonly').objectStore('sessions').get(sessionId)
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+      } catch {
+        return undefined
+      } finally {
+        database.close()
+      }
+    }, id)
+  }
+  async function waitForSession(id, predicate, label) {
+    const deadline = Date.now() + 20_000
+    while (Date.now() < deadline) {
+      const session = await readSessionById(id)
+      if (session?.data && predicate(session.data)) return session.data
+      await delay(100)
+    }
+    throw new Error('Timed out waiting for ' + label)
+  }
+  async function waitForLatestSession(predicate, label) {
+    const deadline = Date.now() + 20_000
+    while (Date.now() < deadline) {
+      const session = await latestSudokuSession()
+      if (session?.data && predicate(session.data)) return session
+      await delay(100)
+    }
+    throw new Error('Timed out waiting for ' + label)
+  }
 
   async function waitForSave(predicate, label) {
     return waitForSaveFor(hintLevelId, predicate, label)
@@ -196,6 +258,10 @@ try {
       await delay(150)
     }
     throw new Error('Timed out waiting for ' + label)
+  }
+  async function waitForCooldownExpiry(save) {
+    const remaining = Math.max(0, (save.hintCooldownUntil ?? 0) - Date.now())
+    if (remaining > 0) await page.waitForTimeout(remaining + 300)
   }
 
   function assertSameBox(before, after, label) {
@@ -759,11 +825,45 @@ try {
   assert.equal(await frame.locator('.cds-hint-progress').count(), 0)
   const cooldownBeforeApply = (await waitForSave(save => save.hintState?.open === true && save.hintsUsed === 3,
     'reopened final hint save')).hintCooldownUntil
+  const hintPanelBeforeMove = (await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim()
+
+  // Wrong moves and their undo never close, replace or re-cooldown the open
+  // hint; pressing Hint only highlights the existing panel.
+  await hintedTarget.press(String(wrongDigit))
+  await frame.waitForFunction(({ index, digit }) => {
+    const cells = document.querySelectorAll('.cell')
+    return cells[index]?.textContent?.trim() === String(digit)
+  }, { index: hintValueUpdate.index, digit: wrongDigit })
+  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'a wrong move keeps the hint open')
+  assert.equal(await frame.locator('.sudoku-header-region').evaluate(element => getComputedStyle(element).visibility), 'hidden')
+  assert.equal((await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim(), hintPanelBeforeMove,
+    'a wrong move adds no correctness feedback')
+  const saveWrongMove = await waitForSave(save => save.board?.entries?.[hintValueUpdate.index] === wrongDigit &&
+    save.hintState?.open === true, 'wrong move keeps hint save')
+  assert.equal(saveWrongMove.hintsUsed, 3)
+  assert.equal(saveWrongMove.hintState?.stage, 3)
+  assert.equal(saveWrongMove.hintCooldownUntil, cooldownBeforeApply, 'a wrong move does not restart the cooldown')
+  await hintTrigger.click()
+  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  assert.equal(await frame.locator('.cds-hint-trigger.is-shaking').count(), 0)
+  assert.equal(await stageLabel(), 'Hint, step 3 of 3')
+  await frame.getByRole('button', { name: 'Undo', exact: true }).click()
+  // The cell returns to empty; earlier auto/manual notes on it are restored too,
+  // so check the accessible value rather than an empty textContent.
+  await frame.waitForFunction(index => {
+    const cells = document.querySelectorAll('.cell')
+    return cells[index]?.getAttribute('aria-label')?.includes('empty')
+  }, hintValueUpdate.index)
+  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'undo keeps the hint open')
+  assert.equal((await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim(), hintPanelBeforeMove)
+  const saveUndoMove = await waitForSave(save => save.board?.entries?.[hintValueUpdate.index] === 0 &&
+    save.hintState?.open === true, 'undo keeps hint save')
+  assert.equal(saveUndoMove.hintsUsed, 3)
+  assert.equal(saveUndoMove.hintCooldownUntil, cooldownBeforeApply, 'undo does not restart the cooldown')
 
   // Performing the suggested move resolves the hint silently: the panel stays
   // open, adds no success feedback and leaves the cooldown untouched until the
   // player explicitly dismisses it.
-  const hintPanelBeforeMove = (await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim()
   await hintedTarget.press(String(hintValueUpdate.filledValue))
   await frame.waitForFunction(({ index, value }) => {
     const cells = document.querySelectorAll('.cell')
@@ -779,34 +879,29 @@ try {
   assert.equal(saveResolved.hintState?.stage, 3)
   const resolvedUntil = saveResolved.hintCooldownUntil
   assert.equal(resolvedUntil, cooldownBeforeApply, 'applying the placement does not start or reset the cooldown')
-  assert.ok(resolvedUntil > Date.now(), 'the cooldown remains after the suggested move')
-  // The player explicitly dismisses the resolved hint; the cooldown stays.
+  // The player explicitly closes the resolved hint. The original deduction is
+  // kept stored with no correctness feedback. Once the cooldown has elapsed, the
+  // next Hint press evaluates it as fully applied, clears it and requests a new
+  // hint instead of reopening stale advice.
   await frame.getByRole('button', { name: 'Close hint' }).click()
   await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   assert.equal(await frame.locator('.sudoku-header-region').evaluate(element => getComputedStyle(element).visibility), 'visible')
-  const saveAfterResolvedDismiss = await waitForSave(save => save.hintState === undefined, 'dismissed resolved hint save')
+  const saveAfterResolvedDismiss = await waitForSave(save => save.hintState?.open === false &&
+    save.hintState?.stage === 3, 'dismissed resolved hint save')
   assert.equal(saveAfterResolvedDismiss.hintsUsed, 3)
   assert.equal(saveAfterResolvedDismiss.hintCooldownUntil, resolvedUntil, 'dismissing a resolved hint keeps the cooldown')
-  assert.match(await hintTrigger.getAttribute('aria-label'), /Hint available in \d+s/)
-  assert.equal(await hintTrigger.getAttribute('aria-disabled'), 'true')
-  assert.equal(await hintTrigger.evaluate(element => element.disabled), false, 'the Hint button stays interactive for cooldown feedback')
-  assert.equal(await frame.locator('.cds-hint-trigger-fill').count(), 1,
-    'the closed Hint button shows the cooldown after the hint resolves')
-  await hintTrigger.click({ force: true })
-  await frame.locator('.cds-hint-trigger.is-shaking').waitFor({ timeout: 1500 })
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 0)
+  assert.match(await hintTrigger.getAttribute('aria-label'), /Hint, step 3 of 3/)
+  assert.equal(await hintTrigger.getAttribute('aria-disabled'), null, 'the closed trigger gives no correctness feedback')
   assertSameBox(boardBox, await elementBox(frame.locator('.board')), 'board after resolving the hint')
   assertSameBox(controlsBox, await elementBox(frame.locator('.play-controls')), 'controls after resolving the hint')
-
-  // After the cooldown, the empty hint slot opens a fresh hint.
-  await waitForHintReady(hintTrigger, 'post-resolution cooldown')
-  assert.equal(await frame.locator('.cds-hint-trigger-fill').count(), 0,
-    'the cooldown fill clears when the next hint becomes available')
+  await waitForCooldownExpiry(saveAfterResolvedDismiss)
   await hintTrigger.click()
   await frame.locator('.cds-hint-panel').waitFor()
   await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
-  assert.equal(await stageLabel(), 'Hint, step 1 of 3')
-  assert.equal((await waitForSave(save => save.hintsUsed === 4, 'new hint after resolution accounting')).hintsUsed, 4)
+  assert.equal(await stageLabel(), 'Hint, step 1 of 3', 'a fully applied hint is replaced by a new request')
+  const saveNewHint = await waitForSave(save => save.hintsUsed === 4 && save.hintState?.stage === 1,
+    'new hint after resolution accounting')
+  assert.equal(saveNewHint.hintState?.open, true)
   await frame.getByRole('button', { name: 'Close hint' }).click()
   await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
 
@@ -867,14 +962,79 @@ try {
   frame = await runtimeFrame()
   assert.equal((await frame.locator('.board button').allTextContents())
     .map(digit => digit.trim() || '0').join(''), hintGrid, 'a shared code replays the same board')
-
-  // A board change that invalidates the current hint closes the panel.
-  await frame.locator('.cds-hint-trigger').click()
+  // A wrong move leaves the open hint unchanged. Closing it preserves the
+  // original deduction; pressing Hint later evaluates it against the current
+  // board. The contradictory placement makes the old deduction no longer
+  // relevant, so the next request reports the conflict instead of reopening it.
+  const replayTrigger = frame.locator('.cds-hint-trigger')
+  await replayTrigger.click()
   await frame.locator('.cds-hint-panel').waitFor()
+  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  const replayPanelText = (await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim()
   await frame.locator('.board button').nth(hintValueUpdate.index).press(String(wrongDigit))
+  await frame.waitForFunction(({ index, digit }) => {
+    const cells = document.querySelectorAll('.cell')
+    return cells[index]?.textContent?.trim() === String(digit)
+  }, { index: hintValueUpdate.index, digit: wrongDigit })
+  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'a wrong move keeps the hint open')
+  assert.equal(await frame.locator('.sudoku-header-region').evaluate(element => getComputedStyle(element).visibility), 'hidden')
+  assert.equal((await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim(), replayPanelText,
+    'a wrong move adds no correctness feedback')
+  await replayTrigger.click()
+  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  assert.equal(await frame.locator('.cds-hint-trigger.is-shaking').count(), 0)
+  assert.equal(await frame.locator('.cds-hint-panel').count(), 1)
+  assert.equal((await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim(), replayPanelText)
+  await frame.getByRole('button', { name: 'Close hint' }).click()
   await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
-  assert.equal(await frame.locator('.sudoku-header-region').evaluate(element => getComputedStyle(element).visibility),
-    'visible', 'an invalidated hint returns to the gameplay header')
+  assert.equal(await frame.locator('.sudoku-header-region').evaluate(element => getComputedStyle(element).visibility), 'visible')
+  // Shared seeds reuse the level id and may create/overwrite session rows, so
+  // follow the latest Sudoku row (identified by its IndexedDB key) from here on.
+  const replaySession = await waitForLatestSession(save =>
+    save.board?.entries?.[hintValueUpdate.index] === wrongDigit &&
+    save.hintState?.open === false && save.hintState?.stage === 1,
+    'replayed dismissed no-longer-relevant hint save')
+  const replaySessionId = replaySession.id
+  let replaySave = replaySession.data
+  const replayHintsUsed = replaySave.hintsUsed
+  assert.equal(replaySave.hintState?.stage, 1)
+  assert.equal(replaySave.hintState?.revealed, 1, 'a wrong move preserves the original progression')
+  const replayCooldown = replaySave.hintCooldownUntil
+  assert.equal(replaySave.hintsUsed, replayHintsUsed)
+  // When the fresh stage-one cooldown still runs, pressing Hint evaluates the
+  // no-longer-relevant deduction, clears the stored hint and gives cooldown
+  // feedback rather than reopening stale advice or charging a hint. If the
+  // cooldown already elapsed, the same press requests the new hint directly.
+  if (cooldownRemaining(replaySave) > 1500) {
+    await replayTrigger.click()
+    await frame.locator('.cds-hint-trigger.is-shaking').waitFor({ timeout: 1500 })
+    assert.equal(await frame.locator('.cds-hint-panel').count(), 0)
+    replaySave = await waitForSession(replaySessionId, save => save.hintState === undefined,
+      'replayed evaluated invalid hint save')
+    assert.equal(replaySave.hintsUsed, replayHintsUsed, 'evaluating a no-longer-relevant hint does not charge another hint')
+    assert.equal(replaySave.hintCooldownUntil, replayCooldown, 'evaluation respects the remaining cooldown')
+    assert.match(await replayTrigger.getAttribute('aria-label'), /Hint available in \d+s/)
+    assert.equal(await replayTrigger.getAttribute('aria-disabled'), 'true')
+    assert.equal(await frame.locator('.cds-hint-trigger-fill').count(), 1)
+    await waitForHintReady(replayTrigger, 'replayed post-evaluation cooldown')
+  } else {
+    await waitForCooldownExpiry(replaySave)
+  }
+  // The new request evaluates against the current board and reports the
+  // conflict instead of reopening the old advice.
+  await replayTrigger.click()
+  await frame.locator('.cds-hint-panel').waitFor()
+  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  assert.equal(await frame.locator('.cds-hint-panel-head h2').innerText(), 'Resolve the conflict',
+    'a no-longer-relevant deduction is replaced by a new hint request')
+  assert.match((await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' '),
+    /Check the highlighted conflict before requesting a hint\./)
+  replaySave = await waitForSession(replaySessionId, save => save.hintState === undefined &&
+    save.board?.entries?.[hintValueUpdate.index] === wrongDigit, 'replayed evaluated conflict hint save')
+  assert.equal(replaySave.hintsUsed, replayHintsUsed, 'the conflict evaluation does not charge a hint')
+  assert.equal(replaySave.hintCooldownUntil, replayCooldown, 'the conflict evaluation does not restart the cooldown')
+  await frame.getByRole('button', { name: 'Close hint' }).click()
+  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
 
   // Auto Solve is test-only, completes the run and opens the shared result sheet.
   const boardBeforeComplete = await elementBox(frame.locator('.board'))

@@ -340,7 +340,7 @@
         "paragraphs": [
           {
             "source": "game",
-            "key": "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you mark unrelated squares; marking a square it points out or applying the deduction resolves it. Each step has its own eight-second cooldown, and some packs turn them off."
+            "key": "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you play; close it when you are done. Asking for Hint again reopens it while still relevant, or starts a new hint once the cooldown allows. Each step has its own eight-second cooldown, and some packs turn them off."
           },
           {
             "source": "game",

@@ -378,46 +378,35 @@ export const RuntimeNonograms = forwardRef<RuntimeNonogramsHandle, RuntimeNonogr
     setHintOpen(false)
     focusHintTrigger()
     if (!isDeductionHint(hint)) { setHint(undefined); return }
-    // A still-pending hint keeps its progression for reopening without cost.
-    // A resolved (or obsolete) hint is cleared; any remaining cooldown is left
-    // untouched, so the next request can generate a new hint once it expires.
-    const progress = hintProgress(puzzle, saveRef.current.board, hint.deduction)
-    if (progress === 'pending') void persistHintState(hint, false)
-    else {
-      setHint(undefined)
-      void persistHintState(undefined, false)
-    }
+    // Closing never evaluates or clears the original deduction. It stays stored
+    // with its progression so the next Hint press can evaluate it against the
+    // current board (reopen immediately if still relevant, otherwise request a
+    // new hint while respecting the remaining cooldown).
+    void persistHintState(hint, false)
   }
 
   /**
-   * Board changes never auto-close a hint merely because the player applied
-   * part or all of its deduction. The game revalidates silently:
-   * - pending: keep the hint and its progression;
-   * - resolved: keep an open panel until the player dismisses it, and drop a
-   *   hint that was already dismissed once it resolves;
-   * - invalid/obsolete: clear it so stale advice is never presented as current;
-   * - completed: normal completion clears the hint and opens the result sheet.
-   * Cooldown is never started or reset here; only revealing a new stage does.
+   * While a hint is open (or dismissed for later evaluation), board changes
+   * never close, replace or revalidate it. The original deduction, stage and
+   * highlights stay exactly as revealed; only Reset, puzzle completion,
+   * Auto Solve and the next Hint evaluation may clear it. Ephemeral conflict /
+   * no-hint messages also stay while open and are never persisted. Cooldown is
+   * never started or reset here; only revealing a new stage does.
    */
   function onBoardChange(board: number[], undo: number[][], dropHint = false) {
     const current = saveRef.current
     const completed = matchesPuzzle(puzzle, board)
     const deductionHint = isDeductionHint(hint) ? hint : undefined
-    let drop = dropHint || completed || !deductionHint
-    if (!drop && deductionHint) {
-      const progress = hintProgress(puzzle, board, deductionHint.deduction)
-      if (progress === 'invalid' || (progress === 'resolved' && !hintOpen)) {
-        drop = true
-        if (progress === 'resolved') setHint(undefined)
-      }
-    }
+    let drop = dropHint || completed
+    // A closed ephemeral message is not kept; an open one stays until dismissed.
+    if (hint && !deductionHint && !hintOpen) drop = true
     if (hint && drop) clearHint()
     touched.current = true
     const next = buildSave(current, board, undo)
     next.completed = completed
     next.completedAt = completed ? Date.now() : undefined
-    if (drop || !deductionHint) delete next.hintState
-    else next.hintState = hintStateFrom(deductionHint, hintOpen)
+    if (deductionHint && !drop) next.hintState = hintStateFrom(deductionHint, hintOpen)
+    else delete next.hintState
     void snapshot(next)
   }
 
@@ -499,15 +488,28 @@ export const RuntimeNonograms = forwardRef<RuntimeNonogramsHandle, RuntimeNonogr
     if (!isGameplay || pausedRef.current || finished || !showHints) return
     const coolingDown = hintCooldownActive(saveRef.current, Date.now())
     if (hint) {
-      if (!hintOpen) {
-        openHintPanel()
-        if (isDeductionHint(hint)) void persistHintState(hint, true)
+      if (hintOpen) {
+        // While the panel is open, pressing Hint only draws attention to the
+        // existing deduction; it never advances, evaluates, closes or shakes.
+        setHintPanelGlow(value => value + 1)
         return
       }
-      // While the panel is open, pressing Hint draws attention to it without
-      // advancing or shaking. That is true during a cooldown too.
-      setHintPanelGlow(value => value + 1)
-      return
+      if (isDeductionHint(hint)) {
+        // Evaluate the previous deduction against the current board. Still
+        // relevant (including partially applied) reopens the same stage for
+        // free; fully applied or no longer relevant requests a new hint, which
+        // then respects the remaining cooldown.
+        const progress = hintProgress(puzzle, saveRef.current.board, hint.deduction)
+        if (progress === 'pending') {
+          openHintPanel()
+          void persistHintState(hint, true)
+          return
+        }
+        setHint(undefined)
+        void persistHintState(undefined, false)
+      } else {
+        setHint(undefined)
+      }
     }
     if (coolingDown) {
       setHintTriggerShake(value => value + 1)

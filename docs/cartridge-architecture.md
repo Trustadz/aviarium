@@ -695,21 +695,28 @@ Phase 4 product-owner direction (Sudoku implementation; 2026-12-23 simplificatio
   nested card or drag handle. Stage changes may use subtle content motion.
   Hints never include an action button that applies the deduction or solves the
   cell; the player makes the move themselves. The former optional final action
-  was removed by owner instruction on 2026-12-24. Applying part or all of a
-  deduction never closes the hint or adds success feedback; the player
-  explicitly dismisses it. Cooldowns are triggered only by revealing new
-  information, never by applying a deduction. Dismissing a pending hint
-  preserves its progression and free reopening; dismissing a resolved hint
-  clears it for a future new hint after any remaining cooldown. Games validate
-  board changes silently, keep pending/resolved-open hints open, clear obsolete
-  or incorrect advice, and preserve normal completion. There is no universal
-  hint-resolution engine.
+  was removed by owner instruction on 2026-12-24. While a hint is open, player
+  moves (correct, incorrect, unrelated, notes or undo/redo) never close, replace
+  or change it; its original deduction, stage, progression, content and
+  highlights are preserved. Pressing Hint while open only highlights the panel,
+  and moves never start or reset the cooldown. Close/Escape dismiss the panel
+  without evaluating or charging it and without correctness feedback; the
+  previous deduction stays stored. On the next Hint press the game evaluates it
+  against the current board: still relevant (including partially applied)
+  reopens it immediately at the previous stage for free; fully applied or no
+  longer relevant clears it and requests a new hint, respecting any remaining
+  cooldown. Reset and puzzle completion (including Auto Solve) clear the hint.
+  Games own this validity/resolution; there is no universal hint-resolution
+  engine. Conflict/no-hint/unsolvable messages are not deductions: they are not
+  persisted, charged or cooled down, but while open they also stay unchanged
+  under moves until closed.
 - The game owns strategy content, solving, identity, validity, highlight
   targeting, stage counts, configured cooldown durations/policy and accounting.
-  It also owns persistence of the unresolved hint state in its attempt save:
-  hint identity, revealed and viewed stages, open/dismissed panel, remaining
-  cooldown and usage. A restored hint is revalidated against the restored board;
-  historical saves without hint state restore no invented hint. The platform's
+  It also owns persistence of the hint state in its attempt save: original
+  identity, revealed and viewed stages, open/dismissed panel, remaining cooldown
+  and usage. Restore preserves that state regardless of later board changes;
+  relevance is evaluated only when the player presses Hint again. Historical
+  saves without hint state restore no invented hint. The platform's
   existing save/restore/sync infrastructure stores the game-owned data; there is
   no separate hint store or new runtime protocol.
 - The Hint button opens a new hint when available, reopens a dismissed
@@ -724,11 +731,11 @@ Phase 4 product-owner direction (Sudoku implementation; 2026-12-23 simplificatio
   and starts its own game-configured cooldown. Manual package and attempt-save
   navigation must not bypass the cooldown or create a new hint.
 - Cooldown timing is pause-aware and continues after a suggested move. It is not
-  restarted by dismissal, reopening, navigation, swiping, time passing or
-  unrelated moves. A valid hint persists until explicitly dismissed, resolved,
-  invalidated by a board change or ended. Hint content and staged state remain
-  available across app restart when the game has saved them under this round's
-  persistence rules.
+  restarted by applying a move, dismissal, reopening, navigation, swiping, time
+  passing or unrelated moves. A hint and its progression persist until Reset,
+  completion or a later Hint evaluation replaces it. Hint content and staged
+  state remain available across app restart when the game has saved them under
+  this round's persistence rules.
 - Hint targets use a subtle contrasting cell background and a solid outline at
   the cell perimeter. They must not draw dashed lines through candidate
   positions. Auto notes and manually entered notes stay legible above the
@@ -748,11 +755,13 @@ Phase 4 product-owner direction (Sudoku implementation; 2026-12-23 simplificatio
   historical hint policy: `hintsUsed` increments once per newly requested hint,
   not once per revealed stage; every newly revealed stage starts its own
   eight-second cooldown (each stage reset), pause freezes the cooldown and the
-  remaining time resumes in the same attempt, and the unresolved hint,
+  remaining time resumes in the same attempt, and the original hint,
   revealed/viewed stages, open/dismissed panel, usage and remaining cooldown are
-  persisted in Nonograms' game-owned attempt save and revalidated against the
-  restored board. Conflict and no-hint messages stay ephemeral, and historical
-  saves without hint state restore no hint. Nonograms' technique titles,
+  persisted in Nonograms' game-owned attempt save. Restore preserves the
+  original state regardless of later board changes; relevance is evaluated only
+  at the next Hint press. Conflict and no-hint messages stay ephemeral (not
+  persisted, and while open they remain unchanged under moves until closed), and
+  historical saves without hint state restore no hint. Nonograms' technique titles,
   explanations and stage/conflict/no-hint copy live in its game locales; the
   shared component contains no Nonogram solving logic. Hint accounting remains
   game-owned policy rather than a shared-panel or platform rule; the shared

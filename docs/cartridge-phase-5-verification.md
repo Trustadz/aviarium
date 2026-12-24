@@ -35,13 +35,13 @@ The implementation report and owner checklist are in
 | `npm test` | 432 tests passed, 0 failed. |
 | `npm run cartridges:generate` | Passed: generated registry, game metadata and runtime theme CSS written. |
 | `npm run cartridges:check` | Passed: generated registry current for all six games. |
-| `npm run build` | Passed (build14): cartridge check/build, Vite production build and server TypeScript build. |
-| `npm run architecture:check` | Passed: 271 files and 1,245 imports. |
+| `npm run build` | Passed (build16): cartridge check/build, Vite production build and server TypeScript build. |
+| `npm run architecture:check` | Passed: 271 files and 1,244 imports. |
 | `npm run changelog:check` | Passed: 37 fragments valid. |
-| `npm run test:browser` | Passed (exit 0) on final build14 (Nonograms generation `d64d3ff7b862f8d9`): pack migration, OIDC/downloads/local play/test environment, localization, beta defaults, `smoke.mjs`, leaderboards, challenges, platform fixture, Sokoban, Sudoku, `nonograms-smoke.mjs` (worker-blocked fallback, bottom-aligned layout, library-card backdrop, no-Apply hints and keep-open pending/resolved application), isolation and cartridge runtime test/production flows all passed. Earlier runs passed on builds 7, 10–12; one build11 invocation aborted mid-`nonograms-smoke` with a Playwright "Target page, context or browser has been closed" error (no assertion failure), and the standalone smoke and complete rerun passed. |
-| Focused `tests/nonograms-smoke.mjs` | Passed standalone (exit 0) on build9 and final build14, and in the full suites on builds 10–12: all nine sections, the worker-blocked Quick Play fallback, bottom-aligned layout fit, library-card backdrop, no-Apply hints and the keep-open partial/resolved hint flow (pending dismiss/reopen, cooldown unchanged, obsolete-advice clearing), and the final `Passed Nonograms smoke…` marker. |
-| Focused `tests/sudoku-smoke.mjs` after hint interaction changes | Passed on final build14: worker generation, controls, pause-aware hints (resolved-open until explicit dismissal, cooldown unchanged, fresh hint after cooldown), seed review, settings, retry, result and packs. |
-| Playwright Firefox 159 + worker-blocked probes | Passed: Classic Medium, Color 5 Hard, beta-off Classic and Play Seed; Chrome and Firefox with `Worker` forced to throw prepared Quick Play via the main-thread fallback. A final-build Firefox probe also confirmed Nonogram partial application keeps the open hint and unchanged text, and closing/reopening a pending hint preserves `step 3 of 3` during the cooldown. |
+| `npm run test:browser` | Passed (exit 0) on final build16 (same hint packages as build15: Nonograms generation `676369299f84ab9a`): pack migration, OIDC/downloads/local play/test environment, localization, beta defaults, `smoke.mjs`, leaderboards, challenges, platform fixture, Sokoban, Sudoku, `nonograms-smoke.mjs` (frozen open hints, evaluation-on-reopen, reset/completion clearing, ephemeral keep-open behavior), isolation and cartridge runtime test/production flows all passed. |
+| Focused `tests/nonograms-smoke.mjs` | Passed standalone (exit 0) on build15 and in the final full suite on build16: all nine sections, the worker-blocked Quick Play fallback, bottom-aligned layout fit, library-card backdrop, no-Apply hints, frozen open hints under partial/wrong/unrelated/undo moves, Hint-while-open glow, pending close/reopen, resolved close/evaluation, reset/completion clearing, post-reset contradictory-mark evaluation into the conflict request, ephemeral keep-open behavior, and the final `Passed Nonograms smoke…` marker. |
+| Focused `tests/sudoku-smoke.mjs` after hint interaction changes | Passed standalone (exit 0) on build15 and in the final full suite on build16: worker generation, controls, pause-aware hints, frozen open hints under wrong/undo moves, resolved close/evaluation, replayed contradictory-placement evaluation, seed review, settings, retry, result and packs. |
+| Playwright Firefox 159 + worker-blocked probes | Passed: Classic Medium, Color 5 Hard, beta-off Classic and Play Seed; Chrome and Firefox with `Worker` forced to throw prepared Quick Play via the main-thread fallback. The final-build Firefox probe confirmed the Nonogram open hint survives wrong mark, undo, Hint press and partial application with identical text/highlights, and closing/reopening a pending hint restores `step 3 of 3` during the cooldown with no page errors. |
 
 The final documentation draft added one changelog fragment; `npm run
 changelog:check` passed with 37 fragments valid. Re-run and record the final
@@ -140,12 +140,12 @@ post-preview section.
   facts; legacy `5 × 5 · N colors` detail is replaced by the declared facts.
 - **Final verification.** `npm test` passed 432 tests; build, cartridges check
   (generated registry current for all six games), architecture check (271 files
-  and 1,245 imports) and changelog check (37 fragments) passed. The focused
+  and 1,244 imports) and changelog check (37 fragments) passed. The focused
   `tests/nonograms-smoke.mjs` run and the focused regression smokes passed;
   `tests/smoke.mjs` passed standalone on the 19:33 build and again in the full
   suite on the final build. The full browser suite (`npm run test:browser`)
-  passed (exit 0) on builds 7, 10, 11, 12 and the final build14 (generation
-  `d64d3ff7b862f8d9`): pack
+  passed (exit 0) on builds 7, 10, 11, 12, 14 and the final build15 (generation
+  `676369299f84ab9a`): pack
   migration, OIDC/download/local/test-env flows, localization, beta defaults,
   `smoke.mjs`, leaderboards, challenges, platform fixture, Sokoban, Sudoku,
   `nonograms-smoke.mjs`, isolation and runtime test/production flows all passed.
@@ -168,7 +168,7 @@ post-preview section.
 - The legacy Nonogram browser files (`Nonograms.tsx`, `nonograms-web.tsx`, guide,
   hint drawer, worker, stroke/color helpers, CSS, seed test) and the
   Nonogram platform CSS/messages are removed. `npm run architecture:check`
-  passed with 271 files and 1,245 imports; `tests/cartridge-isolation.mjs` and
+  passed with 271 files and 1,244 imports; `tests/cartridge-isolation.mjs` and
   `tests/cartridge-runtime-smoke.mjs` also passed.
 
 ### Worker generation, seed review, Share and Play Seed
@@ -188,9 +188,9 @@ post-preview section.
 
 - `packages/nonograms/src/hint-state.test.ts` covers restore validation,
   historical saves, open/dismissed/viewed/revealed state, pending/partial/
-  resolved/invalid progress, pending dismiss/reopen restore, resolved-open
-  restore, dismissed-resolved clearing, wrong-value and changed-line
-  invalidation, Color forced marks, conflict/none, and reset clearing hint
+  resolved/invalid evaluation, original-hint restore in open and dismissed
+  states regardless of later board changes, structural rejection (format,
+  geometry, palette, completed), Color forced marks and reset clearing hint
   state.
 - `packages/nonograms/src/runtime-helpers.test.ts` and `contracts.ts` cover
   pause/resume cooldown arithmetic, `hintCooldownForStage` (8 s per stage),
@@ -203,12 +203,15 @@ post-preview section.
   Escape-only close, open-panel glow/no-shake/no-advance, closed cooldown fill,
   no-hint shake, revealed-stage revisit/swipe/keyboard behavior, board/control
   geometry and 200% text scrolling, unrelated-move persistence, player-applied
-  deductions (no Apply/solve button), partial application keeping the panel open
-  with unchanged text/highlights and cooldown, pending dismiss/reopen with
-  preserved progression, complete application staying open, resolved dismissal
-  clearing for a fresh hint after the cooldown, contradictory-mark obsolete-advice
-  clearing, conflict/none ephemeral behavior, one-per-request `hintsUsed`
-  accounting, and full close/offline-reopen persistence of open/dismissed panel,
+  deductions (no Apply/solve button), frozen open hints under partial, complete,
+  wrong, unrelated and undo moves (unchanged text/highlights, no success
+  feedback, unchanged cooldown), Hint-while-open glow, pending close/reopen with
+  preserved progression, resolved close followed by evaluation (cooldown
+  feedback then a fresh hint), reset/completion clearing, a post-reset wrong
+  mark preserved while open and then evaluated after close/cooldown into the
+  conflict request, ephemeral conflict/no-hint messages staying open under a
+  fixing move and closing, one-per-request `hintsUsed` accounting, and full
+  close/offline-reopen persistence of original open/dismissed panel,
   viewed/revealed stages, usage and cooldown. It checks that historical saves
   without hint state restore no hint, no invented cooldown or panel, and that a
   fresh request works normally. All passed in the green focused run; the
@@ -312,15 +315,18 @@ post-preview section.
 
 ## Package and performance
 
-The final production build (build14, after the keep-open hint interaction
-changes) emitted Nonograms package generation `d64d3ff7b862f8d9`: main module
-412,162 B, style 30,718 B and `nonogram-quick-play` worker 128,774 B (571,654 B
-total; package version 2, contract version 2, package format 1, four modes).
-The same build emitted Sudoku `2aa801a0389313ae` (587,265 B) and left Sokoban
-`eabc564759143ca3` unchanged. The package metadata and integrity hashes are in
-`dist/cartridges/cartridges.json`; `dist/cartridges` measured 2.2 MB for Sudoku,
-Nonograms and Sokoban together. Earlier builds were `c1fea34b892523ac` (571,150
-B), `fabd299f5233f40d` (571,666 B), `b584f03013a58d06` (571,520 B) and
+The final production build (build16, after the owner-approved frozen-open hint
+interaction and guide-copy correction) emitted Nonograms package generation
+`676369299f84ab9a`: main
+module 412,071 B, style 30,718 B and `nonogram-quick-play` worker 128,774 B
+(571,563 B total; package version 2, contract version 2, package format 1, four
+modes). The same build emitted Sudoku `0e6f22b91a95d75a` (586,965 B) and left
+Sokoban `eabc564759143ca3` unchanged; the guide-copy change altered the web
+bundle (`index-D_fjYOID.js`) but not the cartridge package generations. The package metadata and integrity hashes
+are in `dist/cartridges/cartridges.json`; `dist/cartridges` measured 2.2 MB for
+Sudoku, Nonograms and Sokoban together. Earlier builds included
+`d64d3ff7b862f8d9` (571,654 B), `c1fea34b892523ac` (571,150 B),
+`fabd299f5233f40d` (571,666 B), `b584f03013a58d06` (571,520 B) and
 `bc950aac4c25c34b` (570,418 B); the differences are the theme CSS, worker
 fallback, hint boundary/action/interaction, bottom alignment and library-card
 tint. Phase 5 was not separately performance-profiled; the Phase 4 measurement
@@ -346,9 +352,9 @@ message rather than committed here.
 - **Configuration:** database `aviarium_phase5_preview`, `TEST_ENVIRONMENT=true`,
   `TEST_ENVIRONMENT_ALLOW_LAN=true`, `LOGIN_ENABLED=false`, `TZ=UTC`; the test
   user is created on first use. No production data is used.
-- **Status at handoff:** the preview was restarted from the final build14
-  (`index-DbHlov-F.js`, Nonograms generation `d64d3ff7b862f8d9`, Sudoku
-  `2aa801a0389313ae`; Sokoban unchanged).
+- **Status at handoff:** the preview was restarted from the final build16
+  (`index-D_fjYOID.js`, Nonograms generation `676369299f84ab9a`, Sudoku
+  `0e6f22b91a95d75a`; Sokoban unchanged).
   `/health/ready` returned `{"status":"ok"}` locally and at the public HTTPS
   URL. Manual Chrome and Firefox probes against the public URL confirmed the
   theme correction (blue-grey page, blue tint, softer border), the Nonogram
@@ -359,9 +365,10 @@ message rather than committed here.
   the guide demo, Share, Play Seed, Auto Solve/result/leaderboard,
   Continue/History presentation (`Classic`, difficulty and `Grid size: 10x10`),
   one preference PATCH per Game settings toggle (no loop), and the
-  `aviarium-game-nonograms` legacy-cache migration. The focused smokes and full
-  suite cover the no-Apply, keep-open pending/resolved hint interaction and
-  library backdrop on the final build.
+  `aviarium-game-nonograms` legacy-cache migration. The final-build Firefox
+  probe also confirmed the frozen-open/keep-open hint behavior. The focused
+  smokes and full suite cover the no-Apply hint interaction, frozen open hints,
+  evaluation-on-reopen and library backdrop on the final build.
   The preview stays running until the PR handoff/approval cleanup.
 - The manual acceptance checklist is in the
   [Phase 5 report](cartridge-phase-5-report.md#preview-and-manual-acceptance-checklist).
@@ -370,7 +377,7 @@ message rather than committed here.
 
 The owner's first preview pass reported Quick Play failing in Firefox and the
 Nonogram menu colours reading wrong/harsher than Sudoku/Sokoban. The following
-was verified after the fixes; the final build is build14.
+was verified after the fixes; the final build is build15.
 
 - **Firefox/worker preparation.** Playwright Firefox 159 prepared classic,
   Color 5×5 Hard, beta-off classic and Play Seed Quick Play normally against the
@@ -410,24 +417,26 @@ was verified after the fixes; the final build is build14.
   the board (pre-existing shared-panel behaviour, also in Sudoku); the bottom
   alignment gives it as much room as the layout permits without covering the
   board.
-- **Firefox keep-open hint probe (final build14).** On the public preview in
-  Playwright Firefox 159, a Classic Easy hint (10 forced squares) was applied to
-  its named target: the panel stayed open with identical text, closing it kept
-  the pending `step 3 of 3` label during the cooldown, and reopening restored the
-  same stage; no page errors were recorded.
-- **Final runs after these fixes.** On the final build14, the focused
+- **Firefox hint probe (final build16).** On the public preview in Playwright
+  Firefox 159, a Classic Easy hint was applied to its named target and a wrong
+  mark/undo and Hint-while-open press were checked: the panel, stage, text and
+  highlights stayed unchanged; closing and pressing Hint reopened the pending
+  stage at the previous progression during the cooldown; no page errors were
+  recorded.
+- **Final runs after these fixes.** On build15 (same hint packages as build16),
+  the focused
   `tests/nonograms-smoke.mjs` passed standalone (exit 0, nine sections including
-  the worker-blocked fallback, library-card backdrop, no-Apply hints and the
-  keep-open partial/resolved hint flow), and the focused
-  `tests/sudoku-smoke.mjs` passed (resolved-open until explicit dismissal,
-  cooldown unchanged, pending dismiss/reopen and post-cooldown fresh hint). The
-  full `npm run test:browser` passed (exit 0) on build14, including the updated
-  Sudoku and Nonogram smokes and the cartridge isolation/runtime flows. One
-  earlier build11 suite invocation aborted during
-  `nonograms-smoke.mjs` with a Playwright "Target page, context or browser has
-  been closed" error and no assertion failure; the standalone run and complete
-  rerun passed. The preview was restarted from build14 (`index-DbHlov-F.js`,
-  Nonograms generation `d64d3ff7b862f8d9`).
+  the worker-blocked fallback, library-card backdrop, frozen open hints,
+  evaluation-on-reopen and ephemeral keep-open behavior), and the focused
+  `tests/sudoku-smoke.mjs` passed (frozen open hints, resolved evaluation and
+  replayed contradictory-placement evaluation). The full `npm run test:browser`
+  passed (exit 0) on build16, including the updated Sudoku and Nonogram smokes
+  and cartridge isolation/runtime flows.
+  One earlier build11 suite invocation aborted during `nonograms-smoke.mjs` with
+  a Playwright "Target page, context or browser has been closed" error and no
+  assertion failure; the standalone run and complete rerun passed. The preview
+  was restarted from build16 (`index-D_fjYOID.js`, Nonograms generation
+  `676369299f84ab9a`).
 
 ## Owner-directed hint policy, library backdrop and contract audit (2026-12-24)
 
@@ -467,60 +476,73 @@ was verified after the fixes; the final build is build14.
   values, and documentation. Full audit is in the Phase 5 report's contract
   review.
 
-## Owner-directed hint interaction semantics (2026-12-24)
+## Owner-approved strategic hint interaction (2026-12-24)
 
-The owner reported that marking the first of several forced squares in a
-Nonogram hint closed the hint and appeared to start another cooldown, and
-specified the shared interaction requirement for Nonograms, Sudoku and future
-multi-tiered hint games:
+The final owner-approved shared requirement for Nonograms, Sudoku and future
+multi-tiered hint games supersedes the earlier keep-open-on-apply interim rule:
 
-- **Keep open on application.** Nonograms `hintProgress` returns `pending`,
-  `resolved` or `invalid` for a stored deduction: forced squares still unmarked
-  with remaining targets still forced = pending; all forced squares marked with
-  their forced values = resolved; wrong marks or a changed/obsolete deduction =
-  invalid. A partial application revalidates the remaining forced squares
-  instead of requiring the original technique/forced set. Sudoku
-  `hintStepProgress` does the same for placements and note eliminations (a
-  candidate is applied when logically unavailable or absent from the cell's
-  notes; partial multi-target eliminations stay pending). Pending and
-  resolved-open hints never auto-close on a board change.
-- **Explicit dismissal and no feedback.** The player closes the panel with Close
-  or Escape. The panel content, stage, target highlight and copy are unchanged
-  when a deduction is applied; no success cue is added.
-- **Cooldowns.** Applying a deduction does not write or advance
-  `hintCooldownUntil`; only requesting a hint or revealing a later stage does.
-  The smoke checks the cooldown value is identical before/after partial and
-  complete application and on dismissal.
-- **Pending dismiss/reopen.** Dismissing a pending hint persists it with
-  `open: false` and its revealed/viewed stage; reopening during the remaining
-  cooldown preserves that progression and does not charge a hint.
-- **Resolved dismiss and next request.** A resolved-open hint persists while its
-  panel is open. Dismissing it clears the hint state without changing the
-  cooldown; the next request after the remaining cooldown generates a new hint
-  with normal accounting. A hint dismissed while pending that later resolves is
-  dropped rather than restored as unresolved. Restore validates against the
-  saved board; resolved hints restore only when their panel was open.
-- **Obsolete advice.** Contradictory marks and board changes that invalidate the
-  deduction clear the hint so stale advice is never presented as current.
-  Normal completion still clears the hint and shows the result sheet.
+- **Frozen while open.** While a hint is open, player moves — correct, incorrect,
+  unrelated, notes or undo/redo — never close, replace or change it. The
+  original deduction, stage, revealed progression, panel text and target/forced
+  highlights stay as revealed. Pressing Hint while open only highlights the
+  existing panel. Moves never start or reset the cooldown. Both smokes assert
+  wrong moves, unrelated moves and undo with an open hint; the Sudoku smoke also
+  checks that pressing Hint while open glows without shaking or changing stage.
+- **Close without evaluation or feedback.** Close/Escape dismisses the panel,
+  leaves the original deduction and progression stored (`open: false`) and adds
+  no correctness feedback or charge. Closing never evaluates relevance. A closed
+  staged hint keeps its trigger step/progression UI; there is no extra button,
+  copy or success/invalid cue.
+- **Evaluation on the next Hint press.** Each game evaluates the stored original
+  deduction against the current board only when the player presses Hint again:
+  - `pending` (including partially applied deductions; Nonogram `hintProgress`,
+    Sudoku `hintStepProgress`): reopen immediately at the previous stage without
+    additional charges or a cooldown reset, even during the remaining cooldown;
+  - `resolved` (fully applied) or `invalid` (no longer relevant/contradictory):
+    clear the old hint and request a new hint, respecting any remaining cooldown.
+    If the cooldown is still running, the trigger clears the old hint and gives
+    its normal cooldown feedback; the new hint is requested once the cooldown
+    permits. If no cooldown remains, the new hint is generated immediately and
+    charged normally. The new request is evaluated by the game's normal rules
+    (conflict/no-hint messages, game solving) and is not a reopening of old
+    advice.
+  - The evaluation uses the current board at press time: board changes while
+    closed do not mutate the stored hint, and a later board change can make the
+    original deduction relevant/invalid differently.
+- **Persistence.** The original hint identity, revealed/viewed stages,
+  open/dismissed state, usage and remaining cooldown persist in the game-owned
+  save. Restore preserves this state regardless of later board changes and
+  validates structure (format/palette/geometry/indexes), not current relevance;
+  relevance is evaluated at the next Hint press. A completed/failed or
+  structurally incompatible state restores no hint; historical saves without
+  hint state restore no invented hint. `hintState` fields are unchanged.
+- **Reset and completion.** Reset and puzzle completion (including Auto Solve)
+  clear the hint; completion keeps its normal result-sheet flow. Conflict,
+  unsolvable and no-hint messages are not deductions: they are not persisted,
+  charged or cooled down, but while open they also stay unchanged under moves
+  until closed; closing discards them and the next Hint evaluates fresh.
 - **No universal resolution engine.** Validity and resolution stay in each
   game's own hint-state/progress helpers and solving logic; no new save field,
-  manifest field, runtime protocol or package format was added, and
-  `hintState` keeps its existing fields. The shared requirement is documented
-  in `AGENTS.md`, `docs/cartridge-contract.md`, architecture/new-game/design
-  system/game docs and `docs/testing.md`.
+  manifest field, runtime protocol or package format was added. The shared
+  requirement is documented in `AGENTS.md`, `docs/cartridge-contract.md`,
+  architecture/new-game/design-system/game docs and `docs/testing.md`.
 
 Regression coverage: Nonogram unit tests for pending/partial/resolved/invalid,
-pending dismiss/reopen restore, resolved-open restore and dismissed-resolved
-clearing; Sudoku unit tests for placement resolution/contradiction/pattern
-invalidation, partial multi-target elimination with notes, resolved-open restore
-and dismissed-resolved clearing; browser smoke for partial application (panel
-stays, no feedback, cooldown unchanged), pending dismiss/reopen, complete
-application, resolved dismiss, post-cooldown fresh hint and contradictory-mark
-invalidation in Nonograms, plus placement resolution/dismiss/cooldown in Sudoku.
-The unit suite is 432 tests, all passing; both focused smokes and the full
-browser suite passed on build14; the Firefox partial-application/reopen probe
-passed against the final preview.
+original-hint restore in open/dismissed states regardless of board changes, and
+structural rejection; Sudoku unit tests for placement
+resolution/contradiction/pattern invalidation, partial multi-target elimination
+with notes, original-hint restore regardless of board changes and structural
+rejection. Nonogram browser smoke covers partial, wrong, unrelated and undo
+moves leaving the open hint and cooldown unchanged; Hint-while-open glow;
+pending close/reopen; resolved close followed by evaluation (cooldown feedback,
+then a fresh hint); reset/completion clearing; and a post-reset wrong mark on a
+fresh hint that, after close and cooldown, is replaced by the conflict request
+rather than reopened. Sudoku browser smoke covers wrong move and undo while
+open; resolved close followed by cooldown evaluation and a new hint; and a
+replayed attempt where a contradictory placement is frozen while open, then
+evaluated after close/cooldown into the conflict request. Results are recorded
+in the commands table and final runs below; the unit suite is 432 tests, both
+focused smokes passed on build15, and the full browser suite passed on build16.
 
 ## Known verification gaps
 
@@ -603,6 +625,12 @@ passed against the final preview.
   diagnosis, but no single root cause for the owner's original Firefox failure
   is claimed. If it recurs, the logged code identifies whether preparation
   failed at package loading, the runtime handshake or generation.
+- **Firefox hint coverage:** the final-build Playwright Firefox 159 probe covers
+  the Nonogram frozen-open, wrong-mark, undo, Hint-while-open, partial
+  application and pending close/reopen behavior. The full Nonogram and Sudoku
+  hint interaction matrices are automated in Chromium; the shared panel and each
+  game's validity/evaluation logic are the same in both browsers. No
+  Firefox-specific hint failure was observed.
 - **Short-desktop hint panel height:** the shared strategic hint panel is
   limited to the header space above the board and must not cover the board.
   Nonograms now bottom-aligns the board like Sudoku and measures from the board

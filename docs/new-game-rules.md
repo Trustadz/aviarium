@@ -253,16 +253,21 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   space above the board and must not move, resize or cover the board or gameplay
   controls; its content scrolls inside on short, reader or enlarged-text
   viewports. Hints never include an action button that applies the deduction or
-  solves the cell; the player makes the move themselves. Applying part or all of
-  a deduction never auto-closes the hint or adds success feedback; the player
-  explicitly dismisses it. Cooldowns are triggered only by revealing new
-  information, never by applying a deduction. Dismissing a pending hint
-  preserves its progression and free reopening; dismissing a resolved hint
-  clears it so the next request can generate a new hint after any remaining
-  cooldown. The game validates board changes silently: keep pending and
-  resolved-open hints, clear obsolete or incorrect advice, and preserve normal
-  completion. Validity/resolution stay game-owned; do not add a universal
-  hint-resolution engine. It has one container
+  solves the cell; the player makes the move themselves. While a hint is open,
+  player moves (correct, incorrect, unrelated, notes or undo/redo) never close,
+  replace or change it; preserve the original deduction, stage, progression,
+  content and highlights. Pressing Hint while open only highlights the panel,
+  and moves never start or reset the cooldown. Close/Escape dismiss the panel
+  without evaluating or charging it and without correctness feedback; the
+  previous deduction stays stored. On the next Hint press, evaluate it against
+  the current board: still relevant (including partially applied) reopens it
+  immediately at the previous stage for free; fully applied or no longer
+  relevant clears it and requests a new hint, respecting any remaining cooldown.
+  Reset and puzzle completion (including Auto Solve) clear the hint. Validity
+  and resolution stay game-owned; do not add a universal hint-resolution engine.
+  Conflict/no-hint/unsolvable messages are not deductions: they are not
+  persisted, charged or cooled down, but while open they also stay unchanged
+  under moves until closed. It has one container
   with a compact title row (lightbulb, technique
   name, dedicated non-overlapping close), an explanation taking the remaining
   height, and a compact bottom row of previous/next arrows with centred stage

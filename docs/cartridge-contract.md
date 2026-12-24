@@ -304,15 +304,26 @@ centered stage dots, a circular forward-arrow cooldown ring and open, reopen,
 highlight and shake feedback. Hints never include an action button that applies
 the deduction or solves the cell; the player makes the move themselves. This
 removed the former optional final action on 2026-12-24 by explicit owner
-instruction. Applying part or all of a deduction never closes the hint or adds
-visual/textual success feedback; the player explicitly dismisses it. Cooldowns
-are triggered only by revealing new information, never by applying a deduction.
-Dismissing a pending hint preserves its progression and free reopening;
-dismissing a resolved hint clears it so the next request may generate a new hint
-after any remaining cooldown. The game silently validates board changes: it
-keeps pending or resolved-open hints, clears obsolete or incorrect advice, and
-preserves normal completion. Validity and resolution stay game-owned; there is
-no universal hint-resolution engine. Arrows have no separate backgrounds/borders and are hidden without
+instruction. While a hint is open, player moves (correct, incorrect, unrelated,
+notes or undo/redo) never close, replace or change it; the original deduction,
+stage, progression, content and highlights are preserved, pressing Hint only
+highlights the existing panel, and moves never start or reset the cooldown.
+Close/Escape dismiss the panel without evaluating or charging it and without
+correctness feedback; the previous deduction stays stored. On the next Hint
+press the game evaluates it against the current board: if still relevant,
+including partially applied deductions, it reopens immediately at the previous
+stage without charge or cooldown reset; if fully applied or no longer relevant,
+the game clears it and requests a new hint, respecting any remaining cooldown.
+Reset and puzzle completion (including Auto Solve) clear the hint. Cooldowns are
+triggered only by requesting a hint or revealing new information, never by
+applying a deduction. Persistence keeps the original hint identity,
+progression, open/dismissed state and cooldown; restore preserves it regardless
+of later board changes and evaluation happens at the next Hint press. Historical
+saves without hint state restore no invented hint. Conflict/no-hint/unsolvable
+messages are not deductions: they are not persisted, charged or cooled down, but
+while open they also stay unchanged under moves until closed. Validity and
+resolution stay game-owned; there is no universal hint-resolution engine.
+Arrows have no separate backgrounds/borders and are hidden without
 shifting layout at the ends. There is no carousel, neighbouring preview, padlock
 or swipe resistance/bounce. Simple horizontal swipes, previous and keyboard
 left/right revisit already-revealed stages; only the forward arrow can unlock a
@@ -740,19 +751,22 @@ The migration adds these checks:
 - **Sudoku migration:** `tests/sudoku-smoke.mjs` covers worker-backed Quick Play
   generation without a server call, platform Reset/Pause/Resume, seed review
   validation, the simplified shared strategic hint panel through its stages and
-  independent cooldowns, dismiss/reopen and unrelated-move behavior, keep-open
-  pending/resolved application with explicit dismissal and no cooldown reset,
-  obsolete-advice invalidation, hint-state persistence across full close/offline
-  resume, feedback, accounting, layout stability and both number-pad layouts;
-  Share code replay,
+  independent cooldowns, dismiss/reopen and unrelated-move behavior, frozen
+  open hints under correct/incorrect/unrelated moves and undo, explicit close and
+  evaluation-on-reopen (reopen still-relevant/partially applied; new hint when
+  fully applied or no longer relevant, respecting cooldown), persistence across
+  full close/offline resume, feedback, accounting, layout stability and both
+  number-pad layouts; Share code replay,
   Auto Solve, the result sheet and pack progression.
 - **Nonograms migration:** the Nonograms smoke and unit suites cover the runtime
   package, worker generation, seed review and historical seed codes, pack
   progression, strategic hints with Nonogram accounting and cooldown policy,
-  partial/complete application keeping the panel open without success feedback
-  or cooldown reset, pending dismiss/reopen, resolved dismissal and obsolete
-  advice invalidation, hint-state persistence, Pause/Resume, Reset, Share,
-  result and leaderboard
+  frozen open hints under partial/complete/wrong/unrelated moves and undo,
+  explicit close without evaluation or feedback, reopen of still-relevant or
+  partially applied deductions, new hint requests for fully applied or
+  no-longer-relevant deductions respecting the cooldown, reset/completion
+  clearing, hint-state persistence, Pause/Resume, Reset, Share, result and
+  leaderboard
   presentation, conditional Quick Play fields and beta content, Game settings,
   localization, offline package playback and the legacy Nonogram download-cache
   migration. Phase 5 is implemented locally pending product-owner approval; the

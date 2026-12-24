@@ -264,17 +264,12 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
   function dismissHint() {
     setHintOpen(false)
     focusHintTrigger()
-    if (!hint?.stage) return
-    // Keep a pending hint for free reopening with its progression; clear a
-    // resolved (or obsolete) hint. The cooldown is never changed here.
-    const current = saveRef.current
-    const progress = hintStepProgress(
-      hint.step, current.board.entries, current.board.notes, diagonal, hint.originEntries)
-    if (progress === 'pending') void persistHintState(hint, false)
-    else {
-      setHint(undefined)
-      void persistHintState(undefined, false)
-    }
+    if (!hint?.stage) { setHint(undefined); return }
+    // Closing never evaluates or clears the original deduction. It stays stored
+    // with its progression so the next Hint press can evaluate it against the
+    // current board (reopen immediately if still relevant, otherwise request a
+    // new hint while respecting the remaining cooldown).
+    void persistHintState(hint, false)
   }
 
   function clearHint() {
@@ -296,30 +291,22 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
   }
 
   /**
-   * Save a board change and silently revalidate the hint. Applying part or all
-   * of a deduction never auto-closes the panel: pending and resolved-open hints
-   * stay until the player dismisses them, a dismissed hint that resolves is
-   * dropped, and obsolete/invalid advice is cleared. Completion still follows
-   * the normal result-sheet path. Cooldowns only change when a stage is revealed.
+   * Save a board change without closing, replacing or revalidating the hint.
+   * While a hint is open (or dismissed for later evaluation), player moves never
+   * alter the original deduction, progression or cooldown. Only Reset, puzzle
+   * completion, Auto Solve and the next Hint evaluation may clear it. Ephemeral
+   * conflict/no-solution/no-hint messages also stay while open. Completion still
+   * follows the normal result-sheet path.
    */
   function saveBoard(board: Board, clearHintState = false) {
     const current = saveRef.current
     if (board === current.board) return
     const entriesChanged = board.entries !== current.board.entries
     const completed = boardRules.verify(givens, board.entries)
-    let dropHint = clearHintState || (!hint && Boolean(current.hintState))
-    if (hint) {
-      if (hint.stage) {
-        const progress = hintStepProgress(hint.step, board.entries, board.notes, diagonal, hint.originEntries)
-        if (completed || progress === 'invalid' || (progress === 'resolved' && !hintOpen)) {
-          dropHint = true
-          if (progress === 'resolved') setHint(undefined)
-        }
-      } else if (completed || entriesChanged) {
-        dropHint = true
-      }
-      if (dropHint) clearHint()
-    }
+    let dropHint = clearHintState || completed || (!hint && Boolean(current.hintState))
+    // A closed ephemeral message is not kept; an open one stays until dismissed.
+    if (hint && !hint.stage && !hintOpen) dropHint = true
+    if (hint && dropHint) clearHint()
     if (entriesChanged) setLostLife(undefined)
     if (!note && lockedDigit && digitUsedUp(board.entries, lockedDigit)) setLockedDigit(0)
     touched.current = true
@@ -328,6 +315,8 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
       completed, completedAt: completed ? Date.now() : undefined,
     }
     if (dropHint) delete next.hintState
+    else if (hint?.stage) next.hintState = hintStateFrom(hint, hintOpen)
+    else delete next.hintState
     void snapshot(next, completed && !current.completed)
   }
 
@@ -381,19 +370,9 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
     if (!board) return
     const completed = boardRules.verify(givens, board.entries)
     setLostLife(undefined)
-    let dropHint = Boolean(!hint && current.hintState)
-    if (hint) {
-      if (hint.stage) {
-        const progress = hintStepProgress(hint.step, board.entries, board.notes, diagonal, hint.originEntries)
-        if (completed || progress === 'invalid' || (progress === 'resolved' && !hintOpen)) {
-          dropHint = true
-          if (progress === 'resolved') setHint(undefined)
-        }
-      } else {
-        dropHint = true
-      }
-      if (dropHint) clearHint()
-    }
+    let dropHint = completed || Boolean(!hint && current.hintState)
+    if (hint && !hint.stage && !hintOpen) dropHint = true
+    if (hint && dropHint) clearHint()
     if (!note && lockedDigit && digitUsedUp(board.entries, lockedDigit)) setLockedDigit(0)
     const other = direction === 'undo' ? 'redo' : 'undo'
     touched.current = true
@@ -402,6 +381,8 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
       completed, completedAt: completed ? Date.now() : undefined,
     }
     if (dropHint) delete next.hintState
+    else if (hint?.stage) next.hintState = hintStateFrom(hint, hintOpen)
+    else delete next.hintState
     void snapshot(next, completed && !current.completed)
   }
 
@@ -424,15 +405,30 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
     const now = Date.now()
     const coolingDown = hintCooldownActive(current, now)
     if (hint) {
-      if (!hintOpen) {
-        openHintPanel()
-        if (hint.stage) void persistHintState(hint, true)
+      if (hintOpen) {
+        // The panel is already visible: always draw attention back to it. The
+        // gameplay Hint button never advances, evaluates, closes or shakes
+        // while the panel is open.
+        setHintPanelGlow(value => value + 1)
         return
       }
-      // The panel is already visible: always draw attention back to it. The
-      // gameplay Hint button never advances or shakes while the panel is open.
-      setHintPanelGlow(value => value + 1)
-      return
+      if (hint.stage) {
+        // Evaluate the previous deduction against the current board. Still
+        // relevant (including partially applied) reopens the same stage for
+        // free; fully applied or no longer relevant requests a new hint, which
+        // then respects the remaining cooldown.
+        const progress = hintStepProgress(
+          hint.step, current.board.entries, current.board.notes, diagonal, hint.originEntries)
+        if (progress === 'pending') {
+          openHintPanel()
+          void persistHintState(hint, true)
+          return
+        }
+        setHint(undefined)
+        void persistHintState(undefined, false)
+      } else {
+        setHint(undefined)
+      }
     }
     if (coolingDown) {
       setHintTriggerShake(value => value + 1)
