@@ -573,7 +573,10 @@ the platform: the runtime already owns the live timer and score, so this avoids
 continuous runtime protocol traffic. The page shell provides safe inner
 spacing from the cartridge viewport and consistent spacing before the
 game-owned layout. Games retain their board rendering, control arrangement and
-appropriate sizing.
+appropriate sizing. Games with multi-tiered/phased strategic hints bottom-align
+their board and controls inside the gameplay area instead of vertically centring
+them, so the header slot above the board has the maximum room for the shared
+hint panel (Sudoku and Nonograms use this default).
 
 Gameplay controls map to shared variants: filled primary inputs, outlined
 secondary actions, and outlined toggles with the shared active state. Equivalent

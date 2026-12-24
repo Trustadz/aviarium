@@ -131,8 +131,10 @@ and technical decisions for the game. Platform-wide rules are in
   progress line.
 - The play screen fits the dynamic viewport. The board derives its cell size
   from both available dimensions, and on a phone it spans the full viewport
-  width. It is vertically centered in the space left by the header and tools.
-  Rows have a fixed cell height, so a clue can never pull the grid apart.
+  width. Like Sudoku, the board and controls are aligned to the bottom of the
+  gameplay area instead of being vertically centred, so the header slot above
+  the board has the maximum room for the multi-stage hint panel. Rows have a
+  fixed cell height, so a clue can never pull the grid apart.
 - Classic clues are compact plain numbers. A completed line dims its clues; a
   conflicting line turns its clue numbers red and shakes them briefly. There are
   no check or exclamation symbols. The board has the usual blank `×` mark.
@@ -185,11 +187,11 @@ and technical decisions for the game. Platform-wide rules are in
   technique and explanation, the squares the line forces, and the exact square
   to fill or cross out; the final stage offers the existing explicit **Apply
   deduction** action. It never moves, resizes or covers the board or controls
-  and scrolls internally on short/reader/enlarged-text viewports. On a short
-  desktop viewport the panel is limited to the header space above the board; the
-  shared panel can show only its title and navigation when that space is smaller
-  than the full copy (the same pre-existing shared-panel constraint applies to
-  Sudoku/Sokoban).
+  and scrolls internally on short/reader/enlarged-text viewports. The board and
+  controls are bottom-aligned like Sudoku, maximising the header space above the
+  board: at 1440×945 the full explanation fits with the navigation row; on
+  shorter desktop heights the shared panel scrolls internally. Sudoku uses the
+  same shared-panel behaviour.
 - Hint policy remains Nonogram-owned:
   - `hintsUsed` increments **once per newly requested hint**, not once per
     revealed stage. This preserves the historical accounting and result-sheet

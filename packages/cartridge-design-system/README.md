@@ -104,7 +104,10 @@ labels passed in the runtime handshake for shared vocabulary (`Time`,
   must revalidate the saved hint against the restored board, and historical
   saves without hint state restore no hint. The panel fills the available header
   space and must not move, resize or cover the board or gameplay controls;
-  content scrolls inside short, reader or enlarged-text viewports. Close and
+  content scrolls inside short, reader or enlarged-text viewports. Games with
+  multi-tiered/phased hints bottom-align the board and controls in the gameplay
+  area so the header slot is as large as possible (Sudoku and Nonograms use this
+  layout). Close and
   Escape dismiss only the panel. Nonograms uses this shared panel from Phase 5
   while keeping its game-owned hint policy (one use per requested hint and an
   eight-second cooldown per newly revealed stage); Zip's simpler next-step hint

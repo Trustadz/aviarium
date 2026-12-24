@@ -244,6 +244,10 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   by default. Preserve genuinely necessary game-specific information, such as a
   limited life count, in the compact header context. Do not impose conventional
   buttons on board cells, game objects or mechanics that do not need them.
+- Games with multi-tiered/phased strategic hints bottom-align the board and
+  gameplay controls in the available gameplay area (matching Sudoku and
+  Nonograms) instead of vertically centring them, so the header slot above the
+  board is as large as possible for the hint panel.
 - Strategic hints use the shared trigger and single compact header-slot panel.
   The panel temporarily replaces the gameplay header/timer, fills the available
   space above the board and must not move, resize or cover the board or gameplay

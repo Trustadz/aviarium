@@ -480,10 +480,11 @@ investigated and addressed on the branch before approval:
 - **Hint panel boundary.** While checking the theme, the Nonogram hint panel was
   found to be constrained by the desktop controls container top instead of the
   board top, collapsing it further than the shared panel intended. The boundary
-  now uses the board top. On short desktop viewports the shared panel still has
-  only the header space above the board and can show just its title/navigation;
-  that pre-existing shared-panel constraint also affects Sudoku/Sokoban and is
-  recorded as a known gap rather than redesigned here.
+  now uses the board top, and the following bottom-alignment change gives the
+  panel the maximum header space. At very short desktop heights the shared panel
+  body is still limited and scrolls internally; that pre-existing shared-panel
+  constraint also affects Sudoku and is recorded as a known gap rather than
+  redesigned here.
 - **Older-browser theme parsing.** Generated theme rules now use a forgiving
   `:is()` selector list, so an older Firefox/WebKit without `:has()` ignores only
   the app-shell selector instead of invalidating the whole theme rule. This is a
@@ -491,6 +492,18 @@ investigated and addressed on the branch before approval:
   not change the contract or current-browser rendering. Together with the worker
   fallback, it covers the likely older-Firefox combination behind the owner's
   "Firefox only" report; the exact version that failed was not captured.
+- **More room for hints (bottom alignment default).** The owner asked for the
+  board/content to sit as low as Sudoku's so multi-tiered/phased hints have more
+  space. Sudoku already bottom-aligned its board and controls; Nonograms was
+  vertically centring them. Nonograms now bottom-aligns both like Sudoku. At
+  1440×945 the shared hint panel grows from the collapsed header-only layout to
+  a full explanation plus navigation; at 1280×900 it grows from 106 px to 138 px
+  (and from 71 px before the boundary fix), and mobile portrait also gains space
+  above the board. Bottom alignment is now documented as the default for games
+  with multi-tiered/phased strategic hints in `AGENTS.md`,
+  `docs/cartridge-architecture.md`, `docs/new-game-rules.md`, the design-system
+  README and the Nonograms game doc. This is game-owned layout plus project
+  guidance, not a platform–game contract change.
 
 The fixes were committed after the first Phase 5 commit; the preview record and
 verification results below reflect the final build.
@@ -529,6 +542,11 @@ Items for product-owner confirmation during preview:
   `surface` token, the legacy cream cards on a blue page cannot be restored as
   two platform surfaces without a contract change; the runtime keeps cream paper
   and blue clues via game-owned variables.
+- The board and controls are now bottom-aligned like Sudoku instead of
+  vertically centred, giving the hint panel the maximum header space; bottom
+  alignment is documented as the default for games with multi-tiered/phased
+  hints. At 1440×945 the full hint explanation and navigation fit; at shorter
+  desktop heights the shared panel scrolls internally.
 - With **Show beta games** off, the Painted Aviary pack is not listed and a
   direct pack route does not open or play it; like the previous pack-beta hook,
   the route does not show a dedicated not-found message and can remain on its
@@ -557,8 +575,8 @@ and a disposable test database at the configured public HTTPS test origin (the
 same relay pattern as Phases 2–4). **Preview status: running; the address is
 shared in the handoff message and is not committed here. `/health/ready` returned
 `{"status":"ok"}` locally and over the public route, `/cartridge-packages.json`
-listed Nonograms generation `b584f03013a58d06`, and the preview serves the final
-build10 web bundle.** The preview auto-signs in a test user (test-mode, no
+listed Nonograms generation `fabd299f5233f40d`, and the preview serves the final
+build11 web bundle.** The preview auto-signs in a test user (test-mode, no
 production data). The implementation is not yet approved or merged. See the [verification record](cartridge-phase-5-verification.md#preview)
 for the route and manual probe record.
 

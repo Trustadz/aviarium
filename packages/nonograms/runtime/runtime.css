@@ -45,7 +45,9 @@ body[data-input="pointer"] .nonogram-palette .cds-button:focus-visible { outline
 }
 .nonogram-play .board-wrap {
   min-width: 0; min-height: 0; container-type: size;
-  display: flex; align-items: center; justify-content: center;
+  /* Match Sudoku: bottom-align the board and controls so the header slot above
+     the board has maximum room for the multi-stage hint panel. */
+  display: flex; align-items: flex-end; justify-content: center;
 }
 .nonogram-play .board-wrap > .nonogram-board {
   --nonogram-cell: min(calc(100cqw * var(--cell-width-share)),
@@ -54,7 +56,7 @@ body[data-input="pointer"] .nonogram-palette .cds-button:focus-visible { outline
   font-size: calc(var(--nonogram-cell) * .5);
 }
 .nonogram-play .play-controls {
-  min-width: 0; min-height: 0; display: grid; align-content: center; gap: 10px;
+  min-width: 0; min-height: 0; display: grid; align-content: end; gap: 10px;
 }
 .nonogram-palette { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .nonogram-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

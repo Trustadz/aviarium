@@ -34,3 +34,9 @@ could not be prepared, and preparation failures log their error code. The
 Nonogram menu and platform surfaces use the legacy blue-grey game page with
 cream controls and softer borders, while the board keeps cream paper and blue
 clues.
+
+
+**More room for hints.** Nonograms now bottom-aligns its board and controls like
+Sudoku instead of vertically centring them, so the shared multi-stage hint panel
+has the maximum header space above the board. Bottom alignment is the documented
+default for games with multi-tiered/phased hints.

@@ -121,7 +121,10 @@ it specifies a narrower scope or a different workflow.
   dimensions; unresolved hints reopen during cooldown, while no unresolved hint
   gives short shake feedback and starts nothing. The panel fills available
   header space, never moves/resizes/covers the board or controls, and scrolls
-  internally on short, reader or enlarged-text viewports. Close and Escape
+  internally on short, reader or enlarged-text viewports. Games with
+  multi-tiered/phased strategic hints (Sudoku, Nonograms) bottom-align the board
+  and controls in the gameplay area instead of vertically centring them, so the
+  header space above the board is as large as possible. Close and Escape
   dismiss only the panel. A game persists the unresolved hint and its identity,
   revealed/viewed stages, panel-open state, usage and remaining cooldown in its
   own attempt save; restore only after validating the identity against the
