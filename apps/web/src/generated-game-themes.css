@@ -4,9 +4,9 @@
    legacy games still own their platform theme CSS until their migration phase. */
 
 /* sudoku platform theme tokens (manifest-derived) */
-.app:not(.reader) .sudoku-theme,
+:is(.app:not(.reader) .sudoku-theme,
 .app:not(.reader).sudoku-theme,
-.app:not(.reader):has(> .game-theme.sudoku-theme) {
+.app:not(.reader):has(> .game-theme.sudoku-theme)) {
   --surface: #f6fff8;
   --text: #19372e;
   --muted: #455f56;
@@ -21,9 +21,9 @@
   --game-page: #f6fff8;
   color: var(--text);
 }
-.app[data-theme=dark]:not(.reader) .sudoku-theme,
+:is(.app[data-theme=dark]:not(.reader) .sudoku-theme,
 .app[data-theme=dark]:not(.reader).sudoku-theme,
-.app[data-theme=dark]:not(.reader):has(> .game-theme.sudoku-theme) {
+.app[data-theme=dark]:not(.reader):has(> .game-theme.sudoku-theme)) {
   --surface: #1b3028;
   --text: #f6fff8;
   --muted: #cce3de;
@@ -38,59 +38,59 @@
   --game-page: #1b3028;
   color: var(--text);
 }
-.app:not(.reader):has(> .game-theme.sudoku-theme) {
+:is(.app:not(.reader):has(> .game-theme.sudoku-theme)) {
   background: var(--game-page);
 }
-.app[data-theme=dark]:not(.reader):has(> .game-theme.sudoku-theme) {
+:is(.app[data-theme=dark]:not(.reader):has(> .game-theme.sudoku-theme)) {
   background: var(--game-page);
 }
 
 /* nonograms platform theme tokens (manifest-derived) */
-.app:not(.reader) .nonogram-theme,
+:is(.app:not(.reader) .nonogram-theme,
 .app:not(.reader).nonogram-theme,
-.app:not(.reader):has(> .game-theme.nonogram-theme) {
-  --surface: #fffbf0;
+.app:not(.reader):has(> .game-theme.nonogram-theme)) {
+  --surface: #e5edf3;
   --text: #17374b;
   --muted: #455c6d;
   --accent: #24536c;
   --accent-strong: #143f55;
   --button-text: #fffbf0;
-  --tint: #d8e6ef;
-  --border: #758fa0;
+  --tint: #fffbf0;
+  --border: #aebfca;
   --error-background: #f8e5dc;
   --error-text: #8a3827;
   --feedback: #743b2c;
-  --game-page: #fffbf0;
+  --game-page: #e5edf3;
   color: var(--text);
 }
-.app[data-theme=dark]:not(.reader) .nonogram-theme,
+:is(.app[data-theme=dark]:not(.reader) .nonogram-theme,
 .app[data-theme=dark]:not(.reader).nonogram-theme,
-.app[data-theme=dark]:not(.reader):has(> .game-theme.nonogram-theme) {
-  --surface: #1a3345;
+.app[data-theme=dark]:not(.reader):has(> .game-theme.nonogram-theme)) {
+  --surface: #112534;
   --text: #fff4de;
   --muted: #becedc;
   --accent: #accfe4;
   --accent-strong: #cce6f5;
   --button-text: #132938;
-  --tint: #2b495e;
-  --border: #607f95;
+  --tint: #1a3345;
+  --border: #4b687d;
   --error-background: #593b35;
   --error-text: #ffd4c6;
   --feedback: #f5b49c;
-  --game-page: #1a3345;
+  --game-page: #112534;
   color: var(--text);
 }
-.app:not(.reader):has(> .game-theme.nonogram-theme) {
+:is(.app:not(.reader):has(> .game-theme.nonogram-theme)) {
   background: var(--game-page);
 }
-.app[data-theme=dark]:not(.reader):has(> .game-theme.nonogram-theme) {
+:is(.app[data-theme=dark]:not(.reader):has(> .game-theme.nonogram-theme)) {
   background: var(--game-page);
 }
 
 /* sokoban platform theme tokens (manifest-derived) */
-.app:not(.reader) .sokoban-theme,
+:is(.app:not(.reader) .sokoban-theme,
 .app:not(.reader).sokoban-theme,
-.app:not(.reader):has(> .game-theme.sokoban-theme) {
+.app:not(.reader):has(> .game-theme.sokoban-theme)) {
   --surface: #FFFAF6;
   --text: #402E29;
   --muted: #70584F;
@@ -102,9 +102,9 @@
   --game-page: #FFFAF6;
   color: var(--text);
 }
-.app[data-theme=dark]:not(.reader) .sokoban-theme,
+:is(.app[data-theme=dark]:not(.reader) .sokoban-theme,
 .app[data-theme=dark]:not(.reader).sokoban-theme,
-.app[data-theme=dark]:not(.reader):has(> .game-theme.sokoban-theme) {
+.app[data-theme=dark]:not(.reader):has(> .game-theme.sokoban-theme)) {
   --surface: #3B2E30;
   --text: #FFF1EB;
   --muted: #D4B9B2;
@@ -116,9 +116,9 @@
   --game-page: #3B2E30;
   color: var(--text);
 }
-.app:not(.reader):has(> .game-theme.sokoban-theme) {
+:is(.app:not(.reader):has(> .game-theme.sokoban-theme)) {
   background: var(--game-page);
 }
-.app[data-theme=dark]:not(.reader):has(> .game-theme.sokoban-theme) {
+:is(.app[data-theme=dark]:not(.reader):has(> .game-theme.sokoban-theme)) {
   background: var(--game-page);
 }

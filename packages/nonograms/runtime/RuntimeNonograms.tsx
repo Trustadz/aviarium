@@ -259,7 +259,11 @@ export const RuntimeNonograms = forwardRef<RuntimeNonogramsHandle, RuntimeNonogr
       const headerRect = header.getBoundingClientRect()
       const boardRect = boardRef.current?.querySelector('.nonogram-board')?.getBoundingClientRect()
       const controlsRect = page.querySelector('.play-controls')?.getBoundingClientRect()
-      const boundary = Math.min(boardRect?.top ?? Infinity, controlsRect?.top ?? Infinity)
+      // On desktop the controls column starts beside the header and only its
+      // content sits next to the board; using its container top would collapse
+      // the panel. The board top is the real lower boundary in both layouts;
+      // controls are below the board on narrow screens.
+      const boundary = boardRect?.top ?? controlsRect?.top ?? Infinity
       if (!Number.isFinite(boundary)) return
       const top = Math.max(0, headerRect.top - pageRect.top)
       const maxHeight = Math.max(0, boundary - headerRect.top - 8)

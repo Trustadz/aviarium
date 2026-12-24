@@ -344,6 +344,7 @@ game-id exception:
 | `WebGame.packIsBeta` removed; `WebGame.betaPacks` populated from the manifest | Replaces the browser-only Nonogram beta-pack hook with data | No runtime/package contract change |
 | Service-worker legacy-cache migration (`legacyPackagedCaches`/`migrateLegacyPackage` in `sw.txt`) | Existing legacy Nonogram downloads move to the packaged cache; old cache cleaned only after success | Platform service-worker behaviour; no contract field |
 | `Color` added to `standardPlatformLabelKeys` | Shared leaderboard/badge surfaces render Color Nonograms with the platform vocabulary rather than duplicating it in game copy | Platform label vocabulary/presentation change; not one of the two approved manifest extensions |
+| Forgiving `:is()` theme selector lists (`scripts/generate-cartridges.ts`) | Older Firefox/WebKit engines that do not support `:has()` would invalidate the entire generated theme rule because `:has()` was in the selector list. `:is()` ignores only the unsupported app-shell selector, so the game surface still receives its palette and the menu is not left on default colours. Generic generator compatibility fix; no contract change. |
 | Preference-sync deep comparison (`apps/web/src/preference-sync.ts`, used by `storage.ts sendPreferences`) | Toggling the new Game settings exposed a pre-existing platform bug: `pending.gameSettings` is a nested object, and after IndexedDB structured-cloned it, reference equality never cleared the pending value. The client resent the same PATCH indefinitely and `sync()` never resolved, holding the result leaderboard on "Posting your result…" and blocking offline sync. Clearing sent values by value fixes Game settings for Nonograms and every other game. | Platform bug fix; no contract change |
 | Nonograms runtime package, locales and generated registry/theme output | Standard Phase 5 migration work | No change to manifest schema version, runtime protocol, package format or executable game contract |
 
@@ -448,6 +449,52 @@ migration, and no hint-accounting change for Sudoku or Nonograms. `packageVersio
   the 2026-12-22 Sudoku dependency extension and the legacy maps for 2048, Zip
   and Minesweeper remain, and no game's beta status changed.
 
+## Post-preview fixes (2026-12-24)
+
+The product owner's first preview pass reported two issues; both were
+investigated and addressed on the branch before approval:
+
+- **Firefox Quick Play preparation.** Chrome and Playwright Firefox 159 both
+  prepared Quick Play normally, but the owner's Firefox saw the generic
+  "The game could not prepare this puzzle." message. The preparation path had no
+  recovery if a browser blocked or failed the sandboxed Blob worker. The runtime
+  now falls back to the same deterministic generator on the main thread when the
+  worker cannot start, errors or times out, and raises the failure only when both
+  paths fail. Failure codes are logged to the console for future diagnosis. A
+  worker-blocked browser regression was added to `tests/nonograms-smoke.mjs`; the
+  fallback was also verified in Playwright Chrome and Firefox with `Worker`
+  forced to throw, and normal Firefox/Chrome Quick Play and Play Seed still use
+  the worker.
+- **Menu/theme correction.** The migration generated the platform theme from the
+  manifest palette, which set `--game-page` to the old cream `surface`; the
+  legacy Nonogram menu instead used a blue-grey page (`#e5edf3` light /
+  `#112534` dark), cream cards/controls and softer borders, so the menu read as
+  the wrong colour and harsher than Sudoku/Sokoban. The manifest palette now uses
+  the legacy page colour as `surface`, the legacy cream as `tint`, and a softer
+  border; game-owned internal variables keep the runtime's cream board/paper and
+  blue clue boxes. This preserves the approved contract (game page = manifest
+  surface) without a contract change; the exact legacy two-tone card-on-page
+  split cannot be expressed by the current single-surface token. The palette
+  change was reviewed in Chrome and Firefox light/dark for the menu, packs,
+  guide, settings and gameplay.
+- **Hint panel boundary.** While checking the theme, the Nonogram hint panel was
+  found to be constrained by the desktop controls container top instead of the
+  board top, collapsing it further than the shared panel intended. The boundary
+  now uses the board top. On short desktop viewports the shared panel still has
+  only the header space above the board and can show just its title/navigation;
+  that pre-existing shared-panel constraint also affects Sudoku/Sokoban and is
+  recorded as a known gap rather than redesigned here.
+- **Older-browser theme parsing.** Generated theme rules now use a forgiving
+  `:is()` selector list, so an older Firefox/WebKit without `:has()` ignores only
+  the app-shell selector instead of invalidating the whole theme rule. This is a
+  generic generator compatibility fix; it applies to all runtime games and does
+  not change the contract or current-browser rendering. Together with the worker
+  fallback, it covers the likely older-Firefox combination behind the owner's
+  "Firefox only" report; the exact version that failed was not captured.
+
+The fixes were committed after the first Phase 5 commit; the preview record and
+verification results below reflect the final build.
+
 ## Owner review notes
 
 Items for product-owner confirmation during preview:
@@ -474,6 +521,14 @@ Items for product-owner confirmation during preview:
   use of a just-upgraded install waits for that check.
 - No completion hint annotation is added for Nonograms; the result-sheet
   `Hints used` metric remains informational and ranking-neutral.
+- Firefox/restricted-browser Quick Play now falls back to main-thread
+  generation if the Blob worker is blocked. If a failure persists, the browser
+  console logs the preparation error code; please include it in the report.
+- The menu now uses the legacy blue-grey page with cream controls and a softer
+  border. Because the approved contract maps the game page to the manifest
+  `surface` token, the legacy cream cards on a blue page cannot be restored as
+  two platform surfaces without a contract change; the runtime keeps cream paper
+  and blue clues via game-owned variables.
 - With **Show beta games** off, the Painted Aviary pack is not listed and a
   direct pack route does not open or play it; like the previous pack-beta hook,
   the route does not show a dedicated not-found message and can remain on its
@@ -502,8 +557,8 @@ and a disposable test database at the configured public HTTPS test origin (the
 same relay pattern as Phases 2–4). **Preview status: running; the address is
 shared in the handoff message and is not committed here. `/health/ready` returned
 `{"status":"ok"}` locally and over the public route, `/cartridge-packages.json`
-listed Nonograms generation `bc950aac4c25c34b`, and the preview serves the final
-build7 web bundle.** The preview auto-signs in a test user (test-mode, no
+listed Nonograms generation `b584f03013a58d06`, and the preview serves the final
+build10 web bundle.** The preview auto-signs in a test user (test-mode, no
 production data). The implementation is not yet approved or merged. See the [verification record](cartridge-phase-5-verification.md#preview)
 for the route and manual probe record.
 

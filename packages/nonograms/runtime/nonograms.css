@@ -2,18 +2,22 @@
    palette, hint targets and guide visuals; the platform owns player chrome
    outside the isolated document. */
 .nonogram-theme {
-  --surface: #fffbf0;
+  --surface: #e5edf3;
   --text: #17374b;
   --muted: #455c6d;
   --accent: #24536c;
   --accent-strong: #143f55;
   --button-text: #fffbf0;
-  --tint: #d8e6ef;
-  --border: #758fa0;
+  --tint: #fffbf0;
+  --border: #aebfca;
   --error-background: #f8e5dc;
   --error-text: #8a3827;
   --feedback: #743b2c;
-  --game-page: #fffbf0;
+  --game-page: #e5edf3;
+  /* Game-owned paper and clue colours keep the legacy blue-page/cream-board
+     appearance while platform surfaces use the manifest theme tokens. */
+  --nonogram-paper: #fffbf0;
+  --nonogram-clue: #d8e6ef;
   --grid-line: #24536c;
   --grid-hint: #9b600d;
   --pixel-blue: light-dark(#2f6fd0, #7db4ff);
@@ -30,18 +34,20 @@
 }
 .app[data-theme=dark] .nonogram-theme,
 .app[data-theme=dark].nonogram-theme {
-  --surface: #1a3345;
+  --surface: #112534;
   --text: #fff4de;
   --muted: #becedc;
   --accent: #accfe4;
   --accent-strong: #cce6f5;
   --button-text: #132938;
-  --tint: #2b495e;
-  --border: #607f95;
+  --tint: #1a3345;
+  --border: #4b687d;
   --error-background: #593b35;
   --error-text: #ffd4c6;
   --feedback: #f5b49c;
-  --game-page: #1a3345;
+  --game-page: #112534;
+  --nonogram-paper: #1a3345;
+  --nonogram-clue: #2b495e;
   --grid-line: #accfe4;
   --grid-hint: #ffd285;
   color-scheme: dark;
@@ -60,6 +66,8 @@
   --error-text: #111;
   --feedback: #111;
   --game-page: #fff;
+  --nonogram-paper: #fff;
+  --nonogram-clue: #eee;
   --grid-line: #222;
   --grid-hint: #000;
   color-scheme: light;
@@ -78,6 +86,8 @@
   --error-text: #fff;
   --feedback: #fff;
   --game-page: #080808;
+  --nonogram-paper: #141414;
+  --nonogram-clue: #303030;
   --grid-line: #ccc;
   --grid-hint: #fff;
   color-scheme: dark;
@@ -100,7 +110,7 @@
 .nonogram-clue-box {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 1.12em; height: 1.16em; padding: 0 .14em;
-  border-radius: 4px; background: var(--tint); color: var(--text);
+  border-radius: 4px; background: var(--nonogram-clue); color: var(--text);
   font-size: 1em; font-weight: 800; line-height: 1; flex: none;
 }
 .nonogram-clue-box[data-color] { background: var(--pixel-color); color: var(--pixel-ink); }
@@ -168,7 +178,7 @@
 .nonogram-cell {
   display: grid; place-items: center; position: relative; min-width: 0; aspect-ratio: 1; padding: 0;
   border: 0; border-right: var(--grid-rule); border-bottom: var(--grid-rule);
-  background: var(--surface); color: var(--text);
+  background: var(--nonogram-paper); color: var(--text);
   touch-action: none; user-select: none;
 }
 .nonogram-cell[data-mark="1"] { background: var(--accent); }
@@ -182,7 +192,7 @@
 .nonogram-row:last-child .nonogram-cell { border-bottom-color: var(--text); }
 .nonogram-board .nonogram-row .nonogram-cell:nth-of-type(5n):not(:last-of-type) { border-right: 2px solid var(--border); }
 .nonogram-board .nonogram-row:nth-child(5n):not(:last-child) .nonogram-cell { border-bottom: 2px solid var(--border); }
-.nonogram-board .nonogram-cell[data-mark="1"] { background: var(--surface); }
+.nonogram-board .nonogram-cell[data-mark="1"] { background: var(--nonogram-paper); }
 .nonogram-board .nonogram-cell[data-mark="1"]::after {
   content: ''; position: absolute; inset: 6%; border-radius: 2px;
   background: var(--accent); pointer-events: none;
@@ -195,12 +205,12 @@
 /* Hint feedback: the current line gets a quiet wash, the squares the clues
    force get a ring, and the final square gets a stronger ring. */
 .nonogram-board .nonogram-cell[data-hint-line=true] {
-  background: color-mix(in srgb, var(--grid-hint) 16%, var(--surface));
+  background: color-mix(in srgb, var(--grid-hint) 16%, var(--nonogram-paper));
 }
 .nonogram-cell[data-hint-cell=true] { box-shadow: inset 0 0 0 2px var(--grid-hint); }
 .nonogram-cell[data-hint-target=true] { box-shadow: inset 0 0 0 3px var(--accent-strong); z-index: 1; }
 .nonogram-column-clues > div[data-hint], .nonogram-row-clue[data-hint] {
-  color: var(--accent-strong); background: var(--tint); border-radius: 4px;
+  color: var(--accent-strong); background: var(--nonogram-clue); border-radius: 4px;
 }
 .reader .nonogram-column-clues > div[data-hint],
 .reader .nonogram-row-clue[data-hint],
@@ -229,7 +239,7 @@
 .nonogram-blank-swatch {
   width: 34px; height: 34px; border-radius: 6px;
   display: grid; place-items: center;
-  background: var(--surface); color: var(--text);
+  background: var(--nonogram-paper); color: var(--text);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 28%, transparent);
   font-size: 1.45rem; font-weight: 500; line-height: 1;
 }
@@ -276,6 +286,16 @@
 }
 
 /* ── How to play practice board ─────────────────────────────────────────── */
+
+/* Keep the legacy paper controls on the blue game page. */
+.nonogram-tools .cds-button,
+.guide-buttons .cds-button:not(.cds-button--quiet) { background: var(--nonogram-paper); }
+.nonogram-tools .cds-button:hover:not(:disabled),
+.nonogram-tools .cds-button[aria-pressed=true],
+.nonogram-tools .cds-button[aria-expanded=true],
+.guide-buttons .cds-button:not(.cds-button--quiet):hover:not(:disabled),
+.guide-buttons .cds-button:not(.cds-button--quiet)[aria-pressed=true] { background: var(--nonogram-clue); }
+
 .guide-nonogram { width: min(100%, 282px); }
 .guide-nonogram-line {
   display: grid;
@@ -291,7 +311,7 @@
   border: 1px solid var(--border);
   border-radius: 3px;
   color: var(--text);
-  background: var(--surface);
+  background: var(--nonogram-paper);
   font-weight: 750;
 }
 .guide-nonogram-line button { touch-action: none; user-select: none; }
@@ -308,4 +328,4 @@
   line-height: 1.25;
 }
 .guide-column-clue { align-content: end; padding-block-end: 3px; }
-.guide-nonogram-line:has(button) .guide-row-clue { background: var(--tint); border-radius: 5px; }
+.guide-nonogram-line:has(button) .guide-row-clue { background: var(--nonogram-clue); border-radius: 5px; }

@@ -361,6 +361,9 @@ leaderboard, pack trail progression and Painted Aviary beta gating, Game
 settings persistence and capture, guide-demo auto-size, localization/Dutch
 copy and viewport fit. It also checks the cached-package offline path and the
 service-worker migration of a legacy `aviarium-game-nonograms` download cache.
+It also blocks `Worker` in a fresh context and confirms Quick Play still prepares
+through the deterministic main-thread fallback, and checks the corrected
+blue-grey/cream Nonogram palette with the runtime's cream paper and blue clues.
 The suite is registered in `tests/browser-suite.mjs` after the Sudoku suite with
 an isolated database; its own server defaults to port 4401 and uses
 `AVIARIUM_NONOGRAMS_TEST_DATABASE_URL` for its database. After `npm run build`,

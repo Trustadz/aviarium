@@ -614,14 +614,33 @@ test('generateWithWorker runs the declared Blob worker and maps its replies', as
     assert.equal(seeded.id, V2_EASY_ID)
     assert.equal(FakeWorker.instances.length, 2)
 
-    // A worker error reply rejects with the game-owned message.
+    // A worker error reply falls back to the same deterministic generator on
+    // the main thread; the worker is still torn down.
     FakeWorker.handler = async request => ({ id: request.id, error: 'generation_failed' })
-    await assert.rejects(() => generateWithWorker(init, { seed: V2_SEED, difficulty: 'Easy', version: 2 }),
-      /generation_failed/)
+    const fallback = await generateWithWorker(init, { seed: V2_SEED, difficulty: 'Easy', version: 2 })
+    assert.equal(fallback.id, V2_EASY_ID)
+    assert.equal(FakeWorker.instances.at(-1)?.terminated, true)
 
-    // A missing worker source is reported instead of running without it.
-    await assert.rejects(() => generateWithWorker(fakeInit({ workers: {} }),
-      { seed: V2_SEED, difficulty: 'Easy', version: 2 }), /worker_missing/)
+    // A worker that crashes during startup also falls back.
+    FakeWorker.handler = async () => { throw new Error('worker_failed') }
+    const afterCrash = await generateWithWorker(init, { seed: V2_SEED, difficulty: 'Easy', version: 2 })
+    assert.equal(afterCrash.id, V2_EASY_ID)
+
+    // A missing worker source runs the generator directly.
+    const direct = await generateWithWorker(fakeInit({ workers: {} }),
+      { seed: V2_SEED, difficulty: 'Easy', version: 2 })
+    assert.equal(direct.id, V2_EASY_ID)
+
+    // If the browser blocks worker construction, the same fallback prepares it.
+    global.Worker = class { constructor() { throw new Error('worker_blocked') } }
+    const blocked = await generateWithWorker(init, { seed: V2_SEED, difficulty: 'Easy', version: 2 })
+    assert.equal(blocked.id, V2_EASY_ID)
+
+    // When both the worker and main-thread generator fail, the error surfaces.
+    global.Worker = FakeWorker
+    FakeWorker.handler = async request => ({ id: request.id, error: 'generation_failed' })
+    await assert.rejects(() => generateWithWorker(init,
+      { seed: V2_SEED, difficulty: 'Impossible' as never, version: 2 }), /generation_failed/)
   } finally {
     global.Worker = original
   }

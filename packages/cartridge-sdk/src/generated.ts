@@ -867,27 +867,27 @@ export const generatedCartridges = [
         "className": "nonogram-theme",
         "palette": {
           "light": {
-            "surface": "#fffbf0",
+            "surface": "#e5edf3",
             "text": "#17374b",
             "muted": "#455c6d",
             "accent": "#24536c",
             "accentStrong": "#143f55",
             "buttonText": "#fffbf0",
-            "tint": "#d8e6ef",
-            "border": "#758fa0",
+            "tint": "#fffbf0",
+            "border": "#aebfca",
             "errorBackground": "#f8e5dc",
             "errorText": "#8a3827",
             "feedback": "#743b2c"
           },
           "dark": {
-            "surface": "#1a3345",
+            "surface": "#112534",
             "text": "#fff4de",
             "muted": "#becedc",
             "accent": "#accfe4",
             "accentStrong": "#cce6f5",
             "buttonText": "#132938",
-            "tint": "#2b495e",
-            "border": "#607f95",
+            "tint": "#1a3345",
+            "border": "#4b687d",
             "errorBackground": "#593b35",
             "errorText": "#ffd4c6",
             "feedback": "#f5b49c"

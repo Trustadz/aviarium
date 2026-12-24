@@ -129,12 +129,14 @@ export function GameQuickPlay({ game, manifest, locales, profile, canPlay, prefe
     void Promise.resolve(launch(level)).then(opened => {
       if (opened === false) setBusy(false)
     }).catch(error => {
+      console.error('Quick Play could not open the prepared puzzle:', error)
       setBusy(false)
       setProblem(error instanceof Error ? error.message : t('The game could not prepare this puzzle.'))
     })
   }
 
-  function failed() {
+  function failed(error?: { code?: string; message?: string }) {
+    console.error('Quick Play preparation failed:', error?.code, error?.message)
     setBusy(false)
     setProblem(t('The game could not prepare this puzzle.'))
   }

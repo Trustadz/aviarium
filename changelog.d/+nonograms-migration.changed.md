@@ -25,3 +25,12 @@ Color levels) instead of the previous `5 × 5` wording.
 **Per-game settings save without a preference loop.** Toggling a Game setting
 now sends one preference update and clears the pending value; nested Game
 settings no longer resend the same update or hold up result and offline sync.
+
+
+**Preview fixes.** Quick Play, Play Seed and New game now fall back to the same
+deterministic generator when a browser blocks the package worker (for example
+restricted Firefox settings or extensions), instead of reporting that the puzzle
+could not be prepared, and preparation failures log their error code. The
+Nonogram menu and platform surfaces use the legacy blue-grey game page with
+cream controls and softer borders, while the board keeps cream paper and blue
+clues.

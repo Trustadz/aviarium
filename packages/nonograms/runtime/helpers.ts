@@ -211,22 +211,46 @@ function workerLevel(value: unknown): value is NonogramLevel {
 }
 
 /**
+ * Generate on the main thread. The generator is pure and deterministic, so this
+ * is safe as a fallback when a browser blocks a Blob worker from the sandboxed
+ * runtime document (restricted Firefox/WebKit settings, extensions, old
+ * engines) or the worker cannot start. Normal runs still use the worker.
+ */
+async function generateWithoutWorker(descriptor: QuickDescriptor, cause?: unknown): Promise<NonogramLevel> {
+  let level: NonogramLevel | undefined
+  try {
+    level = await quickNonogram(descriptor)
+  } catch (error) {
+    if (cause instanceof Error) throw cause
+    throw error
+  }
+  if (level) return withLevelFacts(level)
+  if (cause instanceof Error) throw cause
+  throw new Error('generation_failed')
+}
+
+/**
  * One generation job in the package's declared Blob worker. Non-worker hosts
- * (for example Node unit tests) use the same deterministic generator directly.
+ * (for example Node unit tests) and browsers that cannot run the worker use the
+ * same deterministic generator directly.
  */
 export async function generateWithWorker(init: RuntimeInit, descriptor: QuickDescriptor): Promise<NonogramLevel> {
-  if (typeof Worker !== 'function') {
-    const level = await quickNonogram(descriptor)
-    if (!level) throw new Error('generation_failed')
-    return withLevelFacts(level)
-  }
+  if (typeof Worker !== 'function') return generateWithoutWorker(descriptor)
   const source = init.workers['nonogram-quick-play']
-  if (!source) throw new Error('worker_missing')
+  if (!source) return generateWithoutWorker(descriptor)
   const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
-  const worker = new Worker(url)
+  let worker: Worker
+  try {
+    worker = new Worker(url)
+  } catch (error) {
+    URL.revokeObjectURL(url)
+    return generateWithoutWorker(descriptor, error)
+  }
   try {
     return await new Promise<NonogramLevel>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('worker_timeout')), 30_000)
+      // Leave room inside the platform's 20-second preparation guard so a
+      // stuck worker can fall back before the host times out.
+      const timer = setTimeout(() => reject(new Error('worker_timeout')), 15_000)
       worker.onmessage = (event: MessageEvent<{ id?: unknown; level?: unknown; error?: unknown }>) => {
         clearTimeout(timer)
         if (typeof event.data?.error === 'string') { reject(new Error(event.data.error)); return }
@@ -236,6 +260,9 @@ export async function generateWithWorker(init: RuntimeInit, descriptor: QuickDes
       worker.onerror = worker.onmessageerror = () => { clearTimeout(timer); reject(new Error('worker_failed')) }
       worker.postMessage({ id: 'generate', ...descriptor })
     })
+  } catch (error) {
+    worker.terminate()
+    return generateWithoutWorker(descriptor, error)
   } finally {
     worker.terminate()
     URL.revokeObjectURL(url)

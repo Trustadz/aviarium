@@ -35,11 +35,12 @@ The implementation report and owner checklist are in
 | `npm test` | 430 tests passed, 0 failed. |
 | `npm run cartridges:generate` | Passed: generated registry, game metadata and runtime theme CSS written. |
 | `npm run cartridges:check` | Passed: generated registry current for all six games. |
-| `npm run build` | Passed: cartridge check/build, Vite production build and server TypeScript build. |
+| `npm run build` | Passed (build10): cartridge check/build, Vite production build and server TypeScript build. |
 | `npm run architecture:check` | Passed: 271 files and 1,245 imports. |
 | `npm run changelog:check` | Passed: 37 fragments valid. |
-| `npm run test:browser` | Passed (exit 0) on the final build: pack migration, OIDC/downloads/local play/test environment, localization, beta defaults, `smoke.mjs`, leaderboards, challenges, platform fixture, Sokoban, Sudoku, `nonograms-smoke.mjs`, isolation and cartridge runtime test/production flows all passed. |
-| Focused `tests/nonograms-smoke.mjs` | Passed (exit 0): all nine sections and the final `Passed Nonograms smoke…` marker; command/env and build in the section below. |
+| `npm run test:browser` | Passed (exit 0) on the final post-preview build (build10, generation `b584f03013a58d06`): pack migration, OIDC/downloads/local play/test environment, localization, beta defaults, `smoke.mjs`, leaderboards, challenges, platform fixture, Sokoban, Sudoku, `nonograms-smoke.mjs` (including the worker-blocked fallback), isolation and cartridge runtime test/production flows all passed. |
+| Focused `tests/nonograms-smoke.mjs` | Passed (exit 0) on build9 and again on final build10 in the full suite: all nine sections, the worker-blocked Quick Play fallback and the final `Passed Nonograms smoke…` marker. |
+| Playwright Firefox 159 + worker-blocked probes | Passed: Classic Medium, Color 5 Hard, beta-off Classic and Play Seed; Chrome and Firefox with `Worker` forced to throw prepared Quick Play via the main-thread fallback. |
 
 The final documentation draft added one changelog fragment; `npm run
 changelog:check` passed with 37 fragments valid. Re-run and record the final
@@ -86,13 +87,14 @@ page errors. The temporary database was dropped and `tests/.tmp-*` removed after
 the run.
 
 The focused `tests/nonograms-smoke.mjs` run and the focused regression smokes
-above are green; `tests/smoke.mjs` passed standalone on the 19:33 build (fresh
-DB, `TEST_ENVIRONMENT=false`, `LOGIN_ENABLED=true`, port 4402; it printed
-`Nonograms checks passed: shared pack and progress routes, validation, drag, and
-offline Quick Play sync.`). The build7 change was `apps/web/src/storage.ts` plus
-the preference-sync files/tests, so the full browser suite is the final
-verification on build7. The full browser suite (`npm run test:browser`) remains
-to be recorded; the focused rows above are not a substitute for it.
+above are green for build7; `tests/smoke.mjs` passed standalone on the 19:33
+build (fresh DB, `TEST_ENVIRONMENT=false`, `LOGIN_ENABLED=true`, port 4402; it
+printed `Nonograms checks passed: shared pack and progress routes, validation,
+drag, and offline Quick Play sync.`). The first full browser suite then passed
+on build7. The post-preview fixes described below were built as builds 8–10,
+verified by a focused smoke run on build9 and a second full browser suite on
+build10; both results are recorded in the commands table and the post-preview
+section.
 
 ## Compatibility confirmation
 
@@ -141,11 +143,12 @@ to be recorded; the focused rows above are not a substitute for it.
   `tests/nonograms-smoke.mjs` run and the focused regression smokes passed;
   `tests/smoke.mjs` passed standalone on the 19:33 build and again in the full
   suite on the final build. The full browser suite (`npm run test:browser`)
-  passed (exit 0) on the final build (build7, Nonograms generation
-  `bc950aac4c25c34b`): pack migration, OIDC/download/local/test-env flows,
-  localization, beta defaults, `smoke.mjs`, leaderboards, challenges, platform
-  fixture, Sokoban, Sudoku, `nonograms-smoke.mjs`, isolation and runtime
-  test/production flows all passed. Package and preview details are below.
+  passed (exit 0) first on build7 (generation `bc950aac4c25c34b`) and again on
+  the final post-preview build10 (generation `b584f03013a58d06`): pack
+  migration, OIDC/download/local/test-env flows, localization, beta defaults,
+  `smoke.mjs`, leaderboards, challenges, platform fixture, Sokoban, Sudoku,
+  `nonograms-smoke.mjs`, isolation and runtime test/production flows all passed.
+  Package and preview details are below.
 
 ## Focused evidence
 
@@ -301,15 +304,17 @@ to be recorded; the focused rows above are not a substitute for it.
 
 ## Package and performance
 
-The production build emitted Nonograms package generation
-`bc950aac4c25c34b`: main module 411,972 B, style 29,672 B and
-`nonogram-quick-play` worker 128,774 B (570,418 B total; package version 2,
+The final production build (build10, after the preview fixes) emitted Nonograms
+package generation `b584f03013a58d06`: main module 412,130 B, style 30,616 B
+and `nonogram-quick-play` worker 128,774 B (571,520 B total; package version 2,
 contract version 2, package format 1, four modes). The package metadata and
 integrity hashes are in `dist/cartridges/cartridges.json`; `dist/cartridges`
-measured 2.2 MB for Sudoku, Nonograms and Sokoban together. Phase 5 was not
-separately performance-profiled; the Phase 4 measurement method (cold/warm
-launch and runtime-frame heap) was not re-run for Nonograms, and no production
-RSS is claimed.
+measured 2.2 MB for Sudoku, Nonograms and Sokoban together. The earlier build7
+package was generation `bc950aac4c25c34b` (570,418 B); the difference is the
+theme CSS, worker fallback and hint-boundary code. Phase 5 was not separately
+performance-profiled; the Phase 4 measurement method (cold/warm launch and
+runtime-frame heap) was not re-run for Nonograms, and no production RSS is
+claimed.
 
 ## Preview
 
@@ -330,20 +335,61 @@ message rather than committed here.
 - **Configuration:** database `aviarium_phase5_preview`, `TEST_ENVIRONMENT=true`,
   `TEST_ENVIRONMENT_ALLOW_LAN=true`, `LOGIN_ENABLED=false`, `TZ=UTC`; the test
   user is created on first use. No production data is used.
-- **Status at handoff:** the preview was restarted from the final build7
-  (`index-BWS0_641.js`, Nonograms generation `bc950aac4c25c34b`).
+- **Status at handoff:** the preview was restarted from the final build10
+  (`index-C5weBnMM.js`, Nonograms generation `b584f03013a58d06`).
   `/health/ready` returned `{"status":"ok"}` locally and at the public HTTPS
-  URL. Manual Chrome probes against the public URL confirmed beta/conditional
-  Quick Play (including beta toggles while mounted and saved Color/15
-  restoration), Classic v2 and Color v1 Quick Play, Color seed acceptance and
-  all 14 leaderboard boards with beta off, pack trail facts and Painted Aviary,
-  the guide demo, Share, Play Seed, Auto Solve/result/leaderboard,
-  Continue/History presentation (`Classic`, difficulty and
-  `Grid size: 10x10`), one preference PATCH per Game settings toggle (no loop),
-  and the `aviarium-game-nonograms` legacy-cache migration. The preview stays
-  running until the PR handoff/approval cleanup.
+  URL. Manual Chrome and Firefox probes against the public URL confirmed the
+  theme correction, beta/conditional Quick Play (including beta toggles while
+  mounted and saved Color/15 restoration), Classic v2 and Color v1 Quick Play,
+  Color seed acceptance and all 14 leaderboard boards with beta off, pack trail
+  facts and Painted Aviary, the guide demo, Share, Play Seed, Auto
+  Solve/result/leaderboard, Continue/History presentation (`Classic`,
+  difficulty and `Grid size: 10x10`), one preference PATCH per Game settings
+  toggle (no loop), and the `aviarium-game-nonograms` legacy-cache migration.
+  The preview stays running until the PR handoff/approval cleanup.
 - The manual acceptance checklist is in the
   [Phase 5 report](cartridge-phase-5-report.md#preview-and-manual-acceptance-checklist).
+
+## Post-preview fixes verification (2026-12-24)
+
+The owner's first preview pass reported Quick Play failing in Firefox and the
+Nonogram menu colours reading wrong/harsher than Sudoku/Sokoban. The following
+was verified after the fixes; the final build is build10.
+
+- **Firefox/worker preparation.** Playwright Firefox 159 prepared classic,
+  Color 5×5 Hard, beta-off classic and Play Seed Quick Play normally against the
+  public preview. In both Playwright Chrome and Firefox with `window.Worker`
+  overridden to throw, Quick Play still prepared through the deterministic
+  main-thread fallback. `runtime-helpers.test.ts` now covers worker error
+  replies, worker crashes, missing worker source, blocked worker construction
+  and the both-paths-failed error; `tests/nonograms-smoke.mjs` includes a
+  worker-blocked browser context. Normal runs still use the package worker.
+  Preparation failures now log their error code (`Quick Play preparation
+  failed:` / `Cartridge preparation failed:`) for the next report if a failure
+  persists.
+- **Theme correction.** The Nonogram manifest uses the legacy blue-grey page
+  (`#e5edf3` light / `#112534` dark) as `surface`, the legacy cream
+  (`#fffbf0` / `#1a3345`) as `tint`, and softer borders (`#aebfca` / `#4b687d`);
+  game-owned `--nonogram-paper`/`--nonogram-clue` keep the cream board and blue
+  clues, with matching reader/dark values. `repository.test.ts` verifies the
+  manifest palette against the generated platform CSS and runtime CSS. Chrome and
+  Firefox light/dark screenshots of the menu, gameplay, hint/Color board, packs,
+  guide and settings were reviewed; both browsers match. Generated theme rules
+  now use a forgiving `:is()` selector list so browsers without `:has()` keep
+  the game-surface theme instead of dropping the whole rule. This is a palette
+  and generated-CSS change; the manifest schema and presentation contract are
+  unchanged.
+- **Hint boundary.** The Nonogram hint panel now measures its lower boundary
+  from the board top rather than the desktop controls container top (bringing
+  1280×900 from 71 px to 106 px). At short desktop heights the shared panel
+  still shows only title/navigation because the board begins below; the same
+  shared-panel constraint is present in Sudoku at 1280×900 and is recorded as a
+  gap, not redesigned here.
+- **Final runs after these fixes.** The focused `tests/nonograms-smoke.mjs`
+  passed (exit 0, nine sections including worker-blocked fallback) on build9;
+  the full `npm run test:browser` passed (exit 0) on build10 with all suites
+  including `nonograms-smoke.mjs`. The preview was restarted from build10
+  (`index-C5weBnMM.js`, generation `b584f03013a58d06`).
 
 ## Known verification gaps
 
@@ -419,6 +465,29 @@ message rather than committed here.
   and idle expiry are covered by the shared downloads/OIDC smoke and unit/SW
   logic; a Nonogram-specific migrated-package removal/expiry browser case was
   not added.
+- **Firefox Quick Play:** the owner's Firefox failure was not reproduced in
+  Playwright Firefox 159 or Chrome on the preview; normal Quick Play/Play Seed
+  and a forced worker-blocked environment both pass now. The branch adds the
+  deterministic main-thread fallback and console preparation-error codes for
+  diagnosis, but no single root cause for the owner's original Firefox failure
+  is claimed. If it recurs, the logged code identifies whether preparation
+  failed at package loading, the runtime handshake or generation.
+- **Desktop hint panel height:** at short desktop viewports (for example
+  1280×900) the shared strategic hint panel is limited to the header space above
+  the board and can show only its title and navigation, not the explanation
+  body. This is a pre-existing shared-panel/layout constraint also visible in
+  Sudoku at that height; Nonograms' boundary now uses the board top (previously
+  the desktop controls container top collapsed it further), and the panel is not
+  allowed to cover the board. A shared design-system/layout decision is needed
+  to give it more space on short desktop heights.
+- **Theme token scope:** the approved contract defines the game page as the
+  manifest `surface`, so the legacy cream-cards-on-blue-page split cannot be
+  expressed as two platform surfaces without a contract change. The corrected
+  Nonogram palette uses the legacy blue-grey page as `surface`, cream as `tint`
+  and a softer border, while game-owned runtime variables keep the cream board
+  and blue clues. The owner's "colours wrong/too harsh" feedback is addressed
+  within that constraint; the exact legacy two-tone card treatment would need
+  an optional page token or another approved presentation change.
 - Phase 6 (2048) has not started; the 2048, Zip and Minesweeper legacy browser
   surfaces, legacy bridges and Phase 9 cleanup remain scheduled.
 - `tests/nonograms-smoke.mjs` runs on default port 4401 with

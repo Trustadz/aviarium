@@ -169,6 +169,14 @@ and technical decisions for the game. Platform-wide rules are in
   is faint during play so the clues and cells stay dominant. Reduced motion
   skips the shake; the clue descriptions and red Classic clue color still carry
   the conflict for assistive technology.
+- The platform theme uses the legacy blue-grey game page (`surface`) with cream
+  controls (`tint`) and a softer border, so the menu, settings, packs, History
+  and guide keep the established Nonograms identity. The approved contract sets
+  `--game-page` to the manifest `surface`, so the old cream-card-on-blue-page
+  split cannot be represented as two platform surfaces; the game-owned runtime
+  keeps cream paper/cells and blue clue boxes through internal `--nonogram-paper`
+  and `--nonogram-clue` variables. Dark mode uses the legacy deep-navy page with
+  the lighter card tone for fields and paper.
 
 ### Hints
 
@@ -177,7 +185,11 @@ and technical decisions for the game. Platform-wide rules are in
   technique and explanation, the squares the line forces, and the exact square
   to fill or cross out; the final stage offers the existing explicit **Apply
   deduction** action. It never moves, resizes or covers the board or controls
-  and scrolls internally on short/reader/enlarged-text viewports.
+  and scrolls internally on short/reader/enlarged-text viewports. On a short
+  desktop viewport the panel is limited to the header space above the board; the
+  shared panel can show only its title and navigation when that space is smaller
+  than the full copy (the same pre-existing shared-panel constraint applies to
+  Sudoku/Sokoban).
 - Hint policy remains Nonogram-owned:
   - `hintsUsed` increments **once per newly requested hint**, not once per
     revealed stage. This preserves the historical accounting and result-sheet
@@ -254,6 +266,11 @@ already held remain as before.
   offered only under Classic; switching from Classic with Extreme/Genius
   selected to Color resolves to Hard (the approved nearest-valid-lower rule;
   the legacy game resolved to Medium).
+- Quick Play, Play Seed and New game generate in the package worker. If a
+  browser blocks or fails the Blob worker (restricted Firefox/WebKit settings,
+  extensions or older engines), the runtime falls back to the same deterministic
+  generator on the main thread instead of failing preparation; errors surface
+  only when both paths fail.
 - Quick Play Classic levels use the five measured difficulty tiers and a v2
   seed descriptor. Color difficulty controls the palette width: Easy uses two
   colors, Medium three, and Hard uses three or four. The generator draws

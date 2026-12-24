@@ -2228,6 +2228,28 @@ try {
   await page.waitForFunction(() => !document.documentElement.hasAttribute('data-offline'))
   assert.equal(quickPlayRequests.length, 0, 'Quick Play never posts to the server quick-play endpoint')
 
+  // A browser that blocks Blob workers (restricted Firefox/WebKit settings,
+  // extensions or older engines) must still prepare Quick Play through the
+  // deterministic main-thread fallback.
+  const blockedWorkerContext = await browser.newContext({ serviceWorkers: 'allow',
+    viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true })
+  await blockedWorkerContext.addInitScript(() => {
+    Object.defineProperty(window, 'Worker', {
+      configurable: true,
+      value: class BlockedWorker { constructor() { throw new Error('worker_blocked') } },
+    })
+  })
+  const blockedWorkerPage = await blockedWorkerContext.newPage()
+  await blockedWorkerPage.goto(origin + '/games/nonograms', { waitUntil: 'domcontentloaded' })
+  await blockedWorkerPage.getByRole('button', { name: 'Start puzzle', exact: true }).click()
+  const blockedWorkerHandle = await blockedWorkerPage.waitForSelector(
+    '.cartridge-stage iframe.cartridge-frame', { state: 'attached', timeout: 20_000 })
+  const blockedWorkerFrame = await blockedWorkerHandle.contentFrame()
+  await blockedWorkerFrame.locator('.nonogram-play').waitFor({ timeout: 20_000 })
+  assert.equal(await blockedWorkerFrame.locator('.cds-gameplay-header-subtitle').innerText(),
+    'Quick Play · Medium · 10 × 10', 'Quick Play prepares on the main thread when workers are blocked')
+  await blockedWorkerContext.close()
+
   // Dutch copy and live language switching on the guide and in the runtime.
   await page.getByRole('button', { name: /Account menu/ }).first().click()
   await page.getByRole('button', { name: 'Account settings', exact: true }).click()
