@@ -45,7 +45,6 @@ interface RuntimeNonogramsProps {
 type DisplayRun = { length: number; color?: PixelColor }
 type EphemeralHint = { kind: 'conflict'; conflict: HintLine } | { kind: 'none'; message: string }
 type Hint = StoredHint | EphemeralHint
-type HintAction = { label: string; onClick: () => void }
 type CooldownExtras = { hintsUsed?: number; hintCooldownUntil?: number }
 
 const maxElapsedMs = 365 * 86_400_000
@@ -417,21 +416,6 @@ export const RuntimeNonograms = forwardRef<RuntimeNonogramsHandle, RuntimeNonogr
     onBoardChange([...board], current.undo.slice(0, -1) as number[][])
   }
 
-  function applyDeduction(target: { index: number; value: number }) {
-    if (disabled || finished) return
-    const current = saveRef.current
-    if (current.board[target.index] === target.value) {
-      clearHint()
-      void persistHintState(undefined, false)
-      return
-    }
-    const board = [...current.board] as number[]
-    board[target.index] = target.value
-    clearHint()
-    onBoardChange(board, [...current.undo.slice(-99), current.board] as number[][], true)
-    focusHintTrigger()
-  }
-
   function hintCooldownActive(current: NonogramSave, now = Date.now()) {
     return (current.hintCooldownPausedAt !== undefined
       ? hintCooldownRemainingWhilePaused(current)
@@ -757,7 +741,6 @@ export const RuntimeNonograms = forwardRef<RuntimeNonogramsHandle, RuntimeNonogr
             { line: lineName(t, visibleHint.conflict) }),
           step: undefined as 1 | 2 | 3 | undefined,
           revealedStep: undefined as 1 | 2 | 3 | undefined,
-          action: undefined as HintAction | undefined,
         }
       }
       return {
@@ -765,7 +748,6 @@ export const RuntimeNonograms = forwardRef<RuntimeNonogramsHandle, RuntimeNonogr
         body: visibleHint.message,
         step: undefined as 1 | 2 | 3 | undefined,
         revealedStep: undefined as 1 | 2 | 3 | undefined,
-        action: undefined as HintAction | undefined,
       }
     }
     const { deduction, stage, revealed } = visibleHint
@@ -775,9 +757,6 @@ export const RuntimeNonograms = forwardRef<RuntimeNonogramsHandle, RuntimeNonogr
       body: hintStageBody(t, deduction, stage),
       step: stage,
       revealedStep: revealed,
-      action: stage === 3 && deduction.forced[0]
-        ? { label: t('Apply deduction'), onClick: () => applyDeduction(deduction.forced[0]!) }
-        : undefined as HintAction | undefined,
     }
   })() : undefined
   const hintUnavailable = hintCoolingDown && (!hint || hintOpen)
@@ -803,7 +782,7 @@ export const RuntimeNonograms = forwardRef<RuntimeNonogramsHandle, RuntimeNonogr
       coolingDown={hintCoolingDown} remainingMs={hintCooldown}
       durationMs={hintCooldownForStage(hintView.revealedStep ?? 1)}
       onStepChange={viewHintStage} onRevealNext={advanceHint}
-      action={hintView.action} glowKey={hintPanelGlow} onClose={dismissHint} className="nonogram-hint-panel"
+      glowKey={hintPanelGlow} onClose={dismissHint} className="nonogram-hint-panel"
       style={{ top: hintArea.top, height: hintArea.maxHeight, maxHeight: hintArea.maxHeight }}/>}
     <div ref={headerRef} className="nonogram-header-region"
       aria-hidden={panelVisible || undefined} inert={panelVisible || undefined}>

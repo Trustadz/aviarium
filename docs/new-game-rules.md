@@ -252,7 +252,9 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   The panel temporarily replaces the gameplay header/timer, fills the available
   space above the board and must not move, resize or cover the board or gameplay
   controls; its content scrolls inside on short, reader or enlarged-text
-  viewports. It has one container with a compact title row (lightbulb, technique
+  viewports. Hints never include an action button that applies the deduction or
+  solves the cell; the player makes the move themselves. It has one container
+  with a compact title row (lightbulb, technique
   name, dedicated non-overlapping close), an explanation taking the remaining
   height, and a compact bottom row of previous/next arrows with centred stage
   dots. Navigation arrows have no separate button backgrounds or borders; an

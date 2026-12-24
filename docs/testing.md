@@ -352,7 +352,7 @@ its own disposable database and exercises the runtime package end to end:
 worker-backed Quick Play without a server Quick Play request, the shared
 gameplay header/page shell and shared button controls, board/clue/palette/pointer/
 keyboard behavior, shared strategic hints (three stages, eight-second per-stage
-cooldowns, pause, dismiss/reopen, invalidation and Apply deduction, one
+cooldowns, pause, dismiss/reopen, invalidation and player-applied deductions, one
 `hintsUsed` per requested hint, persisted open/viewed/revealed/usage/cooldown
 state across close/offline resume, and ephemeral conflict/no-hint messages),
 Pause/Resume and Reset confirmation, Share and Play Seed (including historical
@@ -362,9 +362,11 @@ settings persistence and capture, guide-demo auto-size, localization/Dutch
 copy and viewport fit. It also checks the cached-package offline path and the
 service-worker migration of a legacy `aviarium-game-nonograms` download cache.
 It also blocks `Worker` in a fresh context and confirms Quick Play still prepares
-through the deterministic main-thread fallback, and checks the corrected
-blue-grey/cream Nonogram palette with the runtime's cream paper and blue clues.
-The suite is registered in `tests/browser-suite.mjs` after the Sudoku suite with
+through the deterministic main-thread fallback, checks the corrected blue-grey
+Nonogram palette (blue tint, cream runtime paper/clues) and asserts the Library
+card image has a distinct tinted backdrop at 1–2 columns in light mode. Hints
+are verified to offer no Apply/solve button: the player marks the named target
+themselves. The suite is registered in `tests/browser-suite.mjs` after the Sudoku suite with
 an isolated database; its own server defaults to port 4401 and uses
 `AVIARIUM_NONOGRAMS_TEST_DATABASE_URL` for its database. After `npm run build`,
 run it directly with
@@ -413,7 +415,7 @@ owner-facing checklist is in the [Phase 5 report](cartridge-phase-5-report.md).
 minutes:seconds timer format, localized score formatting, the shared header
 component, the standard vocabulary and the simplified hint panel/trigger
 structure (lightbulb/title/close, explanation, revealed-stage navigation, hidden
-end arrows, circular cooldown ring, optional final action and no
+end arrows, circular cooldown ring, no apply/solve action and no
 carousel/padlock/drag/used-counter chrome). The header test also checks the
 platform vocabulary includes `Classic` and `Color`.
 `packages/sudoku/src/hint-state.test.ts` and

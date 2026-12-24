@@ -200,6 +200,27 @@ try {
   }
   watchPage(page)
 
+  // The Library card image has a distinct tinted backdrop at 1 and 2 columns
+  // in light mode (the old cream tint matched the card background).
+  await page.emulateMedia({ colorScheme: 'light' })
+  for (const width of [393, 760]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(origin + '/', { waitUntil: 'domcontentloaded' })
+    const nonogramCard = page.locator('.game-card').filter({
+      has: page.getByRole('heading', { name: 'Nonograms', exact: true }),
+    })
+    await nonogramCard.waitFor({ timeout: 20_000 })
+    const colors = await nonogramCard.evaluate(element => {
+      const image = element.querySelector('.game-card-image')
+      return { card: getComputedStyle(element).backgroundColor, image: getComputedStyle(image).backgroundColor }
+    })
+    assert.equal(colors.image, 'rgb(216, 230, 239)',
+      `the Nonogram library card keeps a tinted backdrop at ${width}px`)
+    assert.notEqual(colors.image, colors.card, 'the card image backdrop differs from the card body')
+  }
+  await page.emulateMedia({ colorScheme: null })
+  await page.setViewportSize({ width: 393, height: 852 })
+
   // -------------------------------------------------------------------------
   // Shared helpers.
   // -------------------------------------------------------------------------
@@ -1152,7 +1173,7 @@ try {
   await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
   assert.equal((await waitForSave(eggLevelId, value => value.hintsUsed === 1, 'stage 2 reopen accounting')).data.hintsUsed, 1)
 
-  // Stage three names the square and adds no usage; Apply deduction resolves it.
+  // Stage three names the square and adds no usage; the player marks it.
   await waitForHintReady(nextHint, 'stage 2 cooldown')
   await nextHint.click()
   await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('3 of 3'))
@@ -1160,7 +1181,8 @@ try {
   assert.match(await panelText(), /Fill row 4, column 1\./)
   assert.equal(await frame.locator('.nonogram-cell[data-hint-target="true"]').count(), 1)
   assert.equal(await frame.locator('.nonogram-cell[data-hint-target="true"]').getAttribute('data-cell'), '15')
-  assert.equal(await frame.locator('.cds-hint-apply').count(), 1)
+  assert.equal(await frame.locator('.cds-hint-apply, button:has-text("Apply")').count(), 0,
+    'the hint names the square but offers no apply/solve button')
   assert.equal(await nextHint.getAttribute('aria-hidden'), 'true', 'no forward arrow is shown at the final stage')
   assert.equal(await frame.locator('.cds-hint-dots .cds-hint-dot').count(), 3)
   assertSameBox(dotsBox, await elementBox(frame.locator('.cds-hint-dots')),
@@ -1181,14 +1203,16 @@ try {
   await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('3 of 3'))
   const revisitedSave = (await waitForSave(eggLevelId, value => value.hintsUsed === 1, 'revisit accounting')).data
   assert.equal(revisitedSave.hintCooldownUntil, save.hintCooldownUntil, 'revisiting stages does not restart the cooldown')
-  // Apply deduction marks the forced target, clears the hint and keeps the cooldown.
-  await frame.getByRole('button', { name: 'Apply deduction' }).click()
+  // The player marks the forced target themselves; marking it clears the hint
+  // and keeps the cooldown.
+  await frame.getByRole('button', { name: 'Fill', exact: true }).tap()
+  await frame.locator('.nonogram-cell[data-hint-target="true"]').tap()
   await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   await frame.waitForFunction(() => document.querySelectorAll('.nonogram-cell')[15]?.dataset.mark === '1')
-  save = (await waitForSave(eggLevelId, value => value.board[15] === 1, 'applied deduction save')).data
+  save = (await waitForSave(eggLevelId, value => value.board[15] === 1, 'player-applied deduction save')).data
   assert.equal(save.hintsUsed, 1)
-  assert.equal(save.hintState, undefined, 'applying the deduction clears the hint state')
-  assert.equal(save.hintCooldownUntil, revisitedSave.hintCooldownUntil, 'the cooldown remains after applying')
+  assert.equal(save.hintState, undefined, 'marking the named square clears the hint state')
+  assert.equal(save.hintCooldownUntil, revisitedSave.hintCooldownUntil, 'the cooldown remains after the move')
   assert.equal(await frame.locator('.nonogram-header-region').evaluate(element => getComputedStyle(element).visibility), 'visible')
   assert.equal(await hintTrigger.getAttribute('aria-disabled'), 'true')
   assert.equal(await frame.locator('.cds-hint-trigger-fill').count(), 1)
@@ -1196,7 +1220,7 @@ try {
   await frame.locator('.cds-hint-trigger.is-shaking').waitFor({ timeout: 1500 })
   assert.equal(await frame.locator('.cds-hint-panel').count(), 0)
   // After the cooldown a fresh hint is requested and counts as one new hint.
-  await waitForHintReady(hintTrigger, 'post-apply cooldown')
+  await waitForHintReady(hintTrigger, 'post-move cooldown')
   assert.equal(await frame.locator('.cds-hint-trigger-fill').count(), 0)
   await hintTrigger.click()
   await frame.locator('.cds-hint-panel').waitFor()
@@ -1579,7 +1603,7 @@ try {
   await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
   assert.equal((await waitForSave(easy.id, value => value.hintsUsed === 1, 'V2_EASY revisit accounting')).data.hintsUsed, 1)
   assert.equal(await easyNext.getAttribute('aria-disabled'), 'true', 'the revisited stage still cools down')
-  // Stage three and Apply deduction.
+  // Stage three names the square; the player marks it themselves.
   await waitForHintReady(easyNext, 'V2_EASY stage 2 cooldown')
   await easyNext.click()
   await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('3 of 3'))
@@ -1587,16 +1611,18 @@ try {
   assert.match(await easyPanelText(), /Fill row 1, column 1\./)
   assert.equal(await frame.locator('.nonogram-cell[data-hint-target="true"]').count(), 1)
   assert.equal(await frame.locator('.nonogram-cell[data-hint-target="true"]').getAttribute('data-cell'), '0')
-  assert.equal(await frame.locator('.cds-hint-apply').count(), 1)
+  assert.equal(await frame.locator('.cds-hint-apply, button:has-text("Apply")').count(), 0,
+    'the hint offers no apply/solve button')
   easySave = (await waitForSave(easy.id, value => value.hintState?.stage === 3, 'V2_EASY stage 3 save')).data
   assert.equal(easySave.hintsUsed, 1)
   assert.equal(easySave.hintState?.revealed, 3)
   const easyStage3Until = easySave.hintCooldownUntil
   assert.ok(easyStage3Until > easyStage2Until)
-  await frame.getByRole('button', { name: 'Apply deduction' }).click()
+  await frame.getByRole('button', { name: 'Fill', exact: true }).tap()
+  await frame.locator('.nonogram-cell[data-hint-target="true"]').tap()
   await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   await frame.waitForFunction(() => document.querySelectorAll('.nonogram-cell')[0]?.dataset.mark === '1')
-  easySave = (await waitForSave(easy.id, value => value.board[0] === 1, 'V2_EASY apply save')).data
+  easySave = (await waitForSave(easy.id, value => value.board[0] === 1, 'V2_EASY player-move save')).data
   assert.equal(easySave.hintsUsed, 1)
   assert.equal(easySave.hintState, undefined)
   assert.equal(easySave.hintCooldownUntil, easyStage3Until)
@@ -1605,7 +1631,7 @@ try {
   assert.equal(await frame.locator('.cds-hint-panel').count(), 0)
   // Fresh hint after cooldown counts as a second hint; marking a forced square
   // invalidates it and leaves the cooldown in force.
-  await waitForHintReady(easyTrigger, 'V2_EASY post-apply cooldown')
+  await waitForHintReady(easyTrigger, 'V2_EASY post-move cooldown')
   await easyTrigger.click()
   await frame.locator('.cds-hint-panel').waitFor()
   await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })

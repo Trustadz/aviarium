@@ -182,7 +182,6 @@
   margin: 0; color: var(--text, #222); font-size: .9rem; line-height: 1.38;
   overflow-wrap: anywhere;
 }
-.cds-hint-apply { align-self: flex-start; }
 .cds-hint-nav {
   display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center;
   min-height: 40px; gap: 0; flex: none;

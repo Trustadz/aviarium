@@ -300,14 +300,17 @@ The fixed standard control declaration is `back`, `autoSolve`, `reset`, `share`
 and `pauseResume`. The shared design system also provides the strategic hint
 trigger and single compact header-slot panel: lightbulb, technique title,
 dedicated title-row close, explanation, bottom previous/next arrows with
-centered stage dots, a circular forward-arrow cooldown ring, optional final
-action and open, reopen, highlight and shake feedback. Arrows have no separate
-backgrounds/borders and are hidden without shifting layout at the ends. There
-is no carousel, neighbouring preview, padlock or swipe resistance/bounce. Simple
-horizontal swipes, previous and keyboard left/right revisit already-revealed
-stages; only the forward arrow can unlock a new revealed stage. The panel has no
-visible numeric countdown, drag handle or hints-used counter, and Close/Escape
-dismiss only the panel. Games own the solving logic, explanations, hint
+centered stage dots, a circular forward-arrow cooldown ring and open, reopen,
+highlight and shake feedback. Hints never include an action button that applies
+the deduction or solves the cell; the player makes the move themselves. This
+removed the former optional final action on 2026-12-24 by explicit owner
+instruction. Arrows have no separate backgrounds/borders and are hidden without
+shifting layout at the ends. There is no carousel, neighbouring preview, padlock
+or swipe resistance/bounce. Simple horizontal swipes, previous and keyboard
+left/right revisit already-revealed stages; only the forward arrow can unlock a
+new revealed stage. The panel has no visible numeric countdown, drag handle or
+hints-used counter, and Close/Escape dismiss only the panel. Games own the
+solving logic, explanations, hint
 identity, stage content and highlighting, validation, revealed/viewed/open
 state, stage counts, configurable per-stage cooldown durations/policy,
 accounting and persistence of hint state in their attempt saves. Sudoku uses

@@ -91,7 +91,7 @@ details, preview probes and the known verification gaps are recorded in
   viewports. Close and Escape dismiss only the panel.
 - The three stages and content are preserved: named technique and explanation;
   `The forced squares`; `The deduction` with the exact fill/blank/color
-  instruction and the existing explicit **Apply deduction** action on stage 3.
+  instruction; the player marks the named square themselves (no Apply/solve button).
   Conflict (`Resolve the conflict`) and no-hint (`No hint available`) messages
   remain; they are ephemeral, not persisted and neither charge usage nor start a
   cooldown.
@@ -468,15 +468,24 @@ investigated and addressed on the branch before approval:
 - **Menu/theme correction.** The migration generated the platform theme from the
   manifest palette, which set `--game-page` to the old cream `surface`; the
   legacy Nonogram menu instead used a blue-grey page (`#e5edf3` light /
-  `#112534` dark), cream cards/controls and softer borders, so the menu read as
+  `#112534` dark), blue-tinted controls and softer borders, so the menu read as
   the wrong colour and harsher than Sudoku/Sokoban. The manifest palette now uses
-  the legacy page colour as `surface`, the legacy cream as `tint`, and a softer
-  border; game-owned internal variables keep the runtime's cream board/paper and
-  blue clue boxes. This preserves the approved contract (game page = manifest
-  surface) without a contract change; the exact legacy two-tone card-on-page
-  split cannot be expressed by the current single-surface token. The palette
-  change was reviewed in Chrome and Firefox light/dark for the menu, packs,
-  guide, settings and gameplay.
+  the legacy page colour as `surface`, the legacy blue tint (`#d8e6ef` /
+  `#2b495e`) as `tint`, and a softer border; game-owned internal variables keep
+  the runtime's cream board/paper and blue clue boxes. This preserves the
+  approved contract (game page = manifest surface) without a contract change;
+  the exact legacy two-tone card-on-page split cannot be expressed by the
+  current single-surface token. The palette change was reviewed in Chrome and
+  Firefox light/dark for the menu, packs, guide, settings and gameplay.
+- **Library card background.** The library card image uses `--card-art` with a
+  fallback to the game `tint`. The legacy Nonogram card-art gradient was lost
+  with the removed browser CSS; because the palette's `tint` had been changed to
+  cream, the Nonogram card image matched the card background and looked like it
+  had no background in light mode (most obvious at 1–2 column widths). `tint`
+  is restored to the legacy blue on light and dark, so the Nonogram card image
+  again has a distinct blue backdrop in the library at every column count, like
+  Sudoku/Sokoban. The menu fields and active states follow the same blue tint;
+  the cream board remains game-owned.
 - **Hint panel boundary.** While checking the theme, the Nonogram hint panel was
   found to be constrained by the desktop controls container top instead of the
   board top, collapsing it further than the shared panel intended. The boundary
@@ -504,16 +513,75 @@ investigated and addressed on the branch before approval:
   `docs/cartridge-architecture.md`, `docs/new-game-rules.md`, the design-system
   README and the Nonograms game doc. This is game-owned layout plus project
   guidance, not a platform–game contract change.
+- **Hints never apply the move (owner instruction 2026-12-24).** The owner asked
+  to remove the **Apply deduction** button and document that hints must never
+  give the player a button to solve; the player figures it out and makes the
+  move. The Nonogram Apply action is removed; Sudoku's existing elimination
+  Apply action is removed under the same rule; the shared `StrategicHintPanel`
+  no longer has an action API, CSS or standard `Apply deduction` label. The
+  hint still shows the target and highlights it; marking the named square (or
+  excluding the candidate in Sudoku) resolves it and keeps the cooldown. This is
+  a presentation-contract change explicitly instructed by the owner on
+  2026-12-24, not one of the 2026-12-23 manifest extensions; the contract text
+  and current game/design docs now state the rule.
+- **Library card background.** The Nonogram card image in the Library uses the
+  platform card background and the game `tint`. The migration had left `tint` as
+  the old cream, which matched the card and made Nonogram look background-less
+  in light mode at 1–2 columns. The legacy blue tint is restored, so the card
+  image has a blue backdrop at every column count in light and dark, and the
+  menu controls use the same legacy blue tint.
 
 The fixes were committed after the first Phase 5 commit; the preview record and
 verification results below reflect the final build.
+
+## Contract review (2026-12-24)
+
+Audit of the branch against the platform–game contract:
+
+- **2026-12-23 owner approvals (manifest schema only):** optional
+  `options.quickPlay.fields[].choices[].beta`, manifest `betaPacks`, and
+  field-level `options.quickPlay.fields[].requires`, exactly as recorded in
+  [the decision record](cartridge-contract-proposal-beta-and-conditional-quick-play.md).
+  Manifest schema stays version 2; runtime protocol stays version 2; package
+  format stays version 1; the executable `GameDefinition` contract is unchanged.
+  Nonograms `packageVersion: 2` is package metadata for the existing
+  prepared-level handoff, not a protocol change. Nonogram save/seed fields
+  (`hintState`, `hintCooldownPausedAt`, generator versions, titles) are
+  game-owned data, not platform contract.
+- **2026-12-24 owner instruction (presentation contract):** the optional final
+  hint action is removed from the shared panel and the contract; hints never
+  apply or solve for the player. This is a contract change, explicitly
+  instructed by the owner in this preview turn; it is recorded in
+  [cartridge-contract.md](cartridge-contract.md) and current design/game docs.
+  It changes Sudoku's previously approved elimination Apply action as well.
+- **Additive platform/design-system changes, not manifest/runtime/package
+  contract changes:** the `Color` standard platform label was added to
+  `standardPlatformLabelKeys` and platform vocabulary (the English/Dutch
+  platform message already existed); service-worker legacy-cache migration;
+  the preference-sync fix; the `:is()` generated-theme selector compatibility
+  fix; Nonogram palette values, runtime internal paper/clue variables and
+  bottom-aligned layout guidance. None adds a manifest field, runtime message,
+  package format change or executable game hook.
+- **Flag for confirmation:** if the owner treats the standard platform label
+  list (`standardPlatformLabelKeys`) as part of the governed presentation
+  contract, the additive `Color` entry was not among the two 2026-12-23
+  approvals. It affects only platform vocabulary for leaderboard/Color badges
+  and leaves existing games unchanged; it can be reworked if a stricter reading
+  is preferred.
+- **No other contract change was found.** The contract text was updated for the
+  approved extensions, the owner-instructed hint-action removal and the
+  documented platform vocabulary; historical Phase 4 records are left as
+  historical records.
 
 ## Owner review notes
 
 Items for product-owner confirmation during preview:
 
-- The two approved contract extensions were implemented as approved and only as
-  approved; no other contract change was made.
+- The two 2026-12-23 manifest extensions were implemented as approved and only
+  as approved. The only additional contract change is the 2026-12-24 owner
+  instruction to remove the hint Apply/solve action; the contract audit above
+  lists the additive platform changes and the `Color` label flag for
+  confirmation.
 - Color beta boundary: Color Quick Play and Painted Aviary are hidden when
   **Show beta games** is off; Nonograms remains stable; Color seed codes, held
   saves/pack progress and Color leaderboard boards are not gated by the beta
@@ -534,14 +602,22 @@ Items for product-owner confirmation during preview:
   use of a just-upgraded install waits for that check.
 - No completion hint annotation is added for Nonograms; the result-sheet
   `Hints used` metric remains informational and ranking-neutral.
+- Hints never offer an Apply/solve button: Nonogram and Sudoku hints name and
+  highlight the target, and the player marks the square or eliminates the
+  candidate themselves. The former Apply deduction button and shared action API
+  were removed by owner instruction on 2026-12-24.
+- The Nonogram Library card has a blue tinted backdrop again at every column
+  count in light/dark mode, and menu controls use the legacy blue tint; the
+  runtime board keeps its cream paper.
 - Firefox/restricted-browser Quick Play now falls back to main-thread
   generation if the Blob worker is blocked. If a failure persists, the browser
   console logs the preparation error code; please include it in the report.
-- The menu now uses the legacy blue-grey page with cream controls and a softer
-  border. Because the approved contract maps the game page to the manifest
-  `surface` token, the legacy cream cards on a blue page cannot be restored as
-  two platform surfaces without a contract change; the runtime keeps cream paper
-  and blue clues via game-owned variables.
+- The menu now uses the legacy blue-grey page with blue-tinted controls and a
+  softer border. Because the approved contract maps the game page to the
+  manifest `surface` token, the legacy cream cards on a blue page cannot be
+  restored as two platform surfaces without a contract change; the runtime keeps
+  cream paper and blue clues via game-owned variables. The library card image
+  again has a visible blue backdrop in light and dark mode at all column counts.
 - The board and controls are now bottom-aligned like Sudoku instead of
   vertically centred, giving the hint panel the maximum header space; bottom
   alignment is documented as the default for games with multi-tiered/phased
@@ -575,9 +651,10 @@ and a disposable test database at the configured public HTTPS test origin (the
 same relay pattern as Phases 2–4). **Preview status: running; the address is
 shared in the handoff message and is not committed here. `/health/ready` returned
 `{"status":"ok"}` locally and over the public route, `/cartridge-packages.json`
-listed Nonograms generation `fabd299f5233f40d`, and the preview serves the final
-build11 web bundle.** The preview auto-signs in a test user (test-mode, no
-production data). The implementation is not yet approved or merged. See the [verification record](cartridge-phase-5-verification.md#preview)
+listed Nonograms generation `c1fea34b892523ac`, and the preview serves the final
+build12 web bundle (`index-DbHlov-F.js`). The shared design-system action
+removal also rebuilt the Sudoku and Sokoban packages.** The preview auto-signs
+in a test user (test-mode, no production data). The implementation is not yet approved or merged. See the [verification record](cartridge-phase-5-verification.md#preview)
 for the route and manual probe record.
 
 Owner-facing acceptance checklist (concrete steps and expected results):
@@ -617,12 +694,12 @@ Owner-facing acceptance checklist (concrete steps and expected results):
    no clipping/overflow, and check 200% text.
 6. **Hints and accounting.** Press Hint: confirm the shared panel opens in the
    header slot without moving the board/controls, shows technique → forced
-   squares → deduction, and offers **Apply deduction** only on stage 3. Reveal
+   squares → deduction, with no Apply/solve button. Reveal
    all three stages and confirm `Hints used` on the result sheet counts the hint
    once (not three times). Confirm each stage starts an eight-second cooldown
    and the Hint button shows the non-numeric cooldown fill when closed.
    Challenge: mark unrelated squares (hint stays); mark a square the hint points
-   out or Apply the deduction (hint resolves). Confirm a conflicting/empty hint
+   out or mark the named square (hint resolves). Confirm a conflicting/empty hint
    shows its message but is not persisted or charged, and no hint is invented
    from a historical save.
 7. **Hint persistence, pause and reset.** Unlock two stages, close Aviarium

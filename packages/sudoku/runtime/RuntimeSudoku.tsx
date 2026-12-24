@@ -8,7 +8,7 @@ import {
   GameplayHeader, StrategicHintPanel, StrategicHintTrigger,
 } from '../../cartridge-design-system/src/index.js'
 import {
-  bit, candidateMasks, conflicts, rulesFor, sudokuGeometry, sudokuSize, type Board,
+  candidateMasks, conflicts, rulesFor, sudokuGeometry, sudokuSize, type Board,
 } from '../src/rules.js'
 import { logicalHint, type LogicalStep } from '../src/logic.js'
 import { validate } from '../src/solver.js'
@@ -248,14 +248,6 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
     return snapshot(next)
   }
 
-  function persistClearedHint() {
-    const current = saveRef.current
-    if (current.hintState === undefined) return Promise.resolve()
-    const next = { ...current }
-    delete next.hintState
-    return snapshot(next)
-  }
-
   function focusHintTrigger() {
     window.requestAnimationFrame(() => document.getElementById(hintTriggerId)?.focus())
   }
@@ -474,23 +466,6 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
     const nextHint: Hint = { ...hint, stage: stage as 1 | 2 | 3 }
     setHint(nextHint)
     void persistHintState(nextHint, hintOpen)
-  }
-
-  function applyEliminations(step: LogicalStep) {
-    const board = saveRef.current.board
-    const notes = [...board.notes]
-    for (const { index, eliminatedCandidate } of step.updates) if (eliminatedCandidate) {
-      setExcluded(current => {
-        const next = [...current]
-        next[index] = (next[index] ?? 0) | bit(eliminatedCandidate)
-        return next
-      })
-      notes[index] &= ~bit(eliminatedCandidate)
-    }
-    if (notes.some((mask, cell) => mask !== board.notes[cell])) saveBoard({ ...board, notes }, true)
-    else void persistClearedHint()
-    clearHint()
-    focusHintTrigger()
   }
 
   function selectCell(cell: number) {
@@ -719,7 +694,6 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
         body: t(visibleHint.message),
         step: undefined as 1 | 2 | 3 | undefined,
         revealedStep: undefined as 1 | 2 | 3 | undefined,
-        action: undefined,
       }
     }
     const { stage, step, revealed } = visibleHint
@@ -728,9 +702,6 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
       body: hintStageBody(step, stage),
       step: stage,
       revealedStep: revealed,
-      action: stage === 3 && step.type === 'elimination'
-        ? { label: t('Apply deduction'), onClick: () => applyEliminations(step) }
-        : undefined,
     }
   })() : undefined
   const hintUnavailable = hintCoolingDown && (!hint || hintOpen)
@@ -760,7 +731,7 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
       coolingDown={hintCoolingDown} remainingMs={hintCooldown}
       durationMs={hintCooldownForStage(hintView.revealedStep ?? 1)}
       onStepChange={viewHintStage} onRevealNext={advanceHint}
-      action={hintView.action} glowKey={hintPanelGlow} onClose={dismissHint} className="sudoku-hint-panel"
+      glowKey={hintPanelGlow} onClose={dismissHint} className="sudoku-hint-panel"
       style={{ top: hintArea.top, height: hintArea.maxHeight, maxHeight: hintArea.maxHeight }}/>}
     <div ref={headerRef} className="sudoku-header-region"
       aria-hidden={panelVisible || undefined} inert={panelVisible || undefined}>

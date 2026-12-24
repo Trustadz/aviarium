@@ -171,22 +171,24 @@ and technical decisions for the game. Platform-wide rules are in
   is faint during play so the clues and cells stay dominant. Reduced motion
   skips the shake; the clue descriptions and red Classic clue color still carry
   the conflict for assistive technology.
-- The platform theme uses the legacy blue-grey game page (`surface`) with cream
-  controls (`tint`) and a softer border, so the menu, settings, packs, History
-  and guide keep the established Nonograms identity. The approved contract sets
-  `--game-page` to the manifest `surface`, so the old cream-card-on-blue-page
-  split cannot be represented as two platform surfaces; the game-owned runtime
-  keeps cream paper/cells and blue clue boxes through internal `--nonogram-paper`
-  and `--nonogram-clue` variables. Dark mode uses the legacy deep-navy page with
-  the lighter card tone for fields and paper.
+- The platform theme uses the legacy blue-grey game page (`surface`), the legacy
+  blue tint (`tint`) for controls and the library card-art fallback, and a softer
+  border, so the menu, settings, packs, History, guide and Library card keep the
+  established Nonograms identity. The approved contract sets `--game-page` to
+  the manifest `surface`, so the old cream-card-on-blue-page split cannot be
+  represented as two platform surfaces; the game-owned runtime keeps cream
+  paper/cells and blue clue boxes through internal `--nonogram-paper` and
+  `--nonogram-clue` variables. Dark mode uses the legacy deep-navy page with the
+  lighter card tone for fields/paper and the dark blue tint for card art.
 
 ### Hints
 
 - Nonograms adopts the shared strategic hint trigger and single compact
   header-slot panel. The panel temporarily replaces the header/timer, shows the
   technique and explanation, the squares the line forces, and the exact square
-  to fill or cross out; the final stage offers the existing explicit **Apply
-  deduction** action. It never moves, resizes or covers the board or controls
+  to fill or cross out. The hint never offers a button that applies the
+  deduction or solves the square; the player marks it themselves. It never
+  moves, resizes or covers the board or controls
   and scrolls internally on short/reader/enlarged-text viewports. The board and
   controls are bottom-aligned like Sudoku, maximising the header space above the
   board: at 1440×945 the full explanation fits with the navigation row; on
@@ -325,8 +327,9 @@ already held remain as before.
 - Open Painted Aviary, confirm the cover and six levels, play Blue Egg, choose
   each palette color, fill squares, and confirm the colored clues and completion.
 - Use a Color hint through all three stages and confirm the final instruction
-  names the color, Apply deduction resolves it, and a new hint requires the
-  eight-second cooldown. Confirm marking a forced square invalidates the hint.
+  names the color, and marking the named square resolves it; confirm the hint
+  offers no Apply/solve button and a new hint requires the eight-second cooldown.
+  Confirm marking a forced square invalidates the hint.
 - Complete a row and a column and confirm their number boxes darken; create a
   conflict and confirm the affected clue rows/columns shake briefly, without
   an underline and without losing their colors.

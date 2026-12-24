@@ -124,8 +124,10 @@ it specifies a narrower scope or a different workflow.
   internally on short, reader or enlarged-text viewports. Games with
   multi-tiered/phased strategic hints (Sudoku, Nonograms) bottom-align the board
   and controls in the gameplay area instead of vertically centring them, so the
-  header space above the board is as large as possible. Close and Escape
-  dismiss only the panel. A game persists the unresolved hint and its identity,
+  header space above the board is as large as possible. Hints never include an
+  action button that applies the deduction or solves the cell; the player makes
+  the move themselves. The former optional final action was removed by owner
+  instruction on 2026-12-24. Close and Escape dismiss only the panel. A game persists the unresolved hint and its identity,
   revealed/viewed stages, panel-open state, usage and remaining cooldown in its
   own attempt save; restore only after validating the identity against the
   saved board, and restore no invented hint from historical saves without that

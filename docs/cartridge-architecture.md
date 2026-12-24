@@ -693,6 +693,9 @@ Phase 4 product-owner direction (Sudoku implementation; 2026-12-23 simplificatio
   only progression action and only when the game's cooldown permits. There is
   no carousel, neighbouring-card preview, padlock, swipe resistance/bounce,
   nested card or drag handle. Stage changes may use subtle content motion.
+  Hints never include an action button that applies the deduction or solves the
+  cell; the player makes the move themselves. The former optional final action
+  was removed by owner instruction on 2026-12-24.
 - The game owns strategy content, solving, identity, validity, highlight
   targeting, stage counts, configured cooldown durations/policy and accounting.
   It also owns persistence of the unresolved hint state in its attempt save:

@@ -40,3 +40,15 @@ clues.
 Sudoku instead of vertically centring them, so the shared multi-stage hint panel
 has the maximum header space above the board. Bottom alignment is the documented
 default for games with multi-tiered/phased hints.
+
+
+**Hints never solve the move for the player.** The Apply deduction button was
+removed from Nonogram hints (and from Sudoku's elimination hint under the same
+rule), along with the shared hint-panel action API. A hint names and highlights
+the target; the player marks the square or eliminates the candidate themselves,
+which resolves the hint and keeps the cooldown.
+
+**Library card backdrop.** The Nonogram card in the game library has a blue
+tinted backdrop again at every column count in light and dark mode. The legacy
+blue tint was restored, which also tints menu controls; the runtime board keeps
+its cream paper and blue clues.

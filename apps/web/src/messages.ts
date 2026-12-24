@@ -93,7 +93,6 @@ export const dutch = {
   "All games": "Alle spellen",
   "An Aviarium update is ready.": "Er staat een Aviarium-update klaar.",
   "Another admin must change your role.": "Een andere beheerder moet je rol wijzigen.",
-  "Apply deduction": "Stap toepassen",
   "Archives to keep": "Te bewaren archieven",
   "Auto": "Automatisch",
   "Auto notes": "Automatische notities",

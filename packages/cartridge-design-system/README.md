@@ -104,7 +104,9 @@ labels passed in the runtime handshake for shared vocabulary (`Time`,
   must revalidate the saved hint against the restored board, and historical
   saves without hint state restore no hint. The panel fills the available header
   space and must not move, resize or cover the board or gameplay controls;
-  content scrolls inside short, reader or enlarged-text viewports. Games with
+  content scrolls inside short, reader or enlarged-text viewports. Hints never
+  include an action button that applies the deduction or solves the cell; the
+  player makes the move themselves. Games with
   multi-tiered/phased hints bottom-align the board and controls in the gameplay
   area so the header slot is as large as possible (Sudoku and Nonograms use this
   layout). Close and
@@ -126,7 +128,7 @@ labels passed in the runtime handshake for shared vocabulary (`Time`,
 
 - `src/header.test.ts` covers shared timer/score formatting and vocabulary plus
   the simplified hint panel, hidden end-stage arrows, trigger cooldown fill,
-  circular cooldown ring, optional final action and the absence of drag or
+  circular cooldown ring, no apply/solve action, and the absence of drag or
   used-counter chrome. `packages/sudoku/src/grid-hint.test.ts` covers hint
   candidate emphasis with pencil marks. Sudoku's browser coverage also checks
   open/closed Hint feedback, cooldown visibility, revealed-stage navigation and
