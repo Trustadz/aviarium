@@ -1028,6 +1028,8 @@ try {
   const beforePause = cooldownRemaining((await waitForSave(eggLevelId, value => value.hintsUsed === 1, 'pre-pause save')).data)
   const timeBefore = await headerTime(frame)
   await pauseGame()
+  await page.waitForFunction(() => document.querySelector('.cartridge-frame-host')?.getAttribute('data-hidden') === 'true')
+  await frame.waitForFunction(() => document.querySelector('.nonogram-play')?.dataset.paused === 'true')
   assert.equal(await page.locator('.cartridge-frame-host').getAttribute('data-hidden'), 'true')
   assert.equal(await frame.locator('.nonogram-play').getAttribute('data-paused'), 'true')
   const pausedSave = (await waitForSave(eggLevelId, value => value.hintCooldownPausedAt !== undefined,
