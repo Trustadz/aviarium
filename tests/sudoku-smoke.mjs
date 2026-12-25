@@ -447,9 +447,11 @@ try {
   // Platform Pause hides the runtime and Resume continues the same attempt.
   await page.getByRole('button', { name: 'Pause', exact: true }).tap()
   await page.getByRole('heading', { name: 'Game paused' }).waitFor()
+  await page.waitForFunction(() => document.querySelector('.cartridge-frame-host')?.getAttribute('data-hidden') === 'true')
   assert.equal(await page.locator('.cartridge-frame-host').getAttribute('data-hidden'), 'true')
   await page.getByRole('button', { name: 'Resume game' }).tap()
   await page.locator('.cartridge-pause').waitFor({ state: 'detached' })
+  await page.waitForFunction(() => document.querySelector('.cartridge-frame-host')?.getAttribute('data-hidden') === 'false')
   assert.equal(await page.locator('.cartridge-frame-host').getAttribute('data-hidden'), 'false')
 
   // Play Seed validates shared codes automatically, then prepares the level in the worker.

@@ -1664,6 +1664,8 @@ try {
   const easyTimeBefore = await headerTime(frame)
   const easyBeforePause = cooldownRemaining((await waitForSave(easy.id, value => value.hintsUsed === 1, 'V2_EASY pre-pause')).data)
   await pauseGame()
+  await page.waitForFunction(() => document.querySelector('.cartridge-frame-host')?.getAttribute('data-hidden') === 'true')
+  await frame.waitForFunction(() => document.querySelector('.nonogram-play')?.dataset.paused === 'true')
   assert.equal(await frame.locator('.nonogram-play').getAttribute('data-paused'), 'true')
   const easyPaused = (await waitForSave(easy.id, value => value.hintCooldownPausedAt !== undefined,
     'V2_EASY paused cooldown')).data
@@ -2001,6 +2003,7 @@ try {
     'an existing attempt keeps the Hints setting it captured')
   assert.equal(await frame.locator('.cds-gameplay-header-time').count(), 1,
     'an existing attempt keeps the captured Show timer setting')
+  await frame.waitForFunction(() => document.querySelector('.nonogram-play')?.dataset.paused !== 'true')
   assert.equal(await frame.locator('.nonogram-play').getAttribute('data-paused'), null)
   await backToMenu()
   assert.equal(await page.locator('.quick-play-option-switch').count(), 0,
