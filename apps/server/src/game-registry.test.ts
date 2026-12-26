@@ -8,6 +8,7 @@ import { sudokuGame } from '../../../packages/sudoku/src/game.js'
 import { nonogramsGame } from '../../../packages/nonograms/src/game.js'
 import { twenty48Game } from '../../../packages/game-2048/src/game.js'
 import { createGameRegistry } from './game-registry.js'
+import { createServerGames } from './games.js'
 import { serverGameFromDefinition } from './server-game-adapter.js'
 import { challengeGameFromDefinition } from './challenges/definition.js'
 
@@ -83,6 +84,12 @@ test('registry validation rejects duplicate ids and malformed definitions', () =
 test('the server adapter preserves the leaderboard cooldown default and opt-out', () => {
   assert.equal(serverGameFromDefinition(fixture).leaderboards?.cooldown, true)
   assert.equal(serverGameFromDefinition(twenty48Game).leaderboards?.cooldown, false)
+})
+
+test('the manifest seed-sharing capability reaches the server game', () => {
+  const games = createServerGames()
+  assert.equal(games.get('2048')?.seedSharing, false)
+  assert.equal(games.get('sudoku')?.seedSharing, true)
 })
 
 test('the definition-backed server adapter preserves a challenge claim', () => {

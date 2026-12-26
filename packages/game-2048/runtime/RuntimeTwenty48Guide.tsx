@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw } from 'lucide-react'
-import { maxTile, noMoves, tilesFromBoard, type Board, type Direction } from '../../../packages/game-2048/src/rules.js'
-import { createRandom } from '../../../packages/game-2048/src/random.js'
-import { useT } from './i18n.js'
+import { maxTile, noMoves, tilesFromBoard, type Board, type Direction } from '../src/rules.js'
+import { createRandom } from '../src/random.js'
 import { handleTwenty48Key, Twenty48Board, useTwenty48Tiles } from './Twenty48Board.js'
+import type { RuntimeTranslate } from './helpers.js'
 
 const start = [2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 const startTiles = tilesFromBoard(start)
@@ -14,8 +14,7 @@ const directions = [
   ['Move left', ArrowLeft],
 ] as const
 
-export function Twenty48Example() {
-  const t = useT()
+export function Twenty48Example({ translate: t }: { translate: RuntimeTranslate }) {
   const [board, setBoard] = useState<Board>(start)
   const [score, setScore] = useState(0)
   const [gain, setGain] = useState<number | null>()
@@ -40,15 +39,16 @@ export function Twenty48Example() {
     <p>{t('Try moving left to join the two 2 tiles.')}</p>
     <div className="guide-score"><span>{t('Score')}</span> <strong>{score}</strong></div>
     <Twenty48Board tiles={tiles} label={t('2048 practice board')} className="guide-2048" move={move} describeTiles
-      onKeyDown={event => handleTwenty48Key(event, move)}/>
+      translate={t} onKeyDown={event => handleTwenty48Key(event, move)}/>
     <div className="guide-buttons" role="group" aria-label={t('Move the tiles')}>
       {directions.map(([label, Icon], direction) => <button type="button" key={label}
+        className="cds-button cds-button--primary guide-move-button"
         onClick={() => move(direction as Direction)} aria-label={t(label)}><Icon size={19} aria-hidden="true"/></button>)}
     </div>
     <p className="guide-feedback" role="status">{feedback
       ? `${feedback} ${t('Score {score} · highest tile {tile}', { score, tile: maxTile(board) })}`
       : t('Swipe on the board, use your keyboard, or choose an arrow.')}</p>
-    <button type="button" className="text-button" onClick={() => {
+    <button type="button" className="cds-button cds-button--quiet" onClick={() => {
       setBoard(start)
       setScore(0)
       setGain(undefined)
@@ -56,4 +56,8 @@ export function Twenty48Example() {
       random.current = createRandom('guide', 1)
     }}><RotateCcw size={16} aria-hidden="true"/> {t('Reset example')}</button>
   </>
+}
+
+export const guideDemoContent = {
+  goal: Twenty48Example,
 }

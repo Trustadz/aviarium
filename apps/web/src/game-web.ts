@@ -143,6 +143,8 @@ export interface WebGame extends GameMetadata {
   menuActions?: readonly { id: MenuActionId; label: Message }[]
   /** Manifest Play Seed capability; independent of the runtime preparation mode. */
   playSeed?: boolean
+  /** Manifest user-facing seed-sharing capability; exact-board replay requires it. */
+  seedSharing?: boolean
   /** Data-only declarations for facts rendered on shared surfaces. */
   presentationFacts?: readonly PresentationFactDeclaration[]
   /** Game-owned locale resources used for shared-surface labels. */
@@ -188,6 +190,6 @@ export type ManifestOwnedWebGameField =
   | 'hero' | 'wideArt' | 'darkWideArt' | 'wideArtMobile' | 'darkWideArtMobile'
   | 'appIcon' | 'darkAppIcon' | 'playOptions' | 'guide' | 'guideIntro'
   | 'presentationFacts' | 'locales' | 'defaultLocale'
-  | 'scoring' | 'generation' | 'quickPlay' | 'menuActions' | 'playSeed' | 'betaPacks'
+  | 'scoring' | 'generation' | 'quickPlay' | 'menuActions' | 'playSeed' | 'seedSharing' | 'betaPacks'
 
 export type WebGameAdapter = Omit<WebGame, ManifestOwnedWebGameField | 'url'>

@@ -38,6 +38,7 @@ function contentSize(content: unknown) {
 function levelView(level: {
   id: string; revision: number; ruleset: number; title: string; source: string;
   difficulty?: string | null; grid?: string | null; content?: unknown; game_id?: string; game?: string;
+  seed?: string | null; generatorVersion?: number | null;
 }): ChallengeLevelView {
   return {
     id: level.id, revision: level.revision, ruleset: level.ruleset, title: level.title,
@@ -46,6 +47,8 @@ function levelView(level: {
     difficulty: level.difficulty ?? undefined,
     grid: level.grid ?? undefined,
     content: level.content ?? undefined,
+    ...(level.seed ? { seed: level.seed } : {}),
+    ...(typeof level.generatorVersion === 'number' ? { generatorVersion: level.generatorVersion } : {}),
   }
 }
 
@@ -81,7 +84,9 @@ async function loadLevel(slot: SlotRow) {
   const { rows: [level] } = await pool.query<{
     id: string; revision: number; ruleset: number; title: string; source: string;
     difficulty: string | null; grid: string | null; content: unknown; game: string; presentation: unknown;
-  }>(`SELECT id,revision,ruleset,title,source,difficulty,grid,content,game_id AS game,presentation
+    seed: string | null; generatorVersion: number | null;
+  }>(`SELECT id,revision,ruleset,title,source,difficulty,grid,content,game_id AS game,presentation,
+      seed,generator_version AS "generatorVersion"
     FROM published_levels WHERE id=$1 AND revision=$2`, [slot.level_id, slot.level_revision])
   return level
 }

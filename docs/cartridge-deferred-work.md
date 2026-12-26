@@ -1,14 +1,15 @@
 # Cartridge migration deferred work
 
 Status: tracking record for requirements intentionally deferred beyond Phase 1,
-updated with the Phase 2, Phase 3, Phase 4 and Phase 5 implementations. Phase 3
-was approved by the product owner and merged into `main`. Phase 4 was approved
-by the product owner on 2026-12-23 after confirming historical-save and
-shared-seed-code compatibility, and was merged into `main` through PR #108.
-Phase 5 (Nonograms) is implemented locally on branch `agent/cartridge-phase5`
-and awaits product-owner preview, review and approval; it is not pushed or
-merged, and Phase 6 has not started and must not start without explicit
-approval. The authoritative source remains
+updated with the Phase 2, Phase 3, Phase 4, Phase 5 and Phase 6
+implementations. Phase 3 was approved by the product owner and merged into
+`main`. Phase 4 was approved by the product owner on 2026-12-23 after confirming
+historical-save and shared-seed-code compatibility, and was merged into `main`
+through PR #108. Phase 5 (Nonograms) was approved and merged into `main` through
+PR #110. Phase 6 (2048) is implemented locally on branch
+`agent/cartridge-phase6` and awaits product-owner preview, review and approval;
+it is not pushed or merged, and Phase 7 has not started and must not start
+without explicit approval. The authoritative source remains
 [the migration specification](cartridge-architecture.md). This file records
 where each deferred architectural requirement is completed; it does not add,
 remove or reinterpret a requirement. Phase 2 was approved by the product owner
@@ -21,7 +22,7 @@ extensions approved by the product owner on 2026-12-23 (beta declarations and
 conditional field visibility), whose approval is limited exclusively to those
 extensions and recorded in
 [the beta and conditional Quick Play record](cartridge-contract-proposal-beta-and-conditional-quick-play.md);
-the Phase 5 migration itself is still awaiting approval.
+Phase 5 was approved and merged through PR #110.
 
 The preserved architectural requirements and phase sequence are unchanged
 except that section 3.20 was strengthened by product-owner direction in Phase 3
@@ -35,9 +36,9 @@ implementation is recorded against the same requirements; its approved beta
 declarations and conditional Quick Play fields are contract extensions limited
 exclusively to those two extensions (sections 3.16.1 and 3.18 record the
 direction). The implementation-baseline note, opening status and final
-current-baseline section were refreshed after Phase 4 merged and for the
-Phase 5 branch; the top provenance note records this. No deferred requirement
-was removed.
+current-baseline section were refreshed after Phase 4 merged, after Phase 5
+merged and for the Phase 6 branch; the top provenance note records this. No
+deferred requirement was removed.
 
 Phase 1 completed the baseline, data-only manifests, generated registration,
 game-owned locale resources, guide/demo references, theme declarations,
@@ -154,13 +155,13 @@ The evidence is in [the Phase 3 report](cartridge-phase-3-report.md) and
 passed, the owner's manual preview and play-testing review completed, and the
 branch was merged through PR #107. No Phase 4 work had started at that point.
 
-Remaining transitional items after Phase 3 (updated by Phases 4 and 5):
+Remaining transitional items after Phase 3 (updated by Phases 4, 5 and 6):
 
-- The three games' non-gameplay surfaces (2048, Zip and Minesweeper) remain on
-  their legacy browser adapters until their phases: Quick Play menu/forms and browser-side level
-  generation, Play Seed/seed review, guide demo components, legacy player
-  chunks and labels, leaderboard board-key/tag computation and mutation extras.
-  No new exception was added.
+- The two games' non-gameplay surfaces (Zip and Minesweeper) remain on their
+  legacy browser adapters until their phases: Quick Play menu/forms and
+  browser-side level generation, Play Seed/seed review, guide demo components,
+  legacy player chunks and labels, leaderboard board-key/tag computation and
+  mutation extras. No new exception was added.
 - The legacy compact seed-share game-id branch in `main.tsx` remains only for
   the other legacy players (Minesweeper and Zip); the migrated gameplay shell
   uses the platform share sheet and does not use it. It is scheduled for the
@@ -172,9 +173,9 @@ Remaining transitional items after Phase 3 (updated by Phases 4 and 5):
 - BOOX expectations and per-device performance remain outstanding; the Android
   and iOS installed-PWA gate and cache persistence across full termination were
   owner-confirmed for Phase 2.
-- Phase 5 subsequently migrated Nonograms locally (below); Phases 6–8 migrate
-  the remaining three games, and phase 9 completes cleanup and final
-  enforcement.
+- Phase 5 subsequently migrated Nonograms (merged through PR #110) and Phase 6
+  migrated 2048 locally (below); Phases 7–8 migrate the remaining two games, and
+  Phase 9 completes cleanup and final enforcement.
 
 ## Phase 4 — Sudoku migration (approved and merged, including the 2026-12-22 refinement and 2026-12-23 simplification)
 
@@ -274,17 +275,18 @@ standard controls already present on `main`:
   same attempt and the same remaining cooldown. Reset keeps attempt identity,
   elapsed time and hint accounting.
 - At Phase 4 completion the other four games remained on their legacy browser
-  adapters; Phase 5 subsequently migrated Nonograms, leaving 2048, Zip and
-  Minesweeper. Sokoban's runtime gameplay and controls remain functional and are
+  adapters; Phase 5 subsequently migrated Nonograms and Phase 6 migrated 2048,
+  leaving Zip and Minesweeper. Sokoban's runtime gameplay and controls remain
+  functional and are
   covered by the browser suite; its presentation now uses the shared
   header/control standards.
 
 The evidence is in [the Phase 4 report](cartridge-phase-4-report.md) and
 [verification record](cartridge-phase-4-verification.md). Automated checks passed;
 the product owner approved Phase 4 on 2026-12-23 and merged it through PR #108.
-Phase 5 was subsequently implemented locally and is recorded below.
+Phase 5 was subsequently merged through PR #110 and is recorded below.
 
-## Phase 5 — Nonograms migration (implemented locally; awaiting product-owner approval)
+## Phase 5 — Nonograms migration (complete and merged)
 
 The Phase 5 implementation on branch `agent/cartridge-phase5`, based on `main`
 at `dd2bede` (after PR #109), migrates Nonograms to the isolated cartridge
@@ -296,8 +298,8 @@ visibility reusing the existing `requires` shape. The decision record is
 Manifest schema version 2, runtime contract version 2, package format version 1,
 the Nonograms save formats (1 and 2), ruleset (1), seed formats and executable
 game contract are unchanged; the package version becomes 2 for the existing
-prepared-level handoff. The Phase 5 migration itself is not yet approved or
-merged, and Phase 6 has not started.
+prepared-level handoff. Phase 5 was approved by the product owner and merged
+into `main` through PR #110.
 
 - Nonograms' gameplay, board, clues, Color palette, pointer/keyboard input,
   undo, shared strategic hint panel, Pause/Resume, Reset, Share, Play Seed,
@@ -378,11 +380,50 @@ merged, and Phase 6 has not started.
 
 The evidence is in [the Phase 5 report](cartridge-phase-5-report.md) and
 [verification record](cartridge-phase-5-verification.md). Final command and
-preview results are recorded there by the lead; the Phase 5 migration awaits
-product-owner preview, review and approval and is not merged. Phase 6 has not
-started.
+preview results are recorded there by the lead; Phase 5 was approved and merged
+into `main` through PR #110.
 
-## Phases 6–8 — remaining game migrations
+## Phase 6 — 2048 migration (implemented locally; awaiting product-owner approval)
+
+The Phase 6 implementation on branch `agent/cartridge-phase6` migrates 2048 to
+the isolated cartridge runtime. It adds no platform–game contract change:
+manifest schema version 2, runtime contract version 2, package format version 1,
+the 2048 save format (1), ruleset (1), generator version (1), seed descriptors
+and the executable game contract are unchanged. The package version becomes 2
+for the prepared-level handoff.
+
+- 2048's gameplay, board, tile motion, touch and keyboard input, guide demo,
+  milestone celebration, Auto Solve, result reporting, new-game flow and CSS run
+  in `packages/game-2048/runtime/`. The runtime uses the shared
+  `GameplayHeader`, `cds-gameplay-page` shell and `cds-button` guide variants.
+  The legacy browser player, board, guide, CSS, messages and adapter are removed.
+- Pause/Resume is platform-owned and stops active time and tile motion.
+  Test-environment Auto Solve plays a deterministic legal direction cycle from
+  the current save, producing a server-verifiable complete turn log. Reaching
+  2048 remains a milestone and never opens the result sheet; the run continues
+  after the celebration. Game over remains the completed attempt.
+- All user-facing seed sharing, Play Seed, seed codes and seed-based exact-board
+  replay are removed from 2048, including guide copy, manifest capabilities,
+  History replay and leaderboard actions. Internal deterministic seeds, seed
+  data, Quick Play descriptors, challenge replay inputs, save replay and server
+  validation remain. The legacy seed-code helpers were removed.
+- The manifest `seedSharing` capability now gates leaderboard seed codes and
+  exact-board replay in platform responses and History; Challenge level views
+  expose the existing optional seed and generator version so deterministic
+  runtimes can reproduce ongoing spawns. These are platform-internal changes
+  using existing manifest and level fields, recorded in the
+  [Phase 6 report](cartridge-phase-6-report.md).
+- Score and Time to 2048 boards, their labels, the no-cooldown posting behavior,
+  historical migrations 029 and 034, presentation facts, Saved history and
+  offline package restore remain. Historical leaderboard rows keep stored seed
+  data internally but the platform exposes no user-facing seed code or replay.
+
+The evidence is in [the Phase 6 report](cartridge-phase-6-report.md) and
+[verification record](cartridge-phase-6-verification.md). Final command and
+preview results are recorded there by the lead; the Phase 6 migration awaits
+product-owner preview, review and approval.
+
+## Phases 7–8 — remaining game migrations
 
 Each game phase migrates its game completely, removes its legacy browser
 presentation, verifies its gameplay and shared surfaces, supplies its
@@ -391,11 +432,10 @@ approval. In addition to the per-game items in the specification:
 
 | Phase | Game | Deferred requirements completed |
 | --- | --- | --- |
-| 6 | 2048 | Migrate; Pause/Resume (new); test completion (new); no Reset/Share/Play Seed/Hints; score and time boards; milestone flow; internal deterministic generation and seeds; historical saves; guide accuracy and removal of seed-sharing references (the Phase 1 manifest still preserves the legacy guide text until this phase); remove all user-facing seed-code surfaces and exact-board replay; preserve seed data/Challenges/validation/tests; remove 2048's legacy browser files |
 | 7 | Zip | Migrate; Pause/Resume; test completion including actual completion; Reset; Share; next-step hint and pause-aware cooldown; pointer/drag; leaderboards/Challenges/offline/teardown; remove Zip's legacy browser files; remove the Zip-specific cache-floor branch from the shared seed pool |
 | 8 | Minesweeper | Migrate; Pause/Resume; test completion; Share; remove Reset without a replacement; leaderboards/Challenges/offline/teardown; remove Minesweeper's legacy browser files |
 
-The explicit legacy browser files for each game are listed in
+The explicit legacy browser files for each remaining game are listed in
 `packages/cartridge-sdk/src/architecture-config.ts` and frozen by
 `packages/cartridge-sdk/src/repository.test.ts`. Their target phases are the
 game phases above; removing a file from a list is expected and requires updating
@@ -409,9 +449,8 @@ Phase 9 completes the remaining platform/enforcement work:
 - remove per-game top bars and redundant controls, obsolete platform
   attempt-deleting Reset behavior, unreachable Settings and unused Finish
   controls, duplicate HintDrawer implementations, old
-  game-specific pause panels and navigation controls, obsolete 2048 seed-sharing
-  UI/Play Seed route/seed chips/guide text, and platform game CSS or other
-  obsolete integration;
+  game-specific pause panels and navigation controls, and platform game CSS or
+  other obsolete integration;
 - remove every temporary migration exception, including the frozen legacy game
   UI/adapters and the remaining game-id branches (marketing/pack-cover branch in
   `LibraryHero.tsx`, compact share branch in `main.tsx` if not removed in Phase

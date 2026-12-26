@@ -1,47 +1,126 @@
-.twenty48-play {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  height: 100%;
-  min-height: 0;
+/* 2048 · warm parchment and amber theme. The runtime owns the board, tiles and
+   guide visuals; the platform owns gameplay chrome outside the isolated document. */
+.twenty48-theme {
+  --surface: #fffaf0;
+  --text: #3d2f1b;
+  --muted: #6b5638;
+  --accent: #b87308;
+  --accent-strong: #8a5200;
+  --button-text: #fffaf0;
+  --tint: #f6e5b8;
+  --border: #d8c08e;
+  --error-background: #f8e1d2;
+  --error-text: #8a3d1d;
+  --feedback: #6b4a16;
+  --game-page: #fffaf0;
+  --twenty48-board: #e7d4a9;
+  --twenty48-empty: #f1e2c0;
+  --tile-2-bg: #fbf1d8;
+  --tile-2-fg: #4a3820;
+  --tile-4-bg: #f3e3b9;
+  --tile-4-fg: #4a3820;
+  --tile-8-bg: #efc97a;
+  --tile-8-fg: #3d2a10;
+  --tile-16-bg: #e8b45c;
+  --tile-16-fg: #3d2a10;
+  --tile-32-bg: #df9a3d;
+  --tile-32-fg: #2d1c08;
+  --tile-64-bg: #d47f25;
+  --tile-64-fg: #fffaf0;
+  --tile-128-bg: #c66512;
+  --tile-128-fg: #fffaf0;
+  --tile-256-bg: #b2530d;
+  --tile-256-fg: #fffaf0;
+  --tile-512-bg: #9c4209;
+  --tile-512-fg: #fffaf0;
+  --tile-1024-bg: #833406;
+  --tile-1024-fg: #fffaf0;
+  --tile-2048-bg: #f2b705;
+  --tile-2048-fg: #3a2500;
+  --tile-super-bg: #4a2c0a;
+  --tile-super-fg: #ffe9ad;
+  color-scheme: light;
+  color: var(--text);
 }
-
-.twenty48-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 12px;
+.app[data-theme=dark] .twenty48-theme,
+.app[data-theme=dark].twenty48-theme {
+  --surface: #2c2117;
+  --text: #f8ecd8;
+  --muted: #d4c1a2;
+  --accent: #f0b429;
+  --accent-strong: #ffd166;
+  --button-text: #2a1d0e;
+  --tint: #3d2d1e;
+  --border: #5c4630;
+  --error-background: #542f24;
+  --error-text: #ffc8b0;
+  --feedback: #f5d9a3;
+  --game-page: #2c2117;
+  --twenty48-board: #2a1f15;
+  --twenty48-empty: #3a2c1e;
+  --tile-2-bg: #4a3828;
+  --tile-2-fg: #f8ecd8;
+  --tile-4-bg: #5d452d;
+  --tile-4-fg: #fff4de;
+  --tile-8-bg: #8a6224;
+  --tile-8-fg: #fff4de;
+  --tile-16-bg: #a97722;
+  --tile-16-fg: #2a1d0e;
+  --tile-32-bg: #c78b20;
+  --tile-32-fg: #2a1d0e;
+  --tile-64-bg: #e0a026;
+  --tile-64-fg: #2a1d0e;
+  --tile-128-bg: #f0b429;
+  --tile-128-fg: #2a1d0e;
+  --tile-256-bg: #ffd166;
+  --tile-256-fg: #2a1d0e;
+  --tile-512-bg: #ffe19a;
+  --tile-512-fg: #2a1d0e;
+  --tile-1024-bg: #fff0c2;
+  --tile-1024-fg: #2a1d0e;
+  --tile-2048-bg: #f2b705;
+  --tile-2048-fg: #2a1d0e;
+  --tile-super-bg: #7a4d12;
+  --tile-super-fg: #fff4de;
+  color-scheme: dark;
 }
-.twenty48-heading h1 { font-size: clamp(2rem, 5vw, 3.4rem); line-height: .9; }
-.twenty48-heading .eyebrow { margin-bottom: 2px; }
-.twenty48-scores { display: flex; gap: 8px; }
-.twenty48-scores > div {
-  display: grid;
-  gap: 1px;
-  min-width: 74px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  text-align: end;
+.app.reader .twenty48-theme,
+.app.reader.twenty48-theme {
+  --surface: #fff;
+  --text: #000;
+  --muted: #353535;
+  --accent: #111;
+  --accent-strong: #111;
+  --button-text: #fff;
+  --tint: #eee;
+  --border: #777;
+  --error-background: #eee;
+  --error-text: #111;
+  --feedback: #111;
+  --game-page: #fff;
+  --twenty48-board: #ddd;
+  --twenty48-empty: #fff;
+  --tile-super-bg: #222;
+  --tile-super-fg: #fff;
+  color-scheme: light;
 }
-.twenty48-scores span {
-  color: var(--muted);
-  font-size: .66rem;
-  font-weight: 800;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-}
-.twenty48-scores strong { font-size: clamp(1rem, 2.4vw, 1.35rem); font-variant-numeric: tabular-nums; }
-
-.twenty48-board-wrap {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+.app[data-theme=dark].reader .twenty48-theme,
+.app[data-theme=dark].reader.twenty48-theme {
+  --surface: #141414;
+  --text: #fff;
+  --muted: #ddd;
+  --accent: #fff;
+  --accent-strong: #fff;
+  --button-text: #111;
+  --tint: #303030;
+  --border: #aaa;
+  --error-background: #303030;
+  --error-text: #fff;
+  --feedback: #fff;
+  --game-page: #080808;
+  --twenty48-board: #333;
+  --twenty48-empty: #141414;
+  color-scheme: dark;
 }
 
 .twenty48-board {
@@ -49,7 +128,7 @@
   --twenty48-spawn: 200ms;
   --twenty48-pop: 320ms;
   position: relative;
-  width: min(100%, 50dvh, 520px);
+  width: min(100%, max(52px, calc(100cqh - 32px)), 520px);
   aspect-ratio: 1;
   padding: 0;
   border-radius: 16px;
@@ -138,78 +217,28 @@
   100% { transform: scale(1); }
 }
 
-.twenty48-hint { margin: 0; color: var(--muted); font-size: .8rem; text-align: center; }
-.twenty48-seed { margin: 0; color: var(--muted); font-size: .78rem; text-align: center; overflow-wrap: anywhere; }
-.twenty48-seed code { color: var(--text); font-size: .82rem; }
 .twenty48-goal-badge { margin: 0; }
-.twenty48-finished { width: min(100%, 430px); text-align: center; }
-.twenty48-finished h2 { font-size: 1.3rem; }
-.twenty48-finished .button-bar { justify-content: center; }
 
-.twenty48-preview {
-  position: relative;
-  width: min(76%, 250px);
-  aspect-ratio: 1;
-  margin-inline: auto;
-  padding: 10px;
-  border-radius: 16px;
-  background: var(--twenty48-board);
-  box-shadow: 0 18px 34px #3d2f1b2e;
-  transform: rotate(-3deg);
+/* How to play: the practice board grows with its content; the host sizes the
+   frame and the main guide page scrolls normally. */
+.twenty48-guide-runtime {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  width: 100%; padding: 10px; box-sizing: border-box; text-align: center;
 }
-.twenty48-preview-board {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-template-rows: repeat(4, 1fr);
-  gap: 4px;
-  width: 100%;
-  height: 100%;
-}
-.twenty48-preview-cell {
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  border-radius: 5px;
-  background: var(--twenty48-empty);
-  color: var(--tile-2-fg);
-  font-size: clamp(.55rem, 1.4vw, .9rem);
-  font-weight: 820;
-  font-variant-numeric: tabular-nums;
-}
-.twenty48-preview-cell[data-value="2"] { background: var(--tile-2-bg); }
-.twenty48-preview-cell[data-value="4"] { background: var(--tile-4-bg); }
-.twenty48-preview-cell[data-value="8"] { background: var(--tile-8-bg); color: var(--tile-8-fg); }
-.twenty48-preview-cell[data-value="16"] { background: var(--tile-16-bg); color: var(--tile-16-fg); }
-.twenty48-preview-cell[data-value="32"] { background: var(--tile-32-bg); color: var(--tile-32-fg); }
-.twenty48-preview-cell[data-value="64"] { background: var(--tile-64-bg); color: var(--tile-64-fg); }
-.twenty48-preview-cell[data-value="128"] { background: var(--tile-128-bg); color: var(--tile-128-fg); }
-.twenty48-preview-cell[data-value="256"] { background: var(--tile-256-bg); color: var(--tile-256-fg); }
-.twenty48-preview-cell[data-value="2048"] { background: var(--tile-2048-bg); color: var(--tile-2048-fg); }
-.twenty48-parrot {
-  position: absolute;
-  right: -12%;
-  bottom: -10%;
-  width: 45%;
-  filter: drop-shadow(0 8px 10px #3d2f1b44);
-}
-.twenty48-parrot .parrot-body { fill: #e7a92f; }
-.twenty48-parrot .parrot-head { fill: #f4c74e; }
-.twenty48-parrot .parrot-wing { fill: #b86f18; }
-.twenty48-parrot .parrot-tail { fill: #7d4a12; }
-.twenty48-parrot .parrot-beak { fill: #6a3c12; }
-.twenty48-parrot .parrot-eye { fill: #2a1b0b; }
-.twenty48-parrot .parrot-perch { stroke: #6a3c12; stroke-width: 4; }
+.twenty48-guide-runtime .guide-2048 { width: min(100%, 280px); border-radius: 12px; }
+.twenty48-guide-runtime .guide-2048 .twenty48-tile > span { font-size: clamp(1rem, 5cqw, 1.35rem); }
+.guide-score { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.guide-score strong { font-size: 1.3rem; }
+.guide-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.guide-buttons .guide-move-button { min-width: 46px; min-height: 44px; padding: 5px 10px; }
+.guide-feedback { width: 100%; margin: 0; color: var(--text); font-weight: 640; }
+.guide-feedback:empty { position: absolute; }
 
-
-/* Resume/history previews are a small board only: no tilt and no bird. */
-.continue-preview .twenty48-preview { transform: none; }
-.continue-preview .twenty48-parrot { display: none; }
-
+/* Reader and reduced-motion presentation keep the values legible without motion. */
 .app.reader .twenty48-tile, .app.reader .twenty48-tile > span { transition: none; }
 .app.reader .twenty48-tile.is-spawned > span,
 .app.reader .twenty48-tile.is-merged > span { animation: none; }
-.app.reader .twenty48-board,
-.app.reader .twenty48-preview { filter: grayscale(1); }
+.app.reader .twenty48-board { filter: grayscale(1); }
 .app.reader .twenty48-tile > span { font-size: clamp(1.35rem, 5.6vw, 2.6rem); }
 .app.reader .twenty48-tile[data-value="1024"] > span,
 .app.reader .twenty48-tile[data-value="2048"] > span { font-size: clamp(1rem, 4.4vw, 2rem); }
@@ -219,25 +248,9 @@
 .app.reader .twenty48-tile[data-value="32768"] > span,
 .app.reader .twenty48-tile[data-value="65536"] > span,
 .app.reader .twenty48-tile[data-value="131072"] > span { font-size: clamp(.8rem, 3.5vw, 1.65rem); }
-.app.reader .twenty48-parrot { filter: grayscale(1) drop-shadow(0 8px 10px #0004); }
 
 @media (prefers-reduced-motion: reduce) {
   .twenty48-tile { transition: none; }
   .twenty48-tile.is-spawned > span,
   .twenty48-tile.is-merged > span { animation: none; }
-}
-
-@media (max-width: 530px) {
-  .twenty48-heading { align-items: center; }
-  .twenty48-scores > div { min-width: 64px; padding: 5px 8px; }
-  .twenty48-board { width: min(100%, 48dvh, 460px); }
-  .twenty48-hint { font-size: .74rem; }
-}
-
-@media (orientation: landscape) and (max-height: 540px) {
-  .twenty48-play { gap: 4px; }
-  .twenty48-heading h1 { font-size: 1.7rem; }
-  .twenty48-board { width: min(100%, 62dvh, 380px); }
-  .twenty48-hint { display: none; }
-  .twenty48-scores > div { padding: 3px 7px; }
 }

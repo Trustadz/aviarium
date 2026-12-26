@@ -8,10 +8,11 @@ prepared-level handoff, completed the first full game migration and removed that
 game's legacy browser surface. Phase 4 completed the second game migration
 (Sudoku) and removed its legacy browser surface without changing this contract;
 it was approved by the product owner on 2026-12-23 and merged into `main` through
-PR #108. Phase 5 (Nonograms) is implemented locally on branch
-`agent/cartridge-phase5` and is awaiting product-owner preview, review and
-approval; it is not pushed or merged, and Phase 6 has not started. Phases 1–4
-are complete and merged. The separately approved mandatory How to Play change is
+PR #108. Phase 5 (Nonograms) was approved and merged into `main` through PR
+#110. Phase 6 (2048) is implemented locally on branch `agent/cartridge-phase6`
+and is awaiting product-owner preview, review and approval; it is not pushed or
+merged, and Phase 7 has not started. Phases 1–5 are complete and merged. The
+separately approved mandatory How to Play change is
 implemented at manifest schema version 2. Two further optional manifest
 extensions were approved by the product owner on 2026-12-23 for Phase 5 and are
 implemented: beta declarations for Quick Play choices and built-in packs, and
@@ -27,12 +28,12 @@ and their responsible phases are recorded in
 game, including runtime games; its data-only discovery surface is the manifest.
 The approved integration path for a new game is the runtime package. The old
 executable browser presentation (`WebGame` player, preview, guide-demo,
-seed and offline bridges) is temporary for the three inherited games that have
-not migrated (2048, Zip and Minesweeper) and is not a new-game mechanism. Phase
+seed and offline bridges) is temporary for the two inherited games that have
+not migrated (Zip and Minesweeper) and is not a new-game mechanism. Phase
 2's implementation evidence is in [the Phase 2 report](cartridge-phase-2-report.md).
 Phase 2 was approved by the product owner on 2026-12-18 and merged into `main`;
 Phase 3 was approved and merged into `main`; Phase 4 was approved and merged
-through PR #108. Contract changes follow the governance rules below.
+through PR #108; Phase 5 was approved and merged through PR #110. Contract changes follow the governance rules below.
 
 ## Contract governance
 
@@ -65,9 +66,9 @@ discover, present, validate and package one game. It contains no components,
 callbacks, imports, game logic or executable presentation. A migrated game has no
 browser game implementation: all of its browser gameplay, preparation, guide
 demos and other game-specific computation runs from its runtime package. Sokoban
-(Phase 3), Sudoku (Phase 4) and Nonograms (Phase 5, implemented locally pending
-approval) have no browser game implementation; the three inherited games not yet
-migrated still use temporary legacy browser adapters. The server-side
+(Phase 3), Sudoku (Phase 4), Nonograms (Phase 5) and 2048 (Phase 6, implemented
+locally pending approval) have no browser game implementation; the two inherited
+games not yet migrated still use temporary legacy browser adapters. The server-side
 `GameDefinition` remains the shared semantic contract for every game, including
 runtime games.
 
@@ -245,7 +246,13 @@ one adds the following requirements:
   time, and clear only game input.
 - `seedSharing` — declare the matching standard Share control and supply
   game-owned share payloads through the runtime protocol. The platform displays
-  and copies the code; it does not interpret its game payload.
+  and copies the code; it does not interpret its game payload. Games without
+  the capability expose no user-facing seed code, no leaderboard exact-board
+  replay and no History replay of a generated board; their stored seed data and
+  server validation remain internal. Challenges deliver the stored level seed
+  and generator version through the existing optional level fields so a
+  deterministic generator can continue reproducing gameplay without a
+  user-facing seed surface.
 - `playSeed` — add the `seed-review` runtime mode and `play-seed` menu action,
   accept only a raw seed code, and let the game validate and prepare it. There
   is no board/option editor; sender options are not adopted.
@@ -289,10 +296,10 @@ completion, reader-mode support and the mandatory How to Play content and menu
 action. Player migration phases must make the
 runtime/player behavior match these declarations. Phase 1 did not change the
 players; Phase 2 implemented Sokoban's runtime gameplay shell, Phase 3
-completed its migration, Phase 4 completed Sudoku's and Phase 5 implements
-Nonograms' locally pending product-owner approval. The remaining three games
-follow in Phases 6–8. New games use the runtime path regardless of this
-existing-game matrix.
+completed its migration, Phase 4 completed Sudoku's, Phase 5 completed
+Nonograms' and Phase 6 implements 2048's locally pending product-owner approval.
+The remaining two games follow in Phases 7–8. New games use the runtime path
+regardless of this existing-game matrix.
 
 ## Standard controls and runtime modes
 
@@ -449,9 +456,9 @@ to concrete light/dark values in Phase 2; Sudoku's platform-variable references
 were also resolved so the shipped palette is concrete. Internal game CSS may
 still use its own custom properties and reader fallbacks. Sokoban's game CSS is
 bundled into its runtime package from Phase 3, Sudoku's from Phase 4 and
-Nonograms' from Phase 5, while the platform theme CSS for runtime games is
-generated from the manifest palette. The three inherited legacy games keep their
-browser CSS until their phases.
+Nonograms' from Phase 5 and 2048's from Phase 6, while the platform theme CSS
+for runtime games is generated from the manifest palette. The two inherited
+legacy games keep their browser CSS until their phases.
 
 Runtime-migrated game routes use the manifest game surface. The game menu, the
 game page frame and the isolated runtime share that background, and the platform
@@ -491,9 +498,9 @@ components only for games that still use the legacy path; runtime games provide
 their demo content in the runtime package. The repository test compares declared
 demos with the runtime/adapter implementation when demos are declared. Guide
 demos are not a general tutorial programming framework. Sokoban runs its guide
-demos in the isolated guide-demo mode from Phase 3, Sudoku from Phase 4 and
-Nonograms from Phase 5. The three inherited legacy games continue to use their
-browser guide-demo components until their phases.
+demos in the isolated guide-demo mode from Phase 3, Sudoku from Phase 4,
+Nonograms from Phase 5 and 2048 from Phase 6. The two inherited legacy games
+continue to use their browser guide-demo components until their phases.
 
 ## Runtime package metadata
 
@@ -515,8 +522,8 @@ byte sizes and package/contract versions. A runtime may receive only resources
 and worker source declared by its current verified package; there is no general
 resource fetch proxy. Assets the runtime may need are declared rather than
 fetched from same-origin URLs. Sokoban is packaged this way from Phase 3,
-Sudoku from Phase 4 and Nonograms from Phase 5; the other three games remain on
-legacy source entries until their phases. Shipped manifests declare manifest schema version 2, runtime
+Sudoku from Phase 4, Nonograms from Phase 5 and 2048 from Phase 6; the other two
+games remain on legacy source entries until their phases. Shipped manifests declare manifest schema version 2, runtime
 contract version 2 and host-compatible supported versions [2]. The package
 format remains version 1; cached runtime packages are not invalidated by the
 How to Play change because they do not embed the manifest and their runtime
@@ -634,13 +641,13 @@ generated manifest registry to explicit executable adapter maps. Runtime browser
 games are composed directly from their generated manifests and packages:
 
 - `apps/server/src/cartridge-adapters.ts` + `game-registry.ts`; Sokoban's,
-  Sudoku's and Nonograms' game packages are still imported by the server adapter
-  for validation and generation.
-- `apps/web/src/cartridge-definitions.ts` + `game-definitions.ts` for the three
-  inherited games whose browser adapters have not migrated yet (2048, Zip and
-  Minesweeper). Sokoban, Sudoku and Nonograms are absent from this legacy map;
-  the registry composes them from their manifests and runtimes. A new runtime
-  game must not add an entry here.
+  Sudoku's, Nonograms' and 2048's game packages are still imported by the server
+  adapter for validation and generation.
+- `apps/web/src/cartridge-definitions.ts` + `game-definitions.ts` for the two
+  inherited games whose browser adapters have not migrated yet (Zip and
+  Minesweeper). Sokoban, Sudoku, Nonograms and 2048 are absent from this legacy
+  map; the registry composes them from their manifests and runtimes. A new
+  runtime game must not add an entry here.
 - `apps/web/src/registry.ts` composes runtime-game metadata and the remaining
   legacy presentations. A new runtime game does not add a legacy adapter there.
 - `apps/web/src/cartridge-host.ts` and `CartridgePlayer.tsx` for the isolated
@@ -671,9 +678,9 @@ self-contained runtime entry under `packages/<game>/runtime/`, and the
 corresponding server-adapter/generated-registration entries. Run
 `npm run cartridges:generate` only after all required files, assets and server
 adapter registration exist; never hand-edit the generated registration. It does
-not require or permit a legacy browser adapter. Only the three inherited games whose
+not require or permit a legacy browser adapter. Only the two inherited games whose
 non-gameplay surfaces have not migrated still have entries in the transitional
-legacy web maps; Sokoban, Sudoku and Nonograms have none. A new game must not add entries to
+legacy web maps; Sokoban, Sudoku, Nonograms and 2048 have none. A new game must not add entries to
 `apps/web/src/cartridge-definitions.ts`, the legacy adapter map in
 `apps/web/src/registry.ts`, or `apps/web/game-assets.ts`. The boundary test
 rejects a platform module that imports a game package or game UI outside the
@@ -769,18 +776,24 @@ The migration adds these checks:
   leaderboard
   presentation, conditional Quick Play fields and beta content, Game settings,
   localization, offline package playback and the legacy Nonogram download-cache
-  migration. Phase 5 is implemented locally pending product-owner approval; the
-  [Phase 5 verification record](cartridge-phase-5-verification.md) records the
-  final results.
+  migration. Phase 5 was approved and merged through PR #110.
+- **2048 migration:** the 2048 smoke and unit suites cover the runtime package,
+  seed-free preparation, deterministic generation, historical saves, keyboard
+  and touch input, tile movement and merge animation, Pause/Resume, Auto Solve,
+  the completed inactive board, the milestone celebration and continued play,
+  score and time leaderboards without seed codes or exact-board replay, History,
+  Daily Challenges, presentation facts, result-sheet actions, offline restore
+  and the legacy integration removal.
 - **Development packages:** `apps/web/vite.config.ts` serves the built packages
   and verified metadata in Vite development, and the same client verifies them
   through Cache Storage before a runtime starts.
 
 The Phase 2 browser checks are desktop Chromium against the production build.
 The mandatory Android/iOS installed-PWA real-device gate was owner-confirmed
-before Phase 2 approval. Phase 3, Phase 4 and the Phase 5 branch use the same
-production build and browser suite; owner manual preview and device playtesting
-remain the human gate and are not claimed by the automated checks here. Phase 5
-is implemented locally and awaits product-owner preview, review and approval.
-The final Phase 5 command results, package details and known verification gaps
-are recorded in the [Phase 5 verification record](cartridge-phase-5-verification.md).
+before Phase 2 approval. Phase 3, Phase 4, Phase 5 and the Phase 6 branch use the
+same production build and browser suite; owner manual preview and device
+playtesting remain the human gate and are not claimed by the automated checks
+here. Phase 6 is implemented locally and awaits product-owner preview, review
+and approval. The final Phase 6 command results, package details and known
+verification gaps are recorded in the
+[Phase 6 verification record](cartridge-phase-6-verification.md).

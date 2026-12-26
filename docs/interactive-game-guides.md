@@ -112,8 +112,9 @@ held-number example. See [guide smoke coverage](../tests/smoke.mjs) and
   feedback with the real stroke helper. The written guide explains the shared
   hint panel, how Color clues add a color to each run, and how Quick Play
   supports Classic and Color variations.
-- [2048](../apps/web/src/Twenty48Guide.tsx) starts with two mergeable tiles
-  and uses the real board and move logic to teach movement and scoring.
+- [2048](../packages/game-2048/runtime/RuntimeTwenty48Guide.tsx) starts with
+  two mergeable tiles and uses the real board and move logic to teach movement
+  and scoring in the isolated runtime.
 - [Zip](../apps/web/src/ZipGuide.tsx) starts on a 5 × 5 board with four
   checkpoints and one wall, using the real path rules to teach tracing,
   exact-route dragging, tap-to-jump, and the final-number rule.

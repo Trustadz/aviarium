@@ -23,15 +23,13 @@ export const architectureConfig: BoundaryConfig = {
   gameRuntimePackages: {
     sudoku: 'packages/sudoku/runtime/',
     nonograms: 'packages/nonograms/runtime/',
+    '2048': 'packages/game-2048/runtime/',
     sokoban: 'packages/game-sokoban/runtime/',
   },
   gameUiFiles: {
     sudoku: [],
     nonograms: [],
-    '2048': [
-      'apps/web/src/Twenty48.tsx', 'apps/web/src/Twenty48Board.tsx', 'apps/web/src/Twenty48Guide.tsx',
-      'apps/web/src/twenty48-web.tsx',
-    ],
+    '2048': [],
     zip: [
       'apps/web/src/Zip.tsx', 'apps/web/src/ZipBoard.tsx', 'apps/web/src/ZipGuide.tsx',
       'apps/web/src/zip-client.ts', 'apps/web/src/zip-web.tsx',
@@ -47,7 +45,7 @@ export const architectureConfig: BoundaryConfig = {
       'apps/server/src/cartridge-adapters.ts', 'apps/server/src/nonogram-boards.ts',
     ],
     '2048': [
-      'apps/web/src/registry.ts', 'apps/web/src/cartridge-definitions.ts', 'apps/server/src/cartridge-adapters.ts',
+      'apps/server/src/cartridge-adapters.ts',
     ],
     zip: [
       'apps/web/src/registry.ts', 'apps/web/src/cartridge-definitions.ts', 'apps/server/src/cartridge-adapters.ts',
@@ -60,7 +58,7 @@ export const architectureConfig: BoundaryConfig = {
   gameCss: {
     sudoku: ['packages/sudoku/runtime/sudoku.css', 'packages/sudoku/runtime/runtime.css'],
     nonograms: ['packages/nonograms/runtime/nonograms.css', 'packages/nonograms/runtime/runtime.css'],
-    '2048': ['apps/web/src/twenty48.css'],
+    '2048': ['packages/game-2048/runtime/twenty48.css', 'packages/game-2048/runtime/runtime.css'],
     zip: ['apps/web/src/zip.css'],
     minesweeper: ['apps/web/src/minesweeper.css'],
     sokoban: ['packages/game-sokoban/runtime/sokoban.css', 'packages/game-sokoban/runtime/runtime.css'],

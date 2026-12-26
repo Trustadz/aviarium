@@ -94,22 +94,6 @@ export function createTwenty48Attempt(level: Twenty48Level, playOptions?: PlayOp
   }
 }
 
-export function formatTwenty48SeedCode(seed: string, version = quickPlayVersion) {
-  return '2048-V' + version + '-' + seed
-}
-
-/** Accept either a bare seed or the copyable seed code. */
-export function parseTwenty48SeedCode(input: string): { seed: string; version: number } | undefined {
-  const value = input.trim()
-  const prefixed = /^2048-V(\d+)-(.+)$/.exec(value)
-  if (prefixed) {
-    const version = Number(prefixed[1])
-    const seed = prefixed[2] ?? ''
-    return seedSchema.safeParse(seed).success && version === quickPlayVersion ? { seed, version } : undefined
-  }
-  return seedSchema.safeParse(value).success ? { seed: value, version: quickPlayVersion } : undefined
-}
-
 export interface Replay {
   board: number[]
   score: number

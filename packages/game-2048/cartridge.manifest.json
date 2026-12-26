@@ -132,16 +132,18 @@
       2
     ],
     "packageFormatVersion": 1,
-    "packageVersion": 1,
+    "packageVersion": 2,
     "modes": [
       "gameplay",
       "review",
+      "seed-review",
       "guide-demo"
     ],
-    "entry": "apps/web/src/Twenty48.tsx",
+    "entry": "packages/game-2048/runtime/entry.tsx",
     "workers": [],
     "styles": [
-      "apps/web/src/twenty48.css"
+      "packages/game-2048/runtime/twenty48.css",
+      "packages/game-2048/runtime/runtime.css"
     ],
     "resources": []
   },
@@ -192,7 +194,7 @@
           },
           {
             "source": "game",
-            "key": "Choose Play a seed to use a shared starting board. The same seed and the same moves produce the same new tiles."
+            "key": "Use Pause in the top bar to take a break. Resume continues the same run with the same board and score."
           }
         ]
       }
@@ -201,5 +203,23 @@
       "goal"
     ]
   },
-  "order": 2
+  "order": 2,
+  "presentationFacts": [
+    {
+      "key": "reached2048",
+      "label": {
+        "source": "game",
+        "key": "Reached"
+      },
+      "format": "text"
+    },
+    {
+      "key": "moves",
+      "label": {
+        "source": "platform",
+        "key": "Moves"
+      },
+      "format": "number"
+    }
+  ]
 }
