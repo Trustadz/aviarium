@@ -1288,11 +1288,13 @@ awaiting product-owner preview, review and approval. It is not pushed or merged,
 and Phase 7 has not started and must not start without explicit approval. The
 migration completes 2048's runtime package, Pause/Resume, test-environment Auto
 Solve, milestone and game-over flows, score and time boards, Daily Challenges,
-historical saves, offline package restore, guide and documentation updates, and
-removal of the legacy browser integration and all user-facing seed-code
-surfaces, including exact-board replay. The implementation follows the existing
-v2 contract with no platform–game contract change; the platform changes required
-to enforce manifest seed-sharing and deliver challenge seeds are recorded in
+historical saves, offline package restore, guide and documentation updates, the
+current-release light and dark game surfaces, removal of the 2048 History
+destination, and removal of the legacy browser integration and all user-facing
+seed-code surfaces, including exact-board replay. The implementation follows the
+existing v2 contract with no platform–game contract change; the platform changes
+required to enforce manifest seed-sharing, derive runtime History support from
+the manifest menu action and deliver challenge seeds are recorded in
 [the Phase 6 report](cartridge-phase-6-report.md). The implementation and
 verification records are
 [the Phase 6 report](cartridge-phase-6-report.md) and
@@ -1416,7 +1418,7 @@ The migration is complete when:
 
 Phases 1–5 are complete and merged. Phase 4 (Sudoku) was approved by the product owner on 2026-12-23 and merged into `main` through PR #108. Phase 5 (Nonograms) was approved and merged into `main` through PR #110. Phase 6 (2048) is implemented locally on branch `agent/cartridge-phase6` and awaits product-owner preview, review and approval; it is not pushed or merged, and Phase 7 has not started and must not start without explicit approval. Stop and wait for explicit approval before publishing or starting a later phase.
 
-Sokoban, Sudoku, Nonograms and 2048 have no browser game implementation: their gameplay, level preparation, guides and demos run in packaged runtime packages. Nonograms' legacy browser player, guide, hint drawer, CSS, messages, worker and adapter are removed. 2048's legacy browser player, guide, CSS and adapter, and its user-facing seed-sharing and exact-board replay surfaces, are removed. Zip and Minesweeper still use temporary legacy browser adapters and executable presentation until Phases 7–8. New games must use the approved runtime architecture and must not add legacy browser adapters; the temporary legacy surfaces are migrated and removed in those later phases and Phase 9.
+Sokoban, Sudoku, Nonograms and 2048 have no browser game implementation: their gameplay, level preparation, guides and demos run in packaged runtime packages. Nonograms' legacy browser player, guide, hint drawer, CSS, messages, worker and adapter are removed. 2048's legacy browser player, guide, CSS and adapter, its user-facing seed-sharing and exact-board replay surfaces, and its History destination, are removed. Zip and Minesweeper still use temporary legacy browser adapters and executable presentation until Phases 7–8. New games must use the approved runtime architecture and must not add legacy browser adapters; the temporary legacy surfaces are migrated and removed in those later phases and Phase 9.
 
 The separately approved mandatory How to Play contract change is implemented at manifest schema version 2: every game supplies required structured localized guide content and a menu action, written content renders offline without the runtime, and interactive examples remain optional. Two optional Quick Play extensions were approved by the product owner on 2026-12-23 for Phase 5, limited exclusively to beta declarations (`choices[].beta`, `betaPacks`) and conditional field visibility (`fields[].requires`); they are implemented and recorded in [the decision record](cartridge-contract-proposal-beta-and-conditional-quick-play.md). Manifest schema version 2, runtime contract version 2 and package format 1 are unchanged, so cached runtime packages remain compatible.
 

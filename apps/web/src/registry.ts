@@ -145,7 +145,7 @@ function compose(entry: GeneratedCartridge): WebGame {
     levelTitle: defaultLevelTitle,
     continueLabel: defaultContinueLabel,
     resultDetail: (t, level, attempt) => defaultResultDetail(metadata.scoring, t, level, attempt),
-    history: true,
+    history: manifest.menuActions.some(action => action.id === 'history'),
     leaderboards: manifest.capabilities.optional.leaderboards ? {} : undefined,
   } as WebGame
 }

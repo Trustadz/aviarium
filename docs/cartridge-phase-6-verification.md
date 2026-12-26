@@ -13,7 +13,6 @@ for the 2048 migration.
 - Branch: `agent/cartridge-phase6`.
 - Node: v24.22.3.
 - Browser: system Chrome through Playwright (`AVIARIUM_CHROMIUM=/usr/bin/google-chrome`), desktop Chromium checks against the production build.
-- The final browser suite used `AVIARIUM_NONOGRAMS_TEST_PORT=4404` because an earlier aborted run left port 4401 occupied in this workspace; no test behavior or code was changed for that override.
 - Database: a disposable PostgreSQL 15 container created for this worktree at `127.0.0.1:55434`; the browser runner created and dropped its own isolated databases.
 - Verification used the production Vite build, the built cartridge packages and the actual service worker.
 
@@ -27,15 +26,15 @@ for the 2048 migration.
 | `npm run cartridges:check` | Passed: registry current for sudoku, nonograms, 2048, zip, minesweeper and sokoban. |
 | `npm run architecture:check` | Passed: 274 files and 1243 imports. |
 | `npm run changelog:check` | Passed: fragments valid. |
-| `npm run test:browser` | Passed with exit code 0 on the final build. The runner created and dropped isolated databases for OIDC, localization, signed-in smoke, leaderboards, challenges, the platform fixture, Sokoban, Sudoku, Nonograms, 2048, cartridge isolation and cartridge runtime. A final rebuild after the last whitespace-only source cleanup produced byte-identical `dist/` artifacts in this workspace. |
+| `npm run test:browser` | Passed with exit code 0 on the final build. The runner created and dropped isolated databases for OIDC, localization, signed-in smoke, leaderboards, challenges, the platform fixture, Sokoban, Sudoku, Nonograms, 2048, cartridge isolation and cartridge runtime. A repeated final build after the feedback edits and documentation updates produced byte-identical `dist/` artifacts in this workspace. |
 | Focused `tests/2048-smoke.mjs` | Passed against an isolated database on port 4402. It can be rerun after `npm run build` with `AVIARIUM_2048_TEST_DATABASE_URL=… node tests/2048-smoke.mjs`. |
 
 The 2048 browser smoke covers the menu and capability-driven absence of Play
 Seed/Packs/Reset/Share/Hints/Game settings; shared header/page shell; phone
 portrait and landscape fit; keyboard and swipe input; pause/resume active-time
-behavior; Auto Solve and the completed inactive board; New game; History without
-exact-board replay; score and time leaderboards without seed chips or exact-board
-replay; a near-goal historical save that reaches 2048 with the milestone
+behavior; Auto Solve and the completed inactive board; New game; the removed
+History destination; score and time leaderboards without seed chips or
+exact-board replay; a near-goal historical save that reaches 2048 with the milestone
 celebration and continued play; restore without repeating the celebration; the
 early Time to 2048 result and later Score result; a 2048 Daily Challenge start
 and completion; presentation facts; and offline package restore.
@@ -53,7 +52,7 @@ start/completion is covered by the focused 2048 smoke.
 - Contract version: 2; supported contracts: [2]; package format: 1.
 - Modes: gameplay, review, seed-review, guide-demo.
 - Workers: none (synchronous deterministic generation).
-- Construction: `10910de0f6b4f718`.
+- Construction: `b3744c46aa9a870e`.
 - Built package files: `main.js` (352,573 bytes) and `style.css` (21,875 bytes),
   with no declared resources.
 - These details are also recorded by the build output and
@@ -65,14 +64,18 @@ start/completion is covered by the focused 2048 smoke.
 ## Shared platform changes
 
 The following platform-internal changes were required by the 2048 seed-surface
-removal and Daily Challenge seed delivery. They use existing manifest and level
-fields and add no contract field:
+removal, History removal and Daily Challenge seed delivery. They use existing
+manifest and level fields and add no contract field:
 
 - The manifest `seedSharing` capability is passed to the server `ServerGame` and
   browser `WebGame`. Server leaderboard standings/records/board windows/result
   contexts and shared UI omit seed codes and generated-level exact-board replay
-  when it is false. History omits generated-board replay. Stored seed data stays
-  internal; games with the capability keep their existing behavior.
+  when it is false. Stored seed data stays internal; games with the capability
+  keep their existing behavior.
+- Runtime History support now follows the presence of the manifest `history`
+  menu action instead of being enabled unconditionally. 2048 omits the action,
+  so its menu destination and route are removed without a contract change. The
+  shared History feature and other games are unchanged.
 - Challenge slot level views include the stored seed and generator version
   through the existing optional `GameLevel` fields. This lets deterministic
   runtimes reproduce ongoing gameplay during a challenge; challenge standings
@@ -83,16 +86,17 @@ fields and add no contract field:
 
 ## Known presentation differences and verification gaps
 
-- History lists completed 2048 runs through the shared History card. The
-  legacy per-run `Score N · highest tile N` line is not rendered because the
-  shared History surface currently renders declared level facts, not attempt
-  facts; the score remains in the save and on the leaderboard. This is a
-  shared-surface gap for a score game and was not worked around with a
-  game-specific bridge.
+- 2048 no longer offers a History destination. Completed saves remain in
+  Continue and their results remain on the leaderboards; the shared History
+  feature is unchanged for the other games. This removes the legacy History
+  detail gap rather than adding a game-specific History bridge.
 - The gameplay header uses the shared current-score presentation instead of the
   legacy Score/Best cards. The documented no-timer display is preserved; active
   time is still recorded and pause-aware. Personal best remains in the
   result-sheet comparison and leaderboard.
+- The light and dark game backgrounds use the current-release game-page colours
+  (`#f3e7c8` and `#1f1710`). The focused smoke asserts the light platform and
+  runtime surfaces.
 - Auto Solve is a deterministic test-completion direction cycle, not a solver
   strategy and not a way to reach 2048; the milestone is verified through a
   deterministic near-goal saved fixture and a real merge. The shipping UI has no
@@ -116,7 +120,7 @@ configured public HTTPS test origin (the same host relay pattern as Phases 2–5
 with `TEST_ENVIRONMENT=true`, `TEST_ENVIRONMENT_ALLOW_LAN=true` and
 `LOGIN_ENABLED=false`. `/health/ready` returned `{"status":"ok"}` both locally
 and over the public HTTPS origin. The public package metadata listed the 2048
-package generation `10910de0f6b4f718` (version 2, `main.js` 352,573 B,
+package generation `b3744c46aa9a870e` (version 2, `main.js` 352,573 B,
 `style.css` 21,875 B, 374,448 B total). A browser probe over the public HTTPS
 origin opened the 2048 menu, prepared Quick Play, rendered the runtime with the
 shared header, score and Pause/Auto Solve top bar, and reported no page errors.

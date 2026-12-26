@@ -403,16 +403,18 @@ for the prepared-level handoff.
   2048 remains a milestone and never opens the result sheet; the run continues
   after the celebration. Game over remains the completed attempt.
 - All user-facing seed sharing, Play Seed, seed codes and seed-based exact-board
-  replay are removed from 2048, including guide copy, manifest capabilities,
-  History replay and leaderboard actions. Internal deterministic seeds, seed
-  data, Quick Play descriptors, challenge replay inputs, save replay and server
-  validation remain. The legacy seed-code helpers were removed.
+  replay are removed from 2048, including guide copy, manifest capabilities and
+  leaderboard actions. 2048 also no longer offers a History destination.
+  Internal deterministic seeds, seed data, Quick Play descriptors, challenge
+  replay inputs, save replay and server validation remain. The legacy seed-code
+  helpers were removed.
 - The manifest `seedSharing` capability now gates leaderboard seed codes and
-  exact-board replay in platform responses and History; Challenge level views
-  expose the existing optional seed and generator version so deterministic
-  runtimes can reproduce ongoing spawns. These are platform-internal changes
-  using existing manifest and level fields, recorded in the
-  [Phase 6 report](cartridge-phase-6-report.md).
+  exact-board replay in platform responses; runtime History support follows the
+  manifest `history` menu action; and Challenge level views expose the existing
+  optional seed and generator version so deterministic runtimes can reproduce
+  ongoing spawns. These are platform-internal changes using existing manifest
+  and level fields, recorded in the [Phase 6 report](cartridge-phase-6-report.md).
+  The light and dark game surfaces use the current-release game-page colours.
 - Score and Time to 2048 boards, their labels, the no-cooldown posting behavior,
   historical migrations 029 and 034, presentation facts, Saved history and
   offline package restore remain. Historical leaderboard rows keep stored seed

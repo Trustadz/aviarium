@@ -1,7 +1,7 @@
 /* 2048 · warm parchment and amber theme. The runtime owns the board, tiles and
    guide visuals; the platform owns gameplay chrome outside the isolated document. */
 .twenty48-theme {
-  --surface: #fffaf0;
+  --surface: #f3e7c8;
   --text: #3d2f1b;
   --muted: #6b5638;
   --accent: #b87308;
@@ -12,7 +12,7 @@
   --error-background: #f8e1d2;
   --error-text: #8a3d1d;
   --feedback: #6b4a16;
-  --game-page: #fffaf0;
+  --game-page: #f3e7c8;
   --twenty48-board: #e7d4a9;
   --twenty48-empty: #f1e2c0;
   --tile-2-bg: #fbf1d8;
@@ -44,7 +44,7 @@
 }
 .app[data-theme=dark] .twenty48-theme,
 .app[data-theme=dark].twenty48-theme {
-  --surface: #2c2117;
+  --surface: #1f1710;
   --text: #f8ecd8;
   --muted: #d4c1a2;
   --accent: #f0b429;
@@ -55,7 +55,7 @@
   --error-background: #542f24;
   --error-text: #ffc8b0;
   --feedback: #f5d9a3;
-  --game-page: #2c2117;
+  --game-page: #1f1710;
   --twenty48-board: #2a1f15;
   --twenty48-empty: #3a2c1e;
   --tile-2-bg: #4a3828;

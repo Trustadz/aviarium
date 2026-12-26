@@ -32,8 +32,7 @@ export function GameHistory({ game, sessions, levels, packs, leave, replay, canP
             .filter(Boolean).join(' · ')}</p></div>
         {level && <div className="button-bar">
           {game.share?.(level)}
-          {(game.seedSharing !== false || Boolean(level.pack)) &&
-            <button className="secondary" disabled={!canPlay} onClick={() => replay(level)}>{t('Replay')}</button>}
+          <button className="secondary" disabled={!canPlay} onClick={() => replay(level)}>{t('Replay')}</button>
         </div>}
       </li>
     })}</ul>

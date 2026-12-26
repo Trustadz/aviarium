@@ -438,11 +438,11 @@ gameplay can reproduce spawns without a user-facing seed surface.
 
 For the browser, `tests/2048-smoke.mjs` runs the production build against its own
 disposable database and exercises the runtime package end to end: the game menu
-and capability-driven absence of Play Seed, Packs, Reset, Share, Hint and Game
-settings surfaces; the shared gameplay header/page shell; phone portrait and
+and capability-driven absence of Play Seed, Packs, History, Reset, Share, Hint and
+Game settings surfaces; the shared gameplay header/page shell; phone portrait and
 landscape fit; keyboard and swipe moves; pause/resume active-time behavior;
 Auto Solve through the result sheet with the completed board kept in place and
-inactive; New game, History without exact-board replay, and score/time
+inactive; New game, the removed History destination, and score/time
 leaderboards with no seed chip or Play this board action; a near-goal historical
 save that reaches 2048, shows the milestone celebration without opening the
 result sheet, continues playing afterwards and restores without replaying the
@@ -458,9 +458,12 @@ sections were adapted to the 2048 runtime and guide frames.
 
 The platform changes required by this migration are internal and use existing
 manifest and level fields: the manifest `seedSharing` capability now gates seed
-codes and exact-board replay in leaderboard responses and History, and challenge
-level payloads include the existing optional seed/generator-version fields.
-There is no manifest-schema, runtime-protocol or executable-game-contract change.
+codes and exact-board replay in leaderboard responses; runtime History support
+follows the manifest `history` menu action, so 2048 omits it without a contract
+change; and challenge level payloads include the existing optional
+seed/generator-version fields. The 2048 manifest surface carries the
+current-release game-page colours. There is no manifest-schema, runtime-protocol
+or executable-game-contract change.
 The owner-facing checklist is in the
 [Phase 6 report](cartridge-phase-6-report.md); final results and known gaps are
 in the [Phase 6 verification record](cartridge-phase-6-verification.md).

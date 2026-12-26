@@ -535,7 +535,7 @@ header/controls/hint panel and game-owned save/hint state; its legacy browser
 player is removed. 2048 runs in the isolated runtime from Phase 6 (implemented
 locally pending approval) with Pause/Resume, test-environment Auto Solve, the
 score and time boards, milestone celebrations and internal deterministic seeds;
-its legacy browser player, guide and user-facing seed surfaces are removed.
+its legacy browser player, guide, History destination and user-facing seed surfaces are removed.
 Nonograms includes a built-in Color pixel-art pack and Color Quick Play; Color
 and Classic results use separate leaderboard boards. Color is beta content
 declared in the manifest (`beta` choice and `betaPacks`) and follows the account

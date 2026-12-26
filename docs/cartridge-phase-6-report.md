@@ -90,26 +90,35 @@ requirement removes all user-facing seed sharing from 2048:
 
 - The game menu has no Play a seed action; the 2048 `/seed` route is not
   rendered.
-- There is no Share control, seed chip, seed-code copy/display action,
-  leaderboard exact-board replay or History Replay for generated runs.
+- There is no Share control, seed chip, seed-code copy/display action or
+  leaderboard exact-board replay for generated runs.
+- 2048 no longer offers a History destination. Removing the menu action makes
+  the shared History route unavailable without a contract change; completed
+  saves remain available through Continue and their results remain on the
+  leaderboards.
 - The legacy `2048-V…` seed-code helpers and their tests were removed; the guide
   no longer mentions Play a seed.
 - Internal deterministic generation, save replay, server validation, challenge
   behavior, Quick Play descriptors and stored seed data remain.
 
-Two platform-internal changes were required to enforce that behavior using the
+Three platform-internal changes were required to enforce that behavior using the
 existing manifest and level data:
 
 1. **Manifest `seedSharing` gating.** The manifest capability is now passed to
    the server `ServerGame` and browser `WebGame`. When it is false, leaderboard
    standings, records, board windows and result contexts omit seed codes and
-   generated-level exact-board replay, and the shared History and leaderboard UI
-   omit the corresponding controls. Stored seed data, internal result keys,
+   generated-level exact-board replay, and the shared leaderboard UI omits the
+   corresponding controls. Stored seed data, internal result keys,
    per-challenge identities and existing database rows are preserved. Games
    with the capability (Sudoku, Nonograms, Zip, Minesweeper, Sokoban) are
    unchanged. This uses the already-declared capability and adds no manifest,
    protocol or executable-game-contract field.
-2. **Challenge level seed delivery.** Daily Challenge slot level views now
+2. **Manifest-declared History support.** Runtime games now derive the History
+   destination from the presence of the `history` manifest menu action instead
+   of enabling it unconditionally. 2048 omits that action, so its menu and route
+   are gone without a game-id branch, schema change or contract change. The
+   other runtime games keep their existing History action and behavior.
+3. **Challenge level seed delivery.** Daily Challenge slot level views now
    include the stored seed and generator version through the existing optional
    `GameLevel` fields. A deterministic generator such as 2048 needs the seed to
    reproduce ongoing tile spawns during a challenge, while the platform keeps
@@ -140,25 +149,27 @@ variants, reduced-motion/reader conventions and result sheet already met the
   score and the normal Classic score result continue to use the platform's
   score unit. The platform's generic closed-day **Replay** from the Challenges
   screen remains available as Daily Challenge functionality; it is not the
-  removed 2048 seed-sharing surface, leaderboard/History exact-board replay, or
-  a seed entry. Removing that generic challenge replay for 2048 would be a
-  separate Challenge-surface decision.
+  removed 2048 seed-sharing surface, leaderboard exact-board replay, or a seed
+  entry. Removing that generic challenge replay for 2048 would be a separate
+  Challenge-surface decision.
 - The game still opts out of the 30-day per-puzzle cooldown; migration 029
   remains effective and migration 034 continues to backfill the Time to 2048
   board.
 
 ## Compatibility and presentation notes
 
-- The shared History surface lists completed runs with the shared level/date
-  presentation. The legacy per-run `Score N · highest tile N` detail is not
-  rendered because History currently consumes declared level facts, not attempt
-  facts; the completed score remains in the save and on the leaderboard. This is
-  the known shared-surface gap for a score game. It was not worked around with a
-  game-specific History bridge or a new platform hook.
+- The legacy per-run History detail is gone with the removed 2048 History
+  destination; completed saves remain in Continue and their results remain on
+  the leaderboards. The shared History feature itself is unchanged for the other
+  games.
 - The gameplay header replaces the legacy Score/Best cards with the shared
   current-score header. Personal best remains in the result comparison and
   leaderboard. No timer display was added; active time remains recorded and
   pause-aware.
+- The light and dark game surfaces are restored to the current-release game-page
+  colours (`#f3e7c8` and `#1f1710`). The manifest surface token now carries those
+  colours, matching the earlier runtime migrations' use of the manifest surface
+  as the game page background.
 - Empty/nonexistent seed routes fall through to the existing app fallback; no
   Play Seed UI, seed input or preview is rendered for 2048.
 - A test-environment Auto Solve completes with a deterministic legal direction
@@ -197,9 +208,10 @@ real run to 2048 or that test fixture. The shipping UI deliberately has no seed
 entry.
 
 1. **Library and menu.** Open the Library and 2048. Confirm the menu shows Quick
-   Play (Start puzzle), Leaderboards, History and How to play. Confirm there is
-   no Play a seed, Packs or Game settings entry. Confirm the 2048 theme applies
-   to the menu, game page and gameplay. Confirm the Library card opens normally.
+   Play (Start puzzle), Leaderboards and How to play. Confirm there is no Play a
+   seed, Packs, History or Game settings entry. Confirm the 2048 theme applies to
+   the menu, game page and gameplay and that the light game background matches
+   the current release (`#f3e7c8`). Confirm the Library card opens normally.
 2. **Quick Play and start.** Start a Quick Play run. Confirm the shared header
    shows `2048` with `Quick Play · Classic` and a current score, no separate
    Score/Best cards, no timer display and no Hint, Reset or Share controls. The
@@ -224,10 +236,10 @@ entry.
    final score and Time/Highest tile/Moves metrics, with no game-specific panel.
    Confirm New game, Back to menu and Leaderboard actions. Confirm the board and
    controls remain rendered in place but inactive.
-7. **Leaderboards and History.** Complete a score run and leave to the menu to
-   sync. Confirm the **Score** and **Time to 2048** boards show the results,
-   labels and values. Confirm no seed chip or Play this board action appears on
-   2048 rows, and History lists the completed run with no Replay action.
+7. **Leaderboards.** Complete a score run and leave to the menu to sync. Confirm
+   the **Score** and **Time to 2048** boards show the results, labels and values.
+   Confirm no seed chip or Play this board action appears on 2048 rows, and the
+   menu offers no History destination.
 8. **Daily Challenge.** With 2048 selected for a test-mode Daily Challenge,
    start it, play it and confirm the challenge level, Pause/Resume, Auto Solve,
    result sheet and challenge standings. A milestone still posts to the Classic
@@ -240,7 +252,7 @@ entry.
 10. **Guide and localization.** Open How to play in English and Dutch. Confirm
     the guide has no seed-sharing text, the goal demo uses the isolated runtime,
     moves with the real board, reports merges and resets, and auto-sizes without
-    a nested scroll. Check Game menu, History and result-sheet localization.
+    a nested scroll. Check Game menu and result-sheet localization.
 11. **Regression sanity.** Open Sudoku, Nonograms, Sokoban, Zip and Minesweeper
     and confirm their shared controls, leaderboards, saves and menus remain
     functional. Confirm 2048 has transitioned and Zip/Minesweeper remain on

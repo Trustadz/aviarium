@@ -247,9 +247,9 @@ one adds the following requirements:
 - `seedSharing` — declare the matching standard Share control and supply
   game-owned share payloads through the runtime protocol. The platform displays
   and copies the code; it does not interpret its game payload. Games without
-  the capability expose no user-facing seed code, no leaderboard exact-board
-  replay and no History replay of a generated board; their stored seed data and
-  server validation remain internal. Challenges deliver the stored level seed
+  the capability expose no user-facing seed code and no leaderboard exact-board
+  replay; their stored seed data and server validation remain internal.
+  Challenges deliver the stored level seed
   and generator version through the existing optional level fields so a
   deterministic generator can continue reproducing gameplay without a
   user-facing seed surface.
@@ -280,10 +280,13 @@ one adds the following requirements:
 Validation keeps declarations consistent. For example, the standard Reset
 control must match the Reset capability, Share must match seed sharing,
 Play Seed requires the `seed-review` mode, and every declared menu action must be
-supported by the matching capability. `seed-review` is internal level preparation
-and may be declared without Play Seed or Share. `dailyChallenges` requires
-`leaderboards`. Guide content and the `how-to-play` action are mandatory; the
-`guide` capability flag must be true. The `guide-demo` runtime mode is present
+supported by the matching capability. The optional `history` menu action
+declares the platform History destination for a runtime game; omitting it
+removes that destination without a game-id branch. `seed-review` is internal
+level preparation and may be declared without Play Seed or Share.
+`dailyChallenges` requires `leaderboards`. Guide content and the `how-to-play`
+action are mandatory; the `guide` capability flag must be true. The `guide-demo`
+runtime mode is present
 exactly when guide sections declare demonstrations; it is not required for
 written-only guides. The approved decision record is
 [the mandatory How to Play record](cartridge-contract-proposal-mandatory-how-to-play.md).
@@ -781,7 +784,8 @@ The migration adds these checks:
   seed-free preparation, deterministic generation, historical saves, keyboard
   and touch input, tile movement and merge animation, Pause/Resume, Auto Solve,
   the completed inactive board, the milestone celebration and continued play,
-  score and time leaderboards without seed codes or exact-board replay, History,
+  score and time leaderboards without seed codes or exact-board replay, the
+  removed 2048 History destination, current-release light/dark game surfaces,
   Daily Challenges, presentation facts, result-sheet actions, offline restore
   and the legacy integration removal.
 - **Development packages:** `apps/web/vite.config.ts` serves the built packages

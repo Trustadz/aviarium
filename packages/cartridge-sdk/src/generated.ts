@@ -1686,7 +1686,7 @@ export const generatedCartridges = [
         "className": "twenty48-theme",
         "palette": {
           "light": {
-            "surface": "#fffaf0",
+            "surface": "#f3e7c8",
             "text": "#3d2f1b",
             "muted": "#6b5638",
             "accent": "#b87308",
@@ -1699,7 +1699,7 @@ export const generatedCartridges = [
             "feedback": "#6b4a16"
           },
           "dark": {
-            "surface": "#2c2117",
+            "surface": "#1f1710",
             "text": "#f8ecd8",
             "muted": "#d4c1a2",
             "accent": "#f0b429",
@@ -1755,13 +1755,6 @@ export const generatedCartridges = [
           "label": {
             "source": "platform",
             "key": "Leaderboards"
-          }
-        },
-        {
-          "id": "history",
-          "label": {
-            "source": "platform",
-            "key": "History"
           }
         },
         {

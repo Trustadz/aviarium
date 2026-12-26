@@ -122,7 +122,7 @@ try {
   console.log('2048 smoke: setup complete')
   browser = await chromium.launch({ executablePath: process.env.AVIARIUM_CHROMIUM, args: ['--no-sandbox'] })
   const context = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 393, height: 852 },
-    isMobile: true, hasTouch: true })
+    isMobile: true, hasTouch: true, colorScheme: 'light' })
   await context.addCookies([{ name: 'aviarium-test', value: playerToken, url: origin }])
   const page = await context.newPage()
   const errors = []
@@ -233,8 +233,8 @@ try {
   await page.getByRole('heading', { name: '2048', level: 1 }).waitFor()
   assert.equal(await page.getByRole('link', { name: 'Play a seed', exact: true }).count(), 0)
   assert.equal(await page.getByRole('link', { name: 'Packs', exact: true }).count(), 0)
+  assert.equal(await page.getByRole('link', { name: 'History', exact: true }).count(), 0)
   await page.getByRole('link', { name: 'How to play', exact: true }).waitFor()
-  await page.getByRole('link', { name: 'History', exact: true }).waitFor()
 
   let frame = await startQuickPlay()
   let board = await boardOf(frame)
@@ -246,6 +246,10 @@ try {
   assert.equal(await frame.locator('.cds-gameplay-header h1').innerText(), '2048')
   assert.equal(await frame.locator('.cds-gameplay-header-subtitle').innerText(), 'Quick Play · Classic')
   assert.match(await frame.locator('.cds-gameplay-header').innerText(), /Score: 0/)
+  assert.equal(await frame.evaluate(() => getComputedStyle(document.body).backgroundColor),
+    'rgb(243, 231, 200)', 'the 2048 runtime keeps the current-release light background')
+  assert.equal(await page.locator('main').evaluate(element => getComputedStyle(element).backgroundColor),
+    'rgb(243, 231, 200)', 'the 2048 platform game page keeps the current-release light background')
   const layout = await frame.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight,
     innerWidth, innerHeight,
@@ -327,11 +331,11 @@ try {
   assert.ok(newSave.data.level !== quickLevelId)
   assert.equal(newSave.data.completed, false)
   await page.goto(origin + '/games/2048/history', { waitUntil: 'domcontentloaded' })
-  await page.getByRole('heading', { name: 'History', exact: true }).waitFor()
-  assert.equal(await page.getByRole('button', { name: 'Replay', exact: true }).count(), 0,
-    '2048 history offers no exact-board replay')
+  await page.waitForTimeout(500)
+  assert.equal(await page.getByRole('heading', { name: 'History', exact: true }).count(), 0,
+    '2048 does not offer a History destination')
 
-  console.log('2048 smoke: quick play, Auto Solve, New game and History passed')
+  console.log('2048 smoke: quick play, Auto Solve, New game and removed History passed')
   // Reaching the target is a milestone, not completion. The celebration pauses
   // play, the result sheet stays closed, and the run continues afterwards.
   const goalContext = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 393, height: 852 },
@@ -459,12 +463,6 @@ try {
   }, 'the completed 2048 score result')
 
   console.log('2048 smoke: completed goal result passed')
-  // History keeps the completed run but offers no exact-board replay.
-  await goalPage.goto(origin + '/games/2048/history', { waitUntil: 'domcontentloaded' })
-  await goalPage.getByRole('heading', { name: 'History', exact: true }).waitFor()
-  assert.ok(await goalPage.locator('.history-card').count() > 0)
-  assert.equal(await goalPage.getByRole('button', { name: 'Replay', exact: true }).count(), 0,
-    '2048 history offers no exact-board replay')
   await goalPage.goto(origin + '/games/2048/leaderboards/board/quick%3Aclassic', { waitUntil: 'domcontentloaded' })
   await goalPage.locator('.leaderboard-table').waitFor({ timeout: 20_000 })
   assert.equal(await goalPage.locator('.leaderboard-seed').count(), 0)
@@ -473,7 +471,7 @@ try {
   await goalPage.waitForTimeout(500)
   assert.equal(await goalPage.getByRole('heading', { name: 'Play a seed', exact: true }).count(), 0)
 
-  console.log('2048 smoke: history and leaderboard seed removal passed')
+  console.log('2048 smoke: leaderboard seed removal passed')
   // 2048 remains a Daily Challenge game: start and complete one through the
   // generic challenge endpoints and verify both challenge and score results.
   await request('/api/admin/challenges/settings', { method: 'PATCH', headers: adminHeaders, body: {
@@ -529,7 +527,7 @@ try {
   await context.setOffline(false)
 
   assert.deepEqual(errors, [], 'no 2048 browser page errors')
-  console.log('2048 migration passed: runtime, keyboard/touch, pause, milestone, time/score boards, Auto Solve, New game, History, no seed replay, Daily Challenge and offline restore.')
+  console.log('2048 migration passed: runtime, keyboard/touch, pause, milestone, time/score boards, Auto Solve, New game, removed History, no seed replay, Daily Challenge and offline restore.')
 } finally {
   await browser?.close().catch(() => undefined)
   if (app.exitCode === null && app.signalCode === null) {
