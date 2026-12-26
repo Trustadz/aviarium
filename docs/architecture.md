@@ -15,7 +15,7 @@ an origin.
 | Navigation and library | [main.tsx](../apps/web/src/main.tsx), [GameCatalog.tsx](../apps/web/src/GameCatalog.tsx), [registry.ts](../apps/web/src/registry.ts) | Check direct navigation, refresh, signed-out and offline states. Check route handling in React, Fastify's HTML fallback, and the service worker. |
 | Sudoku play | [RuntimeSudoku.tsx](../packages/sudoku/runtime/RuntimeSudoku.tsx), [Grid.tsx](../packages/sudoku/runtime/Grid.tsx), [rules.ts](../packages/sudoku/src/rules.ts), [contracts.ts](../packages/sudoku/src/contracts.ts) | Keep the runtime, server verification, and persisted saves aligned. Exercise touch and keyboard play, shared controls, hints, pause-aware cooldowns and seed preparation for input changes. |
 | Nonograms play | [RuntimeNonograms.tsx](../packages/nonograms/runtime/RuntimeNonograms.tsx), [puzzles.ts](../packages/nonograms/src/puzzles.ts), [contracts.ts](../packages/nonograms/src/contracts.ts), [hint-state.ts](../packages/nonograms/src/hint-state.ts), [presentation.ts](../packages/nonograms/src/presentation.ts) | Keep clue validation, saved marks and hint state, Classic and Color save formats, seeded Quick Play and presentation facts aligned across the runtime and server. |
-| 2048 play | [Twenty48.tsx](../apps/web/src/Twenty48.tsx), [rules.ts](../packages/game-2048/src/rules.ts), [contracts.ts](../packages/game-2048/src/contracts.ts) | Keep seed reproduction, move replay, score verification, and the 2048 milestone aligned across the browser and server. |
+| 2048 play | [RuntimeTwenty48.tsx](../packages/game-2048/runtime/RuntimeTwenty48.tsx), [Twenty48Board.tsx](../packages/game-2048/runtime/Twenty48Board.tsx), [rules.ts](../packages/game-2048/src/rules.ts), [contracts.ts](../packages/game-2048/src/contracts.ts), [auto-solve.ts](../packages/game-2048/src/auto-solve.ts) | Keep seed reproduction, move replay, score verification, milestone and game-over flow, and Auto Solve aligned across the runtime and server. |
 | Zip play | [Zip.tsx](../apps/web/src/Zip.tsx), [ZipBoard.tsx](../apps/web/src/ZipBoard.tsx), [rules.ts](../packages/game-zip/src/rules.ts), [difficulty.ts](../packages/game-zip/src/difficulty.ts), [generation.ts](../packages/game-zip/src/generation.ts), [game.ts](../packages/game-zip/src/game.ts) | Keep the mandatory unique-solution rule, the human-reasoning difficulty score, varied masked boards, targeted pre-generated seed pool, exact-route drag rule, proof path, checkpoint order, walls, save validation, and time result aligned across the browser and server. |
 | Minesweeper play | [Minesweeper.tsx](../apps/web/src/Minesweeper.tsx), [rules.ts](../packages/game-minesweeper/src/rules.ts), [contracts.ts](../packages/game-minesweeper/src/contracts.ts), [difficulty.ts](../packages/game-minesweeper/src/difficulty.ts) | Keep seed reproduction, first-click relocation, calculated difficulty and rating, pre-generated seed pool, save replay validation, and time results aligned across the browser and server. |
 | Sokoban play | [RuntimeSokoban.tsx](../packages/game-sokoban/runtime/RuntimeSokoban.tsx), [SokobanBoard.tsx](../packages/game-sokoban/runtime/ui/SokobanBoard.tsx), [board.ts](../packages/game-sokoban/src/board.ts), [generator.ts](../packages/game-sokoban/src/generator.ts) | Keep the classic push-only rules, deterministic five-tier generator, legal-forward-solution proof, save replay, and active-time result aligned across the runtime and server. |
@@ -184,9 +184,12 @@ an origin.
   when Zip leaves beta; completions and saves stay. Standings show the best
   active result per player,
   equal times share a rank, and history remains for moderation. Quick
-  Play results keep the exact level and seed code so another player can open
-  the same board; Nonogram results do not supply a leaderboard seed code, so
-  their rows have no copyable seed chip (Share remains available in play).
+  Play results keep the exact level and seed code for games with the
+  manifest seed-sharing capability, so another player can open the same board.
+  Nonogram results do not supply a leaderboard seed code, so their rows have no
+  copyable seed chip (Share remains available in play). 2048 declares no
+  seed-sharing capability, so its rows expose neither a seed code nor generated
+  exact-board replay while its stored seed data remains internal.
   Admins remove a result with a reason; the next
   active time appears, the completion and cooldown stay, and the owner
   acknowledges a once-only notice. There is no opt-in and no per-seed board.
@@ -256,12 +259,12 @@ manifest registry supplies its browser metadata and runtime discovery.
 
 - Declare a game in a data-only cartridge manifest under `packages/<game>/cartridge.manifest.json`, with its game-owned locale resources and required structured guide content. After all required files, assets and server adapter registration exist, run `npm run cartridges:generate` to build the generated registration; do not hand-edit it. Aviarium assigns the `/games/<id>` route and derives library metadata, artwork, theme tokens, guides, options and capabilities from the manifest. See the provisional [cartridge contract](cartridge-contract.md).
 - Register the executable server definition through [cartridge-adapters.ts](../apps/server/src/cartridge-adapters.ts). The registry and [games.ts](../apps/server/src/games.ts) derive their runtime/compatibility views from the definitions and generated manifests. The definition supplies content and save parsers, pack verification, optional generated-level resolution, optional leaderboard board grouping and result interpretation, and any game-specific routes. Shared pack routes are under `/api/games/:game/packs`.
-- A new runtime game does **not** register in [registry.ts](../apps/web/src/registry.ts) or [cartridge-definitions.ts](../apps/web/src/cartridge-definitions.ts). Those maps and the legacy `Player`, preview, guide-demo, seed and offline bridges are temporary for the three inherited games that have not migrated (2048, Zip and Minesweeper). Do not add a new game or copy those mechanisms. Aviarium owns the Library and card presentation, the game menu, result sheet, leaderboards, Challenges and pack chrome; games do not supply their markup or CSS. See [presentation ownership](game-contract.md#presentation-ownership).
-- A game's self-contained runtime entry, workers, styles and declared resources are declared in the manifest and built by `scripts/build-cartridges.ts` when the entry lives under `packages/<game>/runtime/`. Runtime games have no browser game implementation outside that package; the production service worker caches each package generation and serves app-route requests from the cached shell while auth and other server routes remain network-only. Only the three inherited unmigrated games still use the manifest runtime metadata and [game-assets.ts](../apps/web/game-assets.ts) offline list.
+- A new runtime game does **not** register in [registry.ts](../apps/web/src/registry.ts) or [cartridge-definitions.ts](../apps/web/src/cartridge-definitions.ts). Those maps and the legacy `Player`, preview, guide-demo, seed and offline bridges are temporary for the two inherited games that have not migrated (Zip and Minesweeper). Do not add a new game or copy those mechanisms. Aviarium owns the Library and card presentation, the game menu, result sheet, leaderboards, Challenges and pack chrome; games do not supply their markup or CSS. See [presentation ownership](game-contract.md#presentation-ownership).
+- A game's self-contained runtime entry, workers, styles and declared resources are declared in the manifest and built by `scripts/build-cartridges.ts` when the entry lives under `packages/<game>/runtime/`. Runtime games have no browser game implementation outside that package; the production service worker caches each package generation and serves app-route requests from the cached shell while auth and other server routes remain network-only. Only the two inherited unmigrated games still use the manifest runtime metadata and [game-assets.ts](../apps/web/game-assets.ts) offline list.
 
 The shared types, pack progression rules, and attempt metadata live in `packages/game-sdk`. A game can supply a different puzzle and board representation. Sudoku keeps its existing flat save and pack fields. New games can store a published level's game-specific payload in the `content` column. Level and pack identifiers are unique across the library. Prefix new built-in and generated IDs with the game ID. Existing Sudoku IDs stay valid.
 
-## Cartridge architecture migration (Phases 1–4 complete and merged; Phase 5 implemented pending approval)
+## Cartridge architecture migration (Phases 1–5 complete and merged; Phase 6 implemented locally pending approval)
 
 Aviarium is moving from an executable browser game registry to data-only
 cartridge manifests, self-contained game packages and an isolated runtime host.
@@ -275,9 +278,11 @@ approved by the product owner on 2026-12-18 after the mandatory Android/iOS
 installed-PWA gate and merged into `main`. Phase 3 completed the Sokoban
 migration and was merged into `main`. Phase 4 completed the Sudoku migration, was approved by the product owner on
 2026-12-23 after confirming historical-save and shared-seed-code compatibility,
-and was merged into `main` through PR #108. Phase 5 (Nonograms) is implemented
-locally on branch `agent/cartridge-phase5` and awaits product-owner preview,
-review and approval; it is not pushed or merged, and Phase 6 has not started.
+and was merged into `main` through PR #108. Phase 5 (Nonograms) was approved by
+the product owner and merged into `main` through PR #110. Phase 6 (2048) is
+implemented locally on branch `agent/cartridge-phase6` and awaits product-owner
+preview, review and approval; it is not pushed or merged, and Phase 7 has not
+started.
 Contract changes follow
 [the cartridge contract governance](cartridge-contract.md#contract-governance);
 approval of a game migration, a new game, a phase or a PR does not authorize
@@ -302,10 +307,11 @@ one.
 - `packages/game-sdk` remains the shared executable game contract. The server
   registry joins manifest ids to explicit `GameDefinition` adapters; browser
   runtime games are composed from the generated manifests, while the legacy
-  browser adapter maps cover only the three unmigrated games. Sokoban's gameplay
+  browser adapter maps cover only the two unmigrated games. Sokoban's gameplay
   lives in `packages/game-sokoban/runtime/`, Sudoku's in
-  `packages/sudoku/runtime/` and Nonograms' in `packages/nonograms/runtime/`; the
-  other three games stay on the legacy adapters until their phases. The game runtime UI may use permitted framework libraries
+  `packages/sudoku/runtime/`, Nonograms' in `packages/nonograms/runtime/` and
+  2048's in `packages/game-2048/runtime/`; the other two games stay on the
+  legacy adapters until their phases. The game runtime UI may use permitted framework libraries
   (React)
   and game-agnostic shared packages, but it may not import platform modules or
   the legacy game UI. The shared game logic under `packages/<game>/src` remains
@@ -498,9 +504,9 @@ registry is built from their manifests and is the discovery source for the
 server and browser registries. `packages/cartridge-runtime` carries the isolated
 protocol and `packages/cartridge-design-system` the shared platform controls,
 gameplay header/page shell and strategic hint presentation. Sokoban (Phase 3),
-Sudoku (Phase 4) and Nonograms (Phase 5, implemented locally pending approval)
-use the isolated runtime with the shared gameplay header; the remaining three
-games continue on the legacy browser adapter until their phases. The server compatibility map is
+Sudoku (Phase 4), Nonograms (Phase 5) and 2048 (Phase 6, implemented locally
+pending approval) use the isolated runtime with the shared gameplay header; the
+remaining two games continue on the legacy browser adapter until their phases. The server compatibility map is
 built from the definitions and injected into the platform registrations. Daily
 challenges now derive their registry from the same definitions, so a new game
 with `generation` and `leaderboard` is eligible without a challenge adapter. Game
@@ -512,7 +518,7 @@ composition; a new game supplies a `GameDefinition`, not a separate server
 adapter shape. On the web, board identity, initial save creation and pack level
 materialization come from the shared definitions for legacy games; runtime
 games use server-materialized pack levels and board keys cached with the pack.
-Only the three inherited unmigrated games still have a `WebGame` player,
+Only the two inherited unmigrated games still have a `WebGame` player,
 presentation or bridge surface. Runtime games have none, and new games must not
 add one.
 
@@ -524,9 +530,12 @@ local and server progress, completion history, leaderboards, and scheduled
 PostgreSQL backups. Studio authoring, draft and publish endpoints, pack
 import/export, and the Editor role are retired; existing authored levels, pack
 revisions, hidden packs and local drafts remain stored. It also ships chaptered Sudoku and Nonograms
-packs and seeded Quick Play. Nonograms runs in the isolated runtime from Phase 5
-(implemented locally pending approval), using the shared header/controls/hint
-panel and game-owned save/hint state; its legacy browser player is removed.
+packs and seeded Quick Play. Nonograms runs in the isolated runtime from Phase 5, using the shared
+header/controls/hint panel and game-owned save/hint state; its legacy browser
+player is removed. 2048 runs in the isolated runtime from Phase 6 (implemented
+locally pending approval) with Pause/Resume, test-environment Auto Solve, the
+score and time boards, milestone celebrations and internal deterministic seeds;
+its legacy browser player, guide, History destination and user-facing seed surfaces are removed.
 Nonograms includes a built-in Color pixel-art pack and Color Quick Play; Color
 and Classic results use separate leaderboard boards. Color is beta content
 declared in the manifest (`beta` choice and `betaPacks`) and follows the account
@@ -536,9 +545,9 @@ generator. Daily challenges remain Classic. Every completed game with a leaderbo
 declaration posts a result; Sudoku groups its boards by difficulty, Nonograms
 groups Classic generated boards by measured difficulty tier (old Classic results
 are migrated into tiers; Color boards remain) or by level revision, 2048 groups
-runs on its Classic score and Time to 2048 boards, records the exact seed for
-"play this board", and opts out of the 30-day cooldown so every run and
-milestone posts; Zip groups by measured tier,
+runs on its Classic score and Time to 2048 boards and opts out of the 30-day
+cooldown so every run and milestone posts while exposing no user-facing seed
+code or exact-board replay; Zip groups by measured tier,
 Minesweeper groups winning runs by the Easy, Medium, Hard, Extreme, or Genius
 calculated difficulty state, and Sokoban groups completed runs by its generated
 tier. Results can be times (lower is better) or scores (higher is better); the

@@ -1,9 +1,10 @@
 # Contract decision record: beta declarations and conditional Quick Play fields
 
-Status: **approved by the product owner on 2026-12-23 and implemented on branch
-`agent/cartridge-phase5`.** The Phase 5 migration itself remains implemented
-locally, awaiting product-owner preview, review and approval; it is not pushed
-or merged, and Phase 6 has not started. The extension approval was limited
+Status: **approved by the product owner on 2026-12-23 and implemented.** The
+Phase 5 migration was approved and merged into `main` through PR #110. Phase 6
+(2048) is implemented locally on branch `agent/cartridge-phase6` and awaits
+product-owner preview, review and approval; it is not merged, and Phase 7 has
+not started. The extension approval was limited
 exclusively to the two optional manifest extensions described here:
 
 1. beta declarations for Quick Play choices (`options.quickPlay.fields[].choices[].beta`)

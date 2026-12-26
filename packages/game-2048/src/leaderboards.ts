@@ -1,6 +1,6 @@
 import type { GameLevel } from '../../game-sdk/src/index.js'
 import type { LeaderboardBoardKey } from '../../game-sdk/src/leaderboards.js'
-import { formatTwenty48SeedCode, quickPlayVersion, type Twenty48Level } from './contracts.js'
+import { quickPlayVersion, type Twenty48Level } from './contracts.js'
 
 /** Both boards group every Classic seed together. */
 export const twenty48LeaderboardRulesVersion = 1
@@ -53,10 +53,4 @@ export function twenty48PuzzleContent(level: Twenty48Level | BoardLevel) {
   const version = (level as Twenty48Level).generatorVersion ?? quickPlayVersion
   const start = (level.content?.start ?? []).join(',')
   return (seed ?? 'static') + '|' + version + '|' + start
-}
-
-export function twenty48SeedCode(level: Twenty48Level | BoardLevel) {
-  const seed = (level as Twenty48Level).seed
-  const version = (level as Twenty48Level).generatorVersion ?? quickPlayVersion
-  return seed ? formatTwenty48SeedCode(seed, version) : undefined
 }

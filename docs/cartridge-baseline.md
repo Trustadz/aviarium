@@ -6,6 +6,11 @@ changes the runtime. It is evidence for the Phase 1 data contracts, not a
 description of the final architecture. The approved architecture is
 [the migration specification](cartridge-architecture.md).
 
+Post-baseline note: this remains the Phase 1 inventory. Sokoban, Sudoku,
+Nonograms and 2048 have since migrated to packaged runtimes (Phases 3–6), and
+2048's user-facing Play Seed and seed-sharing surfaces were removed in Phase 6.
+The tables below describe the pre-Phase-2 repository, not current behavior.
+
 ## Registration and ownership today
 
 Each shipped game has an executable shared `GameDefinition` in

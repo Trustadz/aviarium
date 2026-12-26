@@ -13,7 +13,7 @@ import { maxTile } from './rules.js'
 import { twenty48 } from './metadata.js'
 import {
   parseTwenty48Board, twenty48BoardKey, twenty48LeaderboardRulesVersion, twenty48PuzzleContent,
-  twenty48QuickBoards, twenty48SeedCode, twenty48TimeBoardKey,
+  twenty48QuickBoards, twenty48TimeBoardKey,
 } from './leaderboards.js'
 
 const noRules = z.object({})
@@ -117,7 +117,6 @@ export const twenty48Game: GameDefinition<Twenty48Level, Twenty48Save, Record<st
           maxTile: maxTile(save.board) },
         rulesVersion: twenty48LeaderboardRulesVersion,
         puzzleContent: twenty48PuzzleContent(level),
-        seedCode: twenty48SeedCode(level),
       }
     },
     extraResults: (level, attempt) => {
@@ -132,7 +131,6 @@ export const twenty48Game: GameDefinition<Twenty48Level, Twenty48Save, Record<st
         lowerIsBetter: true,
         rulesVersion: twenty48LeaderboardRulesVersion,
         puzzleContent: twenty48PuzzleContent(level),
-        seedCode: twenty48SeedCode(level),
       }]
     },
   },

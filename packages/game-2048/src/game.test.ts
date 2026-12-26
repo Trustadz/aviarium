@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  createTwenty48Attempt, formatTwenty48SeedCode, parseTwenty48SeedCode, quickTwenty48,
-  twenty48SaveSchema, validateTwenty48Attempt,
+  createTwenty48Attempt, quickTwenty48, twenty48SaveSchema, validateTwenty48Attempt,
 } from './contracts.js'
 import { twenty48Game } from './game.js'
 import { twenty48BoardKey, twenty48PuzzleContent, twenty48QuickBoards } from './leaderboards.js'
@@ -120,7 +119,7 @@ test('the time result is a lower-is-better time on the Classic time board', () =
   assert.equal(result.value, 4_000)
   assert.equal(result.unit, 'ms')
   assert.equal(result.lowerIsBetter, true)
-  assert.equal(result.seedCode, formatTwenty48SeedCode('time-board', 1))
+  assert.equal(result.seedCode, undefined)
   assert.deepEqual(twenty48Game.leaderboard!.extraResults!(level,
     { ...createTwenty48Attempt(level), elapsedMs: 10_000 }, {}), [])
 })
@@ -138,17 +137,9 @@ test('the leaderboard result is a higher-is-better score on the Classic board', 
   assert.equal(result.value, 2048)
   assert.equal(result.unit, 'score')
   assert.equal(result.lowerIsBetter, false)
-  assert.equal(result.seedCode, formatTwenty48SeedCode('score-board', 1))
+  assert.equal(result.seedCode, undefined)
   assert.equal(twenty48BoardKey(level).key, 'quick:classic')
   assert.equal(twenty48PuzzleContent(level).includes('score-board'), true)
-})
-
-test('a seed code round-trips and a bare seed is accepted', () => {
-  const code = formatTwenty48SeedCode('round-trip', 1)
-  assert.deepEqual(parseTwenty48SeedCode(code), { seed: 'round-trip', version: 1 })
-  assert.deepEqual(parseTwenty48SeedCode('bare-seed'), { seed: 'bare-seed', version: 1 })
-  assert.equal(parseTwenty48SeedCode('bad seed!'), undefined)
-  assert.equal(parseTwenty48SeedCode('2048-V2-round-trip'), undefined)
 })
 
 test('the save schema keeps tile values to powers of two', () => {

@@ -16,7 +16,6 @@ import {
   runtimePackPresentation,
 } from './game-defaults.js'
 import { minesweeperDemos, minesweeperWeb } from './minesweeper-web.js'
-import { twenty48Demos, twenty48Web } from './twenty48-web.js'
 import { zipDemos, zipWeb } from './zip-web.js'
 
 interface WebCartridgeAdapter {
@@ -25,7 +24,6 @@ interface WebCartridgeAdapter {
 }
 
 const adapters: Readonly<Record<string, WebCartridgeAdapter>> = {
-  '2048': { game: twenty48Web, demos: twenty48Demos },
   zip: { game: zipWeb, demos: zipDemos },
   minesweeper: { game: minesweeperWeb, demos: minesweeperDemos },
 }
@@ -133,6 +131,7 @@ function compose(entry: GeneratedCartridge): WebGame {
     quickPlay: quickPlay(manifest, locales),
     menuActions: menuActions(manifest, locales),
     playSeed: manifest.capabilities.optional.playSeed,
+    seedSharing: manifest.capabilities.optional.seedSharing,
     betaPacks: manifest.betaPacks,
     guide: adapter ? guideSections(manifest, locales, adapter.demos) : runtimeGuideSections(manifest, locales),
     guideIntro: manifest.guide?.intro ? gameText(manifest.guide.intro, locales) : undefined,
@@ -146,7 +145,7 @@ function compose(entry: GeneratedCartridge): WebGame {
     levelTitle: defaultLevelTitle,
     continueLabel: defaultContinueLabel,
     resultDetail: (t, level, attempt) => defaultResultDetail(metadata.scoring, t, level, attempt),
-    history: true,
+    history: manifest.menuActions.some(action => action.id === 'history'),
     leaderboards: manifest.capabilities.optional.leaderboards ? {} : undefined,
   } as WebGame
 }

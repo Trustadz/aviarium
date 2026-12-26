@@ -19,8 +19,7 @@
   font-weight: 800;
 }
 
-.game-card-image .zip-preview,
-.game-card-image .twenty48-preview {
+.game-card-image .zip-preview {
   width: auto;
   height: 150px;
   max-width: 100%;

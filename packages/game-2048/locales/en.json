@@ -9,5 +9,20 @@
   "Use the controls": "Use the controls",
   "Use the arrow keys or W A S D, or swipe on the board. A new tile appears after every move that changes the board.": "Use the arrow keys or W A S D, or swipe on the board. A new tile appears after every move that changes the board.",
   "Use Continue from the game menu to resume an unfinished run. Moves are permanent.": "Use Continue from the game menu to resume an unfinished run. Moves are permanent.",
-  "Choose Play a seed to use a shared starting board. The same seed and the same moves produce the same new tiles.": "Choose Play a seed to use a shared starting board. The same seed and the same moves produce the same new tiles."
+  "Use Pause in the top bar to take a break. Resume continues the same run with the same board and score.": "Use Pause in the top bar to take a break. Resume continues the same run with the same board and score.",
+  "Game over": "Game over",
+  "You reached 2048!": "You reached 2048!",
+  "2048 reached in {time}": "2048 reached in {time}",
+  "2048 board": "2048 board",
+  "Highest tile": "Highest tile",
+  "Reached": "Reached",
+  "2048 practice board": "2048 practice board",
+  "Move the tiles": "Move the tiles",
+  "Try moving left to join the two 2 tiles.": "Try moving left to join the two 2 tiles.",
+  "Swipe on the board, use your keyboard, or choose an arrow.": "Swipe on the board, use your keyboard, or choose an arrow.",
+  "The tiles cannot move that way. Try another direction.": "The tiles cannot move that way. Try another direction.",
+  "Tiles merged. You gained {score} points.": "Tiles merged. You gained {score} points.",
+  "The tiles moved and a new tile appeared.": "The tiles moved and a new tile appeared.",
+  "Score {score} · highest tile {tile}": "Score {score} · highest tile {tile}",
+  "Score {score}. Highest tile {tile}. {moves} moves.": "Score {score}. Highest tile {tile}. {moves} moves."
 }

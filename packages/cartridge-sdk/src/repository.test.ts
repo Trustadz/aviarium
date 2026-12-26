@@ -21,13 +21,13 @@ function clone<T>(value: T): T {
 }
 
 const adapterSources: Record<string, { file: string; demos: string }> = {
-  '2048': { file: 'apps/web/src/twenty48-web.tsx', demos: 'twenty48Demos' },
   zip: { file: 'apps/web/src/zip-web.tsx', demos: 'zipDemos' },
   minesweeper: { file: 'apps/web/src/minesweeper-web.tsx', demos: 'minesweeperDemos' },
 }
 
 const runtimeDemoSources: Record<string, { file: string; demos: string }> = {
   sudoku: { file: 'packages/sudoku/runtime/RuntimeSudokuGuide.tsx', demos: 'guideDemoContent' },
+  '2048': { file: 'packages/game-2048/runtime/RuntimeTwenty48Guide.tsx', demos: 'guideDemoContent' },
   nonograms: { file: 'packages/nonograms/runtime/RuntimeNonogramsGuide.tsx', demos: 'guideDemoContent' },
   sokoban: { file: 'packages/game-sokoban/runtime/helpers.ts', demos: 'guideDemoContent' },
 }
@@ -39,12 +39,7 @@ const runtimeDemoSources: Record<string, { file: string; demos: string }> = {
  * an intentional update here; the test fails if the configuration drifts.
  */
 const frozenGameUiFiles = {
-  "2048": [
-    "apps/web/src/Twenty48.tsx",
-    "apps/web/src/Twenty48Board.tsx",
-    "apps/web/src/Twenty48Guide.tsx",
-    "apps/web/src/twenty48-web.tsx"
-  ],
+  "2048": [],
   "sudoku": [],
   "nonograms": [],
   "zip": [
@@ -65,8 +60,6 @@ const frozenGameUiFiles = {
 
 const frozenAllowedGameImporters = {
   "2048": [
-    "apps/web/src/registry.ts",
-    "apps/web/src/cartridge-definitions.ts",
     "apps/server/src/cartridge-adapters.ts"
   ],
   "sudoku": [

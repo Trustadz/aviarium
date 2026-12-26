@@ -84,12 +84,3 @@
 .game-guide .text-button, .game-guide .primary { min-height: 44px; }
 .game-guide .primary { color: var(--button-text); }
 .guide-hold { user-select: none; -webkit-touch-callout: none; }
-
-
-.guide-2048.twenty48-board {
-  width: min(100%, 280px);
-  border-radius: 12px;
-}
-.guide-2048 .twenty48-tile > span { font-size: clamp(1rem, 4cqw, 1.35rem); }
-.guide-score { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
-.guide-score strong { font-size: 1.3rem; }

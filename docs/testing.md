@@ -1,6 +1,6 @@
 # Verification
 
-Run `npm run typecheck`, `npm test`, and `npm run build`. Core tests cover the solver outcomes, difficulty, generated puzzle reproducibility, move rules, leaderboard board grouping and cooldowns, and backup settings. Nonogram tests also cover Classic and Color clue derivation, touching colors and same-color gaps, format 2 save validation, Color hints, deterministic random Color generation, separate Classic/Color quick boards, verification of all six Painted Aviary boards, the runtime seed/share/pack/save helpers, saved hint state and invalidation, paused hint cooldowns, level presentation facts, and the Phase 5 runtime title/level behavior. `npm test` also runs the changelog compiler and pull-request diff-rule tests in `scripts/*.test.mjs`; `npm run changelog:check` validates the actual fragments. The separate **Changelog** workflow runs on pull requests and pushes to `main` without the browser suite.
+Run `npm run typecheck`, `npm test`, and `npm run build`. Core tests cover the solver outcomes, difficulty, generated puzzle reproducibility, move rules, leaderboard board grouping and cooldowns, and backup settings. Nonogram tests also cover Classic and Color clue derivation, touching colors and same-color gaps, format 2 save validation, Color hints, deterministic random Color generation, separate Classic/Color quick boards, verification of all six Painted Aviary boards, the runtime seed/share/pack/save helpers, saved hint state and invalidation, paused hint cooldowns, level presentation facts, the Phase 5 runtime title/level behavior and the 2048 replay, milestone, score/time and Auto Solve helpers. `npm test` also runs the changelog compiler and pull-request diff-rule tests in `scripts/*.test.mjs`; `npm run changelog:check` validates the actual fragments. The separate **Changelog** workflow runs on pull requests and pushes to `main` without the browser suite.
 
 For a new game, the [new-game verification checklist](new-game-rules.md#11-verification-checklist) separates the checks required for every game from checks required only for enabled capabilities. The commands and suites below are the repository-wide minimum; run the capability-specific suites only when the game declares that capability.
 
@@ -53,10 +53,10 @@ declared workers, bundled styles and declared resources, with SHA-256 integrity
 and byte metadata in `dist/cartridges/cartridges.json`. The Vite production
 build embeds the package catalog as the shell asset `/cartridge-packages.json`
 and copies the package files under `dist/web/cartridges/`; the service worker
-caches versioned package generations. The three inherited legacy games (2048,
-Zip and Minesweeper) still use the manifest runtime metadata and
+caches versioned package generations. The two inherited legacy games (Zip and
+Minesweeper) still use the manifest runtime metadata and
 `apps/web/game-assets.ts` offline list until their phases. Nonograms is
-packaged from Phase 5.
+packaged from Phase 5 and 2048 from Phase 6.
 
 `npm test` includes the Phase 2 protocol, package, host-fallback and
 presentation-fact tests. The browser suite runs two additional scripts against
@@ -101,11 +101,13 @@ has its owner manual preview and device play-testing checklist in the
 [Phase 3 report](cartridge-phase-3-report.md). Phase 4 has its owner manual
 preview and play-testing record in the
 [Phase 4 report](cartridge-phase-4-report.md); Phase 4 was approved and merged
-through PR #108. Phase 5 (Nonograms) is implemented locally and awaits
-product-owner preview, review and approval; its checklist is in the
-[Phase 5 report](cartridge-phase-5-report.md). No Phase 4 or Phase 5
-real-device pass is claimed. Browser-level offline close/reopen is not proof of
-an installed PWA surviving a complete app termination.
+through PR #108. Phase 5 (Nonograms) was approved and merged through PR #110;
+its checklist is in the [Phase 5 report](cartridge-phase-5-report.md). Phase 6
+(2048) is implemented locally and awaits product-owner preview, review and
+approval; its checklist is in the [Phase 6 report](cartridge-phase-6-report.md).
+No Phase 4, Phase 5 or Phase 6 real-device pass is claimed. Browser-level
+offline close/reopen is not proof of an installed PWA surviving a complete app
+termination.
 
 For a local Compose smoke test, install Chromium or run `npx playwright install chromium`. Set `AVIARIUM_CHROMIUM` if using a system Chromium executable. Set `AVIARIUM_TEST_URL` to the local running app. The script defaults to `http://localhost:4183`. Point it at a disposable deployment. It creates saves and exercises packs and Quick Play when administrator and player fixtures are supplied.
 
@@ -160,7 +162,7 @@ To run the browser suites together, build the app and point the runner at a disp
 AVIARIUM_BROWSER_TEST_DATABASE_URL=postgresql://postgres:password@127.0.0.1:5432/postgres npm run test:browser
 ```
 
-The runner creates and removes separate databases for the OIDC, localization, signed-in smoke, Sokoban, Sudoku and Nonograms tests. The signed-in run also executes `tests/leaderboards-smoke.mjs` with a second player fixture and the disposable database URL; it covers Sudoku and Nonograms boards, the per-exact-puzzle cooldown, 2048 same-seed replays posting again, the early 2048 time board and its existing-save backfill, the migration that promotes previously suppressed 2048 results, tie ranks, admin removal, the once-only notice, and playing a result's exact grid. The **Verify** workflow runs the same suite on pull requests and pushes to `main`. **Publish container** calls it again when you start a manual release.
+The runner creates and removes separate databases for the OIDC, localization, signed-in smoke, Sokoban, Sudoku, Nonograms and 2048 tests. The signed-in run also executes `tests/leaderboards-smoke.mjs` with a second player fixture and the disposable database URL; it covers Sudoku and Nonograms boards, the per-exact-puzzle cooldown, 2048 same-seed replays posting again without a seed chip or exact-board replay, the early 2048 time board and its existing-save backfill, the migration that promotes previously suppressed 2048 results, tie ranks, admin removal, the once-only notice, and playing a result's exact grid. The **Verify** workflow runs the same suite on pull requests and pushes to `main`. **Publish container** calls it again when you start a manual release.
 
 The browser suite also upgrades a database containing legacy Sudoku publications and checks that old revisions, saves, completions and hidden packs survive while the Editor role and authoring routes are retired.
 
@@ -419,6 +421,52 @@ product-owner preview, review and approval; exact final command results,
 package details and known verification gaps are in the
 [Phase 5 verification record](cartridge-phase-5-verification.md), and the
 owner-facing checklist is in the [Phase 5 report](cartridge-phase-5-report.md).
+
+## 2048
+
+`packages/game-2048/src/rules.test.ts` and `game.test.ts` cover the seeded start
+board, move/spawn rules, tile/list animation parity, save replay, score and
+milestone validation, game-over completion, the score and time boards and the
+absence of user-facing seed codes. `packages/game-2048/src/auto-solve.test.ts`
+covers the deterministic test-completion turn log, its server-verifiable
+completion and refusal of an inconsistent save. `apps/server/src/game-registry.test.ts`
+checks that the manifest `seedSharing: false` capability reaches the server game;
+the leaderboard and challenge code paths use that capability to hide user-facing
+seed codes and exact-board replay while retaining internal seed data. Challenge
+level views include the stored seed and generator version so deterministic
+gameplay can reproduce spawns without a user-facing seed surface.
+
+For the browser, `tests/2048-smoke.mjs` runs the production build against its own
+disposable database and exercises the runtime package end to end: the game menu
+and capability-driven absence of Play Seed, Packs, History, Reset, Share, Hint and
+Game settings surfaces; the shared gameplay header/page shell; phone portrait and
+landscape fit; keyboard and swipe moves; pause/resume active-time behavior;
+Auto Solve through the result sheet with the completed board kept in place and
+inactive; New game, the removed History destination, and score/time
+leaderboards with no seed chip or Play this board action; a near-goal historical
+save that reaches 2048, shows the milestone celebration without opening the
+result sheet, continues playing afterwards and restores without replaying the
+celebration; the early Time to 2048 result and completed Score result; a generic
+Daily Challenge start/completion for 2048; presentation facts; and offline
+package restore. The suite is registered in `tests/browser-suite.mjs` after
+Nonograms with an isolated database; its server defaults to port 4402 and uses
+`AVIARIUM_2048_TEST_DATABASE_URL`. Run it directly after `npm run build` with
+`AVIARIUM_2048_TEST_DATABASE_URL=postgresql://… node tests/2048-smoke.mjs`
+(optional `AVIARIUM_2048_TEST_PORT` and `AVIARIUM_CHROMIUM`), or through
+`npm run test:browser`. The shared `tests/smoke.mjs` Continue/sync and guide
+sections were adapted to the 2048 runtime and guide frames.
+
+The platform changes required by this migration are internal and use existing
+manifest and level fields: the manifest `seedSharing` capability now gates seed
+codes and exact-board replay in leaderboard responses; runtime History support
+follows the manifest `history` menu action, so 2048 omits it without a contract
+change; and challenge level payloads include the existing optional
+seed/generator-version fields. The 2048 manifest surface carries the
+current-release game-page colours. There is no manifest-schema, runtime-protocol
+or executable-game-contract change.
+The owner-facing checklist is in the
+[Phase 6 report](cartridge-phase-6-report.md); final results and known gaps are
+in the [Phase 6 verification record](cartridge-phase-6-verification.md).
 
 ## Shared gameplay presentation
 

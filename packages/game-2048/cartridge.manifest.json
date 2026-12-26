@@ -26,7 +26,7 @@
     "className": "twenty48-theme",
     "palette": {
       "light": {
-        "surface": "#fffaf0",
+        "surface": "#f3e7c8",
         "text": "#3d2f1b",
         "muted": "#6b5638",
         "accent": "#b87308",
@@ -39,7 +39,7 @@
         "feedback": "#6b4a16"
       },
       "dark": {
-        "surface": "#2c2117",
+        "surface": "#1f1710",
         "text": "#f8ecd8",
         "muted": "#d4c1a2",
         "accent": "#f0b429",
@@ -98,13 +98,6 @@
       }
     },
     {
-      "id": "history",
-      "label": {
-        "source": "platform",
-        "key": "History"
-      }
-    },
-    {
       "id": "how-to-play",
       "label": {
         "source": "platform",
@@ -132,16 +125,18 @@
       2
     ],
     "packageFormatVersion": 1,
-    "packageVersion": 1,
+    "packageVersion": 2,
     "modes": [
       "gameplay",
       "review",
+      "seed-review",
       "guide-demo"
     ],
-    "entry": "apps/web/src/Twenty48.tsx",
+    "entry": "packages/game-2048/runtime/entry.tsx",
     "workers": [],
     "styles": [
-      "apps/web/src/twenty48.css"
+      "packages/game-2048/runtime/twenty48.css",
+      "packages/game-2048/runtime/runtime.css"
     ],
     "resources": []
   },
@@ -192,7 +187,7 @@
           },
           {
             "source": "game",
-            "key": "Choose Play a seed to use a shared starting board. The same seed and the same moves produce the same new tiles."
+            "key": "Use Pause in the top bar to take a break. Resume continues the same run with the same board and score."
           }
         ]
       }
@@ -201,5 +196,23 @@
       "goal"
     ]
   },
-  "order": 2
+  "order": 2,
+  "presentationFacts": [
+    {
+      "key": "reached2048",
+      "label": {
+        "source": "game",
+        "key": "Reached"
+      },
+      "format": "text"
+    },
+    {
+      "key": "moves",
+      "label": {
+        "source": "platform",
+        "key": "Moves"
+      },
+      "format": "number"
+    }
+  ]
 }
