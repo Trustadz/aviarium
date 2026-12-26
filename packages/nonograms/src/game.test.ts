@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { validateGameRegistry } from '../../game-sdk/src/game.js'
-import { fromPicture, randomDifficulties, randomSizes } from './puzzles.js'
+import { presentationFactsSchema } from '../../game-sdk/src/presentation.js'
+import { fromColorPicture, fromPicture, pictureColors, randomDifficulties, randomSizes } from './puzzles.js'
 import { nonogramsGame } from './game.js'
-import type { NonogramLevel } from './contracts.js'
+import { quickNonogram, type NonogramLevel } from './contracts.js'
 import type { Puzzle } from './puzzles.js'
 
 const picture = ['..#..', '..#..', '#####', '..#..', '..#..']
@@ -74,6 +75,83 @@ test('built-in Nonogram packs materialize and verify through the contract', asyn
   assert.equal(verified.chapters.reduce((total, chapter) => total + chapter.puzzles.length, 0),
     builtIn.data.chapters.reduce((total, chapter) => total + chapter.puzzles.length, 0))
   assert.ok(randomSizes.includes(5) && randomDifficulties.includes('Easy'))
+})
+
+test('new v2 Classic levels use the Classic title while v1 keeps its frozen labels', async () => {
+  const generation = nonogramsGame.generation!
+  const v2Seed = '22222222-2222-4222-8222-222222222222'
+  const v2 = await quickNonogram({ seed: v2Seed, difficulty: 'Easy', version: 2 })
+  assert.ok(v2)
+  assert.equal(v2.title, 'Classic')
+  assert.equal(v2.generatorVersion, 2)
+  const generated = await generation.generate(v2Seed, { difficulty: 'Easy' })
+  assert.ok(generated)
+  assert.equal(generated.title, 'Classic')
+  const materialized = await generation.materialize!(v2Seed, { difficulty: 'Easy' }, generated)
+  assert.equal(materialized.title, 'Classic')
+  assert.equal(materialized.id, v2.id)
+  assert.deepEqual(materialized.content, v2.content)
+  assert.deepEqual(generation.describe!(materialized), {
+    quickPlay: { seed: v2Seed, difficulty: 'Easy', version: 2 },
+  })
+
+  const v1Seed = '11111111-1111-4111-8111-111111111111'
+  const v1Classic = await quickNonogram({ seed: v1Seed, size: 5, difficulty: 'Easy', variation: 'classic', version: 1 })
+  assert.ok(v1Classic)
+  assert.equal(v1Classic.title, 'Random puzzle')
+  const legacyGenerated = await generation.generate(v1Seed, { size: 5, difficulty: 'Easy' })
+  assert.ok(legacyGenerated)
+  assert.equal(legacyGenerated.title, 'Random puzzle')
+  const legacyMaterialized = await generation.materialize!(v1Seed, { size: 5, difficulty: 'Easy' }, legacyGenerated)
+  assert.equal(legacyMaterialized.title, 'Random puzzle')
+  assert.equal(legacyMaterialized.id, v1Classic.id)
+  assert.deepEqual(legacyMaterialized.content, v1Classic.content)
+  assert.deepEqual(generation.describe!(legacyMaterialized), {
+    quickPlay: { seed: v1Seed, size: 5, difficulty: 'Easy', variation: 'classic', version: 1 },
+  })
+
+  const colorSeed = '33333333-3333-4333-8333-333333333333'
+  const v1Color = await quickNonogram({ seed: colorSeed, size: 5, difficulty: 'Easy', variation: 'color', version: 1 })
+  assert.ok(v1Color)
+  assert.equal(v1Color.title, 'Color')
+  const colorGenerated = await generation.generate(colorSeed, { size: 5, difficulty: 'Easy', variation: 'color' })
+  assert.ok(colorGenerated)
+  assert.equal(colorGenerated.title, 'Color')
+  const colorMaterialized = await generation.materialize!(
+    colorSeed, { size: 5, difficulty: 'Easy', variation: 'color' }, colorGenerated)
+  assert.equal(colorMaterialized.title, 'Color')
+  assert.equal(colorMaterialized.id, v1Color.id)
+  assert.deepEqual(colorMaterialized.content, v1Color.content)
+  assert.deepEqual(generation.describe!(colorMaterialized), {
+    quickPlay: { seed: colorSeed, size: 5, difficulty: 'Easy', variation: 'color', version: 1 },
+  })
+})
+
+test('level presentation facts report the grid size and Color palette count', () => {
+  const classic = nonogramsGame.presentation?.level?.(level)
+  assert.deepEqual(classic, {
+    version: 1,
+    facts: [{ key: 'gridSize', value: '5x5', format: 'text' }],
+  })
+  assert.doesNotThrow(() => presentationFactsSchema.parse(classic))
+
+  const colorPicture = ['..oo.', '.obbo', '.obbo', '..oo.', '.ggg.']
+  const colorLevel: NonogramLevel = {
+    game: 'nonograms', id: 'color-facts', revision: 1, ruleset: 1, title: 'Color facts',
+    source: 'Creator', content: fromColorPicture(colorPicture, pictureColors(colorPicture)),
+  }
+  const color = nonogramsGame.presentation?.level?.(colorLevel)
+  assert.deepEqual(color, {
+    version: 1,
+    facts: [
+      { key: 'gridSize', value: '5x5', format: 'text' },
+      { key: 'colors', value: 3, format: 'number' },
+    ],
+  })
+  assert.doesNotThrow(() => presentationFactsSchema.parse(color))
+  // Nonograms adds no completion facts; its result metrics stay runtime-owned.
+  assert.equal(color?.facts.some(fact => fact.key === 'hintsUsed'), false)
+  assert.equal(nonogramsGame.presentation?.level?.({ ...level, content: undefined } as unknown as NonogramLevel), undefined)
 })
 
 test('generation supports tiered requests and preserves the frozen v1 path', async () => {

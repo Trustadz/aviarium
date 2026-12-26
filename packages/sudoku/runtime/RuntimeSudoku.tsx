@@ -8,7 +8,7 @@ import {
   GameplayHeader, StrategicHintPanel, StrategicHintTrigger,
 } from '../../cartridge-design-system/src/index.js'
 import {
-  bit, candidateMasks, conflicts, rulesFor, sudokuGeometry, sudokuSize, type Board,
+  candidateMasks, conflicts, rulesFor, sudokuGeometry, sudokuSize, type Board,
 } from '../src/rules.js'
 import { logicalHint, type LogicalStep } from '../src/logic.js'
 import { validate } from '../src/solver.js'
@@ -25,7 +25,7 @@ import {
   presentationFacts, shareCode as makeShareCode, translator, newGameLevel,
 } from './helpers.js'
 import { hintErrorTitles, stepExplanation, technique } from './copy.js'
-import { hintStepStillApplies } from '../src/hints.js'
+import { hintStepProgress } from '../src/hints.js'
 import { hintStateFrom, restoreHint, type StoredHint } from '../src/hint-state.js'
 import { Grid } from './Grid.js'
 import { sudokuCompletionWave } from '../src/completion.js'
@@ -107,7 +107,6 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
   const [hintPanelGlow, setHintPanelGlow] = useState(0)
   const [hintTriggerShake, setHintTriggerShake] = useState(0)
   const [hintArea, setHintArea] = useState({ top: 0, maxHeight: 0 })
-  const [excluded, setExcluded] = useState<number[]>([])
   const [lostLife, setLostLife] = useState<number>()
   const [completionWave, setCompletionWave] = useState<NonNullable<ReturnType<typeof sudokuCompletionWave>> & { id: number }>()
   const completionWaveId = useRef(0)
@@ -248,14 +247,6 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
     return snapshot(next)
   }
 
-  function persistClearedHint() {
-    const current = saveRef.current
-    if (current.hintState === undefined) return Promise.resolve()
-    const next = { ...current }
-    delete next.hintState
-    return snapshot(next)
-  }
-
   function focusHintTrigger() {
     window.requestAnimationFrame(() => document.getElementById(hintTriggerId)?.focus())
   }
@@ -273,7 +264,12 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
   function dismissHint() {
     setHintOpen(false)
     focusHintTrigger()
-    if (hint?.stage) void persistHintState(hint, false)
+    if (!hint?.stage) { setHint(undefined); return }
+    // Closing never evaluates or clears the original deduction. It stays stored
+    // with its progression so the next Hint press can evaluate it against the
+    // current board (reopen immediately if still relevant, otherwise request a
+    // new hint while respecting the remaining cooldown).
+    void persistHintState(hint, false)
   }
 
   function clearHint() {
@@ -284,7 +280,6 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
   function resetInput() {
     if (!isGameplay || pausedRef.current || finished) return
     setCompletionWave(undefined)
-    setExcluded([])
     clearHint()
     setLostLife(undefined)
     setLockedDigit(0)
@@ -295,28 +290,33 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
     void snapshot(reset)
   }
 
+  /**
+   * Save a board change without closing, replacing or revalidating the hint.
+   * While a hint is open (or dismissed for later evaluation), player moves never
+   * alter the original deduction, progression or cooldown. Only Reset, puzzle
+   * completion, Auto Solve and the next Hint evaluation may clear it. Ephemeral
+   * conflict/no-solution/no-hint messages also stay while open. Completion still
+   * follows the normal result-sheet path.
+   */
   function saveBoard(board: Board, clearHintState = false) {
     const current = saveRef.current
     if (board === current.board) return
     const entriesChanged = board.entries !== current.board.entries
     const completed = boardRules.verify(givens, board.entries)
-    let invalidHint = false
-    if (entriesChanged) {
-      setExcluded([])
-      setLostLife(undefined)
-      if (hint) {
-        invalidHint = completed || !hint.stage ||
-          !hintStepStillApplies(hint.step, board.entries, diagonal, hint.originEntries, hint.originExcluded)
-        if (invalidHint) clearHint()
-      }
-    }
+    let dropHint = clearHintState || completed || (!hint && Boolean(current.hintState))
+    // A closed ephemeral message is not kept; an open one stays until dismissed.
+    if (hint && !hint.stage && !hintOpen) dropHint = true
+    if (hint && dropHint) clearHint()
+    if (entriesChanged) setLostLife(undefined)
     if (!note && lockedDigit && digitUsedUp(board.entries, lockedDigit)) setLockedDigit(0)
     touched.current = true
     const next: SudokuSave = {
       ...current, board, undo: [...current.undo, current.board].slice(-40), redo: [],
       completed, completedAt: completed ? Date.now() : undefined,
     }
-    if (clearHintState || invalidHint) delete next.hintState
+    if (dropHint) delete next.hintState
+    else if (hint?.stage) next.hintState = hintStateFrom(hint, hintOpen)
+    else delete next.hintState
     void snapshot(next, completed && !current.completed)
   }
 
@@ -369,14 +369,10 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
     const board = source.at(-1)
     if (!board) return
     const completed = boardRules.verify(givens, board.entries)
-    setExcluded([])
     setLostLife(undefined)
-    let invalidHint = false
-    if (hint) {
-      invalidHint = completed || !hint.stage ||
-        !hintStepStillApplies(hint.step, board.entries, diagonal, hint.originEntries, hint.originExcluded)
-      if (invalidHint) clearHint()
-    }
+    let dropHint = completed || Boolean(!hint && current.hintState)
+    if (hint && !hint.stage && !hintOpen) dropHint = true
+    if (hint && dropHint) clearHint()
     if (!note && lockedDigit && digitUsedUp(board.entries, lockedDigit)) setLockedDigit(0)
     const other = direction === 'undo' ? 'redo' : 'undo'
     touched.current = true
@@ -384,7 +380,9 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
       ...current, board, [direction]: source.slice(0, -1), [other]: [...current[other], current.board].slice(-40),
       completed, completedAt: completed ? Date.now() : undefined,
     }
-    if (invalidHint) delete next.hintState
+    if (dropHint) delete next.hintState
+    else if (hint?.stage) next.hintState = hintStateFrom(hint, hintOpen)
+    else delete next.hintState
     void snapshot(next, completed && !current.completed)
   }
 
@@ -407,15 +405,30 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
     const now = Date.now()
     const coolingDown = hintCooldownActive(current, now)
     if (hint) {
-      if (!hintOpen) {
-        openHintPanel()
-        if (hint.stage) void persistHintState(hint, true)
+      if (hintOpen) {
+        // The panel is already visible: always draw attention back to it. The
+        // gameplay Hint button never advances, evaluates, closes or shakes
+        // while the panel is open.
+        setHintPanelGlow(value => value + 1)
         return
       }
-      // The panel is already visible: always draw attention back to it. The
-      // gameplay Hint button never advances or shakes while the panel is open.
-      setHintPanelGlow(value => value + 1)
-      return
+      if (hint.stage) {
+        // Evaluate the previous deduction against the current board. Still
+        // relevant (including partially applied) reopens the same stage for
+        // free; fully applied or no longer relevant requests a new hint, which
+        // then respects the remaining cooldown.
+        const progress = hintStepProgress(
+          hint.step, current.board.entries, current.board.notes, diagonal, hint.originEntries)
+        if (progress === 'pending') {
+          openHintPanel()
+          void persistHintState(hint, true)
+          return
+        }
+        setHint(undefined)
+        void persistHintState(undefined, false)
+      } else {
+        setHint(undefined)
+      }
     }
     if (coolingDown) {
       setHintTriggerShake(value => value + 1)
@@ -432,14 +445,14 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
       showHint({ kind: 'unsolvable', message: 'The current entries cannot lead to a solution. Try undoing a move.' })
       return
     }
-    const step = logicalHint(board, excluded, diagonal)
+    const step = logicalHint(board, [], diagonal)
     if (!step) {
       showHint({ kind: 'none', message: 'No supported logical deduction was found for this board.' })
       return
     }
     const revealNow = Date.now()
     const nextHint: Hint = {
-      step, stage: 1, revealed: 1, originEntries: [...board], originExcluded: [...excluded],
+      step, stage: 1, revealed: 1, originEntries: [...board], originExcluded: [],
     }
     setHintNow(revealNow)
     setHintCooldownDuration(hintCooldownForStage(1))
@@ -474,23 +487,6 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
     const nextHint: Hint = { ...hint, stage: stage as 1 | 2 | 3 }
     setHint(nextHint)
     void persistHintState(nextHint, hintOpen)
-  }
-
-  function applyEliminations(step: LogicalStep) {
-    const board = saveRef.current.board
-    const notes = [...board.notes]
-    for (const { index, eliminatedCandidate } of step.updates) if (eliminatedCandidate) {
-      setExcluded(current => {
-        const next = [...current]
-        next[index] = (next[index] ?? 0) | bit(eliminatedCandidate)
-        return next
-      })
-      notes[index] &= ~bit(eliminatedCandidate)
-    }
-    if (notes.some((mask, cell) => mask !== board.notes[cell])) saveBoard({ ...board, notes }, true)
-    else void persistClearedHint()
-    clearHint()
-    focusHintTrigger()
   }
 
   function selectCell(cell: number) {
@@ -719,7 +715,6 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
         body: t(visibleHint.message),
         step: undefined as 1 | 2 | 3 | undefined,
         revealedStep: undefined as 1 | 2 | 3 | undefined,
-        action: undefined,
       }
     }
     const { stage, step, revealed } = visibleHint
@@ -728,9 +723,6 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
       body: hintStageBody(step, stage),
       step: stage,
       revealedStep: revealed,
-      action: stage === 3 && step.type === 'elimination'
-        ? { label: t('Apply deduction'), onClick: () => applyEliminations(step) }
-        : undefined,
     }
   })() : undefined
   const hintUnavailable = hintCoolingDown && (!hint || hintOpen)
@@ -760,7 +752,7 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
       coolingDown={hintCoolingDown} remainingMs={hintCooldown}
       durationMs={hintCooldownForStage(hintView.revealedStep ?? 1)}
       onStepChange={viewHintStage} onRevealNext={advanceHint}
-      action={hintView.action} glowKey={hintPanelGlow} onClose={dismissHint} className="sudoku-hint-panel"
+      glowKey={hintPanelGlow} onClose={dismissHint} className="sudoku-hint-panel"
       style={{ top: hintArea.top, height: hintArea.maxHeight, maxHeight: hintArea.maxHeight }}/>}
     <div ref={headerRef} className="sudoku-header-region"
       aria-hidden={panelVisible || undefined} inert={panelVisible || undefined}>

@@ -107,9 +107,10 @@ difficulty 3 and above, and any non-unique or unsolved board. The repetitive
 wave ratio is reported but is not a veto, because easy and hard puzzles can
 legitimately use one technique for every wave.
 
-The browser runs generation in `apps/web/src/nonogram-quick-worker.ts`. If
-workers are unavailable it falls back to the same deterministic generator on the
-main thread. The server generates challenges directly. A generation failure is
+The runtime package runs generation in its declared `nonogram-quick-play`
+Blob worker (`packages/nonograms/runtime/worker/quick-play.ts`, called through
+`generateWithWorker`); non-worker hosts use the same deterministic generator
+directly. The server generates challenges directly. A generation failure is
 reported explicitly; no lower-difficulty board is returned as the request.
 
 ## Compatibility
@@ -122,8 +123,11 @@ reported explicitly; no lower-difficulty board is returned as the request.
   `{seed, size, difficulty, variation, version: 1}` for old Classic and Color.
   `generation.options.schema` accepts the legacy `size` and `variation`.
 - Seed codes accept versions 1 and 2. A v1 code regenerates the frozen Classic
-  or Color board; new Classic codes carry a tier. The seed editor shows v1
-  boards the legacy difficulty/size fields and v2 boards the five Classic tiers.
+  or Color board; new Classic codes carry a tier. Play Seed is a platform-owned
+  raw-code intake: the cartridge validates and prepares the code, and the
+  platform shows only cartridge-supplied puzzle information. There is no board
+  or option editor; v1 codes keep their frozen difficulty/size board and v2
+  codes use the five Classic tiers.
 - Leaderboards keep the five Classic tier boards and the nine Color
   size/difficulty boards. A startup background task re-grades old Classic
   results with the current rules and moves them from the retired
@@ -137,7 +141,7 @@ reported explicitly; no lower-difficulty board is returned as the request.
   admin re-adds Nonograms with a difficulty. Prepared slots for the current
   occurrence stay playable until it closes.
 - The shared rated seed pool is not enabled for Nonograms. Classic Quick Play
-  generates locally on demand in the browser worker, and server challenges use
+  generates locally on demand in the runtime worker, and server challenges use
   one tier-targeted call. In a 40-run iPhone-sized Chromium benchmark across
   1×–8× CPU throttling, every tier succeeded; at 8×, Genius stayed around
   0.9–1.1 s and the other tiers below 0.9 s. The tier-targeted shared pool

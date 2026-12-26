@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  clues, fillsFitClues, findHint, lineMatchesClues, matchesClues, randomDifficulties, randomPuzzle, randomSizes,
-  solveByDeduction, starterPack, type Cell, type Puzzle,
+  clues, fillsFitClues, findHint, hintLineDeduction, lineMatchesClues, matchesClues, randomDifficulties, randomPuzzle,
+  randomSizes, solveByDeduction, starterPack, type Cell, type Puzzle,
 } from './puzzles.js'
 
 test('clues encode separate runs and empty lines', () => {
@@ -135,6 +135,56 @@ test('hints report a line that conflicts with its marks', () => {
   if (hint.kind !== 'conflict') return
   assert.equal(hint.conflict.orientation, 'row')
   assert.equal(hint.conflict.line, 0)
+})
+
+test('the per-line hint helper recomputes the chosen line for hints and validation', () => {
+  const puzzle: Puzzle = {
+    rows: Array.from({ length: 10 }, () => [7]),
+    columns: Array.from({ length: 10 }, () => [7]),
+  }
+  const board = Array<Cell>(100).fill(0)
+  const found = findHint(puzzle, board)
+  assert.equal(found.kind, 'deduction')
+  if (found.kind !== 'deduction') return
+  const line = hintLineDeduction(puzzle, board, found.deduction.orientation, found.deduction.line)
+  assert.equal(line?.kind, 'deduction')
+  if (line?.kind !== 'deduction') return
+  assert.deepEqual(line.deduction, found.deduction)
+  assert.equal(line.placements, 4)
+
+  // A mark inside the line changes its recomputed deduction.
+  const changed = [...board]
+  changed[0] = 1
+  const changedLine = hintLineDeduction(puzzle, changed, 'row', 0)
+  assert.equal(changedLine?.kind, 'deduction')
+  if (changedLine?.kind === 'deduction') {
+    assert.equal(changedLine.deduction.technique, 'single')
+    assert.notDeepEqual(changedLine.deduction.forced, found.deduction.forced)
+  }
+})
+
+test('the per-line hint helper reports lines without forced cells, conflicts and bad geometry', () => {
+  const puzzle: Puzzle = {
+    rows: Array.from({ length: 5 }, () => [1]),
+    columns: Array.from({ length: 5 }, () => [1]),
+  }
+  const board = Array<Cell>(25).fill(0)
+  assert.equal(hintLineDeduction(puzzle, board, 'row', 0)?.kind, 'none')
+  assert.equal(hintLineDeduction(puzzle, board, 'column', 4)?.kind, 'none')
+  assert.equal(hintLineDeduction(puzzle, board, 'row', 5), undefined)
+  assert.equal(hintLineDeduction(puzzle, board, 'column', -1), undefined)
+  assert.equal(hintLineDeduction(puzzle, board.slice(0, 5), 'row', 0), undefined)
+  assert.equal(hintLineDeduction(puzzle, board, 'diagonal' as 'row', 0), undefined)
+  const conflict = [...board]
+  conflict[0] = 1
+  conflict[1] = 1
+  const result = hintLineDeduction(puzzle, conflict, 'row', 0)
+  assert.equal(result?.kind, 'conflict')
+  if (result?.kind === 'conflict') {
+    assert.equal(result.line.orientation, 'row')
+    assert.equal(result.line.line, 0)
+    assert.deepEqual(result.line.indexes, [0, 1, 2, 3, 4])
+  }
 })
 
 test('applying one forced square at a time solves a deducible puzzle', () => {

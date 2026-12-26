@@ -8,10 +8,18 @@ prepared-level handoff, completed the first full game migration and removed that
 game's legacy browser surface. Phase 4 completed the second game migration
 (Sudoku) and removed its legacy browser surface without changing this contract;
 it was approved by the product owner on 2026-12-23 and merged into `main` through
-PR #108. The implementation baseline is Phase 4 complete and merged; Phase 5 has
-not started. The separately approved mandatory How to Play change is
-implemented at manifest schema version 2; runtime and package compatibility
-versions remain unchanged. The approved final architecture is
+PR #108. Phase 5 (Nonograms) is implemented locally on branch
+`agent/cartridge-phase5` and is awaiting product-owner preview, review and
+approval; it is not pushed or merged, and Phase 6 has not started. Phases 1–4
+are complete and merged. The separately approved mandatory How to Play change is
+implemented at manifest schema version 2. Two further optional manifest
+extensions were approved by the product owner on 2026-12-23 for Phase 5 and are
+implemented: beta declarations for Quick Play choices and built-in packs, and
+conditional Quick Play field visibility using the existing `requires` shape.
+The approval is limited to those two extensions and is recorded in
+[the beta and conditional Quick Play record](cartridge-contract-proposal-beta-and-conditional-quick-play.md).
+Manifest schema version 2, runtime contract version 2 and package format
+version 1 remain unchanged. The approved final architecture is
 [the migration specification](cartridge-architecture.md); deferred obligations
 and their responsible phases are recorded in
 [cartridge-deferred-work.md](cartridge-deferred-work.md). The executable
@@ -19,11 +27,12 @@ and their responsible phases are recorded in
 game, including runtime games; its data-only discovery surface is the manifest.
 The approved integration path for a new game is the runtime package. The old
 executable browser presentation (`WebGame` player, preview, guide-demo,
-seed and offline bridges) is temporary for the four inherited games that have not migrated
-and is not a new-game mechanism. Phase 2's implementation evidence is in [the
-Phase 2 report](cartridge-phase-2-report.md). Phase 2 was approved by the product
-owner on 2026-12-18 and merged into `main`; Phase 3 was approved and merged into
-`main`. Contract changes follow the governance rules below.
+seed and offline bridges) is temporary for the three inherited games that have
+not migrated (2048, Zip and Minesweeper) and is not a new-game mechanism. Phase
+2's implementation evidence is in [the Phase 2 report](cartridge-phase-2-report.md).
+Phase 2 was approved by the product owner on 2026-12-18 and merged into `main`;
+Phase 3 was approved and merged into `main`; Phase 4 was approved and merged
+through PR #108. Contract changes follow the governance rules below.
 
 ## Contract governance
 
@@ -56,10 +65,11 @@ discover, present, validate and package one game. It contains no components,
 callbacks, imports, game logic or executable presentation. A migrated game has no
 browser game implementation: all of its browser gameplay, preparation, guide
 demos and other game-specific computation runs from its runtime package. Sokoban
-(Phase 3) and Sudoku (Phase 4) already have no browser game implementation; the
-four inherited games not yet migrated still use temporary legacy browser
-adapters. The server-side `GameDefinition` remains the shared semantic contract
-for every game, including runtime games.
+(Phase 3), Sudoku (Phase 4) and Nonograms (Phase 5, implemented locally pending
+approval) have no browser game implementation; the three inherited games not yet
+migrated still use temporary legacy browser adapters. The server-side
+`GameDefinition` remains the shared semantic contract for every game, including
+runtime games.
 
 The manifest schema and validation live in
 `packages/cartridge-sdk/src/manifest.ts` and `validation.ts`. The generated
@@ -78,8 +88,10 @@ The generated registry currently supplies:
 - declarative menu actions;
 - Quick Play option fields, defaults and player presentation options (the
   approved `options.playOptions` field is the player-settings declaration);
-- optional per-choice `requires` declarations for dependent Quick Play
-  generation-option availability (see below);
+- optional conditional Quick Play declarations: per-choice `requires`,
+  field-level `requires` for conditional field visibility, and per-choice
+  `beta` for beta content; optional manifest `betaPacks` for built-in beta
+  packs (see below);
 - required structured guide content with optional demo references;
 - game-owned localization resource references;
 - runtime modes, package/contract versions, entry, workers, styles and declared
@@ -90,25 +102,34 @@ self-registration, remote service discovery, marketplace or arbitrary endpoint
 description. The platform may read, verify and supply declared package bytes;
 it must not evaluate game logic.
 
-### Dependent Quick Play generation options
+### Dependent Quick Play generation options, conditional fields and beta declarations
 
-An `options.quickPlay.fields[].choices[]` entry may carry an optional
-`requires` object: a map from another Quick Play field key to the allowed
-values for that field. For example, Sudoku's Hard, Extreme and Genius choices
-declare `"requires": { "size": [9] }`; Classic (9) permits them and Mini (6)
-does not.
+Quick Play can declare optional, data-only dependencies, conditional fields and
+beta content. Per-choice `requires` was approved on 2026-12-22; field-level
+`requires` and the beta declarations are the two extensions approved on
+2026-12-23, limited exclusively to those two. Each uses the same declarative
+style. They contain no expressions, callbacks, custom conditions or
+general-purpose rules engine, and a manifest that uses none of them behaves
+exactly as before.
 
-The declaration is data only. It contains no expressions, callbacks, custom
-conditions or general-purpose rules engine. Its semantics are:
+**Dependent choices (`fields[].choices[].requires`).** An
+`options.quickPlay.fields[].choices[]` entry may carry an optional `requires`
+object: a map from another Quick Play field key to the allowed values for that
+field. For example, Sudoku's Hard, Extreme and Genius choices declare
+`"requires": { "size": [9] }`; Classic (9) permits them and Mini (6) does not.
+Nonograms' Extreme and Genius choices declare
+`"requires": { "variation": ["classic"] }`, and its `size` field declares the
+conditional visibility below.
 
-- a choice is offerable only when every referenced field currently has one of
-  the listed values;
+- a choice is offerable only when every referenced field is active and
+  currently has one of the listed values;
 - referenced fields must be other fields in the same manifest, and listed
   values must be choices of those fields;
-- dependencies must be acyclic and every choice and the declared defaults must
+- dependencies must be acyclic, and every choice and the declared defaults must
   have at least one satisfiable assignment;
-- a choice without `requires` is always available, so existing manifests and
-  older installed cartridges are unaffected;
+- a choice without `requires` is available whenever its field is active and the
+  choice is not beta-disabled, so existing manifests and older installed
+  cartridges are unaffected;
 - the platform filters the choices it presents and resolves a previously
   selected value that has become unavailable to the nearest valid lower choice
   in the field's declared order, otherwise to the field's valid default (then
@@ -118,14 +139,71 @@ conditions or general-purpose rules engine. Its semantics are:
   validation continue to reject invalid generation combinations; the
   dependency declaration only controls what the platform offers.
 
-`validateCartridgeManifest` rejects self-references, unknown fields, invalid
-values, circular dependencies, unsatisfiable choices and unsatisfiable
-defaults. The field is optional and absent from older manifests; a platform that
-does not understand the extension rejects a manifest containing it rather than
-silently offering invalid combinations. The manifest schema version was 1 when
-that optional extension was approved; the current schema version is 2 following
-the separately approved mandatory How to Play change. The approved decision record
-is [the Quick Play dependency record](cartridge-contract-proposal-quick-play-dependencies.md).
+**Conditional fields (`fields[].requires`).** A Quick Play field may reuse the
+same declaration shape at field level. For example, Nonograms' `size` field
+declares `"requires": { "variation": ["color"] }`: Grid size is offered only
+while Color is selected. A field is active only while every referenced field is
+itself active and currently has one of the listed values. Its semantics are:
+
+- inactive fields and their choices are hidden, and inactive fields are omitted
+  from the generation input; their defaults and remembered selections are
+  ignored for generation and never satisfy another dependency;
+- a multi-choice field filtered down to a single offerable choice is hidden as
+  redundant (Nonograms' `variation` is hidden when only Classic is offerable,
+  for example while Show beta games is off); a field with no offerable choice is
+  hidden;
+- defaults must be satisfiable with beta enabled and with beta disabled;
+  defaults of inactive fields are ignored for that check;
+- `requires` declarations on choices remain subject to the per-choice rules
+  above, including when the choice's field is inactive;
+- the platform resolves stale selections and remembers a hidden field's last
+  choice only as form state; a hidden value is never persisted and never sent
+  to generation.
+
+**Beta content (`choices[].beta`, `betaPacks`).** A Quick Play choice may carry
+`"beta": true`, and a stable game's manifest may list built-in beta pack IDs in
+`betaPacks` (for example Nonograms' Color choice and
+`"betaPacks": ["nonograms-color-aviary"]`). These declarations use the existing
+account **Show beta games** preference and its test-environment default; they do
+not change a game's `beta` status or create a second release-status system.
+
+- while Show beta games is off, the platform omits beta choices and resolves a
+  stale or saved beta selection to a valid non-beta choice; a hidden beta field
+  is not persisted, and a remembered hidden value is not sent to generation;
+- beta packs listed in `betaPacks` are hidden from pack listings and pack
+  routes until Show beta games is on;
+- beta declarations control what the platform offers and lists. They do not
+  delete or reject existing saves, shared seed codes, historical results or
+  leaderboard boards: Color seed codes remain accepted regardless of the
+  preference, held Painted Aviary pack levels and Color saves remain as before,
+  and no per-board leaderboard filtering is added;
+- the manifest declaration replaces a browser-only per-game `packIsBeta` hook.
+
+Shared validation and resolution rules:
+
+- `validateCartridgeManifest` rejects self-references, unknown fields, invalid
+  values, circular field dependencies, choices that cannot be offered in any
+  complete active assignment with beta enabled, and defaults that are
+  unsatisfiable with beta enabled or disabled;
+- `betaPacks` requires the `packs` capability and unique valid pack IDs, and the
+  repository test verifies that every listed ID is a built-in pack of its own
+  game;
+- the platform filters offered choices and fields, resolves stale or invalid
+  selections with the nearest-valid-lower rule, and persists only visible
+  selections. Runtime generation and server/save validation remain
+  authoritative.
+
+All of these declarations are optional and absent from older manifests. A
+platform that does not understand one rejects a manifest containing it rather
+than silently offering invalid or beta combinations. The manifest schema was version
+1 when the per-choice extension was approved and is version 2 following the
+separately approved mandatory How to Play change; the extensions add no version
+change. The approved decision records are
+[the Quick Play dependency record](cartridge-contract-proposal-quick-play-dependencies.md)
+(per-choice `requires`, approved 2026-12-22) and
+[the beta and conditional Quick Play record](cartridge-contract-proposal-beta-and-conditional-quick-play.md)
+(beta declarations and field-level `requires`, approved 2026-12-23 and limited
+exclusively to those two extensions).
 
 ## Capabilities
 
@@ -173,13 +251,17 @@ one adds the following requirements:
   is no board/option editor; sender options are not adopted.
 - `hints` — choose `strategic` or `next-step`; `none` otherwise. Sudoku and
   Nonograms use the shared strategic trigger/panel and own their solving,
-  content, validity, cooldowns, accounting and persistence. Zip retains its
-  simpler next-step hint. Do not add hints to games that have none.
+  content, validity, cooldowns, accounting and persistence. Sudoku counts each
+  newly revealed stage; Nonograms keeps its historical one-per-request
+  accounting, with an eight-second cooldown on each newly revealed stage, a
+  pause-aware cooldown and persisted hint state. Zip retains its simpler
+  next-step hint. Do not add hints to games that have none.
 - `milestones` — send milestone messages for the platform celebration without
   completing the run or opening the result sheet.
 - `packs` — declare `packs` capability and menu action and provide verified
   pack content. Pack schemas, `verify` and `materialize` are required even when
-  the game has no packs.
+  the game has no packs. A stable game's beta built-in packs are listed in the
+  optional `betaPacks` field (see the Quick Play beta declarations above).
 - `readerMode` — supply reader/e-reader presentation and keep required
   information available without color or motion.
 - `leaderboards` — supply the optional `GameDefinition.leaderboard`
@@ -207,8 +289,9 @@ completion, reader-mode support and the mandatory How to Play content and menu
 action. Player migration phases must make the
 runtime/player behavior match these declarations. Phase 1 did not change the
 players; Phase 2 implemented Sokoban's runtime gameplay shell, Phase 3
-completed its migration and Phase 4 completed Sudoku's. The remaining four games
-follow in Phases 5–8. New games use the runtime path regardless of this
+completed its migration, Phase 4 completed Sudoku's and Phase 5 implements
+Nonograms' locally pending product-owner approval. The remaining three games
+follow in Phases 6–8. New games use the runtime path regardless of this
 existing-game matrix.
 
 ## Standard controls and runtime modes
@@ -217,19 +300,42 @@ The fixed standard control declaration is `back`, `autoSolve`, `reset`, `share`
 and `pauseResume`. The shared design system also provides the strategic hint
 trigger and single compact header-slot panel: lightbulb, technique title,
 dedicated title-row close, explanation, bottom previous/next arrows with
-centered stage dots, a circular forward-arrow cooldown ring, optional final
-action and open, reopen, highlight and shake feedback. Arrows have no separate
-backgrounds/borders and are hidden without shifting layout at the ends. There
-is no carousel, neighbouring preview, padlock or swipe resistance/bounce. Simple
-horizontal swipes, previous and keyboard left/right revisit already-revealed
-stages; only the forward arrow can unlock a new revealed stage. The panel has no
-visible numeric countdown, drag handle or hints-used counter, and Close/Escape
-dismiss only the panel. Games own the solving logic, explanations, hint
+centered stage dots, a circular forward-arrow cooldown ring and open, reopen,
+highlight and shake feedback. Hints never include an action button that applies
+the deduction or solves the cell; the player makes the move themselves. This
+removed the former optional final action on 2026-12-24 by explicit owner
+instruction. While a hint is open, player moves (correct, incorrect, unrelated,
+notes or undo/redo) never close, replace or change it; the original deduction,
+stage, progression, content and highlights are preserved, pressing Hint only
+highlights the existing panel, and moves never start or reset the cooldown.
+Close/Escape dismiss the panel without evaluating or charging it and without
+correctness feedback; the previous deduction stays stored. On the next Hint
+press the game evaluates it against the current board: if still relevant,
+including partially applied deductions, it reopens immediately at the previous
+stage without charge or cooldown reset; if fully applied or no longer relevant,
+the game clears it and requests a new hint, respecting any remaining cooldown.
+Reset and puzzle completion (including Auto Solve) clear the hint. Cooldowns are
+triggered only by requesting a hint or revealing new information, never by
+applying a deduction. Persistence keeps the original hint identity,
+progression, open/dismissed state and cooldown; restore preserves it regardless
+of later board changes and evaluation happens at the next Hint press. Historical
+saves without hint state restore no invented hint. Conflict/no-hint/unsolvable
+messages are not deductions: they are not persisted, charged or cooled down, but
+while open they also stay unchanged under moves until closed. Validity and
+resolution stay game-owned; there is no universal hint-resolution engine.
+Arrows have no separate backgrounds/borders and are hidden without
+shifting layout at the ends. There is no carousel, neighbouring preview, padlock
+or swipe resistance/bounce. Simple horizontal swipes, previous and keyboard
+left/right revisit already-revealed stages; only the forward arrow can unlock a
+new revealed stage. The panel has no visible numeric countdown, drag handle or
+hints-used counter, and Close/Escape dismiss only the panel. Games own the
+solving logic, explanations, hint
 identity, stage content and highlighting, validation, revealed/viewed/open
 state, stage counts, configurable per-stage cooldown durations/policy,
 accounting and persistence of hint state in their attempt saves. Sudoku uses
-that shared presentation from Phase 4; Zip's next-step hint and Nonograms'
-existing hint presentation stay unchanged until their own phases.
+that shared presentation from Phase 4 and Nonograms adopts it in Phase 5 while
+preserving its own accounting and cooldown policy; Zip's next-step hint stays
+unchanged until its own phase.
 
 It also supplies the standard gameplay page shell and header. The runtime
 renders them: the game name is the primary heading, the
@@ -342,9 +448,10 @@ palette tokens contain no `var(...)` references. Sokoban's palette was resolved
 to concrete light/dark values in Phase 2; Sudoku's platform-variable references
 were also resolved so the shipped palette is concrete. Internal game CSS may
 still use its own custom properties and reader fallbacks. Sokoban's game CSS is
-bundled into its runtime package from Phase 3 and Sudoku's from Phase 4, while
-the platform theme CSS for runtime games is generated from the manifest palette.
-Legacy games keep their browser CSS until their phases.
+bundled into its runtime package from Phase 3, Sudoku's from Phase 4 and
+Nonograms' from Phase 5, while the platform theme CSS for runtime games is
+generated from the manifest palette. The three inherited legacy games keep their
+browser CSS until their phases.
 
 Runtime-migrated game routes use the manifest game surface. The game menu, the
 game page frame and the isolated runtime share that background, and the platform
@@ -366,7 +473,10 @@ exist in every declared locale; platform-source keys refer to platform
 vocabulary and are not duplicated into game packages. The language fallback
 chain is selected locale, then the declared default locale, then the platform
 message. Build-time validation rejects raw keys in shipped game content. Shared
-components use platform labels; truly game-specific labels stay game-owned.
+components use platform labels; truly game-specific labels stay game-owned. The
+shared platform vocabulary includes `Classic`, `Color` (used by leaderboards
+and shared surfaces for Color Nonograms) and `Grid size`; game-specific labels
+such as `Colors` or line naming stay in game locale resources.
 
 Guide content is required structured data: at least one section with localized
 titles and paragraphs, and an optional demo id per section. Written instructions
@@ -381,8 +491,9 @@ components only for games that still use the legacy path; runtime games provide
 their demo content in the runtime package. The repository test compares declared
 demos with the runtime/adapter implementation when demos are declared. Guide
 demos are not a general tutorial programming framework. Sokoban runs its guide
-demos in the isolated guide-demo mode from Phase 3 and Sudoku from Phase 4.
-Legacy games continue to use their browser guide-demo components until their phases.
+demos in the isolated guide-demo mode from Phase 3, Sudoku from Phase 4 and
+Nonograms from Phase 5. The three inherited legacy games continue to use their
+browser guide-demo components until their phases.
 
 ## Runtime package metadata
 
@@ -403,15 +514,15 @@ in the framework-free `packages/<game>/src` package. The build emits SHA-256 int
 byte sizes and package/contract versions. A runtime may receive only resources
 and worker source declared by its current verified package; there is no general
 resource fetch proxy. Assets the runtime may need are declared rather than
-fetched from same-origin URLs. Sokoban is packaged this way from Phase 3 and
-Sudoku from Phase 4; the other four games remain on legacy source entries until
-their phases. Shipped manifests declare manifest schema version 2, runtime
+fetched from same-origin URLs. Sokoban is packaged this way from Phase 3,
+Sudoku from Phase 4 and Nonograms from Phase 5; the other three games remain on
+legacy source entries until their phases. Shipped manifests declare manifest schema version 2, runtime
 contract version 2 and host-compatible supported versions [2]. The package
 format remains version 1; cached runtime packages are not invalidated by the
 How to Play change because they do not embed the manifest and their runtime
 contract is unchanged.
-Sokoban's and Sudoku's package versions are 2 because their runtimes use the
-prepared-level handoff.
+Sokoban's, Sudoku's and Nonograms' package versions are 2 because their runtimes
+use the prepared-level handoff.
 
 ## Isolated runtime host and package verification
 
@@ -467,8 +578,16 @@ the board's difficulty. History and pack surfaces render the declared level
 facts, and leaderboard results retain the completion facts in
 `leaderboard_results.presentation` (migration 040) so the generic platform
 annotations can render them. Sudoku's hint annotation uses the declared
-`Hints used` fact. Game phases own the fact keys they declare in their
-manifests.
+`Hints used` fact. Nonograms supplies a `gridSize` text token (for example
+`5x5`; the presentation-fact grammar disallows a multiplication sign and
+spaces) and, for Color levels, a `colors` number. It adds no completion facts
+because the legacy game had no leaderboard hint annotation; its result-sheet
+`Hints used` metric remains runtime-supplied. Nonograms also attaches the same
+level facts to locally prepared runtime levels through the existing
+`GameLevel.presentation` field, so offline History and Continue surfaces show
+them before server sync. Frozen generated levels keep their stored titles
+(`Random puzzle` for v1 Classic; new v2 Classic levels use `Classic`). Game
+phases own the fact keys they declare in their manifests.
 
 Pack endpoints include the server-materialized pack levels and their
 platform-resolved leaderboard board keys with the pack revision. The browser
@@ -514,13 +633,14 @@ The server registry and the legacy browser registry are built by joining the
 generated manifest registry to explicit executable adapter maps. Runtime browser
 games are composed directly from their generated manifests and packages:
 
-- `apps/server/src/cartridge-adapters.ts` + `game-registry.ts`; Sokoban's and
-  Sudoku's game packages are still imported by the server adapter for
-  validation and generation.
-- `apps/web/src/cartridge-definitions.ts` + `game-definitions.ts` for the four
-  inherited games whose browser adapters have not migrated yet. Sokoban and
-  Sudoku are absent from this legacy map; the registry composes them from their
-  manifests and runtimes. A new runtime game must not add an entry here.
+- `apps/server/src/cartridge-adapters.ts` + `game-registry.ts`; Sokoban's,
+  Sudoku's and Nonograms' game packages are still imported by the server adapter
+  for validation and generation.
+- `apps/web/src/cartridge-definitions.ts` + `game-definitions.ts` for the three
+  inherited games whose browser adapters have not migrated yet (2048, Zip and
+  Minesweeper). Sokoban, Sudoku and Nonograms are absent from this legacy map;
+  the registry composes them from their manifests and runtimes. A new runtime
+  game must not add an entry here.
 - `apps/web/src/registry.ts` composes runtime-game metadata and the remaining
   legacy presentations. A new runtime game does not add a legacy adapter there.
 - `apps/web/src/cartridge-host.ts` and `CartridgePlayer.tsx` for the isolated
@@ -551,9 +671,9 @@ self-contained runtime entry under `packages/<game>/runtime/`, and the
 corresponding server-adapter/generated-registration entries. Run
 `npm run cartridges:generate` only after all required files, assets and server
 adapter registration exist; never hand-edit the generated registration. It does
-not require or permit a legacy browser adapter. Only the four inherited games whose
+not require or permit a legacy browser adapter. Only the three inherited games whose
 non-gameplay surfaces have not migrated still have entries in the transitional
-legacy web maps; Sokoban and Sudoku have none. A new game must not add entries to
+legacy web maps; Sokoban, Sudoku and Nonograms have none. A new game must not add entries to
 `apps/web/src/cartridge-definitions.ts`, the legacy adapter map in
 `apps/web/src/registry.ts`, or `apps/web/game-assets.ts`. The boundary test
 rejects a platform module that imports a game package or game UI outside the
@@ -573,8 +693,20 @@ The migration adds these checks:
   incompatible.
 - **Registry validation:** duplicate ids/orders, duplicate options/resources,
   invalid defaults, unknown/duplicate guide demos, unsupported capability
-  fields, invalid/cyclic/unsatisfiable Quick Play dependencies and
-  inconsistent dependency defaults fail closed.
+  fields, invalid/cyclic/unsatisfiable Quick Play dependencies (per-choice and
+  field-level), invalid beta declarations and inconsistent defaults (including
+  defaults unsatisfiable with beta off) fail closed.
+- **Beta and conditional Quick Play:** `manifest.test.ts` rejects invalid beta
+  values, duplicate or invalid `betaPacks`, `betaPacks` without the `packs`
+  capability, unknown/invalid/self/cyclic field `requires`, choices that cannot
+  be offered and defaults unsatisfiable with beta on or off.
+  `quick-play-options.test.ts` covers beta filtering, conditional field
+  activation and omission, one-offerable-choice hiding, nearest-valid-lower
+  resolution, stale selections and hidden-field handling. The repository test
+  verifies that every `betaPacks` ID is a built-in pack of its own game and that
+  Nonograms remains stable (`beta` absent) while declaring its beta Color
+  choice and Painted Aviary pack. The Phase 5 browser verification covers the
+  rendered behaviour.
 - **Dependency enforcement:** the TypeScript-aware import graph in
   `packages/cartridge-sdk/src/boundary.ts` includes imports, re-exports and
   dynamic imports. It rejects game-to-game, game-to-platform, shared
@@ -619,16 +751,36 @@ The migration adds these checks:
 - **Sudoku migration:** `tests/sudoku-smoke.mjs` covers worker-backed Quick Play
   generation without a server call, platform Reset/Pause/Resume, seed review
   validation, the simplified shared strategic hint panel through its stages and
-  independent cooldowns, dismiss/reopen and unrelated-move behavior, hint-state
-  persistence across full close/offline resume, feedback, accounting, layout
-  stability and both number-pad layouts; Share code replay,
+  independent cooldowns, dismiss/reopen and unrelated-move behavior, frozen
+  open hints under correct/incorrect/unrelated moves and undo, explicit close and
+  evaluation-on-reopen (reopen still-relevant/partially applied; new hint when
+  fully applied or no longer relevant, respecting cooldown), persistence across
+  full close/offline resume, feedback, accounting, layout stability and both
+  number-pad layouts; Share code replay,
   Auto Solve, the result sheet and pack progression.
+- **Nonograms migration:** the Nonograms smoke and unit suites cover the runtime
+  package, worker generation, seed review and historical seed codes, pack
+  progression, strategic hints with Nonogram accounting and cooldown policy,
+  frozen open hints under partial/complete/wrong/unrelated moves and undo,
+  explicit close without evaluation or feedback, reopen of still-relevant or
+  partially applied deductions, new hint requests for fully applied or
+  no-longer-relevant deductions respecting the cooldown, reset/completion
+  clearing, hint-state persistence, Pause/Resume, Reset, Share, result and
+  leaderboard
+  presentation, conditional Quick Play fields and beta content, Game settings,
+  localization, offline package playback and the legacy Nonogram download-cache
+  migration. Phase 5 is implemented locally pending product-owner approval; the
+  [Phase 5 verification record](cartridge-phase-5-verification.md) records the
+  final results.
 - **Development packages:** `apps/web/vite.config.ts` serves the built packages
   and verified metadata in Vite development, and the same client verifies them
   through Cache Storage before a runtime starts.
 
 The Phase 2 browser checks are desktop Chromium against the production build.
 The mandatory Android/iOS installed-PWA real-device gate was owner-confirmed
-before Phase 2 approval. Phase 3 and Phase 4 use the same production build and
-browser suite; owner manual preview and device playtesting remain the human gate
-and are not claimed by the automated checks here.
+before Phase 2 approval. Phase 3, Phase 4 and the Phase 5 branch use the same
+production build and browser suite; owner manual preview and device playtesting
+remain the human gate and are not claimed by the automated checks here. Phase 5
+is implemented locally and awaits product-owner preview, review and approval.
+The final Phase 5 command results, package details and known verification gaps
+are recorded in the [Phase 5 verification record](cartridge-phase-5-verification.md).

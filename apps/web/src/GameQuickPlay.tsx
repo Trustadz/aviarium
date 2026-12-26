@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { CartridgeLocaleResources, CartridgeManifest, CartridgeOptionValue } from '../../../packages/cartridge-sdk/src/manifest.js'
+import { availableQuickPlayChoices, resolveQuickPlayValues, type QuickPlayValues } from '../../../packages/cartridge-sdk/src/quick-play-options.js'
+import { betaGamesEnabled } from '../../../packages/game-sdk/src/preferences.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { WebGame } from './game-web.js'
 import type { ProfilePreferences } from './storage.js'
 import { CartridgePreparer } from './CartridgePreparer.js'
 import { GameMenuActionIcon } from './GameMenu.js'
-import { availableQuickPlayChoices, resolveQuickPlayValues, type QuickPlayValues } from '../../../packages/cartridge-sdk/src/quick-play-options.js'
 import { resolveGamePlayOptions } from './game-settings.js'
 import { useT } from './i18n.js'
 import { QuickPlayCard, type QuickPlayChoice } from './QuickPlay.js'
@@ -33,49 +34,89 @@ export function GameQuickPlay({ game, manifest, locales, profile, canPlay, prefe
   const t = useT()
   const fields = game.quickPlay?.fields ?? []
   const defaults = game.quickPlay?.defaults ?? {}
-  const [values, setValues] = useState<Record<string, string>>(() => {
-    const desired: QuickPlayValues = {}
+  const betaEnabled = betaGamesEnabled(preferences)
+  // Remember per-field choices as strings for the form controls. Values of
+  // currently hidden fields are preserved here, but only offerable fields are
+  // persisted or sent to generation.
+  const [desired, setDesired] = useState<Record<string, string>>(() => {
+    const result: Record<string, string> = {}
     for (const field of fields) {
       let saved: string | null = null
       try { saved = localStorage.getItem(savedKey(game.id, field.key, profile)) } catch { /* Use the default. */ }
-      const savedRaw = saved === null ? undefined
+      const savedChoice = saved === null ? undefined
         : field.choices.find(choice => String(choice.value) === saved)?.value
       const fallback = (defaults[field.key] as CartridgeOptionValue | undefined) ?? field.choices[0]?.value
-      const value = savedRaw ?? fallback
-      if (value !== undefined) desired[field.key] = value
+      const value = savedChoice ?? fallback
+      if (value !== undefined) result[field.key] = String(value)
     }
-    const resolved = resolveQuickPlayValues(fields, defaults, desired)
-    return Object.fromEntries(fields.map(field => [field.key, String(resolved?.[field.key] ?? desired[field.key] ?? '')]))
+    return result
   })
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
 
-  const playOptions = resolveGamePlayOptions(game.id, game.playOptions ?? [], preferences)
-  const raw = Object.fromEntries(fields.flatMap(field => {
-    const choice = field.choices.find(item => String(item.value) === values[field.key]) ??
-      field.choices.find(item => item.value === defaults[field.key]) ?? field.choices[0]
+  const desiredValues = useMemo<QuickPlayValues>(() => Object.fromEntries(fields.flatMap(field => {
+    const choice = field.choices.find(item => String(item.value) === desired[field.key])
     return choice ? [[field.key, choice.value] as const] : []
+  })), [fields, desired])
+  // Resolve against the current beta preference and the conditional field
+  // declarations, so a hidden or beta-disabled saved choice never leaks into
+  // generation. Hidden fields still contribute their remembered form state.
+  const resolved = useMemo(() => resolveQuickPlayValues(fields, defaults, desiredValues, undefined, { betaEnabled }),
+    [fields, defaults, desiredValues, betaEnabled])
+  const values = Object.fromEntries(fields.map(field => {
+    const value = resolved?.[field.key] ?? desiredValues[field.key] ?? desired[field.key]
+    return [field.key, value === undefined ? '' : String(value)]
   }))
-  const available = availableQuickPlayChoices(fields, raw)
-  const board = Object.fromEntries(fields.map(field => [field.key, raw[field.key]]))
+  const selection: QuickPlayValues = resolved ?? desiredValues
+  const available = availableQuickPlayChoices(fields, selection, { betaEnabled })
+  // A field with no offerable choice is hidden (including one whose conditional
+  // `requires` is unsatisfied). A multi-choice field filtered down to a single
+  // offerable choice is redundant and hidden as well, matching the previous
+  // Variation behaviour when beta games are off.
+  const visibleFields = fields.filter(field => {
+    const count = available.get(field.key)?.size ?? 0
+    return count > 0 && (field.choices.length === 1 || count > 1)
+  })
+  // Only rendered fields contribute to generation. Fields hidden by
+  // conditional visibility, beta filtering or single-choice redundancy are not
+  // sent, so remembered or stale hidden values cannot affect the puzzle.
+  const board = Object.fromEntries(visibleFields.flatMap(field => {
+    const indices = available.get(field.key)
+    if (!indices?.size) return []
+    const selected = selection[field.key]
+    if (field.choices.some((choice, index) => indices.has(index) && choice.value === selected))
+      return [[field.key, selected]]
+    const first = field.choices.find((_, index) => indices.has(index))
+    return first ? [[field.key, first.value]] : []
+  }))
+  const persistedKey = JSON.stringify(visibleFields.map(field => [field.key, values[field.key] ?? '']))
 
   useEffect(() => {
-    for (const field of fields) {
+    for (const field of visibleFields) {
       try { localStorage.setItem(savedKey(game.id, field.key, profile), values[field.key] ?? '') }
       catch { /* The selection stays usable without persistence. */ }
     }
-  }, [fields, game.id, profile, values])
+    // Hidden fields are deliberately not written: their last offerable choice
+    // stays remembered (for example Color when beta games are switched off).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.id, profile, persistedKey])
 
   function changeField(fieldKey: string, nextValue: string) {
     const field = fields.find(item => item.key === fieldKey)
     const choice = field?.choices.find(item => String(item.value) === nextValue)
     if (!field || !choice) return
-    const resolved = resolveQuickPlayValues(fields, defaults, { ...raw, [fieldKey]: choice.value }, fieldKey)
-    if (!resolved) return
-    setValues(Object.fromEntries(fields.map(item => [item.key, String(resolved[item.key] ?? '')])))
+    setDesired(current => {
+      const next = { ...current }
+      // Keep the currently offered visible choices in the desired state while
+      // preserving remembered values for hidden fields.
+      for (const item of visibleFields) if (values[item.key] !== undefined) next[item.key] = values[item.key]!
+      next[fieldKey] = String(choice.value)
+      return next
+    })
   }
 
-  const primary: QuickPlayChoice[] = fields.map(field => ({
+  const playOptions = resolveGamePlayOptions(game.id, game.playOptions ?? [], preferences)
+  const primary: QuickPlayChoice[] = visibleFields.map(field => ({
     key: field.key,
     label: t(field.label),
     value: values[field.key] ?? '',
@@ -88,12 +129,14 @@ export function GameQuickPlay({ game, manifest, locales, profile, canPlay, prefe
     void Promise.resolve(launch(level)).then(opened => {
       if (opened === false) setBusy(false)
     }).catch(error => {
+      console.error('Quick Play could not open the prepared puzzle:', error)
       setBusy(false)
       setProblem(error instanceof Error ? error.message : t('The game could not prepare this puzzle.'))
     })
   }
 
-  function failed() {
+  function failed(error?: { code?: string; message?: string }) {
+    console.error('Quick Play preparation failed:', error?.code, error?.message)
     setBusy(false)
     setProblem(t('The game could not prepare this puzzle.'))
   }

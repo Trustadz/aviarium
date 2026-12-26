@@ -54,6 +54,7 @@ export function CartridgePreparer({ gameId, manifest, locales, theme, reader, pr
   function report(code: string, message: string) {
     if (failure.current) return
     failure.current = code
+    console.error('Cartridge preparation failed:', code, message)
     clearPreparationTimers()
     callbacks.current.onError({ code, message })
   }

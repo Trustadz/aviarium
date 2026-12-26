@@ -1,0 +1,104 @@
+/* Runtime-only Nonograms presentation: the isolated document, shared gameplay
+   page packing, pack art, the hint-panel header slot and the guide example
+   frame. Platform chrome lives outside the iframe. */
+html, body { height: 100%; margin: 0; }
+body { overflow: hidden; background: var(--surface); color: var(--text); }
+#cartridge-root { height: 100%; color: var(--text); }
+#cartridge-root > * { flex: 1 1 auto; min-width: 0; min-height: 0; }
+body[data-input="pointer"] .nonogram-cell:focus-visible,
+body[data-input="pointer"] .nonogram-tool:focus-visible,
+body[data-input="pointer"] .nonogram-palette .cds-button:focus-visible { outline: none; }
+.nonogram-runtime-preview { width: 100%; height: 100%; display: block; }
+
+/* Gameplay page: the shared shell owns padding and the header. The board and
+   controls keep their geometry whether or not the hint panel is open. */
+.nonogram-play {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+  --nonogram-page-pad: 14px;
+}
+.nonogram-play > .pack-play-art {
+  z-index: -1; position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; opacity: .14; pointer-events: none;
+}
+.nonogram-play[data-color-board] > .pack-play-art { opacity: .08; filter: saturate(.7) contrast(.9); }
+.reader .nonogram-play > .pack-play-art { filter: grayscale(1); opacity: .1; }
+.reader .nonogram-play[data-color-board] > .pack-play-art { opacity: .06; }
+.nonogram-play > .nonogram-header-region,
+.nonogram-play > .play-layout { position: relative; z-index: 1; }
+.nonogram-play > .nonogram-header-region { min-width: 0; }
+.nonogram-play > .nonogram-header-region[aria-hidden="true"] { visibility: hidden; }
+.nonogram-play > .nonogram-hint-panel {
+  position: absolute; z-index: 2; width: auto;
+  left: var(--nonogram-page-pad); right: var(--nonogram-page-pad);
+}
+.nonogram-play .play-layout {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch; gap: 22px;
+}
+.nonogram-play .board-wrap {
+  min-width: 0; min-height: 0; container-type: size;
+  /* Match Sudoku: bottom-align the board and controls so the header slot above
+     the board has maximum room for the multi-stage hint panel. */
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.nonogram-play .board-wrap > .nonogram-board {
+  --nonogram-cell: min(calc(100cqw * var(--cell-width-share)),
+    calc(100cqh * var(--cell-height-share)), var(--cell-cap));
+  width: calc(var(--nonogram-cell) * var(--cell-width-factor));
+  font-size: calc(var(--nonogram-cell) * .5);
+}
+.nonogram-play .play-controls {
+  min-width: 0; min-height: 0; display: grid; align-content: end; gap: 10px;
+}
+.nonogram-palette { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.nonogram-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.nonogram-tools .nonogram-tool { min-width: 0; }
+.nonogram-tools .nonogram-hint { grid-column: 1 / -1; justify-content: center; }
+
+/* Portrait stacks the board above the controls and sizes the board by width. */
+@media (max-width: 800px) and (orientation: portrait) {
+  .nonogram-play { max-width: 640px; }
+  .nonogram-play .play-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  .nonogram-play .play-controls { align-content: end; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .nonogram-play .play-layout { gap: 14px; }
+  .nonogram-play .play-controls { gap: 6px; }
+  .nonogram-palette { gap: 4px; }
+  .nonogram-tools { gap: 6px; }
+}
+@media (max-width: 530px) {
+  .nonogram-play { --nonogram-page-pad: 12px; }
+}
+/* On short viewports the header slot is height-constrained: let the single
+   panel scroll as a whole so its close and navigation stay reachable. */
+@media (max-height: 600px) {
+  .nonogram-play > .nonogram-hint-panel { overflow-y: auto; }
+  .nonogram-play > .nonogram-hint-panel .cds-hint-panel-content {
+    flex: none; overflow: visible; max-height: none;
+  }
+}
+
+/* How to play: the practice board grows with its content; the host sizes the
+   frame and the main guide page scrolls normally. */
+.nonogram-guide-runtime {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  width: 100%; padding: 10px; box-sizing: border-box; text-align: center;
+}
+.nonogram-guide-runtime .guide-nonogram { width: min(100%, 282px); }
+.guide-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.guide-buttons .cds-button { min-width: 44px; min-height: 44px; padding: 5px 9px; font-weight: 700; }
+.guide-feedback { width: 100%; margin: 0; color: var(--text); font-weight: 640; }
+.guide-feedback:empty { position: absolute; }

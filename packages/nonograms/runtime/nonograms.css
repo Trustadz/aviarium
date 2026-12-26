@@ -1,0 +1,331 @@
+/* Nonograms · blue-grey paper palette. The runtime owns its board, clues,
+   palette, hint targets and guide visuals; the platform owns player chrome
+   outside the isolated document. */
+.nonogram-theme {
+  --surface: #e5edf3;
+  --text: #17374b;
+  --muted: #455c6d;
+  --accent: #24536c;
+  --accent-strong: #143f55;
+  --button-text: #fffbf0;
+  --tint: #d8e6ef;
+  --border: #aebfca;
+  --error-background: #f8e5dc;
+  --error-text: #8a3827;
+  --feedback: #743b2c;
+  --game-page: #e5edf3;
+  /* Game-owned paper and clue colours keep the legacy blue-page/cream-board
+     appearance while platform surfaces use the manifest theme tokens. */
+  --nonogram-paper: #fffbf0;
+  --nonogram-clue: #d8e6ef;
+  --grid-line: #24536c;
+  --grid-hint: #9b600d;
+  --pixel-blue: light-dark(#2f6fd0, #7db4ff);
+  --pixel-orange: light-dark(#c2601b, #f0a35e);
+  --pixel-green: light-dark(#2f7d4f, #7fc79b);
+  --pixel-red: light-dark(#b23b3b, #ef8a8a);
+  --pixel-yellow: light-dark(#a97b00, #f2cf5b);
+  --pixel-purple: light-dark(#6b46a8, #b398e8);
+  --pixel-teal: light-dark(#1f7a7a, #79caca);
+  --pixel-brown: light-dark(#7a5230, #c49a75);
+  --pixel-ink: #fff;
+  color-scheme: light;
+  color: var(--text);
+}
+.app[data-theme=dark] .nonogram-theme,
+.app[data-theme=dark].nonogram-theme {
+  --surface: #112534;
+  --text: #fff4de;
+  --muted: #becedc;
+  --accent: #accfe4;
+  --accent-strong: #cce6f5;
+  --button-text: #132938;
+  --tint: #2b495e;
+  --border: #4b687d;
+  --error-background: #593b35;
+  --error-text: #ffd4c6;
+  --feedback: #f5b49c;
+  --game-page: #112534;
+  --nonogram-paper: #1a3345;
+  --nonogram-clue: #2b495e;
+  --grid-line: #accfe4;
+  --grid-hint: #ffd285;
+  color-scheme: dark;
+}
+.app.reader .nonogram-theme,
+.app.reader.nonogram-theme {
+  --surface: #fff;
+  --text: #000;
+  --muted: #353535;
+  --accent: #111;
+  --accent-strong: #111;
+  --button-text: #fff;
+  --tint: #eee;
+  --border: #777;
+  --error-background: #eee;
+  --error-text: #111;
+  --feedback: #111;
+  --game-page: #fff;
+  --nonogram-paper: #fff;
+  --nonogram-clue: #eee;
+  --grid-line: #222;
+  --grid-hint: #000;
+  color-scheme: light;
+}
+.app[data-theme=dark].reader .nonogram-theme,
+.app[data-theme=dark].reader.nonogram-theme {
+  --surface: #141414;
+  --text: #fff;
+  --muted: #ddd;
+  --accent: #fff;
+  --accent-strong: #fff;
+  --button-text: #111;
+  --tint: #303030;
+  --border: #aaa;
+  --error-background: #303030;
+  --error-text: #fff;
+  --feedback: #fff;
+  --game-page: #080808;
+  --nonogram-paper: #141414;
+  --nonogram-clue: #303030;
+  --grid-line: #ccc;
+  --grid-hint: #fff;
+  color-scheme: dark;
+}
+
+.nonogram-board {
+  --clue-width: calc(var(--row-clues) * .72em + .45em);
+  --clue-size: clamp(6px, calc(var(--nonogram-cell, 2rem) * .40), 20px);
+  --grid-rule: 1px solid var(--border);
+  width: min(100%, 560px);
+  font: 650 clamp(.75rem, 2.75vw, 1rem)/1.15 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.nonogram-board[data-color] {
+  --clue-width: calc(var(--row-clues) * .96em + .2em);
+}
+
+/* Colored clue boxes. The boxes themselves are the color key and the number. */
+.nonogram-clue-box {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 1.12em; height: 1.16em; padding: 0 .14em;
+  border-radius: 4px; background: var(--nonogram-clue); color: var(--text);
+  font-size: 1em; font-weight: 800; line-height: 1; flex: none;
+}
+.nonogram-clue-box[data-color] { background: var(--pixel-color); color: var(--pixel-ink); }
+.nonogram-clue-box-empty { color: var(--muted); font-weight: 650; }
+.nonogram-row-clue {
+  display: flex; flex-wrap: wrap; align-content: center; justify-content: flex-end;
+  gap: 2px; min-width: 0; padding-right: 2px;
+  font-size: var(--clue-size); line-height: 1; white-space: nowrap; overflow: hidden;
+}
+.nonogram-column-clues > div {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  gap: 2px; padding-bottom: 2px; font-size: var(--clue-size); line-height: 1;
+}
+.nonogram-column-clues, .nonogram-row {
+  display: grid;
+  grid-template-columns: var(--clue-width) repeat(var(--columns), minmax(0, 1fr));
+}
+.nonogram-column-spacer { display: block; }
+.nonogram-row { height: var(--nonogram-cell, 2.2rem); align-items: stretch; }
+.nonogram-row .nonogram-cell { height: 100%; aspect-ratio: auto; }
+
+/* Fulfilled and conflicting clue feedback. Fulfilled lines dim (Classic) or
+   darken their boxes (Color); conflicting lines colour Classic clues or shake
+   Color clues without changing their colours. Reader mode underlines instead
+   of moving, and reduced motion removes the shake everywhere. */
+.nonogram-board:not([data-color]) .nonogram-row-clue[data-complete=true]:not([data-conflict=true]),
+.nonogram-board:not([data-color]) .nonogram-column-clues > div[data-complete=true]:not([data-conflict=true]) { opacity: .72; }
+.nonogram-board[data-color] .nonogram-row-clue[data-complete=true]:not([data-conflict=true]) .nonogram-clue-box,
+.nonogram-board[data-color] .nonogram-column-clues > div[data-complete=true]:not([data-conflict=true]) .nonogram-clue-box {
+  background: color-mix(in srgb, var(--pixel-color) 80%, #000);
+}
+.nonogram-board:not([data-color]) .nonogram-row-clue[data-conflict=true],
+.nonogram-board:not([data-color]) .nonogram-column-clues > div[data-conflict=true] {
+  color: var(--error-text);
+}
+.nonogram-row-clue[data-conflict=true],
+.nonogram-column-clues > div[data-conflict=true] {
+  animation: nonogram-shake 220ms ease-in-out 1;
+}
+@keyframes nonogram-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-2px); }
+  40% { transform: translateX(2px); }
+  60% { transform: translateX(-1.5px); }
+  80% { transform: translateX(1.5px); }
+}
+.reader .nonogram-row-clue[data-conflict=true],
+.reader .nonogram-column-clues > div[data-conflict=true] {
+  animation: none;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+.reader .nonogram-row-clue[data-conflict=true] > *,
+.reader .nonogram-column-clues > div[data-conflict=true] > * {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nonogram-row-clue[data-conflict=true],
+  .nonogram-column-clues > div[data-conflict=true] { animation: none; }
+}
+/* Pause freezes every running board/hint motion in place. */
+.nonogram-play[data-paused] * { animation-play-state: paused !important; }
+
+.nonogram-cell {
+  display: grid; place-items: center; position: relative; min-width: 0; aspect-ratio: 1; padding: 0;
+  border: 0; border-right: var(--grid-rule); border-bottom: var(--grid-rule);
+  background: var(--nonogram-paper); color: var(--text);
+  touch-action: none; user-select: none;
+}
+.nonogram-cell[data-mark="1"] { background: var(--accent); }
+.nonogram-cell:focus-visible { z-index: 2; outline: 2px solid var(--text); outline-offset: 1px; }
+.reader .nonogram-cell:focus-visible { outline: 3px solid var(--text); outline-offset: -3px; }
+.nonogram-cell:disabled { cursor: default; opacity: 1; }
+.nonogram-cell[aria-disabled=true] { cursor: default; }
+.nonogram-row:first-child .nonogram-cell { border-top: 1px solid var(--text); }
+.nonogram-row .nonogram-cell:first-of-type { border-left: 1px solid var(--text); }
+.nonogram-row .nonogram-cell:last-of-type { border-right-color: var(--text); }
+.nonogram-row:last-child .nonogram-cell { border-bottom-color: var(--text); }
+.nonogram-board .nonogram-row .nonogram-cell:nth-of-type(5n):not(:last-of-type) { border-right: 2px solid var(--border); }
+.nonogram-board .nonogram-row:nth-child(5n):not(:last-child) .nonogram-cell { border-bottom: 2px solid var(--border); }
+.nonogram-board .nonogram-cell[data-mark="1"] { background: var(--nonogram-paper); }
+.nonogram-board .nonogram-cell[data-mark="1"]::after {
+  content: ''; position: absolute; inset: 6%; border-radius: 2px;
+  background: var(--accent); pointer-events: none;
+}
+.nonogram-board .nonogram-cell[data-color]::after { background: var(--pixel-color); }
+.nonogram-board[data-solved=true] .nonogram-cell[data-mark="1"] { background: var(--accent); }
+.nonogram-board[data-solved=true] .nonogram-cell[data-mark="1"]::after { content: none; }
+.nonogram-board[data-solved=true] .nonogram-cell[data-color] { background: var(--pixel-color); }
+
+/* Hint feedback: the current line gets a quiet wash, the squares the clues
+   force get a ring, and the final square gets a stronger ring. */
+.nonogram-board .nonogram-cell[data-hint-line=true] {
+  background: color-mix(in srgb, var(--grid-hint) 16%, var(--nonogram-paper));
+}
+.nonogram-cell[data-hint-cell=true] { box-shadow: inset 0 0 0 2px var(--grid-hint); }
+.nonogram-cell[data-hint-target=true] { box-shadow: inset 0 0 0 3px var(--accent-strong); z-index: 1; }
+.nonogram-column-clues > div[data-hint], .nonogram-row-clue[data-hint] {
+  color: var(--accent-strong); background: var(--nonogram-clue); border-radius: 4px;
+}
+.reader .nonogram-column-clues > div[data-hint],
+.reader .nonogram-row-clue[data-hint],
+.reader .nonogram-column-clues > div[data-hint] > *,
+.reader .nonogram-row-clue[data-hint] > * {
+  text-decoration: underline; text-decoration-thickness: 2px;
+}
+
+/* Color palette swatches: game-owned visuals inside shared focus/target sizing. */
+.nonogram-palette .nonogram-color,
+.nonogram-palette .nonogram-blank-choice {
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0;
+  display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent;
+}
+.nonogram-palette .cds-button:hover:not(:disabled),
+.nonogram-palette .cds-button[aria-pressed=true] { background: transparent; }
+.nonogram-color-swatch {
+  width: 34px; height: 34px; border-radius: 6px;
+  background: var(--pixel-color);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 28%, transparent);
+}
+.nonogram-color[aria-pressed=true] .nonogram-color-swatch,
+.nonogram-blank-choice[aria-pressed=true] .nonogram-blank-swatch {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text);
+}
+.nonogram-blank-swatch {
+  width: 34px; height: 34px; border-radius: 6px;
+  display: grid; place-items: center;
+  background: var(--nonogram-paper); color: var(--text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 28%, transparent);
+  font-size: 1.45rem; font-weight: 500; line-height: 1;
+}
+
+/* Fixed palette tokens. The same data-color value is used by clue boxes,
+   cells and palette swatches. */
+:is(.nonogram-board, .nonogram-palette) [data-color=blue] {
+  --pixel-color: var(--pixel-blue); --pixel-ink: light-dark(#fff, #101010);
+}
+:is(.nonogram-board, .nonogram-palette) [data-color=orange] {
+  --pixel-color: var(--pixel-orange); --pixel-ink: light-dark(#24140a, #101010);
+}
+:is(.nonogram-board, .nonogram-palette) [data-color=green] {
+  --pixel-color: var(--pixel-green); --pixel-ink: light-dark(#fff, #101010);
+}
+:is(.nonogram-board, .nonogram-palette) [data-color=red] {
+  --pixel-color: var(--pixel-red); --pixel-ink: light-dark(#fff, #101010);
+}
+:is(.nonogram-board, .nonogram-palette) [data-color=yellow] {
+  --pixel-color: var(--pixel-yellow); --pixel-ink: light-dark(#2c2200, #101010);
+}
+:is(.nonogram-board, .nonogram-palette) [data-color=purple] {
+  --pixel-color: var(--pixel-purple); --pixel-ink: light-dark(#fff, #101010);
+}
+:is(.nonogram-board, .nonogram-palette) [data-color=teal] {
+  --pixel-color: var(--pixel-teal); --pixel-ink: light-dark(#fff, #101010);
+}
+:is(.nonogram-board, .nonogram-palette) [data-color=brown] {
+  --pixel-color: var(--pixel-brown); --pixel-ink: light-dark(#fff, #101010);
+}
+
+/* On very narrow phones, boxes would eat the grid. Fall back to compact
+   colored numbers while keeping the same clue order. */
+@media (max-width: 350px) {
+  .nonogram-clue-box {
+    min-width: 0; height: auto; padding: 0; border-radius: 0;
+    background: none !important; color: var(--pixel-color);
+  }
+  .nonogram-clue-box-empty { color: var(--muted); }
+  .nonogram-row-clue[data-conflict=true] .nonogram-clue-box,
+  .nonogram-column-clues > div[data-conflict=true] .nonogram-clue-box {
+    background: none; color: var(--error-text);
+  }
+}
+
+/* ── How to play practice board ─────────────────────────────────────────── */
+
+/* Keep the legacy paper controls on the blue game page. */
+.nonogram-tools .cds-button,
+.guide-buttons .cds-button:not(.cds-button--quiet) { background: var(--nonogram-paper); }
+.nonogram-tools .cds-button:hover:not(:disabled),
+.nonogram-tools .cds-button[aria-pressed=true],
+.nonogram-tools .cds-button[aria-expanded=true],
+.guide-buttons .cds-button:not(.cds-button--quiet):hover:not(:disabled),
+.guide-buttons .cds-button:not(.cds-button--quiet)[aria-pressed=true] { background: var(--nonogram-clue); }
+
+.guide-nonogram { width: min(100%, 282px); }
+.guide-nonogram-line {
+  display: grid;
+  grid-template-columns: minmax(2em, .85fr) repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  margin-bottom: 2px;
+}
+.guide-nonogram-line [data-mark] {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text);
+  background: var(--nonogram-paper);
+  font-weight: 750;
+}
+.guide-nonogram-line button { touch-action: none; user-select: none; }
+.guide-column-clue[data-conflict=true] { color: var(--error-text); }
+.guide-column-clue[data-conflict=true],
+.guide-column-clue[data-conflict=true] > span { text-decoration: underline; }
+.guide-nonogram-line button[data-mark]:hover { border-color: var(--accent); }
+.guide-nonogram-line [data-mark="1"] { background: var(--accent); }
+.guide-column-clue, .guide-row-clue {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  font-weight: 750;
+  line-height: 1.25;
+}
+.guide-column-clue { align-content: end; padding-block-end: 3px; }
+.guide-nonogram-line:has(button) .guide-row-clue { background: var(--nonogram-clue); border-radius: 5px; }

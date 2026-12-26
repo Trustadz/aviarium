@@ -73,10 +73,11 @@ test('the shared hint panel keeps title, explanation and compact revealed-stage 
 
   const finalStage = renderToStaticMarkup(createElement(StrategicHintPanel, {
     labels, open: true, title: 'Hidden single', body: 'Place it.', step: 3, revealedStep: 3,
-    action: { label: 'Apply deduction', onClick: () => undefined }, onClose: () => undefined,
+    onClose: () => undefined,
   }))
   assert.doesNotMatch(finalStage, /cds-hint-progress/)
-  assert.match(finalStage, /Apply deduction/)
+  // Hints never offer a button that applies the deduction or solves the cell.
+  assert.doesNotMatch(finalStage, /cds-hint-apply|Apply deduction/)
   assert.match(finalStage, /class="cds-button cds-button--quiet cds-hint-nav-button cds-hint-next is-hidden"/)
   assert.doesNotMatch(finalStage, /class="cds-button cds-button--quiet cds-hint-nav-button cds-hint-previous is-hidden"/)
 })
@@ -105,4 +106,6 @@ test('shared labels provide the header vocabulary and keep the compatibility lab
   assert.ok(labels.includes('Time'))
   assert.ok(labels.includes('Undo'))
   assert.ok(labels.includes('Undo move'))
+  assert.ok(labels.includes('Classic'))
+  assert.ok(labels.includes('Color'))
 })

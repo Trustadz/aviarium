@@ -16,7 +16,6 @@ import {
   runtimePackPresentation,
 } from './game-defaults.js'
 import { minesweeperDemos, minesweeperWeb } from './minesweeper-web.js'
-import { nonogramsDemos, nonogramsWeb } from './nonograms-web.js'
 import { twenty48Demos, twenty48Web } from './twenty48-web.js'
 import { zipDemos, zipWeb } from './zip-web.js'
 
@@ -26,7 +25,6 @@ interface WebCartridgeAdapter {
 }
 
 const adapters: Readonly<Record<string, WebCartridgeAdapter>> = {
-  nonograms: { game: nonogramsWeb, demos: nonogramsDemos },
   '2048': { game: twenty48Web, demos: twenty48Demos },
   zip: { game: zipWeb, demos: zipDemos },
   minesweeper: { game: minesweeperWeb, demos: minesweeperDemos },
@@ -69,10 +67,12 @@ function quickPlay(manifest: CartridgeManifest, locales: CartridgeLocaleResource
     fields: manifest.options.quickPlay.fields.map(field => ({
       key: field.key,
       label: gameText(field.label, locales),
+      ...(field.requires ? { requires: field.requires } : {}),
       choices: field.choices.map(choice => ({
         value: choice.value,
         label: choice.label ? gameText(choice.label, locales) : String(choice.value) as Message,
         ...(choice.requires ? { requires: choice.requires } : {}),
+        ...(choice.beta ? { beta: choice.beta } : {}),
       })),
     })),
     defaults: manifest.options.quickPlay.defaults ?? {},
@@ -133,6 +133,7 @@ function compose(entry: GeneratedCartridge): WebGame {
     quickPlay: quickPlay(manifest, locales),
     menuActions: menuActions(manifest, locales),
     playSeed: manifest.capabilities.optional.playSeed,
+    betaPacks: manifest.betaPacks,
     guide: adapter ? guideSections(manifest, locales, adapter.demos) : runtimeGuideSections(manifest, locales),
     guideIntro: manifest.guide?.intro ? gameText(manifest.guide.intro, locales) : undefined,
     url: '/games/' + manifest.id,

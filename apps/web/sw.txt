@@ -91,6 +91,34 @@ async function packagedInstalls(game) {
   return found
 }
 
+async function legacyPackagedCaches() {
+  const names = await caches.keys()
+  const found = []
+  for (const game of Object.keys(cartridgePackages)) {
+    if (!names.includes(gameCache(game))) continue
+    if ((await packagedInstalls(game)).length) continue
+    found.push(game)
+  }
+  return found
+}
+
+// A game that used to be downloaded as a legacy browser player is migrated to
+// its packaged runtime as soon as the app is online. The old cache is removed
+// only after the new package is fully stored, so an interrupted or offline
+// migration keeps it for the next attempt (saves live separately in IndexedDB).
+async function migrateLegacyPackage(game) {
+  const legacyName = gameCache(game)
+  const legacy = await caches.open(legacyName)
+  const playedAt = (await lastPlayed(legacy)) ?? Date.now()
+  try {
+    await installPackagedGame(game, playedAt)
+  } catch {
+    return false
+  }
+  await caches.delete(legacyName)
+  return true
+}
+
 async function installedGames() {
   const names = await caches.keys()
   const installed = {}
@@ -212,6 +240,7 @@ async function removeGame(game) {
   if (Object.hasOwn(cartridgePackages, game)) {
     for (const name of (await caches.keys()).filter(key => key.startsWith(packagePrefix(game))))
       await caches.delete(name)
+    await caches.delete(gameCache(game))
     return
   }
   await caches.delete(gameCache(game))
@@ -246,9 +275,11 @@ async function manageDownloads({ operation, game }) {
     if (!known) throw new Error('Unknown game')
     if (Object.hasOwn(installed, game) && await gameIsCurrent(game)) {
       await touchGame(game)
+      if (Object.hasOwn(cartridgePackages, game)) await caches.delete(gameCache(game))
     } else {
       try {
         await installGame(game, Date.now())
+        if (Object.hasOwn(cartridgePackages, game)) await caches.delete(gameCache(game))
       } catch (error) {
         // A failed update must not discard a working downloaded package.
         if (!Object.hasOwn(installed, game)) throw error
@@ -265,10 +296,12 @@ async function manageDownloads({ operation, game }) {
       if (!expired.includes(id) && !await gameIsCurrent(id)) updates.push(id)
     }
     const retired = (await caches.keys()).filter(retiredShell)
-    if (expired.length || updates.length || retired.length) {
+    const legacy = await legacyPackagedCaches()
+    if (expired.length || updates.length || retired.length || legacy.length) {
       const live = await fetch('/health/ready', { cache: 'no-store', signal: AbortSignal.timeout(5000) }).catch(() => undefined)
       if (live?.ok && (await live.json().catch(() => undefined))?.status === 'ok') {
         await retireShells(retired, installed)
+        await Promise.allSettled(legacy.map(game => migrateLegacyPackage(game)))
         for (const id of expired) await removeGame(id)
         await Promise.allSettled(updates.map(id => installGame(id, installed[id])))
         await expirePackages()

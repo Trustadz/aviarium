@@ -68,8 +68,11 @@ export interface GamePlayOption {
 export interface GameQuickPlayField {
   key: string
   label: Message
+  /** Conditional field visibility using the approved `requires` declaration shape. */
+  requires?: Readonly<Record<string, readonly CartridgeOptionValue[]>>
   choices: readonly { value: CartridgeOptionValue; label: Message;
-    requires?: Readonly<Record<string, readonly CartridgeOptionValue[]>> }[]
+    requires?: Readonly<Record<string, readonly CartridgeOptionValue[]>>
+    beta?: boolean }[]
 }
 
 /** Game-owned bridge from a shared seed payload to a playable generated level. */
@@ -151,8 +154,8 @@ export interface WebGame extends GameMetadata {
   /** Optional one-line introduction under the How to play heading. */
   guideIntro?: Message
   packs?: PackPresentation
-  /** A pack that should only be listed while beta games are enabled. */
-  packIsBeta?(pack: PackRevision): boolean
+  /** Built-in pack IDs that are beta content within a stable game. */
+  betaPacks?: readonly string[]
   Player?: ComponentType<GamePlayerProps>
   menu?(context: GameMenuContext): ReactNode
   levelTitle(t: Translate, level: GameLevel): string
@@ -185,6 +188,6 @@ export type ManifestOwnedWebGameField =
   | 'hero' | 'wideArt' | 'darkWideArt' | 'wideArtMobile' | 'darkWideArtMobile'
   | 'appIcon' | 'darkAppIcon' | 'playOptions' | 'guide' | 'guideIntro'
   | 'presentationFacts' | 'locales' | 'defaultLocale'
-  | 'scoring' | 'generation' | 'quickPlay' | 'menuActions' | 'playSeed'
+  | 'scoring' | 'generation' | 'quickPlay' | 'menuActions' | 'playSeed' | 'betaPacks'
 
 export type WebGameAdapter = Omit<WebGame, ManifestOwnedWebGameField | 'url'>

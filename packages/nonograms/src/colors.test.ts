@@ -5,8 +5,8 @@ import {
   type NonogramLevel, type NonogramSave,
 } from './contracts.js'
 import {
-  colorClues, colorLinePatterns, findHint, fromColorPicture, isColorPuzzle, lineFitsColorClues, lineMatchesColorClues,
-  matchesColorClues, pictureColors, randomColorPuzzle, solvePuzzle,
+  colorClues, colorLinePatterns, findHint, fromColorPicture, hintLineDeduction, isColorPuzzle, lineFitsColorClues,
+  lineMatchesColorClues, matchesColorClues, pictureColors, randomColorPuzzle, solvePuzzle,
 } from './puzzles.js'
 import { nonogramsGame } from './game.js'
 import { nonogramPuzzleContent } from './leaderboards.js'
@@ -130,6 +130,9 @@ test('a color puzzle offers a forced hint with a color palette', () => {
   if (hint.kind !== 'deduction') return
   assert.ok(hint.deduction.forced.length)
   assert.ok(hint.deduction.colors?.includes('blue') || hint.deduction.colors?.includes('orange'))
+  const line = hintLineDeduction(puzzle, Array(25).fill(0), hint.deduction.orientation, hint.deduction.line)
+  assert.equal(line?.kind, 'deduction')
+  if (line?.kind === 'deduction') assert.deepEqual(line.deduction, hint.deduction)
 })
 
 

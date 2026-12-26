@@ -12,6 +12,25 @@ Object.assign(process.env, {
   PUBLIC_ORIGIN: origin, HOST: '127.0.0.1', AVIARIUM_ENABLED_LOCALES: 'en,nl',
 })
 
+async function waitForOpenHintSaved(page) {
+  await page.waitForFunction(async () => {
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('aviarium')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      const rows = await new Promise((resolve, reject) => {
+        const request = database.transaction('sessions', 'readonly').objectStore('sessions').getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      return rows.some(row => row.data?.game === 'sudoku' && row.data?.hintState?.open === true)
+    } finally {
+      database.close()
+    }
+  })
+}
 async function sudokuRuntimeFrame(page) {
   const handle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
     { state: 'attached', timeout: 20000 })
@@ -117,6 +136,8 @@ try {
   await runtime.getByRole('button', { name: 'Hint', exact: true }).click()
   await runtime.locator('.cds-hint-panel').waitFor()
   assert.match(await runtime.locator('.cds-hint-trigger').getAttribute('aria-label'), /Hint, stap 1 van 3/)
+  // Wait until the open hint is persisted before navigating away and switching language.
+  await waitForOpenHintSaved(page)
   assert.equal(await page.getByRole('button', { name: 'Accountinstellingen', exact: true }).count(), 0)
   await admin.setOffline(false)
   await page.goto(origin)

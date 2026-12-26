@@ -216,7 +216,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const [completions, setCompletions] = useState<string[]>([])
   const [prefs, setPrefs] = useState<ProfilePreferences>()
   const showBetaGames = prefs !== undefined && betaGamesEnabled(prefs, testEnvironment)
-  const packVisible = (pack: PackRevision) => showBetaGames || !findGame(pack.data.game)?.packIsBeta?.(pack)
+  const packVisible = (pack: PackRevision) => showBetaGames || !findGame(pack.data.game)?.betaPacks?.includes(pack.id)
   const [reader, setReader] = useState(() => localStorage.getItem('aviarium:reader') === 'on')
   const [manageInstalls, setManageInstalls] = useState(() => localStorage.getItem('aviarium:manage-installs') === 'on')
   const [active, setActive] = useState<{ session: LocalSession; level: GameLevel; game: WebGame; head: LocalSession; pack?: PackRevision
@@ -368,7 +368,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       current.revision === Number(packRoute[2]) && current.data.game === openGame.id ? current : undefined)
     setPackProblem('')
     void findPack(openGame, packRoute[1], Number(packRoute[2]), true).then(pack => {
-      if (!cancelled) setViewedPack(showBetaGames || !openGame.packIsBeta?.(pack) ? pack : undefined)
+      if (!cancelled) setViewedPack(showBetaGames || !openGame.betaPacks?.includes(pack.id) ? pack : undefined)
     }, error => { if (!cancelled) setPackProblem(errorMessage(error)) })
     return () => { cancelled = true }
   }, [path, openGame, findPack, showBetaGames])

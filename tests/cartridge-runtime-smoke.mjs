@@ -341,11 +341,26 @@ async function testEnvironmentFlow(origin) {
   assert.equal(startUrlCheck.status, 200, 'the offline start URL answers a non-navigation fetch')
   assert.ok(startUrlCheck.type?.includes('text/html'), 'the offline start URL fetch returns the HTML shell')
   const unaliased = await offlinePage.evaluate(async () => {
-    const keys = await caches.keys()
-    const shell = keys.find(key => /^aviarium-[a-f0-9]{12}$/.test(key))
+    let shell
+    let hadAlias = false
+    // The root alias is written by the installer/check refresh; allow a short
+    // settle time and consider every matching shell cache.
+    for (let attempt = 0; attempt < 30 && !hadAlias; attempt++) {
+      const keys = await caches.keys()
+      const shells = keys.filter(key => /^aviarium-[a-f0-9]{12}$/.test(key))
+      for (const key of shells) {
+        const cache = await caches.open(key)
+        if (await cache.match('/')) {
+          hadAlias = true
+          shell = key
+          break
+        }
+        shell ??= key
+      }
+      if (!hadAlias) await new Promise(resolve => setTimeout(resolve, 100))
+    }
     if (!shell) return null
     const cache = await caches.open(shell)
-    const hadAlias = Boolean(await cache.match('/'))
     await cache.delete('/index.html')
     const response = await fetch('/', { cache: 'no-store' })
     return { hadAlias, status: response.status, type: response.headers.get('content-type') }

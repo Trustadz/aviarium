@@ -58,7 +58,7 @@ export interface StrategicHintTriggerProps {
 /**
  * The gameplay Hint button. It opens or reopens a hint, or provides
  * highlight/shake feedback, but never advances a hint. The game owns that
- * decision and supplies shakeKey when the action is unavailable.
+ * decision and supplies shakeKey when a new hint is unavailable.
  *
  * When the panel is closed, the remaining cooldown fills the button from the
  * bottom. While the panel is open the active state is shown instead; the fill
@@ -91,11 +91,6 @@ export function StrategicHintTrigger({
   </button>
 }
 
-export interface StrategicHintAction {
-  label: string
-  onClick: () => void
-}
-
 export interface StrategicHintPanelProps {
   labels: Readonly<Record<string, string>>
   open: boolean
@@ -113,8 +108,6 @@ export interface StrategicHintPanelProps {
   onStepChange?: (step: 1 | 2 | 3) => void
   /** Reveal a new stage. Only the forward arrow calls this. */
   onRevealNext?: () => boolean | void
-  /** An explicit game action such as applying an elimination, not a progression. */
-  action?: StrategicHintAction
   onClose: () => void
   /** Increment to request the brief attention glow. */
   glowKey?: number
@@ -136,7 +129,7 @@ export interface StrategicHintPanelProps {
  */
 export function StrategicHintPanel({
   labels, open, title, body, step, revealedStep, steps = 3, coolingDown = false, remainingMs = 0,
-  durationMs = 0, onStepChange, onRevealNext, action, onClose, glowKey, controlsId, className, style,
+  durationMs = 0, onStepChange, onRevealNext, onClose, glowKey, controlsId, className, style,
 }: StrategicHintPanelProps) {
   const panel = useRef<HTMLDivElement>(null)
   const next = useRef<HTMLButtonElement>(null)
@@ -282,8 +275,6 @@ export function StrategicHintPanel({
     </header>
     <div key={step ?? 'message'} className={'cds-hint-panel-content' + (motion ? ' is-entering-' + motion : '')}>
       <p id={bodyId} className="cds-hint-panel-body" aria-live="polite">{body}</p>
-      {action && <button type="button" className="cds-button cds-button--primary cds-hint-apply"
-        onClick={action.onClick}>{action.label}</button>}
     </div>
     {step && <nav className="cds-hint-nav">
       <button type="button" className={'cds-button cds-button--quiet cds-hint-nav-button cds-hint-previous' +

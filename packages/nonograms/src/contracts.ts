@@ -14,6 +14,16 @@ import { createRandom, generatePuzzle, tierSizes } from './difficulty/generate.j
 export const nonogramsId = 'nonograms'
 /** A new hint can be requested again after this many milliseconds. */
 export const hintCooldownMs = 8_000
+/**
+ * Per-stage hint cooldowns. Each newly revealed stage starts its own cooldown
+ * for the next stage; revealing stage three starts the cooldown for a new hint.
+ * The shared hint panel reads this configuration through `hintCooldownForStage`.
+ */
+export const hintStageCooldownMs = [8_000, 8_000, 8_000] as const
+/** Resolve the configured cooldown for a stage (1-3). */
+export function hintCooldownForStage(stage: 1 | 2 | 3, durations: readonly number[] = hintStageCooldownMs) {
+  return durations[stage - 1] ?? hintCooldownMs
+}
 export const gridSizeSchema = z.literal(randomSizes)
 const largestGridSize = Math.max(...randomSizes)
 const line = z.array(z.number().int().min(0).max(largestGridSize)).min(1).max(Math.ceil(largestGridSize / 2))
@@ -45,6 +55,35 @@ export const colorPuzzleSchema = z.object({
   }))
 export const puzzleContentSchema = z.union([puzzleSchema, colorPuzzleSchema])
 
+const hintTechniqueSchema = z.enum(['single', 'full', 'empty', 'overlap', 'marks', 'unreachable'])
+const hintCellSchema = z.object({
+  index: z.number().int().min(0).max(largestGridSize ** 2 - 1),
+  value: z.number().int().min(1).max(pixelColors.length + 1),
+})
+export const hintDeductionSchema = z.object({
+  orientation: z.enum(['row', 'column']),
+  line: z.number().int().min(0).max(largestGridSize - 1),
+  indexes: z.array(z.number().int().min(0).max(largestGridSize ** 2 - 1)).min(1).max(largestGridSize),
+  technique: hintTechniqueSchema,
+  width: z.number().int().refine(value => randomSizes.includes(value as typeof randomSizes[number]),
+    { message: 'hint width must be a supported grid size' }),
+  forced: z.array(hintCellSchema).min(1).max(largestGridSize),
+  colors: colorListSchema.optional(),
+})
+/**
+ * The game-owned hint state carried in the attempt save. Only an unresolved
+ * strategic deduction is stored; conflict and no-hint messages are ephemeral.
+ * Older saves omit it, and the game revalidates the deduction against the
+ * restored board before offering it again.
+ */
+export const hintStateSchema = z.object({
+  deduction: hintDeductionSchema,
+  stage: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  revealed: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  open: z.boolean(),
+}).refine(state => state.stage <= state.revealed, { message: 'hint stage is beyond revealed stage' })
+export type HintState = z.infer<typeof hintStateSchema>
+
 const marksSchema = z.array(z.literal([0, 1, 2])).max(largestGridSize ** 2)
 const colorMarksSchema = z.array(z.number().int().min(0).max(pixelColors.length + 1)).max(largestGridSize ** 2)
 const saveFields = {
@@ -57,6 +96,13 @@ const saveFields = {
   hintsUsed: z.number().int().min(0).max(100_000).optional(),
   /** Wall-clock time when the next new hint becomes available. */
   hintCooldownUntil: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+  /**
+   * Wall-clock time at which a paused game froze its hint cooldown. Paused
+   * time never consumes the cooldown; older saves omit it.
+   */
+  hintCooldownPausedAt: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+  /** Optional game-owned unresolved strategic hint state. Older saves omit it. */
+  hintState: hintStateSchema.optional(),
 }
 export const nonogramSaveSchema = z.discriminatedUnion('format', [
   z.object({ ...saveFields, format: z.literal(1), board: marksSchema, undo: z.array(marksSchema).max(100) }),
@@ -67,6 +113,33 @@ export type NonogramSave = z.infer<typeof nonogramSaveSchema>
 /** Remaining cooldown before another new hint can be requested. */
 export function hintCooldownRemaining(save: Pick<NonogramSave, 'hintCooldownUntil'>, now = Date.now()) {
   return Math.max(0, (save.hintCooldownUntil ?? 0) - now)
+}
+
+/** Freeze any running hint cooldown while the platform owns the paused state. */
+export function pauseHintCooldown<T extends Pick<NonogramSave, 'hintCooldownUntil'>>(
+  save: T & { hintCooldownPausedAt?: number }, now = Date.now(),
+): T & { hintCooldownPausedAt?: number } {
+  if (save.hintCooldownPausedAt !== undefined) return save
+  const remaining = hintCooldownRemaining(save, now)
+  if (remaining <= 0) return save
+  return { ...save, hintCooldownUntil: now + remaining, hintCooldownPausedAt: now }
+}
+
+/** The frozen remaining cooldown while paused; normal time otherwise. */
+export function hintCooldownRemainingWhilePaused(
+  save: Pick<NonogramSave, 'hintCooldownUntil' | 'hintCooldownPausedAt'>, now = Date.now(),
+) {
+  if (save.hintCooldownPausedAt === undefined) return hintCooldownRemaining(save, now)
+  return Math.max(0, (save.hintCooldownUntil ?? 0) - save.hintCooldownPausedAt)
+}
+
+/** Resume a frozen cooldown from the same remaining time, not from wall time. */
+export function resumeHintCooldown<T extends Pick<NonogramSave, 'hintCooldownUntil'>>(
+  save: T & { hintCooldownPausedAt?: number }, now = Date.now(),
+): T & { hintCooldownPausedAt?: number } {
+  if (save.hintCooldownPausedAt === undefined) return save
+  const remaining = Math.max(0, (save.hintCooldownUntil ?? 0) - save.hintCooldownPausedAt)
+  return { ...save, hintCooldownUntil: remaining > 0 ? now + remaining : undefined, hintCooldownPausedAt: undefined }
 }
 
 /**
@@ -85,12 +158,15 @@ export function challengePreferences(rules: Record<string, unknown> | undefined)
 
 /**
  * Clear the player's marks while keeping the attempt intact. Outcome and
- * identity fields (elapsed time, completion, revisions, pack) are preserved. A
- * solved run is already not resettable.
+ * identity fields (elapsed time, completion, hints used, cooldown including a
+ * paused cooldown, revisions, pack) are preserved. A board change invalidates
+ * the unresolved hint, so `hintState` is dropped. A solved run is already not
+ * resettable.
  */
 export function resetNonogramInput(save: NonogramSave): NonogramSave {
   if (save.completed) return save
-  return { ...save, board: Array<0>(save.board.length).fill(0), undo: [] }
+  const { hintState: _hintState, ...rest } = save
+  return { ...rest, board: Array<0>(save.board.length).fill(0), undo: [] }
 }
 
 export const quickVariations = ['classic', 'color'] as const
@@ -232,7 +308,10 @@ async function tierQuickNonogram(descriptor: TierQuickDescriptor): Promise<Nonog
     const generated = generatePuzzle({ width: size, height: size, target: level, random })
     if (generated.status !== 'generated') continue
     return {
-      game: nonogramsId, id, title: 'Random puzzle', ruleset: 1, revision: 1,
+      // New v2 Classic levels use the localized `Classic` title so the shared
+      // Continue label keeps the legacy `Classic\n<difficulty>` detail. The
+      // seed, id, content and generator version are unchanged.
+      game: nonogramsId, id, title: 'Classic', ruleset: 1, revision: 1,
       source: 'Generated', seed, generatorVersion: 2, content: generated.content, difficulty,
     }
   }

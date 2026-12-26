@@ -3,7 +3,7 @@
 Status: **approved by the product owner on 2026-12-22 and implemented on branch
 `agent/cartridge-phase4`**. The approval was limited to the optional per-choice
 `requires` manifest extension described here. The authoritative contract text
-is in [cartridge-contract.md](cartridge-contract.md#dependent-quick-play-generation-options).
+is in [cartridge-contract.md](cartridge-contract.md#dependent-quick-play-generation-options-conditional-fields-and-beta-declarations).
 No runtime protocol, save format, seed format or executable game contract was
 changed. The manifest schema was raised to version 2 by the separately approved
 mandatory How to Play contract change; this record's version note describes the

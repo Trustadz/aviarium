@@ -17,9 +17,9 @@ export const standardPlatformLabelKeys = [
   'Close hint', 'Previous hint stage', 'Next hint stage', 'Reveal next hint stage',
   'Hints used', 'Hints used: {count}', 'No hints used',
   'Hints are shown on the leaderboard but never change your rank.',
-  'Show me where', 'Reveal the deduction', 'Apply deduction', 'Done', 'The deduction',
+  'Show me where', 'Reveal the deduction', 'Done', 'The deduction',
   'No hint available', 'Resolve the conflict', 'Lives left',
-  'Hints', 'Notes', 'Auto notes', 'Erase', 'Redo', 'Reset example', 'The forced squares', 'Classic',
+  'Hints', 'Notes', 'Auto notes', 'Erase', 'Redo', 'Reset example', 'The forced squares', 'Classic', 'Color',
   'Row {row}, column {column}, {value}', 'empty', 'Daily challenge completed',
 ] as const
 export type StandardPlatformLabelKey = typeof standardPlatformLabelKeys[number]

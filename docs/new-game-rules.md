@@ -10,12 +10,14 @@ Read [the game contract](game-contract.md),
 [the result sheet](result-sheet.md), and
 [the architecture](architecture.md#application-and-game-registration) first.
 The contract is the interface; this document is the working agreement around
-it. Phase 4 (Sudoku) is complete and merged; the cartridge migration is
-continuing through the four inherited games that are not yet migrated. The
-approved gameplay path for every new game is a self-contained runtime entry
-packaged by `scripts/build-cartridges.ts`, with static manifest artwork. Do not
-add the legacy browser `Player`/preview path, a `WebGame` adapter or a live
-preview.
+it. Phases 1–4 are complete and merged (Phase 4, Sudoku, through PR #108).
+Phase 5 (Nonograms) is implemented locally on branch `agent/cartridge-phase5`
+and awaits product-owner preview, review and approval; it is not merged, and
+the cartridge migration continues through the three inherited games (2048, Zip
+and Minesweeper) in Phases 6–8. The approved gameplay path for every new game is
+a self-contained runtime entry packaged by `scripts/build-cartridges.ts`, with
+static manifest artwork. Do not add the legacy browser `Player`/preview path, a
+`WebGame` adapter or a live preview.
 
 ## Minimum requirements and optional capabilities
 
@@ -32,7 +34,9 @@ Every new game must supply:
   at least one `menuActions` entry including `how-to-play`, `options`,
   required `guide` content, `localization` and `runtime` metadata. Supply the
   artwork, concrete theme tokens and game-owned locale resources beside it.
-  `beta` and `presentationFacts` are optional;
+  `beta`, `betaPacks` and `presentationFacts` are optional; Quick Play choices
+  and fields may declare the approved optional `beta` and `requires`
+  declarations described below;
 - structured, localized How to Play content and a `how-to-play` menu action;
   the written content must render offline without starting the runtime. Add
   `guide-demo` and demo components/mappings only when interactive demonstrations
@@ -92,9 +96,9 @@ obligations are in
 
 ### Temporary legacy support
 
-Sokoban and Sudoku have no browser game implementation. Nonograms, 2048, Zip and
+Sokoban, Sudoku and Nonograms have no browser game implementation. 2048, Zip and
 Minesweeper still use the temporary legacy `WebGame`/`Player`, preview,
-guide-demo, seed and offline bridges until Phases 5–8. Those maps and bridges are migration
+guide-demo, seed and offline bridges until Phases 6–8. Those maps and bridges are migration
 scaffolding, not interfaces for a new game. Do not add a new game to
 `apps/web/src/cartridge-definitions.ts`, the legacy adapter map in
 `apps/web/src/registry.ts`, or `apps/web/game-assets.ts`, and do not copy the
@@ -129,7 +133,7 @@ server adapter map are not legacy; they remain required.
      definition or legacy adapter in
      `apps/web/src/cartridge-definitions.ts` or `apps/web/src/registry.ts`; the
      generated manifest registry composes a runtime game automatically. The
-     browser maps are temporary for the four inherited unmigrated games.
+     browser maps are temporary for the three inherited unmigrated games.
   The boundary test rejects new platform imports outside the declared adapters.
 - Supply square Library icons based on the game's banner art for both themes
   through `artwork.appIcon` and `artwork.darkAppIcon` in the manifest. Follow the
@@ -145,6 +149,20 @@ server adapter map are not legacy; they remain required.
   enables **Show beta games** in Account settings; test environments default that
   preference on. The flag is per game, so several games can be in beta at once
   without a shared list. Remove the flag when the game is ready.
+- Beta content inside a stable game is declared data only, not by marking the
+  whole game beta (approved 2026-12-23, limited to beta declarations and
+  conditional Quick Play fields; see
+  [the decision record](cartridge-contract-proposal-beta-and-conditional-quick-play.md)).
+  Put `"beta": true` on the affected Quick Play choice and list built-in beta
+  pack IDs in the manifest's `betaPacks`; both follow the existing **Show beta
+  games** preference and test-environment default. Nonograms is the example:
+  the game stays stable while its Color variation and Painted Aviary pack are
+  beta. When the preference is off, the platform hides these choices and packs,
+  resolves stale choices to valid non-beta ones and does not persist hidden
+  choices. The declaration does not change existing saves, shared seed codes,
+  historical results or leaderboard visibility, and must not be replaced by a
+  game-id branch or a separate release-status flag. Do not change a game's
+  beta/stable status as part of a migration.
 - Declare a unique boolean favorite key in the game's preferences schema. The
   generated game metadata discovers exactly one favorite-prefixed key and uses it
   for the shared Library and game menu; do not add a legacy `WebGame.favorite`
@@ -156,6 +174,10 @@ server adapter map are not legacy; they remain required.
   the package; the production service worker caches its generation. The legacy
   `apps/web/game-assets.ts` entry is only for an inherited game that still uses a
   legacy browser entry; a new runtime game does not use it or add to it.
+  Nonograms (Phase 5) is a worked example of a runtime game with a declared
+  Blob worker, guide demo, packs, Game settings, Play Seed, shared strategic
+  hints and data-only beta content; its manifest and
+  `packages/nonograms/runtime/` are the reference implementation.
 - No platform module may name the game id. If a shared route or service needs a
   game-specific branch, add a contract hook or a flag instead.
 
@@ -222,11 +244,31 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   by default. Preserve genuinely necessary game-specific information, such as a
   limited life count, in the compact header context. Do not impose conventional
   buttons on board cells, game objects or mechanics that do not need them.
+- Games with multi-tiered/phased strategic hints bottom-align the board and
+  gameplay controls in the available gameplay area (matching Sudoku and
+  Nonograms) instead of vertically centring them, so the header slot above the
+  board is as large as possible for the hint panel.
 - Strategic hints use the shared trigger and single compact header-slot panel.
   The panel temporarily replaces the gameplay header/timer, fills the available
   space above the board and must not move, resize or cover the board or gameplay
   controls; its content scrolls inside on short, reader or enlarged-text
-  viewports. It has one container with a compact title row (lightbulb, technique
+  viewports. Hints never include an action button that applies the deduction or
+  solves the cell; the player makes the move themselves. While a hint is open,
+  player moves (correct, incorrect, unrelated, notes or undo/redo) never close,
+  replace or change it; preserve the original deduction, stage, progression,
+  content and highlights. Pressing Hint while open only highlights the panel,
+  and moves never start or reset the cooldown. Close/Escape dismiss the panel
+  without evaluating or charging it and without correctness feedback; the
+  previous deduction stays stored. On the next Hint press, evaluate it against
+  the current board: still relevant (including partially applied) reopens it
+  immediately at the previous stage for free; fully applied or no longer
+  relevant clears it and requests a new hint, respecting any remaining cooldown.
+  Reset and puzzle completion (including Auto Solve) clear the hint. Validity
+  and resolution stay game-owned; do not add a universal hint-resolution engine.
+  Conflict/no-hint/unsolvable messages are not deductions: they are not
+  persisted, charged or cooled down, but while open they also stay unchanged
+  under moves until closed. It has one container
+  with a compact title row (lightbulb, technique
   name, dedicated non-overlapping close), an explanation taking the remaining
   height, and a compact bottom row of previous/next arrows with centred stage
   dots. Navigation arrows have no separate button backgrounds or borders; an
@@ -248,9 +290,12 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   applies to the restored board, and restore nothing from historical saves that
   lack the state. Hint targets must remain readable with automatic or manual
   candidates: use a subtle contrasting cell background and a solid perimeter
-  outline, and emphasize a specific candidate where appropriate. Zip's
-  next-step hint and Nonograms' existing hint presentation remain unchanged
-  until their own migrations; do not build a universal hint engine.
+  outline, and emphasize a specific candidate where appropriate. Accounting is
+  game policy: Nonograms uses the shared panel from Phase 5 but keeps one
+  `hintsUsed` per newly requested hint (not per revealed stage) and an
+  eight-second cooldown on each newly revealed stage; do not assume the shared
+  panel dictates one count per stage. Zip keeps its existing next-step hint
+  presentation until its own migration. Do not build a universal hint engine.
 - Completed games keep gameplay controls rendered in place and inactive. Disable
   all game-specific controls and board interaction with real disabled semantics,
   preserve board/control positions and dimensions, and do not remove the control
@@ -271,12 +316,28 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   existing attempts keep their captured values, and pack/Challenge restrictions
   still override them. Play Seed takes only a raw seed code and lets the game
   validate it; there is no board or option editor and no attempt before Start.
-- Declare dependent Quick Play generation options in the manifest with the
-  approved optional per-choice `requires` field (other field keys mapped to
-  allowed values). It is declarative only—no expressions or conditions. Every
-  referenced field/value must be valid, dependencies must be acyclic, and every
-  choice and default must be satisfiable; the platform filters and resolves
-  invalid selections, while runtime/server validation remains authoritative.
+- Declare dependent Quick Play options and beta content in the manifest with the
+  approved optional, declarative extensions: per-choice `requires` (approved
+  2026-12-22), field-level `requires` for conditional visibility, and per-choice
+  `beta` plus manifest `betaPacks` (approved 2026-12-23, limited exclusively to
+  those two extensions). It is declarative only—no expressions, no separate
+  condition system and no rules engine. Every referenced field/value must be
+  valid, dependencies must be acyclic, every choice must be offerable and the
+  defaults must be satisfiable with beta on and off. Referenced fields must be
+  active; an inactive field is hidden and omitted from generation input, its
+  defaults/remembered values are ignored, and a field with no offerable choice
+  or a multi-choice field filtered to one offerable choice is hidden. The
+  platform filters and resolves invalid selections to the nearest valid lower
+  choice or default, persists only visible choices, hides beta choices and beta
+  packs while **Show beta games** is off, and does not change the game's
+  beta/stable status or existing saves, seed codes, historical results or
+  leaderboard visibility. Runtime/server validation remains authoritative. The
+  decision records are
+  [the Quick Play dependency record](cartridge-contract-proposal-quick-play-dependencies.md)
+  and
+  [the beta and conditional Quick Play record](cartridge-contract-proposal-beta-and-conditional-quick-play.md).
+  Nonograms' Color variation and Painted Aviary pack are beta content, and its
+  Grid size field is offered only for Color.
 - Isolated guide examples must size to content. The platform host auto-sizes the
   demo frame; do not set fixed example heights or inner scrolling. The main
   guide page owns scrolling. The host mechanism is internal, not a new game
@@ -449,6 +510,11 @@ per-game challenge route.
   Quick Play level id for a packed level.
 - Pack artwork, themes, and chapter rules are part of the built-in pack data.
   Use them; do not create a parallel content model.
+- A beta built-in pack inside a stable game is declared in the manifest's
+  `betaPacks`. The declaration hides the pack's listing and route while **Show
+  beta games** is off; it does not mark the whole game beta, change held pack
+  levels or rewrite existing pack saves. Painted Aviary in Nonograms is the
+  example.
 
 ## 9. Presentation and theme
 
@@ -499,10 +565,14 @@ per-game challenge route.
 - The service worker installs a game when it is opened. For the cartridge path,
   declare the runtime entry and resources in the manifest and run
   `npm run cartridges:build`; the build emits a self-contained package and the
-  service worker caches its versioned generation. Only the four inherited legacy
+  service worker caches its versioned generation. Only the three inherited legacy
   games still use the `apps/web/game-assets.ts` list; a new runtime game must not
   add to it. The runtime document does not require the service worker to control
-  it.
+  it. When an inherited game migrates, the service worker migrates its old
+  legacy download cache to the packaged generation on an online check; the new
+  package is stored first and the old cache removed only after success, with
+  saves kept separately. A migrated game does not add legacy cleanup code to its
+  runtime.
 - Offline play uses the same save schema and the same generator. Do not add a
   second offline-only state model.
 - A completion may sync later. The server verifies it with the same rules. If a
@@ -566,8 +636,16 @@ in [verification](testing.md).
   sender-option ignoring, raw-code intake, bounded preparation/failure/Retry,
   and no attempt before Start.
 - **Strategic hints** — shared trigger/panel behavior, cooldown, pause/resume,
-  highlighting and persisted unresolved hint state. `next-step` hints retain a
-  game-owned simpler flow. Do not add hints to a game without them.
+  highlighting and persisted unresolved hint state. Hint accounting and cooldown
+  policy remain game-owned; a game may count per requested hint while still
+  using the shared panel. `next-step` hints retain a game-owned simpler flow. Do
+  not add hints to a game without them.
+- **Beta content and conditional Quick Play** — for the approved extensions
+  only: beta choices/packs hidden while **Show beta games** is off, stale beta
+  selections resolved, hidden choices not persisted, conditional fields hidden
+  and omitted from generation, a single-offerable-choice multi-choice field
+  hidden, and defaults valid with beta on and off. Do not mark a stable game
+  beta to gate partial content.
 - **Reset** — platform confirmation, same-attempt semantics, elapsed-time and
   hint-accounting preservation, and disabled state where applicable.
 - **Milestones** — runtime milestone celebration without a result sheet or
@@ -587,5 +665,5 @@ everything around it, including the result sheet.** A score is just another
 result unit. A game over is just a completed attempt. A daily challenge is just
 another caller of the same generator. A new screen is not a reason to add a
 game-id branch, and a custom result screen is not supported. A new game never
-uses a legacy browser adapter; those remain only for the four inherited
-unmigrated games.
+uses a legacy browser adapter; those remain only for the three inherited
+unmigrated games (2048, Zip and Minesweeper).

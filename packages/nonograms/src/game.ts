@@ -17,6 +17,7 @@ import { gradePuzzle } from './difficulty/grade.js'
 import {
   nonogramBoardKey, nonogramLeaderboardRulesVersion, nonogramPuzzleContent, nonogramQuickBoards, parseNonogramBoard,
 } from './leaderboards.js'
+import { nonogramLevelFacts } from './presentation.js'
 
 const defaultRules: NonogramRules = { inOrder: false }
 const settingGroup = (key: string, label: string, on: boolean) => ({
@@ -150,6 +151,11 @@ export const nonogramsGame: GameDefinition<NonogramLevel, NonogramSave, Nonogram
         rulesVersion: nonogramLeaderboardRulesVersion,
         puzzleContent: nonogramPuzzleContent(level.content as PuzzleContent),
       }
+    },
+  },
+  presentation: {
+    level(level) {
+      return nonogramLevelFacts(level.content as PuzzleContent | null | undefined)
     },
   },
   challenge: {

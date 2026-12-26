@@ -251,6 +251,45 @@ async function sudokuGuideFrame(page, demo) {
   return frame
 }
 
+async function nonogramRuntimeFrame(page) {
+  const handle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
+    { state: 'attached', timeout: 20000 })
+  const frame = await handle.contentFrame()
+  if (!frame) throw new Error('The Nonograms runtime frame is unavailable.')
+  await frame.locator('.nonogram-play').waitFor({ timeout: 20000 })
+  return frame
+}
+
+async function nonogramGuideFrame(page, demo = 'goal') {
+  const handle = await page.waitForSelector('.cartridge-guide-example[data-demo="' + demo +
+    '"] iframe.cartridge-frame', { state: 'attached', timeout: 20000 })
+  const frame = await handle.contentFrame()
+  if (!frame) throw new Error('The Nonograms guide frame is unavailable: ' + demo)
+  await frame.locator('.nonogram-guide-runtime').waitFor({ timeout: 20000 })
+  return frame
+}
+
+async function nonogramLocalLevels(page) {
+  return page.evaluate(async () => {
+    const request = indexedDB.open('aviarium')
+    const database = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      return await new Promise((resolve, reject) => {
+        const read = database.transaction('levels', 'readonly').objectStore('levels').getAll()
+        read.onsuccess = () => resolve(read.result.map(row => row.level))
+        read.onerror = () => reject(read.error)
+      })
+    } catch {
+      return []
+    } finally {
+      database.close()
+    }
+  })
+}
+
 async function gameFitsInFrame(frame, label, boardSelector) {
   // The runtime iframe resizes a frame after the platform viewport changes.
   await frame.evaluate(() => new Promise(resolve => setTimeout(resolve, 120)))
@@ -415,31 +454,41 @@ async function practiceGameGuides(browser, token) {
     await page.getByRole('heading', { name: 'Sudoku', exact: true, level: 1 }).waitFor()
 
     await open('nonograms')
-    const row = page.getByRole('group', { name: 'Row 1, clues 2, 1', exact: true })
-    const square = column => row.getByRole('button', { name: new RegExp('^Column ' + column + ',') })
-    await square(5).tap()
-    await page.getByText('Check the underlined column clues.', { exact: false }).waitFor()
-    await page.getByRole('button', { name: 'Erase', exact: true }).tap()
-    await square(5).tap()
-    await page.getByRole('button', { name: 'Mark blank', exact: true }).tap()
-    await square(3).tap()
-    assert.match(await square(3).getAttribute('aria-label'), /marked blank$/)
-    await page.getByRole('button', { name: 'Fill', exact: true }).tap()
-    await row.evaluate(node => node.scrollIntoView({ block: 'center' }))
-    const firstSquare = await square(1).boundingBox()
-    const thirdSquare = await square(3).boundingBox()
-    const y = firstSquare.y + firstSquare.height / 2
-    const x1 = firstSquare.x + firstSquare.width / 2
-    const x3 = thirdSquare.x + thirdSquare.width / 2
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x1, y }] })
+    const nonogramGuide = await nonogramGuideFrame(page, 'goal')
+    const guideRow = nonogramGuide.getByRole('group', { name: 'Row 1, clues 2, 1', exact: true })
+    const guideSquare = column => guideRow.getByRole('button', { name: new RegExp('^Column ' + column + ',') })
+    await guideSquare(5).tap()
+    await nonogramGuide.getByText('Check the underlined column clues.', { exact: false }).waitFor()
+    await nonogramGuide.getByRole('button', { name: 'Erase', exact: true }).tap()
+    await guideSquare(5).tap()
+    await nonogramGuide.getByRole('button', { name: 'Mark blank', exact: true }).tap()
+    await guideSquare(3).tap()
+    assert.match(await guideSquare(3).getAttribute('aria-label'), /marked blank$/)
+    await nonogramGuide.getByRole('button', { name: 'Fill', exact: true }).tap()
+    await guideRow.evaluate(node => node.scrollIntoView({ block: 'center' }))
+    const guidePoint = async column => {
+      const local = await guideSquare(column).evaluate(element => {
+        const rect = element.getBoundingClientRect()
+        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+      })
+      const bounds = await page.locator('.cartridge-guide-example[data-demo="goal"] iframe.cartridge-frame')
+        .boundingBox()
+      return { x: bounds.x + local.x, y: bounds.y + local.y }
+    }
+    const firstGuide = await guidePoint(1)
+    const thirdGuide = await guidePoint(3)
+    await page.mouse.move(firstGuide.x, firstGuide.y)
+    await page.mouse.down()
     // Deliver only the endpoints so the example must paint the intermediate square itself.
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x3, y }] })
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    assert.match(await square(1).getAttribute('aria-label'), /filled$/)
-    assert.match(await square(2).getAttribute('aria-label'), /filled$/)
-    assert.match(await square(3).getAttribute('aria-label'), /marked blank$/)
-    await square(4).press('Space')
-    await page.getByText('Picture complete! The filled squares match all the clues.').waitFor()
+    await page.mouse.move(thirdGuide.x, thirdGuide.y)
+    await page.mouse.up()
+    assert.match(await guideSquare(1).getAttribute('aria-label'), /filled$/)
+    assert.match(await guideSquare(2).getAttribute('aria-label'), /filled$/)
+    assert.match(await guideSquare(3).getAttribute('aria-label'), /marked blank$/)
+    await guideSquare(4).press('Space')
+    await nonogramGuide.getByText('Picture complete! The filled squares match all the clues.').waitFor()
+    await nonogramGuide.getByRole('button', { name: 'Reset example' }).tap()
+    assert.equal(await guideRow.getByRole('button', { name: /unmarked$/ }).count(), 5)
     await touch.detach()
 
     await open('2048')
@@ -1738,101 +1787,124 @@ try {
   await nonogramPage.getByRole('link', { name: 'Open Sulphur-crested Cockatoos pack' }).tap()
   await nonogramPage.getByRole('button', { name: 'Follow the trail' }).tap()
   await nonogramPage.getByRole('button', { name: 'Play Cockatoo Egg' }).tap()
-  const nonogramHeading = nonogramPage.locator('.pack-play .play-heading')
-  await nonogramHeading.getByRole('heading', { name: 'Cockatoo Egg', exact: true }).waitFor()
-  assert.equal(await nonogramHeading.locator('.eyebrow').count(), 0)
-  assert.equal(await nonogramHeading.locator('.play-meta .badge').innerText(), '5 × 5')
-  const squares = nonogramPage.locator('.nonogram-cell')
-  assert.deepEqual(await nonogramPage.locator('.pack-play-art').boundingBox(), { x: 0, y: 0, width: 390, height: 844 })
-  // Progressive hints: a line, its forced squares, then one revealed square.
-  const hint = nonogramPage.locator('.nonogram-hint')
-  await hint.tap()
-  const hintPanel = nonogramPage.locator('#nonogram-hint')
+  let nonogramFrame = await nonogramRuntimeFrame(nonogramPage)
+  assert.equal(await nonogramFrame.locator('.cds-gameplay-header h1').innerText(), 'Nonograms')
+  assert.equal(await nonogramFrame.locator('.cds-gameplay-header-subtitle').innerText(),
+    'Sulphur-crested Cockatoos · Cockatoo Egg · 5 × 5')
+  assert.equal(await nonogramFrame.locator('.pack-play-art').count(), 1)
+  assert.match(await nonogramFrame.locator('.nonogram-play').getAttribute('class'), /cds-gameplay-page/)
+  assert.equal(await nonogramFrame.locator('.pack-play-art').evaluate(element => {
+    const rect = element.getBoundingClientRect()
+    return rect.width >= innerWidth - 1 && rect.height >= innerHeight - 1
+  }), true, 'the pack art backdrop fills the runtime page')
+  const squares = nonogramFrame.locator('.nonogram-cell')
+  assert.equal(await squares.count(), 25)
+  assert.equal(await nonogramFrame.locator('.nonogram-play [role="status"]').count(), 0,
+    'no unsolicited in-play feedback text is shown')
+  // Progressive shared hint panel: a line, its forced squares, then one square.
+  const hintTrigger = nonogramFrame.locator('.cds-hint-trigger')
+  await hintTrigger.tap()
+  const hintPanel = nonogramFrame.locator('.cds-hint-panel')
   await hintPanel.waitFor()
   assert.equal(await hintPanel.getAttribute('data-open'), 'true')
-  assert.ok(await nonogramPage.locator('.nonogram-cell[data-hint-line=true]').count() > 0,
+  assert.ok(await nonogramFrame.locator('.nonogram-cell[data-hint-line=true]').count() > 0,
     'a hint highlights the line to inspect')
-  assert.ok(await nonogramPage.locator('.nonogram-hint .hint-cooldown').count() > 0,
-    'the hint box shows the cooldown progress bar')
-  const hintAction = nonogramPage.locator('.hint-drawer-action')
-  await until(() => hintAction.isDisabled(), 'the first hint stage starts on cooldown')
-  await until(async () => !(await hintAction.isDisabled()), 'the first hint stage is available')
-  await nonogramPage.getByRole('button', { name: 'Show me where', exact: true }).tap()
-  assert.ok(await nonogramPage.locator('.nonogram-cell[data-hint-cell=true]').count() > 0,
+  assert.equal(await nonogramFrame.locator('.cds-hint-ring').count(), 1,
+    'the hint trigger carries a circular cooldown ring')
+  assert.equal(await nonogramFrame.locator('.cds-hint-trigger-time').count(), 0,
+    'the shared trigger has no numeric countdown')
+  const hintNext = nonogramFrame.locator('.cds-hint-next')
+  await until(async () => (await hintNext.getAttribute('aria-disabled')) === 'true',
+    'the first hint stage starts on cooldown')
+  await until(async () => (await hintNext.getAttribute('aria-disabled')) !== 'true',
+    'the first hint stage is available')
+  await hintNext.tap()
+  await nonogramFrame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
+  assert.ok(await nonogramFrame.locator('.nonogram-cell[data-hint-cell=true]').count() > 0,
     'a hint highlights the squares the clues force')
-  await until(() => hintAction.isDisabled(), 'the deeper hint resets the cooldown')
-  await until(async () => !(await hintAction.isDisabled()), 'the deeper hint is available')
-  await nonogramPage.getByRole('button', { name: 'Reveal the deduction', exact: true }).tap()
-  assert.equal(await nonogramPage.locator('.nonogram-cell[data-hint-target=true]').count(), 1,
+  await until(async () => (await hintNext.getAttribute('aria-disabled')) === 'true',
+    'the deeper hint resets the cooldown')
+  await until(async () => (await hintNext.getAttribute('aria-disabled')) !== 'true',
+    'the deeper hint is available')
+  await hintNext.tap()
+  await nonogramFrame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('3 of 3'))
+  assert.equal(await nonogramFrame.locator('.nonogram-cell[data-hint-target=true]').count(), 1,
     'the final hint stage names one square')
-  await nonogramPage.getByRole('button', { name: 'Close hint', exact: true }).tap()
-  await nonogramPage.waitForTimeout(250)
-  assert.equal(await nonogramPage.locator('#nonogram-hint').count(), 0)
-  assert.equal(await hint.isDisabled(), true, 'a successful hint starts the cooldown')
+  await nonogramFrame.getByRole('button', { name: 'Close hint', exact: true }).tap()
+  await hintPanel.waitFor({ state: 'detached' })
+  assert.equal(await hintTrigger.getAttribute('aria-expanded'), 'false')
+  assert.match(await hintTrigger.getAttribute('aria-label'), /Hint, step 3 of 3/)
+  assert.equal(await nonogramFrame.locator('.cds-hint-trigger-fill').count(), 1,
+    'a successful hint starts the cooldown')
   const middle = squares.nth(1)
-  await nonogramPage.getByRole('button', { name: 'Mark blank', exact: true }).tap()
+  await nonogramFrame.getByRole('button', { name: 'Mark blank', exact: true }).tap()
   await middle.tap()
-  await nonogramPage.getByRole('button', { name: 'Fill', exact: true }).tap()
+  await nonogramFrame.getByRole('button', { name: 'Fill', exact: true }).tap()
   await middle.tap()
   assert.equal(await middle.getAttribute('data-mark'), '2')
   const dragPoint = async index => {
-    const { x, y, width, height } = await squares.nth(index).boundingBox()
-    return [x + width / 2, y + height / 2]
+    const local = await squares.nth(index).evaluate(element => {
+      const rect = element.getBoundingClientRect()
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+    })
+    const bounds = await nonogramPage.locator('.cartridge-stage iframe.cartridge-frame').boundingBox()
+    return [bounds.x + local.x, bounds.y + local.y]
   }
   await nonogramPage.mouse.move(...await dragPoint(0))
   await nonogramPage.mouse.down()
   await nonogramPage.mouse.move(...await dragPoint(2))
   await nonogramPage.mouse.up()
   assert.deepEqual(await squares.evaluateAll(items => items.slice(0, 3).map(item => item.dataset.mark)), ['1', '2', '1'])
-  const rowClue = nonogramPage.locator('.nonogram-row-clue').first()
+  const rowClue = nonogramFrame.locator('.nonogram-row-clue').first()
   assert.equal(await rowClue.getAttribute('data-conflict'), 'true')
-  assert.equal(await nonogramPage.locator('.nonogram-row-status').count(), 0)
+  assert.equal(await nonogramFrame.locator('.nonogram-row-status').count(), 0)
   assert.match(await rowClue.evaluate(element => getComputedStyle(element).animationName), /nonogram-shake/)
   assert.match(await middle.getAttribute('aria-description'), /row clues/)
-  await nonogramPage.getByRole('button', { name: 'Undo', exact: true }).click()
+  const undo = nonogramFrame.getByRole('button', { name: 'Undo', exact: true })
+  await undo.click()
   assert.deepEqual(await squares.evaluateAll(items => items.slice(0, 3).map(item => item.dataset.mark)), ['0', '2', '0'])
   assert.equal(await rowClue.getAttribute('data-conflict'), 'false')
-  const columnClue = nonogramPage.locator('.nonogram-column-clues > div').first()
+  const columnClue = nonogramFrame.locator('.nonogram-column-clues > div').first()
   await squares.nth(0).tap()
   await squares.nth(5).tap()
   assert.equal(await columnClue.getAttribute('data-conflict'), 'true')
-  await nonogramPage.getByRole('button', { name: 'Undo', exact: true }).click()
+  await undo.click()
   assert.equal(await columnClue.getAttribute('data-conflict'), 'false')
-  await nonogramPage.getByRole('button', { name: 'Undo', exact: true }).click()
+  await undo.click()
   const nonogramBoard = '.nonogram-board'
   // Fill one square in the clue-1 first row. It fulfills that row even though the
   // board is not solved and the square is not in the solution.
   await squares.nth(0).tap()
-  const middleColumnClue = nonogramPage.locator('.nonogram-column-clues > div').nth(1)
+  const middleColumnClue = nonogramFrame.locator('.nonogram-column-clues > div').nth(1)
   assert.equal(await rowClue.getAttribute('data-complete'), 'true')
-  assert.equal(await nonogramPage.locator('.nonogram-row-status').count(), 0)
+  assert.equal(await nonogramFrame.locator('.nonogram-row-status').count(), 0)
   assert.ok(Number(await rowClue.evaluate(element => getComputedStyle(element).opacity)) < 1)
   assert.equal(await middleColumnClue.getAttribute('data-complete'), 'false')
   assert.match(await middle.getAttribute('aria-description'), /Row clues fulfilled/)
   assert.doesNotMatch(await middle.getAttribute('aria-description'), /Column clues fulfilled/)
-  assert.equal(await nonogramPage.locator(nonogramBoard).getAttribute('data-solved'), 'false')
-  await nonogramPage.getByRole('button', { name: 'Undo', exact: true }).click()
+  assert.equal(await nonogramFrame.locator(nonogramBoard).getAttribute('data-solved'), 'false')
+  await undo.click()
   assert.equal(await rowClue.getAttribute('data-complete'), 'false')
-  await gameFits(nonogramPage, 'Nonogram phone portrait 390x844', nonogramBoard)
+  await gameFitsInFrame(nonogramFrame, 'Nonogram phone portrait 390x844', nonogramBoard)
   await nonogramPage.setViewportSize({ width: 375, height: 812 })
-  await gameFits(nonogramPage, 'Nonogram phone portrait 375x812', nonogramBoard)
+  await gameFitsInFrame(nonogramFrame, 'Nonogram phone portrait 375x812', nonogramBoard)
   await nonogramPage.setViewportSize({ width: 812, height: 375 })
-  await gameFits(nonogramPage, 'Nonogram phone landscape 812x375', nonogramBoard)
+  await gameFitsInFrame(nonogramFrame, 'Nonogram phone landscape 812x375', nonogramBoard)
   await nonogramPage.setViewportSize({ width: 1440, height: 945 })
-  await gameFits(nonogramPage, 'Nonogram desktop 1440x945', nonogramBoard)
+  await gameFitsInFrame(nonogramFrame, 'Nonogram desktop 1440x945', nonogramBoard)
   await nonogramPage.setViewportSize({ width: 3840, height: 1600 })
-  await gameFits(nonogramPage, 'Nonogram ultrawide 3840x1600', nonogramBoard)
+  await gameFitsInFrame(nonogramFrame, 'Nonogram ultrawide 3840x1600', nonogramBoard)
   await nonogramPage.setViewportSize({ width: 390, height: 844 })
-  const beforeComplete = await nonogramPage.locator(nonogramBoard).boundingBox()
+  const beforeComplete = await nonogramFrame.locator(nonogramBoard).boundingBox()
   const target = solveByDeduction(egg.content).cells
   for (const [index, mark] of target.entries()) if (mark === 1) await squares.nth(index).tap()
   const resultSheet = nonogramPage.locator('.result-sheet-overlay')
   await resultSheet.waitFor()
-  const afterComplete = await nonogramPage.locator(nonogramBoard).boundingBox()
+  const afterComplete = await nonogramFrame.locator(nonogramBoard).boundingBox()
   assert.ok(beforeComplete && afterComplete)
   assert.ok(Math.abs(afterComplete.y - beforeComplete.y) < 1,
     'the Nonogram board stays put when the puzzle completes')
-  assert.notEqual(await nonogramPage.locator('.nonogram-cell[data-mark="1"]').first()
+  assert.notEqual(await nonogramFrame.locator('.nonogram-cell[data-mark="1"]').first()
     .evaluate(element => getComputedStyle(element).borderRightColor), 'rgba(0, 0, 0, 0)',
   'the completed Nonogram keeps its grid lines')
   const sheetBox = await resultSheet.boundingBox()
@@ -1859,28 +1931,40 @@ try {
   await until(async () => (await request('/api/progress', { headers: playbackHeaders })).completions
     .some(item => item.level === egg.id && item.revision === egg.revision), 'synced Nonograms completion')
   await nonogramPage.goto(origin + '/games/nonograms')
-  await until(() => nonogramPage.evaluate(async () =>
-    Boolean(await caches.match('/__aviarium/last-played', { cacheName: 'aviarium-game-nonograms' }))), 'Nonograms offline download')
+  await until(() => nonogramPage.evaluate(async () => {
+    for (const name of await caches.keys()) {
+      if (!name.startsWith('aviarium-game-nonograms-')) continue
+      if (await caches.match('/__cartridge-package', { cacheName: name })) return true
+    }
+    return false
+  }), 'Nonograms offline package')
+  assert.equal(await nonogramPage.getByRole('combobox', { name: 'Grid size' }).count(), 0,
+    'Classic Quick Play owns the board size through difficulty')
+  assert.equal(await nonogramPage.getByRole('combobox', { name: 'Variation' }).count(), 0,
+    'the single Classic variation is not shown while beta games are disabled')
   await nonogramContext.setOffline(true)
   await nonogramPage.reload()
-  await nonogramPage.getByRole('button', { name: /Options/ }).tap()
+  await nonogramPage.getByRole('combobox', { name: 'Difficulty' }).waitFor()
   await chooseBrand(nonogramPage, 'Difficulty', 'Extreme')
   await nonogramPage.getByRole('button', { name: 'Start puzzle', exact: true }).tap()
-  await squares.first().tap()
-  assert.equal(await squares.count(), 225)
-  assert.equal(await nonogramPage.locator('.play-meta .badge').first().innerText(), 'Extreme',
-    'Quick Play shows the measured difficulty by the timer')
-  await gameFits(nonogramPage, '15 × 15 Nonogram phone portrait 390x844', nonogramBoard)
+  nonogramFrame = await nonogramRuntimeFrame(nonogramPage)
+  const offlineSquares = nonogramFrame.locator('.nonogram-cell')
+  await offlineSquares.first().tap()
+  assert.equal(await offlineSquares.count(), 225)
+  assert.match(await nonogramFrame.locator('.cds-gameplay-header-subtitle').innerText(),
+    /Quick Play · Extreme · 15 × 15/, 'Quick Play shows the measured difficulty by the timer')
+  await gameFitsInFrame(nonogramFrame, '15 × 15 Nonogram phone portrait 390x844', nonogramBoard)
   await nonogramPage.setViewportSize({ width: 812, height: 375 })
-  await gameFits(nonogramPage, '15 × 15 Nonogram phone landscape 812x375', nonogramBoard)
+  await gameFitsInFrame(nonogramFrame, '15 × 15 Nonogram phone landscape 812x375', nonogramBoard)
   await nonogramPage.setViewportSize({ width: 390, height: 844 })
-  await nonogramPage.getByRole('button', { name: 'Back' }).tap()
-  await nonogramPage.getByRole('heading', { name: 'Nonograms', exact: true, level: 1 }).waitFor()
-  await nonogramPage.reload()
+  await nonogramPage.getByRole('button', { name: 'Back', exact: true }).tap()
+  await nonogramPage.getByRole('heading', { name: 'Quick Play' }).waitFor()
+  await nonogramPage.reload({ waitUntil: 'domcontentloaded' })
   await nonogramPage.getByRole('button', { name: 'Resume', exact: true }).first().tap()
-  assert.equal(await squares.first().getAttribute('data-mark'), '1')
+  nonogramFrame = await nonogramRuntimeFrame(nonogramPage)
+  assert.equal(await nonogramFrame.locator('.nonogram-cell').first().getAttribute('data-mark'), '1')
   await nonogramContext.setOffline(false)
-  await nonogramPage.getByRole('button', { name: 'Back' }).tap()
+  await nonogramPage.getByRole('button', { name: 'Back', exact: true }).tap()
   await until(async () => {
     const progress = await request('/api/progress', { headers: playbackHeaders })
     return progress.sessions.some(item => item.data.game === 'nonograms' && item.data.board[0] === 1 &&
@@ -1892,7 +1976,8 @@ try {
   const otherPage = await otherDevice.newPage()
   await otherPage.goto(origin + '/games/nonograms')
   await otherPage.getByRole('button', { name: 'Resume', exact: true }).first().click()
-  assert.equal(await otherPage.locator('.nonogram-cell').first().getAttribute('data-mark'), '1')
+  nonogramFrame = await nonogramRuntimeFrame(otherPage)
+  assert.equal(await nonogramFrame.locator('.nonogram-cell').first().getAttribute('data-mark'), '1')
   await otherDevice.close()
 
   const colorContext = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
@@ -1902,14 +1987,14 @@ try {
   await colorPage.getByRole('combobox', { name: 'Difficulty' }).waitFor()
   assert.equal(await colorPage.getByRole('combobox', { name: 'Grid size' }).count(), 0,
     'Classic Quick Play owns the board size through difficulty')
-  assert.equal(await colorPage.getByRole('combobox', { name: /Variation/ }).count(), 0,
+  assert.equal(await colorPage.getByRole('combobox', { name: 'Variation' }).count(), 0,
     'the single Classic variation is not shown while beta games are disabled')
   await colorPage.goto(origin + '/games/nonograms/packs')
   assert.equal(await colorPage.getByRole('link', { name: 'Open Painted Aviary pack' }).count(), 0,
     'the Color pack stays hidden while beta games are disabled')
   await request('/api/preferences', { method: 'PATCH', headers: playbackHeaders, body: { showBetaGames: true } })
   await colorPage.goto(origin + '/games/nonograms')
-  await colorPage.getByRole('combobox', { name: /Variation/ }).waitFor()
+  await colorPage.getByRole('combobox', { name: 'Variation' }).waitFor()
   await colorPage.getByRole('combobox', { name: 'Difficulty' }).waitFor()
   assert.equal(await colorPage.getByRole('combobox', { name: 'Grid size' }).count(), 0,
     'Classic Quick Play hides the grid-size control')
@@ -1917,49 +2002,57 @@ try {
   await colorPage.getByRole('link', { name: 'Open Painted Aviary pack' }).tap()
   await colorPage.getByRole('button', { name: 'Follow the trail' }).tap()
   await colorPage.getByRole('button', { name: 'Play Blue Egg' }).tap()
-  await colorPage.locator('.nonogram-palette .nonogram-color').first().waitFor()
-  assert.equal(await colorPage.locator('.nonogram-palette .nonogram-color').count(), 3,
+  let colorFrame = await nonogramRuntimeFrame(colorPage)
+  await colorFrame.locator('.nonogram-palette .nonogram-color').first().waitFor()
+  assert.equal(await colorFrame.locator('.nonogram-palette .nonogram-color').count(), 3,
     'the color level offers its three palette colors')
-  assert.equal(await colorPage.locator('.nonogram-palette .nonogram-blank-choice').count(), 1,
+  assert.equal(await colorFrame.locator('.nonogram-palette .nonogram-blank-choice').count(), 1,
     'the color palette offers a blank choice')
-  assert.equal(await colorPage.locator('.nonogram-blank-choice').evaluate(element =>
+  assert.equal(await colorFrame.locator('.nonogram-blank-choice').evaluate(element =>
     element === element.parentElement?.firstElementChild), true, 'the blank choice comes before the colors')
-  assert.equal(await colorPage.locator('.nonogram-clue-box-empty').count(), 0,
+  assert.equal(await colorFrame.locator('.nonogram-clue-box-empty').count(), 0,
     'empty Color lines do not show a zero clue')
-  assert.equal(await colorPage.locator('.nonogram-row-status').count(), 0,
+  assert.equal(await colorFrame.locator('.nonogram-row-status').count(), 0,
     'Color levels do not show a completion rail')
-  await colorPage.getByRole('button', { name: 'Mark blank', exact: true }).tap()
-  await colorPage.locator('.nonogram-cell').first().click()
-  assert.equal(await colorPage.locator('.nonogram-cell').first().getAttribute('data-mark'), '2')
-  assert.equal(await colorPage.locator('.nonogram-cell').first().innerText(), '×',
+  await colorFrame.getByRole('button', { name: 'Mark blank', exact: true }).tap()
+  await colorFrame.locator('.nonogram-cell').first().click()
+  assert.equal(await colorFrame.locator('.nonogram-cell').first().getAttribute('data-mark'), '2')
+  assert.equal(await colorFrame.locator('.nonogram-cell').first().innerText(), '×',
     'a Color blank mark uses the same x as Classic')
-  await colorPage.getByRole('button', { name: 'Undo', exact: true }).tap()
-  const firstColorBox = colorPage.locator('.nonogram-row-clue').first().locator('.nonogram-clue-box').first()
+  await colorFrame.getByRole('button', { name: 'Undo', exact: true }).tap()
+  const firstColorBox = colorFrame.locator('.nonogram-row-clue').first().locator('.nonogram-clue-box').first()
   const boxColor = () => firstColorBox.evaluate(element => getComputedStyle(element).backgroundColor)
   const unfilledBox = await boxColor()
-  await colorPage.getByRole('button', { name: 'Fill with Orange', exact: true }).tap()
-  await colorPage.locator('.nonogram-cell').nth(2).click()
-  assert.equal(await colorPage.locator('.nonogram-cell').nth(2).getAttribute('data-color'), 'orange',
+  await colorFrame.getByRole('button', { name: 'Fill with Orange', exact: true }).tap()
+  await colorFrame.locator('.nonogram-cell').nth(2).click()
+  assert.equal(await colorFrame.locator('.nonogram-cell').nth(2).getAttribute('data-color'), 'orange',
     'a palette color fills the selected square')
-  await colorPage.locator('.nonogram-cell').nth(3).click()
-  assert.equal(await colorPage.locator('.nonogram-row-clue').first().getAttribute('data-complete'), 'true')
+  await colorFrame.locator('.nonogram-cell').nth(3).click()
+  assert.equal(await colorFrame.locator('.nonogram-row-clue').first().getAttribute('data-complete'), 'true')
   assert.notEqual(await boxColor(), unfilledBox, 'a completed Color line darkens its number boxes')
-  await colorPage.locator('.nonogram-cell').nth(0).click()
-  assert.equal(await colorPage.locator('.nonogram-row-clue').first().getAttribute('data-conflict'), 'true')
-  assert.match(await colorPage.locator('.nonogram-row-clue').first().evaluate(element => getComputedStyle(element).animationName),
+  await colorFrame.locator('.nonogram-cell').nth(0).click()
+  assert.equal(await colorFrame.locator('.nonogram-row-clue').first().getAttribute('data-conflict'), 'true')
+  assert.match(await colorFrame.locator('.nonogram-row-clue').first().evaluate(element => getComputedStyle(element).animationName),
     /nonogram-shake/, 'a conflicting Color line shakes briefly')
-  await gameFits(colorPage, 'Color Nonogram phone portrait 390x844', '.nonogram-board')
+  await gameFitsInFrame(colorFrame, 'Color Nonogram phone portrait 390x844', '.nonogram-board')
   await colorPage.goto(origin + '/games/nonograms')
-  const variation = colorPage.getByRole('combobox', { name: /Variation/ })
+  const variation = colorPage.getByRole('combobox', { name: 'Variation' })
   await variation.tap()
   await colorPage.getByRole('option', { name: /^Color/ }).tap()
   await colorPage.getByRole('combobox', { name: 'Grid size' }).waitFor()
   await colorPage.getByRole('button', { name: 'Start puzzle', exact: true }).tap()
-  await colorPage.locator('.nonogram-palette .nonogram-color').first().waitFor()
-  assert.ok(await colorPage.locator('.nonogram-palette .nonogram-color').count() >= 2,
+  colorFrame = await nonogramRuntimeFrame(colorPage)
+  await colorFrame.locator('.nonogram-palette .nonogram-color').first().waitFor()
+  assert.ok(await colorFrame.locator('.nonogram-palette .nonogram-color').count() >= 2,
     'random Color Quick Play offers a generated palette')
-  assert.equal(await colorPage.locator('#nonogram-puzzle-title').innerText(), 'Color')
-  await gameFits(colorPage, 'Random Color Nonogram phone portrait 390x844', '.nonogram-board')
+  assert.equal(await colorFrame.locator('.nonogram-play').getAttribute('data-color-board'), 'true')
+  const colorQuickLevel = (await nonogramLocalLevels(colorPage))
+    .find(level => level.source === 'Generated' && level.title === 'Color')
+  assert.ok(colorQuickLevel, 'the generated Color level keeps the Color title')
+  assert.equal(colorQuickLevel.generatorVersion, 1)
+  assert.match(await colorFrame.locator('.cds-gameplay-header-subtitle').innerText(),
+    /Quick Play · Medium · 10 × 10 · 3 colors/)
+  await gameFitsInFrame(colorFrame, 'Random Color Nonogram phone portrait 390x844', '.nonogram-board')
   await colorContext.close()
   await request('/api/preferences', { method: 'PATCH', headers: playbackHeaders, body: { showBetaGames: false } })
 

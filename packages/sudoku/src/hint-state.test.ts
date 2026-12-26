@@ -52,14 +52,41 @@ test('historical saves without hint state remain valid and restore no invented h
   assert.deepEqual(restoreHint(parsed, false), { open: false })
 })
 
-test('hint state is not restored when its identity no longer applies or the run ended', () => {
+test('the original hint survives board changes until the next request evaluates it', () => {
   const parsed = saveSchema.parse(persisted)
   const resolved = { ...parsed, board: { ...parsed.board, entries: [...parsed.board.entries] } }
   resolved.board.entries[0] = 1
-  assert.deepEqual(restoreHint(resolved, false), { open: false })
+  // The player applied the placement: both open and dismissed originals restore
+  // with their saved open state; evaluation happens at the next Hint press.
+  assert.deepEqual(restoreHint(resolved, false), { hint, open: true })
+  const dismissed = { ...resolved, hintState: hintStateFrom(hint, false) }
+  assert.deepEqual(restoreHint(dismissed, false), { hint, open: false })
+  // A contradictory placement is also preserved for display/evaluation.
+  const wrong = { ...parsed, board: { ...parsed.board, entries: [...parsed.board.entries] } }
+  wrong.board.entries[0] = 2
+  assert.deepEqual(restoreHint(wrong, false), { hint, open: true })
+  assert.deepEqual(restoreHint({ ...wrong, hintState: hintStateFrom(hint, false) }, false), { hint, open: false })
+  // Completed, failed and structurally incompatible states restore no hint.
   assert.deepEqual(restoreHint({ ...parsed, completed: true }, false), { open: false })
   assert.deepEqual(restoreHint({ ...parsed, lives: 0 }, false), { open: false })
   assert.deepEqual(restoreHint({ ...parsed, hintState: { ...parsed.hintState!, originEntries: [] } }, false), { open: false })
+})
+
+test('elimination hint restore preserves the original through notes and partial application', () => {
+  const elimination: LogicalStep = {
+    ...step, type: 'elimination', updates: [{ index: 0, eliminatedCandidate: 1 }, { index: 0, eliminatedCandidate: 2 }],
+  }
+  const eliminationHint: StoredHint = { ...hint, step: elimination }
+  const base = saveSchema.parse({ ...save, hintState: hintStateFrom(eliminationHint, true) })
+  const withNotes = (notes: number[], hintState = base.hintState) => ({
+    ...base, hintState, board: { ...base.board, notes },
+  })
+  // Partial and complete application both restore the original deduction; the
+  // next Hint press evaluates it against these notes.
+  assert.deepEqual(restoreHint(withNotes([2]), false), { hint: eliminationHint, open: true })
+  assert.deepEqual(restoreHint(withNotes([0]), false), { hint: eliminationHint, open: true })
+  assert.deepEqual(restoreHint(withNotes([0], hintStateFrom(eliminationHint, false)), false),
+    { hint: eliminationHint, open: false })
 })
 
 test('hint state validation rejects impossible stage, index and tactic data', () => {

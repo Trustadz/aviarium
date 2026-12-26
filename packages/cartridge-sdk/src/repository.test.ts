@@ -11,6 +11,7 @@ import { generatedCartridges } from './generated.js'
 import type { CartridgeManifest, GeneratedCartridge } from './manifest.js'
 import { themeTokenNames, requiredThemeTokenNames } from './manifest.js'
 import { validateCartridgeManifest, validateCartridgeRegistry } from './validation.js'
+import { builtInGameAdapters } from '../../../apps/server/src/cartridge-adapters.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const entries = generatedCartridges as unknown as GeneratedCartridge[]
@@ -20,7 +21,6 @@ function clone<T>(value: T): T {
 }
 
 const adapterSources: Record<string, { file: string; demos: string }> = {
-  nonograms: { file: 'apps/web/src/nonograms-web.tsx', demos: 'nonogramsDemos' },
   '2048': { file: 'apps/web/src/twenty48-web.tsx', demos: 'twenty48Demos' },
   zip: { file: 'apps/web/src/zip-web.tsx', demos: 'zipDemos' },
   minesweeper: { file: 'apps/web/src/minesweeper-web.tsx', demos: 'minesweeperDemos' },
@@ -28,6 +28,7 @@ const adapterSources: Record<string, { file: string; demos: string }> = {
 
 const runtimeDemoSources: Record<string, { file: string; demos: string }> = {
   sudoku: { file: 'packages/sudoku/runtime/RuntimeSudokuGuide.tsx', demos: 'guideDemoContent' },
+  nonograms: { file: 'packages/nonograms/runtime/RuntimeNonogramsGuide.tsx', demos: 'guideDemoContent' },
   sokoban: { file: 'packages/game-sokoban/runtime/helpers.ts', demos: 'guideDemoContent' },
 }
 
@@ -45,14 +46,7 @@ const frozenGameUiFiles = {
     "apps/web/src/twenty48-web.tsx"
   ],
   "sudoku": [],
-  "nonograms": [
-    "apps/web/src/NonogramGuide.tsx",
-    "apps/web/src/NonogramHintDrawer.tsx",
-    "apps/web/src/Nonograms.tsx",
-    "apps/web/src/nonogram-color.ts",
-    "apps/web/src/nonogram-quick-worker.ts",
-    "apps/web/src/nonograms-web.tsx"
-  ],
+  "nonograms": [],
   "zip": [
     "apps/web/src/Zip.tsx",
     "apps/web/src/ZipBoard.tsx",
@@ -79,8 +73,6 @@ const frozenAllowedGameImporters = {
     "apps/server/src/cartridge-adapters.ts"
   ],
   "nonograms": [
-    "apps/web/src/registry.ts",
-    "apps/web/src/cartridge-definitions.ts",
     "apps/server/src/cartridge-adapters.ts",
     "apps/server/src/nonogram-boards.ts"
   ],
@@ -189,6 +181,25 @@ function checkGuideDemoSources(manifest: CartridgeManifest): void {
 
 test('every declared guide demo resolves to a game-owned implementation', () => {
   for (const entry of entries) checkGuideDemoSources(entry.manifest)
+})
+
+test('declared beta pack IDs are built-in packs of their own game', () => {
+  let declared = 0
+  for (const entry of entries) {
+    for (const packId of entry.manifest.betaPacks ?? []) {
+      declared += 1
+      const definition = builtInGameAdapters.get(entry.manifest.id)
+      assert.ok(definition, entry.manifest.id + ' has no server game definition')
+      const pack = definition.packs.builtIn.find(item => item.id === packId)
+      assert.ok(pack, entry.manifest.id + ' beta pack ' + packId + ' is not a built-in pack')
+      assert.equal(pack.data.game, entry.manifest.id,
+        entry.manifest.id + ' beta pack ' + packId + ' belongs to another game')
+    }
+  }
+  assert.ok(declared > 0, 'the Nonograms beta pack declaration is covered')
+  const nonograms = entries.find(entry => entry.manifest.id === 'nonograms')!
+  assert.equal(nonograms.manifest.beta, undefined, 'Nonograms remains a stable game')
+  assert.deepEqual(nonograms.manifest.betaPacks, ['nonograms-color-aviary'])
 })
 
 test('written-only games need no guide demo source mapping or runtime mode', () => {

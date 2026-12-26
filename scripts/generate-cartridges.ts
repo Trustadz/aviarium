@@ -35,7 +35,10 @@ function themeRule(manifest: CartridgeManifest, mode: 'light' | 'dark') {
       '.app:not(.reader):has(> .game-theme.' + className + ')']
     : ['.app[data-theme=dark]:not(.reader) .' + className, '.app[data-theme=dark]:not(.reader).' + className,
       '.app[data-theme=dark]:not(.reader):has(> .game-theme.' + className + ')']
-  return selectors.join(',\n') + ' {\n' + declarations.join('\n') + '\n}'
+  // :is() is a forgiving selector list: browsers without :has() ignore only
+  // the app-shell selector and still theme the game surface through the plain
+  // class selectors, instead of dropping the whole rule.
+  return ':is(' + selectors.join(',\n') + ') {\n' + declarations.join('\n') + '\n}'
 }
 
 function appBackgroundRule(manifest: CartridgeManifest, mode: 'light' | 'dark') {
@@ -43,7 +46,7 @@ function appBackgroundRule(manifest: CartridgeManifest, mode: 'light' | 'dark') 
   const selector = mode === 'light'
     ? '.app:not(.reader):has(> .game-theme.' + className + ')'
     : '.app[data-theme=dark]:not(.reader):has(> .game-theme.' + className + ')'
-  return selector + ' {\n  background: var(--game-page);\n}'
+  return ':is(' + selector + ') {\n  background: var(--game-page);\n}'
 }
 
 function generateThemeStyles(entries: readonly GeneratedCartridge[]): string {

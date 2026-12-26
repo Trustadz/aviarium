@@ -26,27 +26,27 @@
     "className": "nonogram-theme",
     "palette": {
       "light": {
-        "surface": "#fffbf0",
+        "surface": "#e5edf3",
         "text": "#17374b",
         "muted": "#455c6d",
         "accent": "#24536c",
         "accentStrong": "#143f55",
         "buttonText": "#fffbf0",
         "tint": "#d8e6ef",
-        "border": "#758fa0",
+        "border": "#aebfca",
         "errorBackground": "#f8e5dc",
         "errorText": "#8a3827",
         "feedback": "#743b2c"
       },
       "dark": {
-        "surface": "#1a3345",
+        "surface": "#112534",
         "text": "#fff4de",
         "muted": "#becedc",
         "accent": "#accfe4",
         "accentStrong": "#cce6f5",
         "buttonText": "#132938",
         "tint": "#2b495e",
-        "border": "#607f95",
+        "border": "#4b687d",
         "errorBackground": "#593b35",
         "errorText": "#ffd4c6",
         "feedback": "#f5b49c"
@@ -148,7 +148,8 @@
               "label": {
                 "source": "platform",
                 "key": "Color"
-              }
+              },
+              "beta": true
             }
           ]
         },
@@ -185,6 +186,11 @@
               "label": {
                 "source": "platform",
                 "key": "Extreme"
+              },
+              "requires": {
+                "variation": [
+                  "classic"
+                ]
               }
             },
             {
@@ -192,6 +198,11 @@
               "label": {
                 "source": "platform",
                 "key": "Genius"
+              },
+              "requires": {
+                "variation": [
+                  "classic"
+                ]
               }
             }
           ]
@@ -201,6 +212,11 @@
           "label": {
             "source": "platform",
             "key": "Grid size"
+          },
+          "requires": {
+            "variation": [
+              "color"
+            ]
           },
           "choices": [
             {
@@ -253,22 +269,23 @@
       2
     ],
     "packageFormatVersion": 1,
-    "packageVersion": 1,
+    "packageVersion": 2,
     "modes": [
       "gameplay",
       "review",
       "seed-review",
       "guide-demo"
     ],
-    "entry": "apps/web/src/Nonograms.tsx",
+    "entry": "packages/nonograms/runtime/entry.tsx",
     "workers": [
       {
-        "name": "nonogram-quick-worker",
-        "path": "apps/web/src/nonogram-quick-worker.ts"
+        "name": "nonogram-quick-play",
+        "path": "packages/nonograms/runtime/worker/quick-play.ts"
       }
     ],
     "styles": [
-      "apps/web/src/nonograms.css"
+      "packages/nonograms/runtime/nonograms.css",
+      "packages/nonograms/runtime/runtime.css"
     ],
     "resources": []
   },
@@ -323,7 +340,7 @@
         "paragraphs": [
           {
             "source": "game",
-            "key": "Hint opens a panel that points out a row or column. Ask it to highlight the squares the clues force, then reveal one square you can fill or cross out. The hint stays open while you mark squares, so you can re-read it. Each step has its own eight-second cooldown, and some packs turn them off."
+            "key": "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you play; close it when you are done. Asking for Hint again reopens it while still relevant, or starts a new hint once the cooldown allows. Each step has its own eight-second cooldown, and some packs turn them off."
           },
           {
             "source": "game",
@@ -360,5 +377,26 @@
       "goal"
     ]
   },
-  "order": 1
+  "order": 1,
+  "betaPacks": [
+    "nonograms-color-aviary"
+  ],
+  "presentationFacts": [
+    {
+      "key": "gridSize",
+      "label": {
+        "source": "platform",
+        "key": "Grid size"
+      },
+      "format": "text"
+    },
+    {
+      "key": "colors",
+      "label": {
+        "source": "game",
+        "key": "Colors"
+      },
+      "format": "number"
+    }
+  ]
 }

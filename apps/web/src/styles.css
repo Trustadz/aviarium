@@ -142,23 +142,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   --card-art: linear-gradient(135deg, #3a2f55, #18152a);
   color: var(--text);
 }
-.nonogram-theme {
-  --game-page: #e5edf3;
-  --surface: #fffbf0; --text: #17374b; --muted: #455c6d;
-  --accent: #24536c; --accent-strong: #143f55; --button-text: #fffbf0;
-  --tint: #d8e6ef; --border: #758fa0; --grid-related: #edf3f7;
-  --error-background: #f8e5dc; --error-text: #8a3827; --feedback: #743b2c;
-  --card-art: linear-gradient(135deg, #b9cedf, #e0eaf0);
-  color: var(--text);
-}
-.app[data-theme=dark] .nonogram-theme {
-  --game-page: #112534;
-  --surface: #1a3345; --text: #fff4de; --muted: #becedc;
-  --accent: #accfe4; --accent-strong: #cce6f5; --button-text: #132938;
-  --tint: #2b495e; --border: #607f95; --grid-related: #1c3a4e;
-  --error-background: #593b35; --error-text: #ffd4c6; --feedback: #f5b49c;
-  --card-art: linear-gradient(135deg, #244960, #3b5972);
-}
 .minesweeper-theme {
   --game-page: #f4edf7;
   --surface: #fffdf2; --text: #38283f; --muted: #685273;
@@ -354,7 +337,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 }
 .app[data-theme=dark]:not(.reader) .hero-slide.hero-zip .hero-cover img { filter: brightness(.64) saturate(.95); }
 .hero-slide.hero-nonograms .hero-art { transform: none; top: 0; bottom: 0; display: grid; place-items: center; }
-.hero-slide.hero-nonograms .nonogram-preview { width: min(58%, 220px); }
 .hero-challenges {
   background: linear-gradient(115deg, #f9e5b9 5%, #d7e5bd 100%);
 }
@@ -515,70 +497,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .play-controls { position: relative; }
 .play-controls { display: grid; gap: 14px; }
 .play-footer { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.hint-trigger {
-  display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 7px 14px;
-  border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text);
-  font-size: .9rem; font-weight: 720;
-}
-.hint-trigger:hover:not(:disabled), .hint-trigger[aria-expanded=true] {
-  border-color: var(--accent); background: var(--tint); color: var(--accent-strong);
-}
-.hint-trigger:disabled { color: var(--muted); cursor: default; }
-.hint-trigger:disabled .hint-steps[data-cooldown] { color: var(--accent-strong); }
-.hint-steps {
-  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
-  min-width: 2.2em; margin-inline-start: 2px; opacity: 0;
-  font-size: .78rem; font-weight: 700; font-variant-numeric: tabular-nums;
-}
-.hint-steps[data-visible], .hint-steps[data-cooldown] { opacity: 1; }
-.hint-steps span { width: 5px; height: 5px; border-radius: 50%; background: var(--border); }
-.hint-steps span[data-on] { background: var(--accent); }
-.hint-drawer {
-  position: absolute; z-index: 2; inset-inline: 0; bottom: calc(100% + 8px); top: auto;
-  height: fit-content; max-height: min(216px, 60dvh);
-  display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 9px;
-  padding: 7px 13px 13px;
-  background: var(--surface); color: var(--text);
-  border: 1px solid var(--border); border-radius: 14px;
-  box-shadow: 0 16px 40px #16103c26, 0 2px 8px #16103c14;
-  visibility: hidden; opacity: 0; transform: translateY(14px); outline: none;
-  transition: opacity .18s ease, transform .18s ease, visibility 0s .18s;
-}
-.hint-drawer[data-open=true] { visibility: visible; opacity: 1; transform: none; animation: hint-drawer-in .22s cubic-bezier(.2,.8,.2,1); }
-.hint-drawer[data-dragging=true] { transition: none; }
-.hint-drawer-grip {
-  width: 44px; height: 20px; margin: -3px auto 0; display: grid; place-items: center;
-  touch-action: none; cursor: grab;
-}
-.hint-drawer-grip::before { content: ''; width: 34px; height: 4px; border-radius: 99px; background: var(--border); }
-.hint-drawer-head { display: flex; align-items: flex-start; gap: 10px; }
-.hint-drawer-icon {
-  display: grid; place-items: center; flex: none; width: 34px; height: 34px;
-  border-radius: 50%; background: var(--tint); color: var(--accent-strong);
-}
-.hint-drawer-heading { display: grid; gap: 2px; min-width: 0; }
-.hint-drawer-heading .eyebrow { margin: 0; }
-.hint-drawer-heading h2 { margin: 0; font-size: 1.08rem; line-height: 1.2; }
-.hint-drawer-close { margin-inline-start: auto; flex: none; }
-.hint-drawer-body {
-  margin: 0; min-height: 0; overflow: auto; overflow-wrap: anywhere;
-  font-size: .92rem; line-height: 1.45; color: var(--text);
-}
-.hint-drawer-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.hint-drawer-count { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: .76rem; font-weight: 650; }
-.hint-drawer-action { min-height: 40px; padding-inline: 16px; }
-@media (hover: hover) and (pointer: fine) { .hint-drawer-grip { display: none; } }
-/* A roomy desktop has space below the controls; open down so the pad and tools
-   stay visible. Smaller screens open up over the controls instead. */
-@media (min-width: 1100px) and (min-height: 820px) {
-  .hint-drawer { top: calc(100% + 8px); bottom: auto; }
-  .hint-drawer[data-open=true] { animation-name: hint-drawer-in-down; }
-}
-@keyframes hint-drawer-in { from { opacity: 0; transform: translateY(18px); } }
-@keyframes hint-drawer-in-down { from { opacity: 0; transform: translateY(-18px); } }
-@media (prefers-reduced-motion: reduce) {
-  .hint-drawer { animation: none !important; transition: none !important; }
-}
 .tools button {
   padding: 5px 1px; min-height: 41px; min-width: 0; font-size: 1.18rem; font-weight: 720; border-radius: 8px;
   background: var(--tint); color: var(--accent-strong); border: 1px solid transparent;
@@ -771,15 +689,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
     .game-frame > .play-page .board-wrap { width: 100%; }
     .game-frame > .play-page .board-wrap > .board,
     .game-frame > .play-page .board-wrap > .pause-panel { width: min(100%, 100cqh); }
-  }
-
-  /* Nonograms keep their clue dimensions. A cell size that fits both the
-     available width and height keeps the grid and its clues proportional. */
-  .game-frame > .play-page .board-wrap > .nonogram-board {
-    --nonogram-cell: min(calc(100cqw * var(--cell-width-share)),
-      calc(100cqh * var(--cell-height-share)), var(--cell-cap));
-    width: calc(var(--nonogram-cell) * var(--cell-width-factor));
-    font-size: calc(var(--nonogram-cell) * .5);
   }
 
   /* Short viewports give more width to the controls and cannot afford the
@@ -1218,14 +1127,6 @@ button.chapter-card:focus-visible { outline: 3px solid var(--accent); outline-of
 
 .game-card-image:focus-visible { outline-offset: -3px; }
 
-.nonogram-preview {
-  display: grid; grid-template-columns: repeat(var(--preview-size), 1fr); width: 126px; aspect-ratio: 1;
-  border: 1px solid var(--border); background: var(--surface); box-shadow: 0 8px 18px #11253433;
-}
-.nonogram-preview span { border: 1px solid var(--border); }
-.nonogram-preview [data-filled=true] { background: var(--accent); border-color: var(--accent); }
-.continue-preview .nonogram-preview { width: 100%; box-shadow: none; }
-
 /* Leaderboards */
 .leaderboard-catalog, .leaderboard-hub, .leaderboard-board { display: grid; gap: 18px; }
 .leaderboard-games, .leaderboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px; }
@@ -1584,17 +1485,6 @@ input:not([type=checkbox], [type=file], [type=radio]):focus-visible, textarea:fo
   background: var(--challenge-paper);
   border-color: var(--challenge-line);
   color: var(--challenge-ink);
-}
-.challenge-row[data-game="nonograms"] {
-  --challenge-paper: light-dark(#edf4f8, #20394b);
-  --challenge-ink: light-dark(#17374b, #e0eaf0);
-  --challenge-line: light-dark(#a4b9c9, #607f95);
-  --challenge-action: light-dark(#24536c, #accfe4);
-  --challenge-on-action: light-dark(#fffdf2, #171722);
-  --challenge-tint: light-dark(#d8e6ef, #2b495e);
-  --challenge-wash: light-dark(#bdd9e4, #48647a);
-  --challenge-glow: light-dark(#f2e4ad, #786b4f);
-  --challenge-pigment: light-dark(#a6aad1, #6c719b);
 }
 .challenge-row[data-game="zip"] {
   --challenge-paper: light-dark(#f1edf9, #2d2643);

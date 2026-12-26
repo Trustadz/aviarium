@@ -13,6 +13,11 @@ export function markValue(current: number, tool: number, value: number, recolor 
   return protectedMark ? current : value
 }
 
+/**
+ * Pointer stroke for the Nonogram board and the practice example. A stroke
+ * paints every square under the pointer and commits once on release; starting
+ * on a matching mark clears it. Keyboard and click moves stay outside the hook.
+ */
 export function useNonogramStroke(committed: number[], mode: number, disabled: boolean,
   commit: (cells: number[]) => void, recolor = false) {
   const [painted, setPainted] = useState<number[]>()

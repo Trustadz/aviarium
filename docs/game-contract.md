@@ -6,10 +6,12 @@ save validation, packs and results for every game. Its data-only discovery
 surface is the cartridge manifest described in
 [the cartridge contract](cartridge-contract.md); the approved architecture is
 [the migration specification](cartridge-architecture.md). Phase 4 (Sudoku) is
-complete and merged into `main` through PR #108; Phase 5 has not started.
+complete and merged into `main` through PR #108. Phase 5 (Nonograms) is
+implemented locally on branch `agent/cartridge-phase5` and awaits product-owner
+preview, review and approval; it is not merged, and Phase 6 has not started.
 A new game must use the cartridge runtime. The browser implementation for
-Sokoban and Sudoku is entirely in their runtime packages. The four inherited
-games that have not migrated (Nonograms, 2048, Zip and Minesweeper) still use
+Sokoban, Sudoku and Nonograms is entirely in their runtime packages. The three
+inherited games that have not migrated (2048, Zip and Minesweeper) still use
 temporary `WebGame` browser adapters and executable presentation bridges; do not
 add a new game to those maps. The executable `GameDefinition` and server adapters
 are not legacy: they remain required server/shared contract inputs. The
@@ -32,7 +34,7 @@ definitions for legacy games; runtime games use server-materialized pack levels
 and board keys cached with the pack. The remaining game-supplied `WebGame`
 adapter surface (player and presentation, pack labels,
 favorite/history/leaderboard-link overrides and guide-demo components) exists only
-for the four inherited unmigrated games; runtime games use platform-composed
+for the three inherited unmigrated games; runtime games use platform-composed
 metadata and the runtime host instead. Quick
 Play mutation extras from `GameDefinition.generation.describe` are a legacy
 compatibility hook, the level catalog uses the generic
@@ -117,7 +119,7 @@ content is rendered by Aviarium from manifest data, including offline, without
 starting the runtime. Interactive demonstrations are optional; a game that
 declares demos needs game-owned implementations and the `guide-demo` mode, while a
 game without demos needs no demo components, mappings, placeholders or
-`guide-demo` mode. Only the four inherited games still on the transitional legacy
+`guide-demo` mode. Only the three inherited games still on the transitional legacy
 path supply a legacy `Player` and the remaining menu/seed/guide-demo bridges; a new
 game does not. The runtime submits data-only results to Aviarium's
 [result sheet](result-sheet.md); it does not render the sheet, success panels,
@@ -373,11 +375,13 @@ branch. If one does, the contract is missing a hook.
 
 ## Migration status and temporary compatibility
 
-- Phase 4 is complete and merged. Sokoban and Sudoku have no browser game
+- Phases 1–4 are complete and merged; Phase 5 (Nonograms) is implemented
+  locally on branch `agent/cartridge-phase5` and awaits product-owner preview,
+  review and approval. Sokoban, Sudoku and Nonograms have no browser game
   implementation; their gameplay, preparation, guides and demos are packaged
-  runtimes. Nonograms, 2048, Zip and Minesweeper still use the transitional
-  `WebGame` player/presentation and legacy menu/seed/guide-demo/offline bridges
-  until their phases. Do not add a new game to those legacy maps or copy those
+  runtimes. 2048, Zip and Minesweeper still use the transitional `WebGame`
+  player/presentation and legacy menu/seed/guide-demo/offline bridges until
+  Phases 6–8. Do not add a new game to those legacy maps or copy those
   mechanisms.
 - The server compatibility map is injected and definition-backed; the
   transitional `ServerGame` wrapper remains server-side. A new game supplies a
@@ -394,7 +398,7 @@ branch. If one does, the contract is missing a hook.
 - Runtime games have no browser executable definition. Board identity, saves,
   pack levels, catalog and Quick Play extras remain platform/definition-owned;
   server pack responses include materialized levels and board keys so runtime
-  games do not need a browser definition. Only the four inherited games retain
+  games do not need a browser definition. Only the three inherited games retain
   legacy browser definitions.
 - The package-backed fixture remains the proof that a new game can be discovered
   through its manifest and server definition without a platform game-id branch;
