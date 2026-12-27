@@ -16,7 +16,6 @@ import {
   runtimePackPresentation,
 } from './game-defaults.js'
 import { minesweeperDemos, minesweeperWeb } from './minesweeper-web.js'
-import { zipDemos, zipWeb } from './zip-web.js'
 
 interface WebCartridgeAdapter {
   game: WebGameAdapter
@@ -24,7 +23,6 @@ interface WebCartridgeAdapter {
 }
 
 const adapters: Readonly<Record<string, WebCartridgeAdapter>> = {
-  zip: { game: zipWeb, demos: zipDemos },
   minesweeper: { game: minesweeperWeb, demos: minesweeperDemos },
 }
 

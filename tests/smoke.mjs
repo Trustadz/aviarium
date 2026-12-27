@@ -269,6 +269,24 @@ async function nonogramGuideFrame(page, demo = 'goal') {
   return frame
 }
 
+async function zipRuntimeFrame(page) {
+  const handle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
+    { state: 'attached', timeout: 20000 })
+  const frame = await handle.contentFrame()
+  if (!frame) throw new Error('The Zip runtime frame is unavailable.')
+  await frame.locator('.zip-play').waitFor({ timeout: 20000 })
+  return frame
+}
+
+async function zipGuideFrame(page, demo) {
+  const handle = await page.waitForSelector('.cartridge-guide-example[data-demo="' + demo +
+    '"] iframe.cartridge-frame', { state: 'attached', timeout: 20000 })
+  const frame = await handle.contentFrame()
+  if (!frame) throw new Error('The Zip guide frame is unavailable: ' + demo)
+  await frame.locator('.zip-guide-runtime').waitFor({ timeout: 20000 })
+  return frame
+}
+
 async function nonogramLocalLevels(page) {
   return page.evaluate(async () => {
     const request = indexedDB.open('aviarium')
@@ -556,22 +574,23 @@ async function practiceGameGuides(browser, token) {
     await tiles.getByRole('img', { name: 'Row 1, column 4, 4', exact: true }).waitFor()
 
     await open('zip')
-    const zipBoard = page.getByRole('group', { name: 'Zip practice board', exact: true })
-    const resetZip = page.locator('.game-guide-section').filter({ has: zipBoard }).getByRole('button', { name: 'Reset example' })
+    const zipGuideBoardFrame = await zipGuideFrame(page, 'board')
+    const zipBoard = zipGuideBoardFrame.getByRole('group', { name: 'Zip practice board', exact: true })
+    const resetZip = zipGuideBoardFrame.getByRole('button', { name: 'Reset example' })
     const practiceWall = await zipBoard.locator('.zip-wall').boundingBox()
     assert.ok(practiceWall?.height >= 4, 'the practice board displays its horizontal wall')
     await zipBoard.focus()
     for (const key of ['ArrowRight', 'ArrowRight', 'ArrowDown']) await zipBoard.press(key)
-    await page.getByText('A wall blocks that move. Try another direction.').waitFor()
+    await zipGuideBoardFrame.getByText('A wall blocks that move. Try another direction.').waitFor()
     await resetZip.tap()
     for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown',
       'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowDown',
       'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown',
       'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowDown',
       'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight']) await zipBoard.press(key)
-    await page.getByText('You filled every square and finished on the last number.').waitFor()
+    await zipGuideBoardFrame.getByText('You filled every square and finished on the last number.').waitFor()
     await resetZip.tap()
-    await page.getByText('The line starts on 1.').waitFor()
+    await zipGuideBoardFrame.getByText('The line starts on 1.').waitFor()
     // Resetting retracts the line to square 1. The path line is only drawn
     // while it spans more than one square, so waiting for it to disappear means
     // the reset has settled. The step below is then a normal forward move, not
@@ -594,51 +613,49 @@ async function practiceGameGuides(browser, token) {
     }))
     assert.ok(tipPositions.some(x => x > .5 && x < 1.5), 'the path tip travels across the new square')
     assert.equal(tipPositions.at(-1), 1.5)
-    await page.getByText('2 of 25 squares filled.', { exact: false }).waitFor()
-    const correctionBoard = page.getByRole('group', { name: 'Zip practice board for correcting the line' })
-    const correctionSection = page.locator('.game-guide-section').filter({ has: correctionBoard })
+    await zipGuideBoardFrame.getByText('2 of 25 squares filled.', { exact: false }).waitFor()
+    const zipGuideCorrectionFrame = await zipGuideFrame(page, 'correction')
+    const correctionBoard = zipGuideCorrectionFrame.getByRole('group', { name: 'Zip practice board for correcting the line' })
     const width = await correctionBoard.locator('.zip-line').evaluate(line => parseFloat(getComputedStyle(line).strokeWidth))
     assert.ok(width > 0.4 && width < 0.45, 'the practice path is thinner than a cell')
     assert.equal(await correctionBoard.locator('.zip-cell.is-path').count(), 5)
     await correctionBoard.press('Backspace')
-    await correctionSection.getByRole('status').getByText('Stepped back to 4 squares.').waitFor()
+    await zipGuideCorrectionFrame.getByRole('status').getByText('Stepped back to 4 squares.').waitFor()
     await correctionBoard.scrollIntoViewIfNeeded()
     const checkpoint = await correctionBoard.locator('[data-number="2"]').boundingBox()
     assert.ok(checkpoint)
     await page.touchscreen.tap(checkpoint.x + checkpoint.width / 2, checkpoint.y + checkpoint.height / 2)
-    await correctionSection.getByRole('status').getByText('Stepped back to 3 squares.').waitFor()
-    await correctionSection.getByRole('button', { name: 'Reset example' }).tap()
+    await zipGuideCorrectionFrame.getByRole('status').getByText('Stepped back to 3 squares.').waitFor()
+    await zipGuideCorrectionFrame.getByRole('button', { name: 'Reset example' }).tap()
     assert.equal(await correctionBoard.locator('.zip-cell.is-path').count(), 5)
     assert.equal(await zipBoard.locator('.zip-cell.is-path').count(), 2)
 
     // Rated Quick Play and the new drag rule. The practice board uses the same
-    // path rules, but this checks the pre-generated seed list and real player.
+    // path rules, but this checks the platform pool seed and real player.
     await page.goto(origin + '/games/zip')
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).waitFor()
-    const zipOptionsToggle = page.locator('.quick-play-options-toggle')
-    await zipOptionsToggle.tap()
-    assert.equal(await page.getByRole('switch', { name: 'Hints', exact: true }).isChecked(), true)
-    assert.equal(await page.getByRole('switch', { name: 'Show timer', exact: true }).isChecked(), true)
-    await zipOptionsToggle.tap()
+    assert.equal(await page.locator('.quick-play-options-toggle').count(), 0,
+      'gameplay settings live in Game settings, not Quick Play')
     await page.getByRole('combobox', { name: 'Difficulty', exact: true }).click()
     assert.deepEqual(await page.locator('.brand-select-option').allTextContents(),
       ['Easy', 'Medium', 'Hard', 'Extreme', 'Genius'])
     await page.locator('.brand-select-option[data-value="Easy"]').click()
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
-    const ratedBoard = page.getByRole('group', { name: 'Zip board', exact: true })
+    let zipFrame = await zipRuntimeFrame(page)
+    const ratedBoard = zipFrame.getByRole('group', { name: 'Zip board', exact: true })
     await ratedBoard.waitFor()
-    assert.match(await page.locator('.zip-level-tier').innerText(), /^Easy$/)
+    assert.match(await zipFrame.locator('.cds-gameplay-header-subtitle').innerText(), /^Quick Play · Easy$/)
     const ratedSize = await ratedBoard.evaluate(element => ({
       width: Number(getComputedStyle(element).getPropertyValue('--zip-columns')),
       height: Number(getComputedStyle(element).getPropertyValue('--zip-rows')),
     }))
     assert.ok(ratedSize.width <= 8 && ratedSize.height <= 10, 'Zip board exceeds the mobile cap')
-    const hintButton = page.getByRole('button', { name: 'Hint', exact: true })
+    const hintButton = zipFrame.getByRole('button', { name: 'Hint', exact: true })
     await hintButton.click()
     await page.waitForTimeout(150)
     assert.equal(await ratedBoard.locator('.zip-cell.is-path').count(), 2,
       'a hint advances exactly one cell on the correct flow')
-    assert.match((await page.locator('.zip-stats').innerText()).replace(/\s+/g, ' '), /hints 1/i)
+    await until(async () => (await latestSave())?.hints === 1, 'Zip hint save')
     assert.equal(await hintButton.isDisabled(), true,
       'a used hint cools down before another hint')
     assert.equal(await hintButton.locator('.zip-hint-fill').count(), 1,
@@ -651,8 +668,10 @@ async function practiceGameGuides(browser, token) {
     const dragCode = formatGameSeedCode({ game: 'zip', version: zipGeneratorVersion, seed: dragSeed, board: {}, options: {} })
     await page.goto(origin + '/games/zip/seed?code=' + encodeURIComponent(dragCode))
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
-    await page.getByRole('group', { name: 'Zip board', exact: true }).waitFor()
-    const dragBounds = await page.getByRole('group', { name: 'Zip board', exact: true }).boundingBox()
+    zipFrame = await zipRuntimeFrame(page)
+    const dragBoard = zipFrame.getByRole('group', { name: 'Zip board', exact: true })
+    await dragBoard.waitFor()
+    const dragBounds = await dragBoard.boundingBox()
     const cellPoint = cell => ({ x: dragBounds.x + (zipColumn(cell, dragPuzzle.content.width) + 0.5) *
       dragBounds.width / dragPuzzle.content.width,
       y: dragBounds.y + (zipRow(cell, dragPuzzle.content.width) + 0.5) *
@@ -660,7 +679,7 @@ async function practiceGameGuides(browser, token) {
     const zipCdp = await context.newCDPSession(page)
     const zipTouch = async (type, point) => zipCdp.send('Input.dispatchTouchEvent', { type,
       touchPoints: point ? [{ x: point.x, y: point.y }] : [] })
-    const dragPathLength = () => page.locator('.zip-cell.is-path').count()
+    const dragPathLength = () => zipFrame.locator('.zip-cell.is-path').count()
     const dragStart = dragPuzzle.solution[0]
     const dragWidth = dragPuzzle.content.width
     const dragHeight = dragPuzzle.content.height
@@ -678,10 +697,10 @@ async function practiceGameGuides(browser, token) {
     await zipTouch('touchEnd')
     await page.waitForTimeout(150)
     assert.equal(await dragPathLength(), 2)
-    await page.getByRole('button', { name: 'Hint', exact: true }).click()
+    await zipFrame.getByRole('button', { name: 'Hint', exact: true }).click()
     await page.waitForTimeout(150)
     assert.equal(await dragPathLength(), 1, 'a hint rewinds an off-flow line to the last correct cell')
-    assert.match((await page.locator('.zip-stats').innerText()).replace(/\s+/g, ' '), /hints 1/i)
+    await until(async () => (await latestSave())?.hints === 1, 'Zip rewind hint save')
 
     await zipTouch('touchStart', cellPoint(dragPuzzle.solution[0]))
     for (const cell of dragPuzzle.solution.slice(1, 6)) await zipTouch('touchMove', cellPoint(cell))
@@ -712,9 +731,17 @@ async function practiceGameGuides(browser, token) {
       'dragging back over the exact route must erase one square')
 
     await page.getByRole('button', { name: 'Reset', exact: true }).click()
+    await page.locator('.platform-modal').getByRole('button', { name: 'Reset', exact: true }).click()
+    await page.locator('.platform-modal').waitFor({ state: 'detached' })
+    await until(async () => await dragPathLength() === 1, 'Zip platform Reset')
     await page.waitForTimeout(100)
-    await zipTouch('touchStart', cellPoint(dragPuzzle.solution[0]))
-    for (const cell of dragPuzzle.solution.slice(1)) await zipTouch('touchMove', cellPoint(cell))
+    const resetBounds = await dragBoard.boundingBox()
+    const resetCellPoint = cell => ({ x: resetBounds.x + (zipColumn(cell, dragPuzzle.content.width) + 0.5) *
+      resetBounds.width / dragPuzzle.content.width,
+      y: resetBounds.y + (zipRow(cell, dragPuzzle.content.width) + 0.5) *
+      resetBounds.height / dragPuzzle.content.height })
+    await zipTouch('touchStart', resetCellPoint(dragPuzzle.solution[0]))
+    for (const cell of dragPuzzle.solution.slice(1)) await zipTouch('touchMove', resetCellPoint(cell))
     await zipTouch('touchEnd')
     const zipResult = page.locator('.result-sheet-overlay')
     await zipResult.waitFor()
@@ -728,14 +755,15 @@ async function practiceGameGuides(browser, token) {
     assert.equal(await page.locator('.result-sheet-scrim').evaluate(element => getComputedStyle(element).display), 'none')
     assert.equal(await page.evaluate(() => document.querySelector('main')?.hasAttribute('aria-hidden')), false,
       'folding releases the game from the modal backdrop')
-    await page.getByRole('group', { name: 'Zip board', exact: true }).waitFor()
+    await zipFrame.getByRole('group', { name: 'Zip board', exact: true }).waitFor()
     assert.equal(await page.getByRole('button', { name: 'Show result details' }).count(), 1)
-    await page.getByRole('button', { name: 'Share seed', exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Share', exact: true }).waitFor()
     await page.getByRole('button', { name: 'Back', exact: true }).click()
     await page.getByRole('heading', { name: 'Zip', exact: true, level: 1 }).waitFor()
 
-    // Quick Play options hide the hint control and clock while the attempt keeps its active time.
-    await zipOptionsToggle.tap()
+    // Game settings hide the hint control and clock while the attempt keeps its active time.
+    await page.goto(origin + '/games/zip/settings', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('heading', { name: 'Game settings' }).waitFor()
     const zipHintsOff = page.waitForResponse(response =>
       response.url().endsWith('/api/preferences') && response.request().method() === 'PATCH')
     await page.getByRole('switch', { name: 'Hints', exact: true }).uncheck()
@@ -744,13 +772,16 @@ async function practiceGameGuides(browser, token) {
       response.url().endsWith('/api/preferences') && response.request().method() === 'PATCH')
     await page.getByRole('switch', { name: 'Show timer', exact: true }).uncheck()
     await zipTimerOff
+    await page.goto(origin + '/games/zip')
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).tap()
-    await page.getByRole('group', { name: 'Zip board', exact: true }).waitFor()
-    assert.equal(await page.getByRole('button', { name: 'Hint', exact: true }).count(), 0)
-    assert.equal(await page.locator('.zip-stats').count(), 0)
+    zipFrame = await zipRuntimeFrame(page)
+    await zipFrame.getByRole('group', { name: 'Zip board', exact: true }).waitFor()
+    assert.equal(await zipFrame.getByRole('button', { name: 'Hint', exact: true }).count(), 0)
+    assert.equal(await zipFrame.locator('.cds-gameplay-header-time').count(), 0)
     await page.getByRole('button', { name: 'Back', exact: true }).tap()
     await page.getByRole('heading', { name: 'Zip', exact: true, level: 1 }).waitFor()
-    await zipOptionsToggle.tap()
+    await page.goto(origin + '/games/zip/settings', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('heading', { name: 'Game settings' }).waitFor()
     const zipHintsOn = page.waitForResponse(response =>
       response.url().endsWith('/api/preferences') && response.request().method() === 'PATCH')
     await page.getByRole('switch', { name: 'Hints', exact: true }).check()
@@ -852,7 +883,8 @@ async function practiceGameGuides(browser, token) {
       await page.goto(tallUrl)
     }
     await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
-    const tallBoard = page.getByRole('group', { name: 'Zip board', exact: true })
+    const tallFrame = await zipRuntimeFrame(page)
+    const tallBoard = tallFrame.getByRole('group', { name: 'Zip board', exact: true })
     await tallBoard.waitFor()
     await page.waitForTimeout(150)
     const tallFit = await tallBoard.evaluate(element => {

@@ -2,8 +2,8 @@ import { useRef, useState } from 'react'
 import { RotateCcw, Undo2 } from 'lucide-react'
 import {
   zipCellCount, zipNextCheckpoint, zipStep, type ZipContent, type ZipStepIssue,
-} from '../../../packages/game-zip/src/rules.js'
-import { useT } from './i18n.js'
+} from '../src/rules.js'
+import type { RuntimeTranslate } from './helpers.js'
 import { ZipBoard } from './ZipBoard.js'
 
 const practice: ZipContent = {
@@ -17,11 +17,10 @@ const correction: ZipContent = { width: 4, height: 3, checkpoints: [0, 2, 8, 11]
 const practiceStart = [practice.checkpoints[0]!]
 const correctionStart = [0, 1, 2, 6, 5]
 
-export function ZipExample() { return <ZipPractice/> }
-export function ZipCorrectionExample() { return <ZipPractice correct/> }
+export function ZipExample({ translate }: { translate: RuntimeTranslate }) { return <ZipPractice translate={translate}/> }
+export function ZipCorrectionExample({ translate }: { translate: RuntimeTranslate }) { return <ZipPractice translate={translate} correct/> }
 
-function ZipPractice({ correct = false }: { correct?: boolean }) {
-  const t = useT()
+function ZipPractice({ correct = false, translate: t }: { correct?: boolean; translate: RuntimeTranslate }) {
   const content = correct ? correction : practice
   const startPath = correct ? correctionStart : practiceStart
   const [path, setPath] = useState<number[]>(startPath)
@@ -97,12 +96,17 @@ function ZipPractice({ correct = false }: { correct?: boolean }) {
       : 'Try filling this board. Go through 2 and 3 before you finish on 4.')}</p>
     <ZipBoard content={content} path={path} onCell={step} onDragCell={dragCell} onTapCell={tapCell}
       onUndo={undo} onReset={reset} label={t(correct ? 'Zip practice board for correcting the line' : 'Zip practice board')}
-      className="guide-zip" disabled={done}/>
+      className="guide-zip" disabled={done} translate={t}/>
     <div className="guide-buttons" role="group" aria-label={t('Practice controls')}>
-      <button type="button" onClick={undo} disabled={path.length <= 1 || done}><Undo2 size={17} aria-hidden="true"/> {t('Undo')}</button>
-      <button type="button" onClick={reset}><RotateCcw size={17} aria-hidden="true"/> {t('Reset example')}</button>
+      <button type="button" className="cds-button" onClick={undo} disabled={path.length <= 1 || done}><Undo2 size={17} aria-hidden="true"/> {t('Undo')}</button>
+      <button type="button" className="cds-button cds-button--quiet" onClick={reset}><RotateCcw size={17} aria-hidden="true"/> {t('Reset example')}</button>
     </div>
     <p className="guide-feedback" role="status">{feedback || t(correct ? 'The line is already drawn past 2.' : 'The line starts on 1.')}</p>
     {correct && <p className="muted">{t('Use the arrow keys to move, Backspace or Delete to undo, and R to reset.')}</p>}
   </>
+}
+
+export const guideDemoContent = {
+  board: ZipExample,
+  correction: ZipCorrectionExample,
 }

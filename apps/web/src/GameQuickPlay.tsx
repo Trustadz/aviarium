@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CartridgeLocaleResources, CartridgeManifest, CartridgeOptionValue } from '../../../packages/cartridge-sdk/src/manifest.js'
 import { availableQuickPlayChoices, resolveQuickPlayValues, type QuickPlayValues } from '../../../packages/cartridge-sdk/src/quick-play-options.js'
 import { betaGamesEnabled } from '../../../packages/game-sdk/src/preferences.js'
@@ -6,9 +6,11 @@ import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { WebGame } from './game-web.js'
 import type { ProfilePreferences } from './storage.js'
 import { CartridgePreparer } from './CartridgePreparer.js'
+import type { PreparationSeedInput } from './cartridge-preparation.js'
 import { GameMenuActionIcon } from './GameMenu.js'
 import { resolveGamePlayOptions } from './game-settings.js'
 import { useT } from './i18n.js'
+import { pickPoolSeed, reportSeedPlayed, warmPool } from './seed-pool.js'
 import { QuickPlayCard, type QuickPlayChoice } from './QuickPlay.js'
 import './quick-play.css'
 
@@ -53,6 +55,14 @@ export function GameQuickPlay({ game, manifest, locales, profile, canPlay, prefe
   })
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
+  const [preparation, setPreparation] = useState<{
+    key: number
+    seedInput: PreparationSeedInput
+    poolTier?: string
+    poolSeed?: string
+  }>()
+  const prepareId = useRef(0)
+  const active = useRef(true)
 
   const desiredValues = useMemo<QuickPlayValues>(() => Object.fromEntries(fields.flatMap(field => {
     const choice = field.choices.find(item => String(item.value) === desired[field.key])
@@ -115,6 +125,34 @@ export function GameQuickPlay({ game, manifest, locales, profile, canPlay, prefe
     })
   }
 
+  const pool = game.generation?.pool && game.generation.tiers?.length
+    ? { version: game.generation.version, tiers: game.generation.tiers } : undefined
+  const poolKey = pool ? game.id + ':' + pool.version + ':' + pool.tiers.join(',') : ''
+  const poolTier = pool
+    ? Object.values(board).find(value => typeof value === 'string' && pool.tiers.includes(value)) as string | undefined
+    : undefined
+
+  useEffect(() => {
+    if (!pool) return
+    // Prefetch every approved tier list so a later start can still use the
+    // platform seed pool offline; a reconnect refreshes the lists.
+    void warmPool(game.id, pool.version, pool.tiers)
+    const refresh = () => { void warmPool(game.id, pool.version, pool.tiers, true) }
+    window.addEventListener('online', refresh)
+    return () => { window.removeEventListener('online', refresh); prepareId.current += 1 }
+    // The pool identity is captured by poolKey; the list itself comes from the
+    // generated metadata and does not change for this game version.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [poolKey])
+
+  useEffect(() => {
+    active.current = true
+    return () => {
+      active.current = false
+      prepareId.current += 1
+    }
+  }, [])
+
   const playOptions = resolveGamePlayOptions(game.id, game.playOptions ?? [], preferences)
   const primary: QuickPlayChoice[] = visibleFields.map(field => ({
     key: field.key,
@@ -126,6 +164,12 @@ export function GameQuickPlay({ game, manifest, locales, profile, canPlay, prefe
     onChange: value => changeField(field.key, value),
   }))
   function prepared(level: GameLevel) {
+    const preparedSeed = (level as GameLevel & { seed?: string }).seed
+    if (pool && preparation?.poolTier && preparedSeed) {
+      const version = (level as GameLevel & { generatorVersion?: number }).generatorVersion ?? pool.version
+      void reportSeedPlayed(game.id, preparedSeed, version, preparation.poolTier,
+        preparation.poolSeed === preparedSeed ? 'pregen' : 'played')
+    }
     void Promise.resolve(launch(level)).then(opened => {
       if (opened === false) setBusy(false)
     }).catch(error => {
@@ -138,7 +182,32 @@ export function GameQuickPlay({ game, manifest, locales, profile, canPlay, prefe
   function failed(error?: { code?: string; message?: string }) {
     console.error('Quick Play preparation failed:', error?.code, error?.message)
     setBusy(false)
+    setPreparation(undefined)
     setProblem(t('The game could not prepare this puzzle.'))
+  }
+
+  async function start() {
+    if (!canPlay || busy) return
+    const requestId = ++prepareId.current
+    setBusy(true)
+    setProblem('')
+    setPreparation(undefined)
+    let seedInput: PreparationSeedInput = { board }
+    let poolSeed: string | undefined
+    if (pool && poolTier) {
+      try {
+        const entry = await pickPoolSeed(game.id, poolTier, pool.version, 2)
+        if (requestId !== prepareId.current || !active.current) return
+        if (entry) {
+          seedInput = { seed: entry.seed, version: pool.version, board }
+          poolSeed = entry.seed
+        }
+      } catch {
+        // Fall through to runtime generation with no pool seed.
+      }
+    }
+    if (requestId !== prepareId.current || !active.current) return
+    setPreparation({ key: requestId, seedInput, ...(poolTier ? { poolTier } : {}), ...(poolSeed ? { poolSeed } : {}) })
   }
 
   return <>
@@ -146,13 +215,10 @@ export function GameQuickPlay({ game, manifest, locales, profile, canPlay, prefe
       actionLabel={t('Start puzzle')} busyLabel={t('Preparing puzzle…')}
       primary={primary.length ? primary : undefined}
       busy={busy} disabled={!canPlay} problem={problem || undefined}
-      onSubmit={() => {
-        if (!canPlay || busy) return
-        setBusy(true)
-        setProblem('')
-      }}/>
-    {busy && <CartridgePreparer gameId={game.id} manifest={manifest} locales={locales} theme={theme} reader={reader}
-      preferences={preferences} playOptions={playOptions} seedInput={{ board }} onPrepared={prepared}
-      onError={failed} onCancel={() => setBusy(false)}/>}
+      onSubmit={() => { void start() }}/>
+    {busy && preparation && <CartridgePreparer key={preparation.key}
+      gameId={game.id} manifest={manifest} locales={locales} theme={theme} reader={reader}
+      preferences={preferences} playOptions={playOptions} seedInput={preparation.seedInput} onPrepared={prepared}
+      onError={failed} onCancel={() => { setPreparation(undefined); setBusy(false) }}/>}
   </>
 }

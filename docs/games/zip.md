@@ -2,9 +2,13 @@
 
 Status: stable. Zip left beta after the measured difficulty engine and hints
 shipped. Its shared metadata no longer marks the game beta, so it is always in
-the library and is available for production daily-challenge selection. This
-document records the product and design decisions for Zip. Platform-wide rules
-for any new game are in [rules for adding a game](../new-game-rules.md).
+the library and is available for production daily-challenge selection. Zip runs
+as an isolated packaged cartridge (Phase 7): its player, board, next-step hint
+and guide demonstrations run in `packages/game-zip/runtime/`, and the platform
+owns Pause/Resume, Reset confirmation, Share, test-environment Auto Solve, the
+result sheet and offline package restore. This document records the product and
+design decisions for Zip. Platform-wide rules for any new game are in
+[rules for adding a game](../new-game-rules.md).
 
 ## Identity
 
@@ -35,20 +39,23 @@ for any new game are in [rules for adding a game](../new-game-rules.md).
   by retracing the exact route backwards. Dragging sideways onto an earlier
   part of the line does nothing. To jump back to an earlier point, release the
   drag and tap that point; the line truncates there.
-- Undo removes the last cell without clearing the run. Reset returns the line
-  to checkpoint 1 while keeping the attempt and elapsed time.
+- Undo removes the last cell without clearing the run. Reset, in the platform
+  top bar with confirmation, returns the line to checkpoint 1 while keeping the
+  same attempt, elapsed time and hint accounting.
 - The timer starts when the board opens and stops on completion. Time away
   from the play screen is not counted. The result primary value is the active
   time.
-- Quick Play exposes **Hints** and **Show timer** switches. Hints off hides the
-  Hint control, and Show timer off hides the clock; the active time still
-  records and ranks. The choices are saved with the attempt. A daily challenge
-  can set either option and its rules override the player's account choice.
+- **Game settings** exposes **Hints** and **Show timer** switches. Hints off
+  hides the Hint control, and Show timer off hides the clock; the active time
+  still records and ranks. The choices are saved with the attempt, and an
+  existing attempt keeps the settings it captured. A daily challenge can set
+  either option and its rules override the player's account choice.
 - There is no move limit, lives, or score. The leaderboard ranks
   completed boards by lowest time on the board's measured difficulty.
 - A new Quick Play board uses a seed from the pre-generated pool for the
-  selected difficulty. **Play a seed** reopens a shared board. The level stores
-  the seed and generator version for reproduction.
+  selected difficulty when one is available, and a bundled curated board of that
+  tier otherwise. **Play a seed** reopens a shared board. The level stores the
+  seed and generator version for reproduction.
 - A generated board may have more than one valid solution. The server verifies
   that the generated content has at least one solution, and it verifies the
   player's submitted path against the visible rules. It does not require the
@@ -160,18 +167,20 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
   single-node server, filling an empty 250-per-tier reserve takes a few minutes
   of background work; one on-demand draw is sub-second. The nightly schedule
   has ample headroom.
-- The client downloads a tier's seed list on the game menu (all five tiers are
-  prefetched when online), caches it, and picks a random seed from it. Multiple
-  players can receive the same board.
-- If a list is empty, the client first asks the server for a one-off approved
-  draw. If the pool is still unreachable (offline or empty), the client falls
-  back to generating and rating on the device until it finds the requested
-  tier, with a five-second/80-candidate budget. The board is reported when the
-  device is online and is rated by the server at sync. The pool is always
-  preferred because it is instant, approved and shared.
-- Each seed start is reported to the server. The report increments the play
-  count and, for an unrated pasted seed, rates it immediately. Reports are
-  queued offline and sent on reconnect.
+- The platform downloads a tier's seed list on the Quick Play menu (all five
+  tiers are prefetched when online), caches it, and picks a random seed from it.
+  Multiple players can receive the same board. The generic platform contract
+  passes the selected seed to the runtime preparation mode; Zip's runtime
+  regenerates that deterministic board in its declared worker.
+- If a list is empty, the platform first asks the server for a one-off approved
+  draw. If no approved seed is available (offline or empty), the runtime falls
+  back to a bundled curated board of the requested tier. That fallback is
+  instant and needs neither generation nor grading on the device. The pool is
+  still preferred because it is approved and shared.
+- Each seed start is reported to the server: Quick Play reports its chosen pool
+  seed or local fallback, and Play a seed reports a shared seed. The report
+  increments the play count and, for an unrated pasted seed, rates it
+  immediately. Reports are queued offline and sent on reconnect.
 - A daily challenge reserves one approved seed that **no player has played**
   (`play_count = 0`) for its tier and marks it as challenge-used, so the same
   board is not scheduled twice. The nightly fill tops the daily reserve back up
@@ -218,7 +227,10 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
 ## Saves and server validation
 
 - The save is the path itself: an array of cell indices in drawing order, plus
-  `undos`, elapsed time, completion state, and the shared attempt identity.
+  `undos`, `hints`, elapsed time, completion state, the shared attempt identity
+  and optional hint-cooldown timestamps. The cooldown timestamps let Pause freeze
+  the seven-second next-step hint cooldown and Resume continue from the same
+  remaining time; historical saves without them still load.
 - The server validates a prefix against the visible checkpoints, walls,
   playable cells, and start cell. A completed save must use every playable
   cell and end on the last checkpoint. A forged completion, a repeated cell, a
@@ -236,8 +248,10 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
 ## Leaderboards and challenges
 
 - A completed run produces one lower-is-better time result in milliseconds.
-  The `aids` payload records tier, shape, bounding size, playable cell count,
-  checkpoint count, wall count, and undo count for display only.
+  The `aids` payload records hints used for display only, and the declared
+  `hintsUsed` presentation fact renders the leaderboard annotation as **Hints
+  used: N** only when at least one hint was used. Historical rows without that
+  fact keep their stored shape; hints never change rank.
 - Boards are grouped by measured tier: `quick:easy`, `quick:medium`,
   `quick:hard`, `quick:extreme`, and `quick:genius`.
 - The exact starting puzzle (playable cells, checkpoints, and walls) is the
@@ -266,7 +280,9 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
 ## UX and accessibility
 
 - The board is a keyboard-focusable group with a shape-following focus glow.
-  Arrow keys extend; Backspace/Delete steps back; R resets.
+  Arrow keys extend; Backspace/Delete steps back; R requests the platform Reset
+  confirmation. Pause/Resume and Reset use the platform-owned gameplay shell and
+  controls; the runtime keeps its board, line, walls and checkpoints stationary.
 - The board announces the checkpoint positions and the next checkpoint to
   screen readers. The move feedback is a live region.
 - Reader mode uses the same geometry with monochrome tiles and high-contrast
@@ -316,5 +332,11 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
   from the selected tier and never reuses that seed for another challenge.
 - Complete a board, confirm the shared Aviarium result sheet, posted time,
   new-best behavior, and the leaderboard comparison row.
+- Pause during a hint cooldown and confirm the fill freezes in place; Resume
+  continues from the same remaining time. Reset from the platform top bar and
+  confirm the same attempt, elapsed time and hint count remain. In test mode,
+  Auto Solve completes the board and opens the result sheet; New game starts a
+  fresh board at the same measured tier. Reopen an installed Zip package offline
+  and resume its saved line.
 - Check the Nonograms theme in light, dark, and reader mode to confirm it is
   unchanged by the Zip theme additions.

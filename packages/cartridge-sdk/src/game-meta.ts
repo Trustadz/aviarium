@@ -9,5 +9,7 @@ export interface GeneratedGameMetadata {
     version: number
     /** The game exposes the platform rated seed pool. */
     pool: boolean
+    /** Ordered rating tiers when the game's generator exposes a measured pool. */
+    tiers?: readonly string[]
   }
 }

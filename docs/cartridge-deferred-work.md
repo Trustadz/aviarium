@@ -1,16 +1,17 @@
 # Cartridge migration deferred work
 
 Status: tracking record for requirements intentionally deferred beyond Phase 1,
-updated with the Phase 2, Phase 3, Phase 4, Phase 5 and Phase 6
+updated with the Phase 2, Phase 3, Phase 4, Phase 5, Phase 6 and Phase 7
 implementations. Phase 3 was approved by the product owner and merged into
 `main`. Phase 4 was approved by the product owner on 2026-12-23 after confirming
 historical-save and shared-seed-code compatibility, and was merged into `main`
 through PR #108. Phase 5 (Nonograms) was approved and merged into `main` through
 PR #110 on 2026-12-26. Phase 6 (2048) was approved and merged into `main`
 through PR #111 on 2026-12-27. The separate platform-owned strategic hint panel
-architecture (runtime contract/protocol v3) is implemented on branch
-`agent/platform-hint-panel` and awaits product-owner preview, review and
-approval; Phase 7 has not started and must not start without explicit approval.
+architecture (runtime contract/protocol v3) was approved by the product owner
+and is merged into `main` through PR #113. Phase 7 (Zip) is implemented locally
+on branch `agent/cartridge-phase7` and awaits product-owner preview, review and
+approval; Phase 8 has not started.
 The authoritative source remains
 [the migration specification](cartridge-architecture.md). This file records
 where each deferred architectural requirement is completed; it does not add,
@@ -26,7 +27,7 @@ extensions and recorded in
 [the beta and conditional Quick Play record](cartridge-contract-proposal-beta-and-conditional-quick-play.md);
 the Phase 5 migration was approved and merged through PR #110; the later
 platform-owned strategic hint panel change is a separate owner-approved
-architecture change awaiting preview and approval.
+architecture change merged through PR #113.
 
 The preserved architectural requirements and phase sequence are unchanged
 except that section 3.20 was strengthened by product-owner direction in Phase 3
@@ -161,15 +162,15 @@ branch was merged through PR #107. No Phase 4 work had started at that point.
 
 Remaining transitional items after Phase 3 (updated by Phases 4, 5 and 6):
 
-- The two games' non-gameplay surfaces (Zip and Minesweeper) remain on their
-  legacy browser adapters until their phases: Quick Play menu/forms and
+- The remaining inherited game's non-gameplay surface (Minesweeper) stays on
+  its legacy browser adapter until Phase 8: Quick Play menu/forms and
   browser-side level generation, Play Seed/seed review, guide demo components,
   legacy player chunks and labels, leaderboard board-key/tag computation and
-  mutation extras. No new exception was added.
+  mutation extras. No new exception was added. Zip's Phase 7 migration removed
+  its legacy files and allowed lists.
 - The legacy compact seed-share game-id branch in `main.tsx` remains only for
-  the other legacy players (Minesweeper and Zip); the migrated gameplay shell
-  uses the platform share sheet and does not use it. It is scheduled for the
-  final legacy cleanup.
+  Minesweeper; the migrated gameplay shells use the platform share sheet and do
+  not use it. It is scheduled for the final legacy cleanup.
 - Platform-owned game-menu mascot sizing and marketing copy that names Sudoku
   remain shared-surface styling/copy, matching the Phase 3 treatment; they do
   not execute game code. The shared challenge-row theme for Sudoku now comes
@@ -177,9 +178,10 @@ Remaining transitional items after Phase 3 (updated by Phases 4, 5 and 6):
 - BOOX expectations and per-device performance remain outstanding; the Android
   and iOS installed-PWA gate and cache persistence across full termination were
   owner-confirmed for Phase 2.
-- Phase 5 subsequently migrated Nonograms (merged through PR #110) and Phase 6
-  migrated 2048 locally (below); Phases 7–8 migrate the remaining two games, and
-  Phase 9 completes cleanup and final enforcement.
+- Phase 5 subsequently migrated Nonograms (merged through PR #110), Phase 6
+  migrated 2048 (merged through PR #111) and Phase 7 migrated Zip locally
+  (below); Phase 8 migrates the remaining game, and Phase 9 completes cleanup
+  and final enforcement.
 
 ## Phase 4 — Sudoku migration (approved and merged, including the 2026-12-22 refinement and 2026-12-23 simplification)
 
@@ -279,9 +281,9 @@ standard controls already present on `main`:
   same attempt and the same remaining cooldown. Reset keeps attempt identity,
   elapsed time and hint accounting.
 - At Phase 4 completion the other four games remained on their legacy browser
-  adapters; Phase 5 subsequently migrated Nonograms and Phase 6 migrated 2048,
-  leaving Zip and Minesweeper. Sokoban's runtime gameplay and controls remain
-  functional and are
+  adapters; Phase 5 subsequently migrated Nonograms, Phase 6 migrated 2048 and
+  Phase 7 migrated Zip, leaving Minesweeper. Sokoban's runtime gameplay and
+  controls remain functional and are
   covered by the browser suite; its presentation now uses the shared
   header/control standards.
 
@@ -306,8 +308,9 @@ hint panel change advances the runtime contract/protocol to version 3 and packag
 versions for packaged runtimes to 3 while preserving manifest schema 2, package
 format 1 and all game save/seed contracts; cached contract-2 packages remain
 playable on new hosts. Phase 5 was merged through PR #110 and Phase 6 was
-merged through PR #111 on 2026-12-27; the platform hint change awaits preview
-and approval, and Phase 7 has not started.
+merged through PR #111 on 2026-12-27; the platform hint change was merged
+through PR #113, Phase 7 is implemented locally on branch `agent/cartridge-phase7`
+and awaits preview and approval, and Phase 8 has not started.
 
 - Nonograms' gameplay, board, clues, Color palette, pointer/keyboard input,
   undo, hint trigger (the platform hint panel was added later), Pause/Resume, Reset, Share, Play Seed,
@@ -436,16 +439,31 @@ The evidence is in [the Phase 6 report](cartridge-phase-6-report.md) and
 [verification record](cartridge-phase-6-verification.md). Phase 6 was approved
 by the product owner and merged into `main` through PR #111 on 2026-12-27.
 
-## Phases 7–8 — remaining game migrations
+## Phase 7 — Zip migration (implemented locally, awaiting approval)
 
-Each game phase migrates its game completely, removes its legacy browser
-presentation, verifies its gameplay and shared surfaces, supplies its
+Zip's Phase 7 implementation migrates its gameplay, board, next-step hint,
+guide demonstrations, seed preparation and settings into
+`packages/game-zip/runtime/`; uses the platform gameplay shell for Pause/Resume,
+Reset confirmation, Share, test-environment Auto Solve, the result sheet and
+offline package restore; preserves the measured difficulty, five-tier boards,
+save/rules/generator compatibility, historical saves, seed codes, leaderboard
+boards and Daily Challenges; and removes Zip's legacy browser files and its
+cache-floor branch from the shared seed pool. Quick Play uses the generic
+platform rated seed pool with a bundled curated-board fallback, and leaderboard
+rows render hints used through the declared presentation fact. No platform–game
+contract change was made. The evidence is in the
+[Phase 7 report](cartridge-phase-7-report.md) and
+[verification record](cartridge-phase-7-verification.md).
+
+## Phase 8 — remaining game migration
+
+The remaining game phase migrates Minesweeper completely, removes its legacy
+browser presentation, verifies its gameplay and shared surfaces, supplies its
 presentation facts and checks, and stops for a play-testing checklist and
-approval. In addition to the per-game items in the specification:
+approval:
 
 | Phase | Game | Deferred requirements completed |
 | --- | --- | --- |
-| 7 | Zip | Migrate; Pause/Resume; test completion including actual completion; Reset; Share; next-step hint and pause-aware cooldown; pointer/drag; leaderboards/Challenges/offline/teardown; remove Zip's legacy browser files; remove the Zip-specific cache-floor branch from the shared seed pool |
 | 8 | Minesweeper | Migrate; Pause/Resume; test completion; Share; remove Reset without a replacement; leaderboards/Challenges/offline/teardown; remove Minesweeper's legacy browser files |
 
 The explicit legacy browser files for each remaining game are listed in
@@ -466,8 +484,8 @@ Phase 9 completes the remaining platform/enforcement work:
   other obsolete integration;
 - remove every temporary migration exception, including the frozen legacy game
   UI/adapters and the remaining game-id branches (marketing/pack-cover branch in
-  `LibraryHero.tsx`, compact share branch in `main.tsx` if not removed in Phase
-  2, and the Zip cache-floor branch in `seed-pool.ts` if not removed in Phase 7);
+  `LibraryHero.tsx` and compact share branch in `main.tsx` if not removed in
+  Phase 2);
 - finalize top-bar, pause, reset, test-environment, shared-design-system, hint
   and localization enforcement and verify all six games use the common
   architecture;

@@ -21,7 +21,6 @@ function clone<T>(value: T): T {
 }
 
 const adapterSources: Record<string, { file: string; demos: string }> = {
-  zip: { file: 'apps/web/src/zip-web.tsx', demos: 'zipDemos' },
   minesweeper: { file: 'apps/web/src/minesweeper-web.tsx', demos: 'minesweeperDemos' },
 }
 
@@ -30,6 +29,7 @@ const runtimeDemoSources: Record<string, { file: string; demos: string }> = {
   '2048': { file: 'packages/game-2048/runtime/RuntimeTwenty48Guide.tsx', demos: 'guideDemoContent' },
   nonograms: { file: 'packages/nonograms/runtime/RuntimeNonogramsGuide.tsx', demos: 'guideDemoContent' },
   sokoban: { file: 'packages/game-sokoban/runtime/helpers.ts', demos: 'guideDemoContent' },
+  zip: { file: 'packages/game-zip/runtime/RuntimeZipGuide.tsx', demos: 'guideDemoContent' },
 }
 
 
@@ -42,13 +42,7 @@ const frozenGameUiFiles = {
   "2048": [],
   "sudoku": [],
   "nonograms": [],
-  "zip": [
-    "apps/web/src/Zip.tsx",
-    "apps/web/src/ZipBoard.tsx",
-    "apps/web/src/ZipGuide.tsx",
-    "apps/web/src/zip-client.ts",
-    "apps/web/src/zip-web.tsx"
-  ],
+  "zip": [],
   "minesweeper": [
     "apps/web/src/Minesweeper.tsx",
     "apps/web/src/MinesweeperBoard.tsx",
@@ -70,8 +64,6 @@ const frozenAllowedGameImporters = {
     "apps/server/src/nonogram-boards.ts"
   ],
   "zip": [
-    "apps/web/src/registry.ts",
-    "apps/web/src/cartridge-definitions.ts",
     "apps/server/src/cartridge-adapters.ts"
   ],
   "minesweeper": [
@@ -87,7 +79,6 @@ const frozenAllowedGameImporters = {
 const frozenPlatformGameIdBranchExceptions = [
   'apps/web/src/LibraryHero.tsx',
   'apps/web/src/main.tsx',
-  'apps/web/src/seed-pool.ts',
 ] as const
 
 test('the committed generated registry is current and validated', () => {
@@ -374,7 +365,6 @@ test('platform modules do not branch on game ids', () => {
   const exceptions = new Map([
     ['apps/web/src/LibraryHero.tsx', 'marketing announcements and a homepage pack cover'],
     ['apps/web/src/main.tsx', 'legacy compact seed-share layout, to remove with the player shell'],
-    ['apps/web/src/seed-pool.ts', 'legacy per-game cache floor, to remove with the shared seed pool migration'],
   ])
   const ignored = new Set([
     ...Object.values(architectureConfig.gameUiFiles).flat(),
