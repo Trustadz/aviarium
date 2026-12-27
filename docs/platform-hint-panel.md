@@ -1,12 +1,13 @@
 # Aviarium platform-owned strategic hint panel
 
-Status: implemented on branch `agent/platform-hint-panel`, based on `main` at
-`b738024` (Phase 6 merged through PR #111). The product owner approved the
-platform-owned hint panel architecture and its scoped runtime/presentation
-contract changes on 2026-12-26. The change is awaiting product-owner preview,
-review and approval; it is not pushed or merged, and Phase 7 has not started.
-The approved contract decision is recorded in
+Status: approved by the product owner and merged into `main` through PR #113,
+based on `main` at `b738024` (Phase 6 merged through PR #111). The product owner
+approved the platform-owned hint panel architecture and its scoped
+runtime/presentation contract changes on 2026-12-26. The approved contract
+decision is recorded in
 [the platform hint contract record](cartridge-contract-proposal-platform-hint-panel.md).
+Phase 7 (Zip) was implemented later on branch `agent/cartridge-phase7`; Zip keeps
+its game-owned next-step hint.
 
 ## Summary
 
@@ -24,7 +25,9 @@ cartridge. That could not satisfy the new requirements: a runtime-rendered panel
 cannot cover the platform top bar, cannot own its position independently of the
 game layout, and duplicated panel markup/CSS in every cartridge. The change
 moves that presentation to Aviarium and introduces the typed runtime protocol v3
-hint contract. Zip's next-step hints are unaffected; no other game was migrated.
+hint contract. Zip's next-step hints are unaffected; at that approval no other
+game was migrated. Phase 7 later migrated Zip without moving its next-step hint
+to the strategic panel.
 
 ## Ownership
 

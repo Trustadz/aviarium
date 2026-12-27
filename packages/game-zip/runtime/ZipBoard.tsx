@@ -2,9 +2,8 @@ import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type Keyb
 import {
   zipCheckpointAt, zipColumn, zipEdgeKey, zipNextCheckpoint, zipPlayableSet, zipRow,
   type ZipContent,
-} from '../../../packages/game-zip/src/rules.js'
-import { useT } from './i18n.js'
-import './zip.css'
+} from '../src/rules.js'
+import type { RuntimeTranslate } from './helpers.js'
 
 export interface ZipBoardProps {
   content: ZipContent
@@ -21,6 +20,7 @@ export interface ZipBoardProps {
   className?: string
   boardRef?: Ref<HTMLDivElement>
   disabled?: boolean
+  translate: RuntimeTranslate
 }
 
 function cellsBetween(from: number, to: number, content: ZipContent) {
@@ -141,7 +141,7 @@ function ZipPath({ path, width, height }: { path: readonly number[]; width: numb
 }
 
 export function ZipBoard({ content, path, onCell, onDragCell, onTapCell, onDirection, onUndo, onReset, label, className, boardRef,
-  disabled = false }: ZipBoardProps) {
+  disabled = false, translate: t }: ZipBoardProps) {
   const localRef = useRef<HTMLDivElement>(null)
   const [fitWidth, setFitWidth] = useState<number>()
   const mergedRef = (node: HTMLDivElement | null) => {
@@ -196,7 +196,6 @@ export function ZipBoard({ content, path, onCell, onDragCell, onTapCell, onDirec
     return () => { observer?.disconnect(); mutations?.disconnect(); window.removeEventListener('resize', update) }
   }, [content.width, content.height])
 
-  const t = useT()
   const helpId = useId()
   const drag = useRef<{ id: number; last: number; start: number; pendingTap: boolean } | undefined>(undefined)
   const playable = zipPlayableSet(content)
@@ -292,7 +291,8 @@ export function ZipBoard({ content, path, onCell, onDragCell, onTapCell, onDirec
   }
 
   return <div ref={mergedRef} className={'zip-board' + (className ? ' ' + className : '')}
-    role="group" aria-label={label} aria-describedby={helpId} tabIndex={disabled ? -1 : 0}
+    role="group" aria-label={label} aria-describedby={helpId} aria-disabled={disabled || undefined}
+    tabIndex={disabled ? -1 : 0}
     style={{ '--zip-columns': content.width, '--zip-rows': content.height,
       ...(fitWidth ? { width: fitWidth + 'px' } : {}),
       '--zip-line-width': `${1.7 / content.width}px`,

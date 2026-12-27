@@ -1,0 +1,21 @@
+/* Runtime-only Zip presentation: the isolated document, shared gameplay page
+   packing and the guide example frame. The platform owns the player chrome
+   outside the iframe. */
+html, body { height: 100%; margin: 0; }
+body { overflow: hidden; background: var(--surface); color: var(--text); }
+#cartridge-root { height: 100%; color: var(--text); }
+#cartridge-root > * { flex: 1 1 auto; min-width: 0; min-height: 0; }
+body[data-input="pointer"] .zip-board:focus-visible { outline: none; }
+.zip-runtime-preview { width: 100%; height: 100%; display: block; }
+
+/* How to play: the practice board grows with its content; the host sizes the
+   frame and the main guide page scrolls normally. */
+.zip-guide-runtime {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  width: 100%; padding: 10px; box-sizing: border-box; text-align: center;
+}
+.zip-guide-runtime .guide-zip { width: min(100%, 320px); }
+.guide-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.guide-buttons .cds-button { min-width: 44px; min-height: 44px; padding: 5px 9px; font-weight: 700; }
+.guide-feedback { width: 100%; margin: 0; color: var(--text); font-weight: 640; }
+.guide-feedback:empty { position: absolute; }

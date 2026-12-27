@@ -19,12 +19,6 @@
   font-weight: 800;
 }
 
-.game-card-image .zip-preview {
-  width: auto;
-  height: 150px;
-  max-width: 100%;
-}
-
 .game-card-image.zip-theme .game-card-art {
   position: absolute;
   inset: 0;

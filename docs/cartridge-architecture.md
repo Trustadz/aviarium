@@ -17,22 +17,22 @@
 > extensions and is recorded in
 > [the beta and conditional Quick Play decision record](cartridge-contract-proposal-beta-and-conditional-quick-play.md).
 > The implementation baseline was refreshed after Phase 4, after Phase 5
-> merged, for the platform hint panel branch, and for Phase 6: Phases 1–6 are
-> complete and merged (Phase 4 through PR #108, Phase 5 through PR #110 on
-> 2026-12-26, Phase 6 through PR #111 on 2026-12-27). The platform-owned
+> merged, for the platform hint panel, after Phase 6, and for Phase 7: Phases
+> 1–6 are complete and merged (Phase 4 through PR #108, Phase 5 through PR #110
+> on 2026-12-26, Phase 6 through PR #111 on 2026-12-27). The platform-owned
 > strategic hint panel was separately approved by the product owner on
-> 2026-12-26 and implemented on branch `agent/platform-hint-panel` for owner
-> review; it is not merged, no other game is migrated by it, and Phase 7 has not
-> started. The opening status and final "Current implementation baseline" reflect
-> this rather than the original pre-Phase-1 assignment. The phase plan below
-> remains the approved sequence and working rules; do not implement a later
-> phase without explicit approval.
+> 2026-12-26 and merged into `main` through PR #113. Phase 7 (Zip) is implemented
+> locally on branch `agent/cartridge-phase7` and awaits product-owner preview,
+> review and approval; Phase 8 has not started. The opening status and final
+> "Current implementation baseline" reflect this rather than the original
+> pre-Phase-1 assignment. The phase plan below remains the approved sequence and
+> working rules; do not implement a later phase without explicit approval.
 
 You are a senior software architect and full-stack engineer working in the Aviarium repository.
 
 This prompt is the final authoritative migration specification. It supersedes all previous migration prompts and is self-contained for a new conversation.
 
-Status: the architecture and Phase 0 direction have been accepted by the product owner. The implementation baseline is Phases 1–6 complete and merged (Phase 4 through PR #108, Phase 5 through PR #110 on 2026-12-26, Phase 6 through PR #111 on 2026-12-27), with the separately approved platform-owned strategic hint panel implemented on branch `agent/platform-hint-panel` for owner review and not merged. Phases 1–6 have been delivered and approved; Phase 7 is not authorized. The mandatory Phase 2 real-device gate and the security and beta clarifications below were satisfied for the completed phases. The phase plan remains the approved sequence. The platform hint panel change is not a migration phase and does not authorize starting Phase 7.
+Status: the architecture and Phase 0 direction have been accepted by the product owner. The implementation baseline is Phases 1–6 complete and merged (Phase 4 through PR #108, Phase 5 through PR #110 on 2026-12-26, Phase 6 through PR #111 on 2026-12-27), with the separately approved platform-owned strategic hint panel merged through PR #113. Phase 7 (Zip) is implemented locally on branch `agent/cartridge-phase7` and awaits product-owner preview, review and approval; Phase 8 is not authorized. The mandatory Phase 2 real-device gate and the security and beta clarifications below were satisfied for the completed phases. The phase plan remains the approved sequence. The platform hint panel change is not a migration phase.
 
 Supporting evidence: the Phase 0 experiment report and artifacts in the preflight experiment directory (`experiments/cartridge-preflight/`). The standalone experiment is supporting evidence, not proof that the production implementation works.
 
@@ -1319,8 +1319,9 @@ Verify gameplay, Pause/Resume (new), test completion (new), no Reset, no Share, 
 Preserve internal seed data, Challenge mechanics, result validation and testing support. Provide a play-testing checklist and wait for approval. Stop and report.
 
 Status: Phase 6 (2048) was approved by the product owner and merged into `main`
-through PR #111 on 2026-12-27; Phase 7 has not started and must not start without
-explicit approval. The migration completes 2048's runtime package, Pause/Resume,
+through PR #111 on 2026-12-27. Phase 7 is implemented locally on branch
+`agent/cartridge-phase7` and awaits product-owner preview, review and approval;
+Phase 8 has not started and must not start without explicit approval. The migration completes 2048's runtime package, Pause/Resume,
 test-environment Auto Solve, milestone and game-over flows, score and time
 boards, Daily Challenges, historical saves, offline package restore, guide and
 documentation updates, the current-release light and dark game surfaces, removal
@@ -1344,6 +1345,22 @@ Migrate Zip completely.
 Verify gameplay, Pause/Resume (new), test completion (including actual completion), Reset, Share, next-step hint, pointer/drag behavior, leaderboards, Challenges, offline play and teardown.
 
 Remove legacy browser presentation integration. Provide a play-testing checklist and wait for approval. Stop and report.
+
+Status: Phase 7 (Zip) is implemented locally on branch `agent/cartridge-phase7`
+and awaits product-owner preview, review and approval; Phase 8 has not started.
+The implementation migrates Zip's gameplay, board, next-step hint, guide
+demonstrations, seed preparation and settings into `packages/game-zip/runtime/`,
+uses the platform gameplay shell for Pause/Resume, Reset confirmation, Share,
+test-environment Auto Solve, the result sheet and offline package restore,
+preserves the measured tiers, save/rules/generator compatibility, historical
+saves, seed codes, leaderboard boards and Daily Challenges, and removes Zip's
+legacy browser files and its cache-floor branch in the shared seed pool. Quick
+Play prefers the generic platform rated seed pool and falls back to a bundled
+curated tier board; leaderboard rows render hints used through the declared
+presentation fact. No platform–game contract change was made. The implementation
+and verification records are
+[the Phase 7 report](cartridge-phase-7-report.md) and
+[the Phase 7 verification](cartridge-phase-7-verification.md).
 
 ### Phase 8 — Minesweeper migration
 
@@ -1453,12 +1470,19 @@ The migration is complete when:
 
 ## Current implementation baseline
 
-Phases 1–6 are complete and merged. Phase 4 (Sudoku) was approved by the product owner on 2026-12-23 and merged into `main` through PR #108. Phase 5 (Nonograms) was approved and merged into `main` through PR #110 on 2026-12-26. Phase 6 (2048) was approved and merged into `main` through PR #111 on 2026-12-27. Separately, the product owner approved the platform-owned strategic hint panel on 2026-12-26; it is implemented on branch `agent/platform-hint-panel` and awaits owner preview, review and approval. It is not merged, no other game is migrated by it, Phase 7 has not started and must not start without explicit approval. Stop and wait for explicit approval before publishing or starting a later phase.
+Phases 1–6 are complete and merged. Phase 4 (Sudoku) was approved by the product owner on 2026-12-23 and merged into `main` through PR #108. Phase 5 (Nonograms) was approved and merged into `main` through PR #110 on 2026-12-26. Phase 6 (2048) was approved and merged into `main` through PR #111 on 2026-12-27. Separately, the product owner approved the platform-owned strategic hint panel on 2026-12-26; it was merged into `main` through PR #113. Phase 7 (Zip) is implemented locally on branch `agent/cartridge-phase7` and awaits product-owner preview, review and approval; Phase 8 has not started and must not start without explicit approval. Stop and wait for explicit approval before publishing or starting a later phase.
 
-Sokoban, Sudoku, Nonograms and 2048 have no browser game implementation: their gameplay, level preparation, guides and demos run in packaged runtime packages. Nonograms' legacy browser player, guide, hint drawer, CSS, messages, worker and adapter are removed. 2048's legacy browser player, guide, CSS and adapter, its user-facing seed-sharing and exact-board replay surfaces, and its History destination, are removed. Zip and Minesweeper still use temporary legacy browser adapters and executable presentation until Phases 7–8. New games must use the approved runtime architecture and must not add legacy browser adapters; the temporary legacy surfaces are migrated and removed in those later phases and Phase 9.
+Sokoban, Sudoku, Nonograms, 2048 and Zip have no browser game implementation: their gameplay, level preparation, guides and demos run in packaged runtime packages. Nonograms' legacy browser player, guide, hint drawer, CSS, messages, worker and adapter are removed. 2048's legacy browser player, guide, CSS and adapter, its user-facing seed-sharing and exact-board replay surfaces, and its History destination, are removed. Zip's legacy browser player, board, guide, client fallback, leaderboard tags, CSS and adapter are removed. Minesweeper still uses a temporary legacy browser adapter and executable presentation until Phase 8. New games must use the approved runtime architecture and must not add legacy browser adapters; the temporary legacy surface is migrated and removed in Phase 8 and Phase 9.
 
 The separately approved mandatory How to Play contract change is implemented at manifest schema version 2: every game supplies required structured localized guide content and a menu action, written content renders offline without the runtime, and interactive examples remain optional. Two optional Quick Play extensions were approved by the product owner on 2026-12-23 for Phase 5, limited exclusively to beta declarations (`choices[].beta`, `betaPacks`) and conditional field visibility (`fields[].requires`); they are implemented and recorded in [the decision record](cartridge-contract-proposal-beta-and-conditional-quick-play.md). Manifest schema version 2 and package format 1 are unchanged. Runtime contract version 3 is current and the host supports contract and protocol versions [2, 3]: cached contract-2 packages keep their embedded hint panel and protocol 2, while contract-3 packages use the platform-owned panel and protocol 3. That runtime/presentation change is recorded in [the platform hint panel decision record](cartridge-contract-proposal-platform-hint-panel.md), with implementation notes in [the platform-owned strategic hint panel](platform-hint-panel.md).
 
-Nonograms remains a stable game. Its Color Quick Play variation and Painted Aviary pack are beta content declared in the manifest and gated by the existing **Show beta games** preference; Classic is unaffected. Its hint presentation uses the platform-owned strategic hint panel and shared trigger from branch `agent/platform-hint-panel` while Nonograms keeps its own one-per-request hint accounting, eight-second per-stage cooldowns, per-stage resets, pause-aware cooldown and saved hint state. Its game save format (1/2), ruleset (1), seeds and generator versions (v1 Color/old Classic, v2 Classic) remain compatible; historical saves without hint state restore none.
+Nonograms remains a stable game. Its Color Quick Play variation and Painted Aviary pack are beta content declared in the manifest and gated by the existing **Show beta games** preference; Classic is unaffected. Its hint presentation uses the platform-owned strategic hint panel and shared trigger while Nonograms keeps its own one-per-request hint accounting, eight-second per-stage cooldowns, per-stage resets, pause-aware cooldown and saved hint state. Its game save format (1/2), ruleset (1), seeds and generator versions (v1 Color/old Classic, v2 Classic) remain compatible; historical saves without hint state restore none.
 
-The contract remains provisional until all six games are verified, as section 3.20 requires. Phase 6 (2048) is approved and merged; Phase 7 is not authorized. The platform-owned hint panel change is a separate approved contract/presentation change, not a migration phase. Do not modify production application code past the current phase, change any game's beta/stable status, wipe any leaderboards, push, merge, publish or open a PR without explicit approval.
+Zip remains a stable game with its measured Easy–Genius tiers, save format 2,
+ruleset 2, generator version 8 and seed codes unchanged. Its next-step hint uses
+a game-owned seven-second cooldown that is pause-aware and saved through optional
+timestamps; historical saves without them load. Quick Play uses the generic
+platform seed pool with a curated-board fallback, and leaderboard rows annotate
+hints used through the declared presentation fact.
+
+The contract remains provisional until all six games are verified, as section 3.20 requires. Phase 6 (2048) is approved and merged; Phase 7 (Zip) is implemented locally on branch `agent/cartridge-phase7` and awaits product-owner preview, review and approval; Phase 8 is not authorized. The platform-owned hint panel change is a separate approved contract/presentation change, not a migration phase. Do not modify production application code past the current phase, change any game's beta/stable status, wipe any leaderboards, push, merge, publish or open a PR without explicit approval.

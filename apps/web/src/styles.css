@@ -69,35 +69,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
   --error-text: #ffc5b2; --game-page: #101f1a;
 }
 .app[data-surface=game] { background: var(--game-page); }
-.zip-theme {
-  --game-page: #f2effa;
-  --surface: #fffcff; --text: #292342; --muted: #5e5671;
-  --accent: #51489e; --accent-strong: #423779; --button-text: #fffcff;
-  --tint: #e6e0f7; --border: #bab0d6;
-  --error-background: #fbe4dc; --error-text: #8f3022; --feedback: #423779;
-  --zip-board: #fbf8ff; --zip-board-edge: #aea3cb;
-  --zip-grid: #aea3cb;
-  --zip-line: #51489e; --zip-line-soft: #9d8bd4; --zip-line-head: #b94928;
-  --zip-wall: #51446d; --zip-checkpoint: #393066; --zip-checkpoint-text: #ffffff;
-  --zip-checkpoint-next: #b94928; --zip-cell-tint: #51489e;
-  --card-art: linear-gradient(135deg, #e6e0f7, #fbf8ff);
-  --celebration-accent: linear-gradient(90deg, #9d8bd4, #ffb986, #98d7db);
-  color: var(--text);
-}
-.app[data-theme=dark] .zip-theme {
-  --game-page: #18152a;
-  --surface: #27213d; --text: #f8f0ff; --muted: #d4c9e6;
-  --accent: #bba5ff; --accent-strong: #ddd1ff; --button-text: #18152a;
-  --tint: #3a2f55; --border: #665981;
-  --error-background: #4a2822; --error-text: #ffc6b4; --feedback: #ddd1ff;
-  --zip-board: #27213d; --zip-board-edge: #695987;
-  --zip-grid: #695987;
-  --zip-line: #bba5ff; --zip-line-soft: #7862b8; --zip-line-head: #ffba87;
-  --zip-wall: #eedfff; --zip-checkpoint: #f8f0ff; --zip-checkpoint-text: #18152a;
-  --zip-checkpoint-next: #ffba87; --zip-cell-tint: #bba5ff;
-  --card-art: linear-gradient(135deg, #3a2f55, #18152a);
-  color: var(--text);
-}
 .minesweeper-theme {
   --game-page: #f4edf7;
   --surface: #fffdf2; --text: #38283f; --muted: #685273;
@@ -521,12 +492,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; }
 .reader .hero p { color: var(--text); }
 .reader .hero-action { background: var(--accent); color: var(--button-text); }
 .reader img, .reader .game-card-image { filter: grayscale(1); }
-.app.reader .zip-theme {
-  --zip-board: var(--surface); --zip-board-edge: var(--border); --zip-grid: var(--border);
-  --zip-line: var(--text); --zip-line-soft: var(--muted); --zip-line-head: var(--text);
-  --zip-wall: var(--text); --zip-checkpoint: var(--text); --zip-checkpoint-text: var(--surface);
-  --zip-checkpoint-next: var(--text); --zip-cell-tint: var(--muted); --card-art: var(--tint);
-}
 .settings-panel > .section-heading { margin-bottom: 12px; }
 @media (max-width: 1120px) {
   .hero { height: auto; min-height: 342px; }
@@ -1812,32 +1777,6 @@ button.challenge-calendar-day[aria-current=date] { background: var(--accent); co
   .hero-slide.hero-sokoban .hero-cover::after { background: none; }
 }
 .hero-slide.hero-sokoban .hero-content > p:not(.hero-kicker) { max-width: 62%; }
-
-/* Zip */
-@media (orientation: landscape) and (max-height: 540px) {
-  .zip-play .game-navigation { margin-bottom: 0; }
-}
-/* The Zip play surface fits itself to the visible game area. Lock the page so
-   a tall board can never pull the player into a page scroll on any viewport. */
-html:has(.zip-play),
-body:has(.zip-play) { overflow: hidden; }
-
-@media (min-width: 900px) {
-  .game-frame > .play-page.zip-play { max-width: 820px; margin-inline: auto; }
-}
-/* Compact top-bar share, matching the Minesweeper play header. */
-.zip-play .seed-share.is-compact {
-  flex-direction: column;
-  gap: 0;
-  padding: 3px 6px;
-  font-size: .68rem;
-  line-height: 1.05;
-}
-.zip-play .seed-share.is-compact .seed-share-label {
-  font-size: .6rem;
-  font-weight: 700;
-  letter-spacing: .02em;
-}
 
 /* Minesweeper */
 @supports selector(:has(*)) {

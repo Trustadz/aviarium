@@ -151,6 +151,8 @@ export function generateCartridges(root = process.cwd()): CartridgeGenerationRes
         generation: {
           version: definition.generation.version,
           pool: Boolean(definition.generation.rate && definition.generation.ratingTiers?.length),
+          ...(definition.generation.ratingTiers?.length
+            ? { tiers: [...definition.generation.ratingTiers] } : {}),
         },
       } : {}),
     }

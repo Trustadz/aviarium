@@ -7,6 +7,7 @@ import type { WebGame } from './game-web.js'
 import type { ProfilePreferences } from './storage.js'
 import { CartridgePreparer } from './CartridgePreparer.js'
 import { resolveGamePlayOptions } from './game-settings.js'
+import { reportSeedPlayed } from './seed-pool.js'
 import { knownMessage, useT } from './i18n.js'
 import type { Message } from './messages.js'
 import './seed-screen.css'
@@ -84,6 +85,10 @@ export function CartridgeSeedScreen({ game, manifest, locales, initialCode, pref
     if (!prepared || busy) return
     setBusy(true)
     setStartError(undefined)
+    const sharedSeed = (prepared as GameLevel & { seed?: string }).seed
+    if (game.generation?.pool && sharedSeed) {
+      void reportSeedPlayed(game.id, sharedSeed, game.generation.version, prepared.difficulty ?? undefined, 'shared')
+    }
     try {
       const opened = await Promise.resolve(launch(prepared))
       if (opened === false) setBusy(false)

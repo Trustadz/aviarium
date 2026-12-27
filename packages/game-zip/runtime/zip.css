@@ -1,38 +1,122 @@
-.zip-play {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  height: 100%;
-  min-height: 0;
+/* Zip · lavender page and violet line theme. The runtime owns the board, line,
+   walls, checkpoints, hint cooldown and guide visuals; the platform owns player
+   chrome outside the isolated document. */
+.zip-theme {
+  --surface: #f2effa;
+  --text: #292342;
+  --muted: #5e5671;
+  --accent: #51489e;
+  --accent-strong: #423779;
+  --button-text: #fffcff;
+  --tint: #e6e0f7;
+  --border: #bab0d6;
+  --error-background: #fbe4dc;
+  --error-text: #8f3022;
+  --feedback: #423779;
+  --game-page: #f2effa;
+  --zip-board: #fbf8ff;
+  --zip-board-edge: #aea3cb;
+  --zip-grid: #aea3cb;
+  --zip-line: #51489e;
+  --zip-line-soft: #9d8bd4;
+  --zip-line-head: #b94928;
+  --zip-wall: #51446d;
+  --zip-checkpoint: #393066;
+  --zip-checkpoint-text: #ffffff;
+  --zip-checkpoint-next: #b94928;
+  --zip-cell-tint: #51489e;
+  color-scheme: light;
+  color: var(--text);
+}
+.app[data-theme=dark] .zip-theme,
+.app[data-theme=dark].zip-theme {
+  --surface: #18152a;
+  --text: #f8f0ff;
+  --muted: #d4c9e6;
+  --accent: #bba5ff;
+  --accent-strong: #ddd1ff;
+  --button-text: #18152a;
+  --tint: #3a2f55;
+  --border: #665981;
+  --error-background: #4a2822;
+  --error-text: #ffc6b4;
+  --feedback: #ddd1ff;
+  --game-page: #18152a;
+  --zip-board: #27213d;
+  --zip-board-edge: #695987;
+  --zip-grid: #695987;
+  --zip-line: #bba5ff;
+  --zip-line-soft: #7862b8;
+  --zip-line-head: #ffba87;
+  --zip-wall: #eedfff;
+  --zip-checkpoint: #f8f0ff;
+  --zip-checkpoint-text: #18152a;
+  --zip-checkpoint-next: #ffba87;
+  --zip-cell-tint: #bba5ff;
+  color-scheme: dark;
+}
+.app.reader .zip-theme,
+.app.reader.zip-theme {
+  --surface: #fff;
+  --text: #000;
+  --muted: #353535;
+  --accent: #111;
+  --accent-strong: #111;
+  --button-text: #fff;
+  --tint: #eee;
+  --border: #777;
+  --error-background: #eee;
+  --error-text: #111;
+  --feedback: #111;
+  --game-page: #fff;
+  --zip-board: var(--surface);
+  --zip-board-edge: var(--border);
+  --zip-grid: var(--border);
+  --zip-line: var(--text);
+  --zip-line-soft: var(--muted);
+  --zip-line-head: var(--text);
+  --zip-wall: var(--text);
+  --zip-checkpoint: var(--text);
+  --zip-checkpoint-text: var(--surface);
+  --zip-checkpoint-next: var(--text);
+  --zip-cell-tint: var(--muted);
+  color-scheme: light;
+}
+.app[data-theme=dark].reader .zip-theme,
+.app[data-theme=dark].reader.zip-theme {
+  --surface: #141414;
+  --text: #fff;
+  --muted: #ddd;
+  --accent: #fff;
+  --accent-strong: #fff;
+  --button-text: #111;
+  --tint: #303030;
+  --border: #aaa;
+  --error-background: #303030;
+  --error-text: #fff;
+  --feedback: #fff;
+  --game-page: #080808;
+  --zip-board: var(--surface);
+  --zip-board-edge: var(--border);
+  --zip-grid: var(--border);
+  --zip-line: var(--text);
+  --zip-line-soft: var(--muted);
+  --zip-line-head: var(--text);
+  --zip-wall: var(--text);
+  --zip-checkpoint: var(--text);
+  --zip-checkpoint-text: var(--surface);
+  --zip-checkpoint-next: var(--text);
+  --zip-cell-tint: var(--muted);
+  color-scheme: dark;
 }
 
-.zip-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 12px;
+.zip-play {
+  position: relative;
+  width: 100%;
+  max-width: 820px;
+  margin-inline: auto;
+  gap: 8px;
 }
-.zip-heading h1 { font-size: clamp(2rem, 5vw, 3.4rem); line-height: .9; }
-.zip-heading .eyebrow { margin-bottom: 2px; }
-.zip-stats { display: flex; gap: 8px; }
-.zip-stats > div {
-  display: grid;
-  gap: 1px;
-  min-width: 74px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  text-align: end;
-}
-.zip-stats span {
-  color: var(--muted);
-  font-size: .66rem;
-  font-weight: 800;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-}
-.zip-stats strong { font-size: clamp(1rem, 2.4vw, 1.35rem); font-variant-numeric: tabular-nums; }
 
 .zip-board-wrap {
   flex: 1;
@@ -167,7 +251,7 @@
 .zip-wall.is-horizontal { height: var(--zip-wall-thickness); transform: translateY(-50%); }
 
 .zip-controls { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
-.zip-controls .secondary { min-height: 40px; }
+.zip-controls .cds-button { min-height: 40px; }
 .zip-hint {
   position: relative;
   overflow: hidden;
@@ -191,42 +275,11 @@
 }
 .zip-hint.is-charging .zip-hint-fill { opacity: 1; }
 .zip-hint > svg, .zip-hint > .zip-hint-label { position: relative; z-index: 1; }
-.zip-finished { width: min(100%, 430px); text-align: center; }
-.zip-finished h2 { font-size: 1.3rem; }
-.zip-finished .button-bar { justify-content: center; }
-
-.zip-preview {
-  position: relative;
-  width: min(76%, 250px);
-  aspect-ratio: 1;
-  margin-inline: auto;
-  padding: 10px;
-  transform: rotate(-3deg);
-  filter: drop-shadow(0 18px 24px color-mix(in srgb, var(--zip-wall) 22%, transparent));
-}
-.zip-preview svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.zip-preview-cell { fill: var(--zip-board); stroke: var(--zip-grid); stroke-width: .02; }
-.zip-preview-wall { stroke: var(--zip-wall); stroke-width: .16; stroke-linecap: round; }
-.zip-preview-line { fill: none; stroke: var(--zip-line); stroke-width: .34; stroke-linecap: round; stroke-linejoin: round; }
-.zip-preview-checkpoint { fill: var(--zip-checkpoint); }
-.zip-preview-number { fill: var(--zip-checkpoint-text); font-weight: 800; }
-.zip-preview-bird {
-  position: absolute;
-  right: -12%;
-  bottom: -10%;
-  width: 45%;
-  filter: drop-shadow(0 8px 10px #0b3d3b44);
-}
-
-.continue-preview .zip-preview { width: 100%; height: 100%; padding: 5px; border-radius: 8px; transform: none; box-shadow: none; }
-.continue-preview .zip-preview-bird { display: none; }
-.continue-preview .zip-preview-number { display: none; }
 
 .guide-zip { width: min(100%, 320px); margin-inline: auto; }
 .guide-zip .zip-checkpoint { font-size: clamp(.9rem, 3.8vw, 1.15rem); }
 
-.app.reader .zip-board,
-.app.reader .zip-preview { filter: grayscale(1); }
+.app.reader .zip-board { filter: grayscale(1); }
 .app.reader .zip-checkpoint.is-next,
 .app.reader .zip-checkpoint.is-start { animation: none; }
 .app.reader .zip-line { stroke-width: var(--zip-reader-line-width); }
@@ -237,17 +290,12 @@
 }
 
 @media (max-width: 530px) {
-  .zip-heading { align-items: center; }
-  .zip-stats > div { min-width: 64px; padding: 5px 8px; }
   .zip-board { width: min(100%, 48dvh, 460px); }
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
   .zip-play { gap: 2px; }
-  .zip-heading h1 { font-size: 1.5rem; }
   .zip-board { width: min(100%, 50dvh, 380px); }
-  .zip-stats > div { min-width: 56px; padding: 2px 6px; }
-  .zip-stats strong { font-size: .95rem; }
   .zip-controls { gap: 6px; }
-  .zip-controls .secondary { min-height: 32px; padding-block: 2px; }
+  .zip-controls .cds-button { min-height: 32px; padding-block: 2px; }
 }

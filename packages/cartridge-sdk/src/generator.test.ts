@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { generateCartridges } from '../../../scripts/generate-cartridges.js'
+import type { GeneratedGameMetadata } from './game-meta.js'
+import { generatedGameMetadata } from './generated-game-meta.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 
@@ -61,4 +63,12 @@ test('build-time validation rejects unused guide demos', () => {
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
+})
+
+
+test('generated game metadata exposes ordered rating tiers for pool games', () => {
+  const metadata: Record<string, GeneratedGameMetadata> = generatedGameMetadata
+  assert.deepEqual(metadata.zip?.generation?.tiers,
+    ['Easy', 'Medium', 'Hard', 'Extreme', 'Genius'])
+  assert.equal(metadata.sudoku?.generation?.tiers, undefined)
 })

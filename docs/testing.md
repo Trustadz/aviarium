@@ -58,10 +58,10 @@ declared workers, bundled styles and declared resources, with SHA-256 integrity
 and byte metadata in `dist/cartridges/cartridges.json`. The Vite production
 build embeds the package catalog as the shell asset `/cartridge-packages.json`
 and copies the package files under `dist/web/cartridges/`; the service worker
-caches versioned package generations. The two inherited legacy games (Zip and
-Minesweeper) still use the manifest runtime metadata and
-`apps/web/game-assets.ts` offline list until their phases. Nonograms is
-packaged from Phase 5 and 2048 from Phase 6.
+caches versioned package generations. The remaining inherited legacy game
+(Minesweeper) still uses the manifest runtime metadata and
+`apps/web/game-assets.ts` offline list until Phase 8. Nonograms is packaged
+from Phase 5, 2048 from Phase 6 and Zip from Phase 7.
 
 `npm test` includes the Phase 2 protocol, package, host-fallback and
 presentation-fact tests. The browser suite runs two additional scripts against
@@ -112,15 +112,20 @@ and verification records are in the [Phase 5 report](cartridge-phase-5-report.md
 [Phase 5 verification](cartridge-phase-5-verification.md),
 [Phase 6 report](cartridge-phase-6-report.md) and
 [Phase 6 verification](cartridge-phase-6-verification.md). The platform-owned
-strategic hint panel change is implemented on branch `agent/platform-hint-panel`
-and awaits owner review; its verification is recorded in
-[the platform-owned strategic hint panel](platform-hint-panel.md). No Phase 4,
-Phase 5 or Phase 6 real-device pass is claimed. Browser-level offline
+strategic hint panel change was merged into `main` through PR #113; its
+verification is recorded in
+[the platform-owned strategic hint panel](platform-hint-panel.md). Phase 7 (Zip)
+is implemented locally on branch `agent/cartridge-phase7` and awaits
+product-owner preview, review and approval; its report and verification record
+are in
+[the Phase 7 report](cartridge-phase-7-report.md) and
+[Phase 7 verification](cartridge-phase-7-verification.md). No Phase 4,
+Phase 5, Phase 6 or Phase 7 real-device pass is claimed. Browser-level offline
 close/reopen is not proof of an installed PWA surviving a complete app
 termination.
 
-The platform-owned strategic hint panel change on branch
-`agent/platform-hint-panel` uses the same production build and browser suite.
+The platform-owned strategic hint panel change merged through PR #113 uses the
+same production build and browser suite.
 Its focused browser checks are updated to look for the panel in the host
 document, assert covered platform-chrome inertness and host-panel focus/Escape
 behavior, and cover 200% text and short viewports; see
@@ -349,8 +354,8 @@ Sokoban remains functional after the shared changes.
 
 `tests/sudoku-smoke.mjs` automates the focused browser checks. Its test server
 uses port 4400 and `AVIARIUM_SUDOKU_TEST_DATABASE_URL`. The full browser suite
-runs it with its own disposable database. On branch
-`agent/platform-hint-panel` it uses host-page selectors and page-relative
+runs it with its own disposable database. Since the platform hint panel merged
+through PR #113 it uses host-page selectors and page-relative
 geometry for the platform panel, asserts the covered top bar's inertness and
 the hidden runtime header, checks host-panel focus and Escape from both
 documents, pauses through the platform visibility lifecycle (because the top bar
@@ -443,8 +448,8 @@ The focused smoke inserts three test-only built-in fixture packs into its
 disposable database (best-effort cleanup; never shipped content) to reach states
 that shipped Nonogram boards cannot: `No hint available` (built-in and generated
 boards are line-deduction solvable, and completed boards hide hints) and the
-`hints: false`, `hideClueConflicts` and `timeTrial` pack rules. On branch
-`agent/platform-hint-panel` its 200% text checks scale both host and runtime
+`hints: false`, `hideClueConflicts` and `timeTrial` pack rules. Since the
+platform hint panel merged through PR #113 its 200% text checks scale both host and runtime
 roots at 393×852 and on a short 393×600 viewport. They assert that the panel
 content remains an internal scroll container whose full copy is reachable when
 it overflows, that close and navigation stay inside the viewport, that the panel
@@ -520,6 +525,49 @@ or executable-game-contract change.
 The owner-facing checklist is in the
 [Phase 6 report](cartridge-phase-6-report.md); final results and known gaps are
 in the [Phase 6 verification record](cartridge-phase-6-verification.md).
+
+## Zip
+
+`packages/game-zip/src/runtime-helpers.test.ts` covers runtime translations and
+preferences, the bundled curated tier fallback, Quick Play seed preparation,
+play-seed code regeneration and measured tier, seed validation, share-code
+round-trips, hint presentation facts, paused hint-cooldown restoration,
+pause/resume timing, New game tier preservation and approved-level reuse. The
+existing Zip rules, generation, difficulty, graph and game tests keep the
+unique-solution, measured-tier, save-format, ruleset, generator and
+leaderboard contracts unchanged; the save schema now accepts optional
+hint-cooldown timestamps for Pause-aware timing.
+
+For the browser, `tests/zip-smoke.mjs` runs the production build against its own
+disposable database and exercises the runtime package end to end: the game menu
+and Quick Play with the platform seed pool, the shared gameplay header/page
+shell and platform top bar, the next-step hint and its cooldown fill, Pause
+freezing and Resume continuing the hint cooldown, Pause stopping active time,
+platform Reset confirmation preserving the attempt, elapsed time and hint
+accounting, test-environment Auto Solve completing through the result sheet
+with the completed board and controls inactive, New game at the same measured
+tier, and offline package restore. The suite is registered in
+`tests/browser-suite.mjs` after 2048 with an isolated database; its server
+defaults to port 4403 and uses `AVIARIUM_ZIP_TEST_DATABASE_URL`. Run it directly
+after `npm run build` with
+`AVIARIUM_ZIP_TEST_DATABASE_URL=postgresql://… node tests/zip-smoke.mjs`
+(optional `AVIARIUM_ZIP_TEST_PORT` and `AVIARIUM_CHROMIUM`), or through
+`npm run test:browser`. The shared `tests/smoke.mjs` guide, Quick Play, Play
+Seed, touch-drag, Reset and settings sections were adapted to the Zip runtime
+and guide frames.
+
+The platform changes required by this migration are internal and use existing
+manifest, seed-pool and level fields: Quick Play for games whose manifest
+metadata declares a rated seed pool now prefers a platform pool seed and passes
+it through the existing runtime preparation input, with the runtime's bundled
+curated tier board as the fallback; shared-seed starts report through the
+existing seed-pool API; and the Zip-specific cache-floor branch is removed from
+the shared seed pool. Zip's manifest surface carries its current-release game-page
+colours, and the declared `hintsUsed` presentation fact drives the leaderboard
+annotation. There is no manifest-schema, runtime-protocol or
+executable-game-contract change. The owner-facing checklist is in the
+[Phase 7 report](cartridge-phase-7-report.md); final results and known gaps are
+in the [Phase 7 verification record](cartridge-phase-7-verification.md).
 
 ## Shared gameplay presentation
 

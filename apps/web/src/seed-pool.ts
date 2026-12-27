@@ -115,7 +115,7 @@ export async function pickPoolSeed(game: string, tier: string, version: number,
   // A tiny pool is not a pool: it would pin every Quick Play start to the same
   // few boards until the cache expires. Keep fetching while the pool is still
   // small so a growing server pool becomes visible promptly.
-  const cacheFloor = game === 'zip' ? 200 : 12
+  const cacheFloor = 12
   const fresh = cached !== undefined && Date.now() - cached.at < cacheTtl
   const fullEnough = cached !== undefined && cached.seeds.length >= Math.max(minimum, cacheFloor)
   // Offline: use whatever is cached, even if the list is ageing. Online: top up

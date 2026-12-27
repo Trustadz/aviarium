@@ -115,9 +115,9 @@ held-number example. See [guide smoke coverage](../tests/smoke.mjs) and
 - [2048](../packages/game-2048/runtime/RuntimeTwenty48Guide.tsx) starts with
   two mergeable tiles and uses the real board and move logic to teach movement
   and scoring in the isolated runtime.
-- [Zip](../apps/web/src/ZipGuide.tsx) starts on a 5 × 5 board with four
-  checkpoints and one wall, using the real path rules to teach tracing,
-  exact-route dragging, tap-to-jump, and the final-number rule.
+- [Zip](../packages/game-zip/runtime/RuntimeZipGuide.tsx) starts on a 5 × 5
+  board with four checkpoints and one wall, using the real path rules to teach
+  tracing, exact-route dragging, tap-to-jump, and the final-number rule.
 - [Minesweeper](../apps/web/src/MinesweeperGuide.tsx) starts with a fixed 6 × 6
   board and uses the real reveal, flag, and chord rules to teach the first safe
   square, numbers, and flag mode.

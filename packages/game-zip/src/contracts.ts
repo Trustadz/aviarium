@@ -91,8 +91,47 @@ export const zipSaveSchema = z.object({
   undos: z.number().int().min(0).max(1_000_000),
   /** Hints used. Older saves default to none. */
   hints: z.number().int().min(0).max(1_000_000).default(0),
+  /** Wall-clock time when the next hint becomes available. Older saves omit it. */
+  hintCooldownUntil: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+  /**
+   * Wall-clock time when Pause froze the hint cooldown. Paused time never
+   * consumes the cooldown; older saves omit it.
+   */
+  hintCooldownPausedAt: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
 })
 export type ZipSave = z.infer<typeof zipSaveSchema>
+
+/** Remaining cooldown before the next hint can be requested. */
+export function zipHintCooldownRemaining(save: Pick<ZipSave, 'hintCooldownUntil'>, now = Date.now()) {
+  return Math.max(0, (save.hintCooldownUntil ?? 0) - now)
+}
+
+/** Freeze a running hint cooldown while the platform owns the paused state. */
+export function pauseZipHintCooldown<T extends Pick<ZipSave, 'hintCooldownUntil'>>(
+  save: T & { hintCooldownPausedAt?: number }, now = Date.now(),
+): T & { hintCooldownPausedAt?: number } {
+  if (save.hintCooldownPausedAt !== undefined) return save
+  const remaining = zipHintCooldownRemaining(save, now)
+  if (remaining <= 0) return save
+  return { ...save, hintCooldownUntil: now + remaining, hintCooldownPausedAt: now }
+}
+
+/** The frozen remaining cooldown while paused; normal time otherwise. */
+export function zipHintCooldownRemainingWhilePaused(
+  save: Pick<ZipSave, 'hintCooldownUntil' | 'hintCooldownPausedAt'>, now = Date.now(),
+) {
+  if (save.hintCooldownPausedAt === undefined) return zipHintCooldownRemaining(save, now)
+  return Math.max(0, (save.hintCooldownUntil ?? 0) - save.hintCooldownPausedAt)
+}
+
+/** Resume a frozen cooldown from the same remaining time, not from wall time. */
+export function resumeZipHintCooldown<T extends Pick<ZipSave, 'hintCooldownUntil'>>(
+  save: T & { hintCooldownPausedAt?: number }, now = Date.now(),
+): T & { hintCooldownPausedAt?: number } {
+  if (save.hintCooldownPausedAt === undefined) return save
+  const remaining = Math.max(0, (save.hintCooldownUntil ?? 0) - save.hintCooldownPausedAt)
+  return { ...save, hintCooldownUntil: remaining > 0 ? now + remaining : undefined, hintCooldownPausedAt: undefined }
+}
 
 /** Challenge rules override the player's own presentation preferences. */
 export function zipChallengePreferences(rules: Record<string, unknown> | undefined) {

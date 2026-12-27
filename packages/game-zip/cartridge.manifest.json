@@ -27,7 +27,7 @@
     "className": "zip-theme",
     "palette": {
       "light": {
-        "surface": "#fffcff",
+        "surface": "#f2effa",
         "text": "#292342",
         "muted": "#5e5671",
         "accent": "#51489e",
@@ -40,7 +40,7 @@
         "feedback": "#423779"
       },
       "dark": {
-        "surface": "#27213d",
+        "surface": "#18152a",
         "text": "#f8f0ff",
         "muted": "#d4c9e6",
         "accent": "#bba5ff",
@@ -204,17 +204,23 @@
       3
     ],
     "packageFormatVersion": 1,
-    "packageVersion": 1,
+    "packageVersion": 2,
     "modes": [
       "gameplay",
       "review",
       "seed-review",
       "guide-demo"
     ],
-    "entry": "apps/web/src/Zip.tsx",
-    "workers": [],
+    "entry": "packages/game-zip/runtime/entry.tsx",
+    "workers": [
+      {
+        "name": "zip-quick-play",
+        "path": "packages/game-zip/runtime/worker/quick-play.ts"
+      }
+    ],
     "styles": [
-      "apps/web/src/zip.css"
+      "packages/game-zip/runtime/zip.css",
+      "packages/game-zip/runtime/runtime.css"
     ],
     "resources": []
   },
@@ -260,5 +266,15 @@
       "correction"
     ]
   },
-  "order": 3
+  "order": 3,
+  "presentationFacts": [
+    {
+      "key": "hintsUsed",
+      "label": {
+        "source": "platform",
+        "key": "Hints used"
+      },
+      "format": "number"
+    }
+  ]
 }

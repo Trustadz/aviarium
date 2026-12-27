@@ -48,7 +48,14 @@ export const generatedGameMetadata = {
     "favoriteKey": "favoriteZip",
     "generation": {
       "version": 8,
-      "pool": true
+      "pool": true,
+      "tiers": [
+        "Easy",
+        "Medium",
+        "Hard",
+        "Extreme",
+        "Genius"
+      ]
     }
   },
   "minesweeper": {
@@ -60,7 +67,14 @@ export const generatedGameMetadata = {
     "favoriteKey": "favoriteMinesweeper",
     "generation": {
       "version": 3,
-      "pool": true
+      "pool": true,
+      "tiers": [
+        "easy",
+        "medium",
+        "hard",
+        "extreme",
+        "genius"
+      ]
     }
   },
   "sokoban": {

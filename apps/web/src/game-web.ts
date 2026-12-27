@@ -134,7 +134,7 @@ export interface WebGame extends GameMetadata {
   /** Platform copy of the game's declared scoring model. */
   scoring: GameScoring
   /** Platform copy of the game's generator version and pool capability. */
-  generation?: { version: number; pool: boolean }
+  generation?: { version: number; pool: boolean; tiers?: readonly string[] }
   /** Player-owned presentation options exposed by Quick Play. */
   playOptions?: readonly GamePlayOption[]
   /** Manifest Quick Play fields and defaults, resolved to translation keys. */
