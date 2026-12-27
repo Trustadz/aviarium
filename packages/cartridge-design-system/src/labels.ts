@@ -3,8 +3,9 @@
  * resolves these per locale and passes the result in the runtime handshake;
  * game-owned labels come from the cartridge locale resources.
  */
-// 'Undo move' is retained only so previously downloaded Sokoban packages can
-// still render their older controls. New gameplay controls use 'Undo'.
+// 'Undo move' and the fixed 'of 3' hint stage label are retained only so
+// previously downloaded packages can still render their older controls. New
+// gameplay controls use 'Undo'; the platform hint panel formats any stage count.
 export const standardPlatformLabelKeys = [
   'Back', 'Close', 'Copied', 'Loading…', 'Pause', 'Resume', 'Game paused', 'Resume game',
   'Time', 'Score', 'Moves', 'Undos', 'Undo', 'Undo move', 'Reset', 'Move',
@@ -13,7 +14,7 @@ export const standardPlatformLabelKeys = [
   'Easy', 'Medium', 'Hard', 'Extreme', 'Genius',
   'row {row}, column {column}',
   '{mode} · {difficulty} · {width} × {height}',
-  'Hint', 'Hint · Step {step} of 3', 'Hint, step {step} of 3', 'Hint available in {count}s',
+  'Hint', 'Hint · Step {step} of 3', 'Hint, step {step} of 3', 'Hint, step {step} of {steps}', 'Hint available in {count}s',
   'Close hint', 'Previous hint stage', 'Next hint stage', 'Reveal next hint stage',
   'Hints used', 'Hints used: {count}', 'No hints used',
   'Hints are shown on the leaderboard but never change your rank.',

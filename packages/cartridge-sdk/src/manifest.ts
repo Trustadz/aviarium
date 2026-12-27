@@ -7,9 +7,14 @@ import { presentationFactKeyPattern } from '../../game-sdk/src/presentation.js'
  * callbacks, imports, game logic or executable presentation.
  */
 export const cartridgeManifestVersion = 2
-export const cartridgeRuntimeContractVersion = 2
+/**
+ * Runtime contract version 3 adds the platform-owned strategic hint panel
+ * protocol. Hosts that support it also accept cached contract version 2
+ * packages, which keep rendering their embedded panel until they update.
+ */
+export const cartridgeRuntimeContractVersion = 3
 export const cartridgePackageFormatVersion = 1
-export const supportedRuntimeContractVersions = [2] as const
+export const supportedRuntimeContractVersions = [2, 3] as const
 
 export const cartridgeIdPattern = /^[a-z0-9-]{1,64}$/
 export const cartridgeCssClassPattern = /^[a-z][a-z0-9-]{0,63}$/

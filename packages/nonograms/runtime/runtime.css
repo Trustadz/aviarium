@@ -1,6 +1,6 @@
 /* Runtime-only Nonograms presentation: the isolated document, shared gameplay
-   page packing, pack art, the hint-panel header slot and the guide example
-   frame. Platform chrome lives outside the iframe. */
+   page packing, pack art and the guide example frame. The platform owns the
+   hint panel and the rest of the player chrome outside the iframe. */
 html, body { height: 100%; margin: 0; }
 body { overflow: hidden; background: var(--surface); color: var(--text); }
 #cartridge-root { height: 100%; color: var(--text); }
@@ -11,7 +11,7 @@ body[data-input="pointer"] .nonogram-palette .cds-button:focus-visible { outline
 .nonogram-runtime-preview { width: 100%; height: 100%; display: block; }
 
 /* Gameplay page: the shared shell owns padding and the header. The board and
-   controls keep their geometry whether or not the hint panel is open. */
+   controls keep their geometry whether or not the platform hint panel is open. */
 .nonogram-play {
   position: relative;
   isolation: isolate;
@@ -20,7 +20,6 @@ body[data-input="pointer"] .nonogram-palette .cds-button:focus-visible { outline
   width: 100%;
   max-width: 1120px;
   margin-inline: auto;
-  --nonogram-page-pad: 14px;
 }
 .nonogram-play > .pack-play-art {
   z-index: -1; position: absolute; inset: 0; width: 100%; height: 100%;
@@ -33,10 +32,6 @@ body[data-input="pointer"] .nonogram-palette .cds-button:focus-visible { outline
 .nonogram-play > .play-layout { position: relative; z-index: 1; }
 .nonogram-play > .nonogram-header-region { min-width: 0; }
 .nonogram-play > .nonogram-header-region[aria-hidden="true"] { visibility: hidden; }
-.nonogram-play > .nonogram-hint-panel {
-  position: absolute; z-index: 2; width: auto;
-  left: var(--nonogram-page-pad); right: var(--nonogram-page-pad);
-}
 .nonogram-play .play-layout {
   flex: 1; min-height: 0; display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr);
@@ -45,8 +40,8 @@ body[data-input="pointer"] .nonogram-palette .cds-button:focus-visible { outline
 }
 .nonogram-play .board-wrap {
   min-width: 0; min-height: 0; container-type: size;
-  /* Match Sudoku: bottom-align the board and controls so the header slot above
-     the board has maximum room for the multi-stage hint panel. */
+  /* Match Sudoku: bottom-align the board and controls so the platform hint
+     panel above the board has maximum room. */
   display: flex; align-items: flex-end; justify-content: center;
 }
 .nonogram-play .board-wrap > .nonogram-board {
@@ -63,6 +58,13 @@ body[data-input="pointer"] .nonogram-palette .cds-button:focus-visible { outline
 .nonogram-tools .nonogram-tool { min-width: 0; }
 .nonogram-tools .nonogram-hint { grid-column: 1 / -1; justify-content: center; }
 
+/* Wide side-by-side gameplay: float the board and controls in the middle.
+   The platform hint panel still fits above the playable content; stacked and
+   short landscape layouts keep the bottom-aligned mobile layout. */
+@media (min-width: 801px) and (min-height: 541px) {
+  .nonogram-play .board-wrap { align-items: center; }
+  .nonogram-play .play-controls { align-content: center; }
+}
 /* Portrait stacks the board above the controls and sizes the board by width. */
 @media (max-width: 800px) and (orientation: portrait) {
   .nonogram-play { max-width: 640px; }
@@ -79,18 +81,6 @@ body[data-input="pointer"] .nonogram-palette .cds-button:focus-visible { outline
   .nonogram-palette { gap: 4px; }
   .nonogram-tools { gap: 6px; }
 }
-@media (max-width: 530px) {
-  .nonogram-play { --nonogram-page-pad: 12px; }
-}
-/* On short viewports the header slot is height-constrained: let the single
-   panel scroll as a whole so its close and navigation stay reachable. */
-@media (max-height: 600px) {
-  .nonogram-play > .nonogram-hint-panel { overflow-y: auto; }
-  .nonogram-play > .nonogram-hint-panel .cds-hint-panel-content {
-    flex: none; overflow: visible; max-height: none;
-  }
-}
-
 /* How to play: the practice board grows with its content; the host sizes the
    frame and the main guide page scrolls normally. */
 .nonogram-guide-runtime {

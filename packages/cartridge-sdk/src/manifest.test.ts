@@ -85,12 +85,13 @@ test('mandatory capabilities and capability-dependent declarations cannot be omi
   rejection(() => validateCartridgeManifest(missingAction.manifest, missingAction.locales), /play-seed menu action/)
 })
 
-test('mandatory How to Play advances the manifest schema without breaking runtime-package compatibility', () => {
+test('platform hint panels advance the runtime contract without changing manifest or package formats', () => {
   for (const entry of entries) {
     assert.equal(entry.manifest.schemaVersion, 2)
-    assert.equal(entry.manifest.runtime.contractVersion, 2)
-    assert.deepEqual(entry.manifest.runtime.supportedContractVersions, [2])
+    assert.equal(entry.manifest.runtime.contractVersion, 3)
+    assert.deepEqual(entry.manifest.runtime.supportedContractVersions, [3])
     assert.equal(entry.manifest.runtime.packageFormatVersion, 1)
+    assert.ok(entry.manifest.runtime.packageVersion >= 1)
   }
 })
 
@@ -258,6 +259,9 @@ test('theme tokens reject markup, URLs and arbitrary CSS', () => {
 
 test('incompatible manifest, runtime and package versions fail closed', () => {
   rejection(() => validateCartridgeRegistry(entries, { supportedRuntimeContractVersions: [1] }), /runtime contract version/)
+  rejection(() => validateCartridgeRegistry(entries, { supportedRuntimeContractVersions: [2] }), /runtime contract version/)
+  assert.doesNotThrow(() => validateCartridgeRegistry(entries, { supportedRuntimeContractVersions: [3] }))
+  assert.doesNotThrow(() => validateCartridgeRegistry(entries, { supportedRuntimeContractVersions: [2, 3] }))
   rejection(() => validateCartridgeRegistry(entries, { manifestVersion: 99 }), /manifest version/)
   rejection(() => validateCartridgeRegistry(entries, { packageFormatVersion: 99 }), /package format version/)
 })

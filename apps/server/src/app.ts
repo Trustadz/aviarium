@@ -1,3 +1,4 @@
+import '../../../packages/cartridge-runtime/src/zod-config.js'
 import { randomBytes } from 'node:crypto'
 import { readFileSync, statSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'

@@ -1,3 +1,4 @@
+import '../../../packages/cartridge-runtime/src/zod-config.js'
 import './brand-select.css'
 import { BrandSelect } from './BrandSelect.js'
 import { betaGamesEnabled, showBetaGamesKey, visibleGames } from '../../../packages/game-sdk/src/preferences.js'

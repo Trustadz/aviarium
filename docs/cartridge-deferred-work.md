@@ -6,10 +6,12 @@ implementations. Phase 3 was approved by the product owner and merged into
 `main`. Phase 4 was approved by the product owner on 2026-12-23 after confirming
 historical-save and shared-seed-code compatibility, and was merged into `main`
 through PR #108. Phase 5 (Nonograms) was approved and merged into `main` through
-PR #110. Phase 6 (2048) is implemented locally on branch
-`agent/cartridge-phase6` and awaits product-owner preview, review and approval;
-it is not pushed or merged, and Phase 7 has not started and must not start
-without explicit approval. The authoritative source remains
+PR #110 on 2026-12-26. Phase 6 (2048) was approved and merged into `main`
+through PR #111 on 2026-12-27. The separate platform-owned strategic hint panel
+architecture (runtime contract/protocol v3) is implemented on branch
+`agent/platform-hint-panel` and awaits product-owner preview, review and
+approval; Phase 7 has not started and must not start without explicit approval.
+The authoritative source remains
 [the migration specification](cartridge-architecture.md). This file records
 where each deferred architectural requirement is completed; it does not add,
 remove or reinterpret a requirement. Phase 2 was approved by the product owner
@@ -22,14 +24,16 @@ extensions approved by the product owner on 2026-12-23 (beta declarations and
 conditional field visibility), whose approval is limited exclusively to those
 extensions and recorded in
 [the beta and conditional Quick Play record](cartridge-contract-proposal-beta-and-conditional-quick-play.md);
-Phase 5 was approved and merged through PR #110.
+the Phase 5 migration was approved and merged through PR #110; the later
+platform-owned strategic hint panel change is a separate owner-approved
+architecture change awaiting preview and approval.
 
 The preserved architectural requirements and phase sequence are unchanged
 except that section 3.20 was strengthened by product-owner direction in Phase 3
 to record the permanent contract-governance rules, section 3.14 records the
 Phase 4 product-owner direction for the shared gameplay header and control
 variants, and section 3.15 records the Phase 4 product-owner direction for the
-shared strategic hint panel. Sections 3.11 and 4 make the product-owner
+shared strategic hint panel (later moved to Aviarium's platform-owned panel by the separate 2026-12-26 change). Sections 3.11 and 4 make the product-owner
 active-elapsed-time requirement explicit as a clarification of the required
 attempt `elapsedMs`, adding no field, protocol or schema. The Phase 5
 implementation is recorded against the same requirements; its approved beta
@@ -219,7 +223,7 @@ standard controls already present on `main`:
   fill; unresolved hints reopen. Sudoku now persists the unresolved hint
   identity, revealed/viewed stages, open/dismissed panel, usage and cooldown in
   its game-owned attempt save; restore revalidates identity and historical saves
-  without hint state restore none. Phase 4 is approved and merged. Phase 5 later
+  without hint state restore none. Phase 4 is approved and merged. Phase 5 subsequently
   migrated Nonograms; see below.
 - Completed games keep their gameplay controls rendered in the same positions
   and use the shared disabled presentation; board/control geometry remains
@@ -284,29 +288,34 @@ standard controls already present on `main`:
 The evidence is in [the Phase 4 report](cartridge-phase-4-report.md) and
 [verification record](cartridge-phase-4-verification.md). Automated checks passed;
 the product owner approved Phase 4 on 2026-12-23 and merged it through PR #108.
-Phase 5 was subsequently merged through PR #110 and is recorded below.
+Phase 5 was subsequently implemented, approved and merged through PR #110 and is recorded below.
 
-## Phase 5 — Nonograms migration (complete and merged)
+## Phase 5 — Nonograms migration (approved and merged into main through PR #110)
 
-The Phase 5 implementation on branch `agent/cartridge-phase5`, based on `main`
-at `dd2bede` (after PR #109), migrates Nonograms to the isolated cartridge
-runtime. It uses the two optional manifest extensions approved by the product
+The Phase 5 implementation, merged into `main` through PR #110 on 2026-12-26,
+migrates Nonograms to the isolated cartridge runtime. It uses the two optional manifest extensions approved by the product
 owner on 2026-12-23, limited exclusively to those extensions: beta declarations
 for Quick Play choices and built-in packs, and conditional Quick Play field
 visibility reusing the existing `requires` shape. The decision record is
 [the beta and conditional Quick Play record](cartridge-contract-proposal-beta-and-conditional-quick-play.md).
-Manifest schema version 2, runtime contract version 2, package format version 1,
-the Nonograms save formats (1 and 2), ruleset (1), seed formats and executable
-game contract are unchanged; the package version becomes 2 for the existing
-prepared-level handoff. Phase 5 was approved by the product owner and merged
-into `main` through PR #110.
+At Phase 5 approval, manifest schema version 2, runtime contract version 2,
+package format version 1, the Nonograms save formats (1 and 2), ruleset (1),
+seed formats and executable game contract were unchanged; the package version
+became 2 for the prepared-level handoff. The later platform-owned strategic
+hint panel change advances the runtime contract/protocol to version 3 and package
+versions for packaged runtimes to 3 while preserving manifest schema 2, package
+format 1 and all game save/seed contracts; cached contract-2 packages remain
+playable on new hosts. Phase 5 was merged through PR #110 and Phase 6 was
+merged through PR #111 on 2026-12-27; the platform hint change awaits preview
+and approval, and Phase 7 has not started.
 
 - Nonograms' gameplay, board, clues, Color palette, pointer/keyboard input,
-  undo, shared strategic hint panel, Pause/Resume, Reset, Share, Play Seed,
+  undo, hint trigger (the platform hint panel was added later), Pause/Resume, Reset, Share, Play Seed,
   completion/result reporting, new game, guide demo and CSS run in
   `packages/nonograms/runtime/`. The runtime uses the shared `GameplayHeader`,
-  `cds-gameplay-page` shell, `cds-button` variants and strategic hint
-  trigger/panel; the board and Color palette remain game-owned. The legacy
+  `cds-gameplay-page` shell, `cds-button` variants and the game-placed strategic
+  hint trigger; the platform now owns the hint panel under the separate
+  platform-hint change, while the board and Color palette remain game-owned. The legacy
   browser player, guide, hint drawer, Color helper, stroke helper, quick-play
   worker, CSS, platform messages, the legacy theme block and architecture
   exceptions are removed. The server adapter and `nonogram-boards.ts` remain the
@@ -383,14 +392,17 @@ The evidence is in [the Phase 5 report](cartridge-phase-5-report.md) and
 preview results are recorded there by the lead; Phase 5 was approved and merged
 into `main` through PR #110.
 
-## Phase 6 — 2048 migration (implemented locally; awaiting product-owner approval)
+## Phase 6 — 2048 migration (approved and merged into main through PR #111)
 
-The Phase 6 implementation on branch `agent/cartridge-phase6` migrates 2048 to
-the isolated cartridge runtime. It adds no platform–game contract change:
-manifest schema version 2, runtime contract version 2, package format version 1,
-the 2048 save format (1), ruleset (1), generator version (1), seed descriptors
-and the executable game contract are unchanged. The package version becomes 2
-for the prepared-level handoff.
+The Phase 6 implementation, merged into `main` through PR #111 on 2026-12-27,
+migrates 2048 to the isolated cartridge runtime. It added no platform–game
+contract change at approval: manifest schema version 2, runtime contract version
+2, package format version 1, the 2048 save format (1), ruleset (1), generator
+version (1), seed descriptors and the executable game contract were unchanged;
+the package version became 2 for the prepared-level handoff. The separate
+platform hint panel change advances the runtime contract/protocol to version 3
+and rebuilds the 2048 package under it (package version 3) without changing
+2048's gameplay, saves or seeds.
 
 - 2048's gameplay, board, tile motion, touch and keyboard input, guide demo,
   milestone celebration, Auto Solve, result reporting, new-game flow and CSS run
@@ -421,9 +433,8 @@ for the prepared-level handoff.
   data internally but the platform exposes no user-facing seed code or replay.
 
 The evidence is in [the Phase 6 report](cartridge-phase-6-report.md) and
-[verification record](cartridge-phase-6-verification.md). Final command and
-preview results are recorded there by the lead; the Phase 6 migration awaits
-product-owner preview, review and approval.
+[verification record](cartridge-phase-6-verification.md). Phase 6 was approved
+by the product owner and merged into `main` through PR #111 on 2026-12-27.
 
 ## Phases 7–8 — remaining game migrations
 
@@ -461,9 +472,10 @@ Phase 9 completes the remaining platform/enforcement work:
   and localization enforcement and verify all six games use the common
   architecture;
 - ensure conventional shared components are used where applicable, with no
-  game-specific copies or forks; ensure the shared strategic hint package
-  contains presentation but no game-specific solving algorithms or content; and
-  ensure shared packages cannot import platform internals or game code;
+  game-specific copies or forks; ensure the shared strategic hint design-system
+  package keeps only the game-placed trigger while Aviarium renders the panel
+  generically, with no game-specific solving algorithms or content; and ensure
+  shared packages cannot import platform internals or game code;
 - final visual, component, integration and conformance checks for shared
   controls and states (browser isolation alone is not claimed to prove visual
   consistency) and final accessibility verification;

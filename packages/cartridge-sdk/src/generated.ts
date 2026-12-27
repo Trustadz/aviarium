@@ -377,12 +377,12 @@ export const generatedCartridges = [
         }
       },
       "runtime": {
-        "contractVersion": 2,
+        "contractVersion": 3,
         "supportedContractVersions": [
-          2
+          3
         ],
         "packageFormatVersion": 1,
-        "packageVersion": 2,
+        "packageVersion": 3,
         "modes": [
           "gameplay",
           "review",
@@ -1211,12 +1211,12 @@ export const generatedCartridges = [
         }
       },
       "runtime": {
-        "contractVersion": 2,
+        "contractVersion": 3,
         "supportedContractVersions": [
-          2
+          3
         ],
         "packageFormatVersion": 1,
-        "packageVersion": 2,
+        "packageVersion": 3,
         "modes": [
           "gameplay",
           "review",
@@ -1854,12 +1854,12 @@ export const generatedCartridges = [
         }
       },
       "runtime": {
-        "contractVersion": 2,
+        "contractVersion": 3,
         "supportedContractVersions": [
-          2
+          3
         ],
         "packageFormatVersion": 1,
-        "packageVersion": 2,
+        "packageVersion": 3,
         "modes": [
           "gameplay",
           "review",
@@ -2179,9 +2179,9 @@ export const generatedCartridges = [
         }
       },
       "runtime": {
-        "contractVersion": 2,
+        "contractVersion": 3,
         "supportedContractVersions": [
-          2
+          3
         ],
         "packageFormatVersion": 1,
         "packageVersion": 1,
@@ -2496,9 +2496,9 @@ export const generatedCartridges = [
         }
       },
       "runtime": {
-        "contractVersion": 2,
+        "contractVersion": 3,
         "supportedContractVersions": [
-          2
+          3
         ],
         "packageFormatVersion": 1,
         "packageVersion": 1,
@@ -2841,12 +2841,12 @@ export const generatedCartridges = [
         }
       },
       "runtime": {
-        "contractVersion": 2,
+        "contractVersion": 3,
         "supportedContractVersions": [
-          2
+          3
         ],
         "packageFormatVersion": 1,
-        "packageVersion": 2,
+        "packageVersion": 3,
         "modes": [
           "gameplay",
           "review",

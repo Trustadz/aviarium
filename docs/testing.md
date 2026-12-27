@@ -1,6 +1,6 @@
 # Verification
 
-Run `npm run typecheck`, `npm test`, and `npm run build`. Core tests cover the solver outcomes, difficulty, generated puzzle reproducibility, move rules, leaderboard board grouping and cooldowns, and backup settings. Nonogram tests also cover Classic and Color clue derivation, touching colors and same-color gaps, format 2 save validation, Color hints, deterministic random Color generation, separate Classic/Color quick boards, verification of all six Painted Aviary boards, the runtime seed/share/pack/save helpers, saved hint state and invalidation, paused hint cooldowns, level presentation facts, the Phase 5 runtime title/level behavior and the 2048 replay, milestone, score/time and Auto Solve helpers. `npm test` also runs the changelog compiler and pull-request diff-rule tests in `scripts/*.test.mjs`; `npm run changelog:check` validates the actual fragments. The separate **Changelog** workflow runs on pull requests and pushes to `main` without the browser suite.
+Run `npm run typecheck`, `npm test`, and `npm run build`. Core tests cover the solver outcomes, difficulty, generated puzzle reproducibility, move rules, leaderboard board grouping and cooldowns, and backup settings. Cartridge tests also cover runtime protocol v3 hint schemas and host/package compatibility, the platform-owned strategic hint panel and the trigger-only design system. Nonogram tests also cover Classic and Color clue derivation, touching colors and same-color gaps, format 2 save validation, Color hints, deterministic random Color generation, separate Classic/Color quick boards, verification of all six Painted Aviary boards, the runtime seed/share/pack/save helpers, saved hint state and invalidation, paused hint cooldowns, level presentation facts, the Phase 5 runtime title/level behavior and the 2048 replay, milestone, score/time and Auto Solve helpers. `npm test` also runs the changelog compiler and pull-request diff-rule tests in `scripts/*.test.mjs`; `npm run changelog:check` validates the actual fragments. The separate **Changelog** workflow runs on pull requests and pushes to `main` without the browser suite.
 
 For a new game, the [new-game verification checklist](new-game-rules.md#11-verification-checklist) separates the checks required for every game from checks required only for enabled capabilities. The commands and suites below are the repository-wide minimum; run the capability-specific suites only when the game declares that capability.
 
@@ -27,7 +27,12 @@ TypeScript-aware graph and fails on game-to-game, game-to-platform,
 shared-package-to-game and undeclared platform-to-game edges, game CSS entering
 platform code, indirect routes and unresolved local imports. The explicit,
 shrinking legacy adapter list lives in
-`packages/cartridge-sdk/src/architecture-config.ts`.
+`packages/cartridge-sdk/src/architecture-config.ts`. It also enforces the
+platform-owned strategic hint panel boundary: runtime packages must not render
+or style a panel, strategic-hint runtimes must publish protocol-v3 hint state
+and handle hint actions, the design system must not export or style a panel, and
+the platform player must mount the panel. See
+[Platform-owned strategic hint panel](#platform-owned-strategic-hint-panel).
 
 Run `npm run architecture:check` to print the same boundary report without the
 rest of the test suite. The boundary tests build temporary repositories containing deliberate
@@ -101,13 +106,27 @@ has its owner manual preview and device play-testing checklist in the
 [Phase 3 report](cartridge-phase-3-report.md). Phase 4 has its owner manual
 preview and play-testing record in the
 [Phase 4 report](cartridge-phase-4-report.md); Phase 4 was approved and merged
-through PR #108. Phase 5 (Nonograms) was approved and merged through PR #110;
-its checklist is in the [Phase 5 report](cartridge-phase-5-report.md). Phase 6
-(2048) is implemented locally and awaits product-owner preview, review and
-approval; its checklist is in the [Phase 6 report](cartridge-phase-6-report.md).
-No Phase 4, Phase 5 or Phase 6 real-device pass is claimed. Browser-level
-offline close/reopen is not proof of an installed PWA surviving a complete app
+through PR #108. Phase 5 (Nonograms) was approved and merged through PR #110 on
+2026-12-26 and Phase 6 (2048) through PR #111 on 2026-12-27; their checklists
+and verification records are in the [Phase 5 report](cartridge-phase-5-report.md),
+[Phase 5 verification](cartridge-phase-5-verification.md),
+[Phase 6 report](cartridge-phase-6-report.md) and
+[Phase 6 verification](cartridge-phase-6-verification.md). The platform-owned
+strategic hint panel change is implemented on branch `agent/platform-hint-panel`
+and awaits owner review; its verification is recorded in
+[the platform-owned strategic hint panel](platform-hint-panel.md). No Phase 4,
+Phase 5 or Phase 6 real-device pass is claimed. Browser-level offline
+close/reopen is not proof of an installed PWA surviving a complete app
 termination.
+
+The platform-owned strategic hint panel change on branch
+`agent/platform-hint-panel` uses the same production build and browser suite.
+Its focused browser checks are updated to look for the panel in the host
+document, assert covered platform-chrome inertness and host-panel focus/Escape
+behavior, and cover 200% text and short viewports; see
+[Platform-owned strategic hint panel](#platform-owned-strategic-hint-panel).
+The final branch command results and known gaps are recorded in
+[the platform-owned strategic hint panel](platform-hint-panel.md).
 
 For a local Compose smoke test, install Chromium or run `npx playwright install chromium`. Set `AVIARIUM_CHROMIUM` if using a system Chromium executable. Set `AVIARIUM_TEST_URL` to the local running app. The script defaults to `http://localhost:4183`. Point it at a disposable deployment. It creates saves and exercises packs and Quick Play when administrator and player fixtures are supplied.
 
@@ -292,23 +311,31 @@ Auto Solve in test mode and the result sheet. Check the number pad and tools wit
 keyboard, pointer, long-press held digits and touch; auto notes and note deletion;
 undo/redo; Reset confirmation preserving elapsed time and hint accounting;
 conflict highlighting and mistake/lives feedback; Pause hiding the board and
-stopping active time; Share code generation and Play Seed replay; the simplified shared
-strategic hint panel through all three stages, including each stage's own
-cooldown, pause freezing and resume, dismiss/reopen, Escape dismissal,
-unrelated-move persistence, frozen open hints under correct, incorrect and
-unrelated moves and undo (no close, content/progression change, success feedback
-or cooldown change), close without evaluation or charges, reopen of still
-relevant/partially applied deductions, replacement by a new hint for fully
-applied or no-longer-relevant deductions while respecting the cooldown,
-Hint-button reopen/highlight/shake feedback, the circular cooldown
-ring, revealed-stage previous/next and swipe/keyboard navigation, hidden end
-arrows, one container with title-row close and centered dots, no
-carousel/padlock/resistance, stable navigation row and board/control positions,
-use accounting, the absence of drag/used chrome or a visible countdown, and
-hint-state persistence across full close/offline resume and language switch;
-internal hint scrolling at 200% text; hint readability with automatic and
-manually entered notes; the two number-pad layouts and equal six-cell secondary
-grid;
+stopping active time; Share code generation and Play Seed replay; the platform-owned strategic hint
+panel (mounted in the host document) through all three stages, including each
+stage's own cooldown, pause hiding the panel and resume remounting/refocusing it
+with the frozen cooldown, dismiss/reopen, Escape only dismissing the hint from
+both the host panel and gameplay focus, unrelated-move persistence, frozen open
+hints under correct, incorrect, unrelated moves and undo (no close,
+content/progression change, success feedback or cooldown change), close without
+evaluation or charges, reopen of still-relevant/partially applied deductions,
+replacement by a new hint for fully applied or no-longer-relevant deductions
+while respecting the cooldown, Hint-button reopen/highlight/shake feedback, the
+circular cooldown ring interpolated locally without a visible countdown,
+revealed-stage previous/next and swipe/keyboard navigation, hidden end arrows,
+the inline bold title / ` – ` / normal-weight explanation, upper-right close,
+centred dots and compact navigation, no panel lightbulb,
+carousel/padlock/resistance or apply button, the panel covering the top bar and
+runtime header while making the top bar inert/`aria-hidden` and hiding the
+runtime header, stable navigation row and board/control positions with the
+playable content still interactive, use accounting, the absence of drag/used
+chrome, and hint-state persistence across full close/offline resume and language
+switch; internal hint scrolling at 200% text (host and runtime roots) with close
+and navigation still reachable and the board/controls clear, plus the compact
+whole-panel scroll path for a short landscape slot at 200% text (close stays
+upper-right, navigation remains reachable, playable content stays clear); hint readability
+with automatic and manually entered notes; the two number-pad layouts and equal
+six-cell secondary grid;
 reduced-motion and
 reader-mode non-motion feedback; guide examples for groups, first move and held
 digit; a completed run's result sheet and leaderboard annotation;
@@ -322,7 +349,15 @@ Sokoban remains functional after the shared changes.
 
 `tests/sudoku-smoke.mjs` automates the focused browser checks. Its test server
 uses port 4400 and `AVIARIUM_SUDOKU_TEST_DATABASE_URL`. The full browser suite
-runs it with its own disposable database.
+runs it with its own disposable database. On branch
+`agent/platform-hint-panel` it uses host-page selectors and page-relative
+geometry for the platform panel, asserts the covered top bar's inertness and
+the hidden runtime header, checks host-panel focus and Escape from both
+documents, pauses through the platform visibility lifecycle (because the top bar
+is covered while a hint is open), scales 200% text on both the host and runtime
+roots, and keeps the Sudoku accounting/cooldown/frozen-open assertions. Reader
+mode and reduced-motion feedback for the host panel are covered by
+`tests/smoke.mjs`.
 
 ## Nonograms
 
@@ -357,11 +392,17 @@ For the browser, `tests/nonograms-smoke.mjs` runs the production build against
 its own disposable database and exercises the runtime package end to end:
 worker-backed Quick Play without a server Quick Play request, the shared
 gameplay header/page shell and shared button controls, board/clue/palette/pointer/
-keyboard behavior, shared strategic hints (three stages, eight-second per-stage
-cooldowns, pause, dismiss/reopen, invalidation and player-applied deductions, one
-`hintsUsed` per requested hint, persisted open/viewed/revealed/usage/cooldown
-state across close/offline resume, and ephemeral conflict/no-hint messages),
-Pause/Resume and Reset confirmation, Share and Play Seed (including historical
+keyboard behavior, the platform-owned strategic hint panel mounted in the host
+document (three stages, eight-second per-stage cooldowns, pause hiding the panel
+and resume remounting/refocusing it with the frozen cooldown, dismiss/reopen,
+invalidation and player-applied deductions, one `hintsUsed` per requested hint,
+persisted open/viewed/revealed/usage/cooldown state across close/offline resume,
+and ephemeral conflict/no-hint messages), the covered top bar becoming
+inert/`aria-hidden` with the runtime header hidden while the board and controls
+stay stationary and interactive, focus on open/resume, Escape from the host
+panel and gameplay both dismissing only the hint, and 200% text on both host and
+runtime roots with close/navigation reachable; Pause/Resume and Reset
+confirmation, Share and Play Seed (including historical
 v1/v2 codes, error cases and receiver settings), Auto Solve/result sheet/
 leaderboard, pack trail progression and Painted Aviary beta gating, Game
 settings persistence and capture, guide-demo auto-size, localization/Dutch
@@ -385,22 +426,30 @@ an isolated database; its own server defaults to port 4401 and uses
 run it directly with
 `AVIARIUM_NONOGRAMS_TEST_DATABASE_URL=postgresql://… node tests/nonograms-smoke.mjs`
 (optional `AVIARIUM_NONOGRAMS_TEST_PORT` and `AVIARIUM_CHROMIUM`), or as part of
-`npm run test:browser`. The regular `tests/smoke.mjs` Nonogram sections and the
-Nonogram Daily Challenge flow in `tests/challenges-smoke.mjs` were adapted to the
-runtime frame, shared header/hints and packaged-cache model rather than keeping
-the removed legacy selectors. `tests/leaderboards-smoke.mjs`,
-`tests/localization-smoke.mjs`, `tests/oidc-smoke.mjs`,
-`tests/pack-migration.mjs` and `tests/cartridge-runtime-smoke.mjs` needed no
-Nonogram selector changes; they remain valid and passed against the migrated
-build. The dedicated smoke is the source of truth for exact assertions.
+`npm run test:browser`. The regular `tests/smoke.mjs` Nonogram sections were
+adapted to the runtime frame, shared header, platform-owned hint panel and
+packaged-cache model rather than keeping the removed legacy selectors; the
+Nonogram Daily Challenge flow in `tests/challenges-smoke.mjs` was adapted to the
+runtime frame and shared header for the Phase 5 migration.
+`tests/leaderboards-smoke.mjs`,
+`tests/oidc-smoke.mjs`, `tests/pack-migration.mjs` and
+`tests/cartridge-runtime-smoke.mjs` needed no Nonogram selector changes for the
+Phase 5 migration; on the platform hint panel branch,
+`tests/localization-smoke.mjs` is updated because the panel (and its dots and
+close control) now lives in the host document. The dedicated smoke is the source
+of truth for exact assertions.
 
 The focused smoke inserts three test-only built-in fixture packs into its
 disposable database (best-effort cleanup; never shipped content) to reach states
 that shipped Nonogram boards cannot: `No hint available` (built-in and generated
 boards are line-deduction solvable, and completed boards hide hints) and the
-`hints: false`, `hideClueConflicts` and `timeTrial` pack rules. Its 200% text
-check confirms the short "Full line" stage fits at 393×852, while internal panel
-scrolling is asserted on a short viewport at stage 2. The Nonogram Challenge is
+`hints: false`, `hideClueConflicts` and `timeTrial` pack rules. On branch
+`agent/platform-hint-panel` its 200% text checks scale both host and runtime
+roots at 393×852 and on a short 393×600 viewport. They assert that the panel
+content remains an internal scroll container whose full copy is reachable when
+it overflows, that close and navigation stay inside the viewport, that the panel
+is not clipped and still clears the stationary board and controls, and that text
+does not overflow horizontally. The Nonogram Challenge is
 exercised by `tests/challenges-smoke.mjs` through the runtime frame; a
 Nonogram-specific challenge hints/timer rule override is not covered by the
 focused Nonogram smoke and remains a verification gap (see the
@@ -413,14 +462,18 @@ shared value-based pending-clearing fix this guards.
 To check the Nonograms migration manually, start from `/games/nonograms` in a
 test-mode preview: confirm the menu, Quick Play (Classic available with beta
 off; Color/Painted Aviary after enabling **Show beta games**; Grid size only
-under Color), Game settings, the shared header/controls/hint panel and its
-persistence, Pause/Resume, Reset, Share/Play Seed, packs, leaderboards,
-History/Continue presentation facts, the guide demo, offline package playback
-and the legacy cache migration. Phase 5 is implemented locally and awaits
-product-owner preview, review and approval; exact final command results,
-package details and known verification gaps are in the
-[Phase 5 verification record](cartridge-phase-5-verification.md), and the
-owner-facing checklist is in the [Phase 5 report](cartridge-phase-5-report.md).
+under Color), Game settings, the shared header/controls, the platform-owned
+strategic hint panel (host document, covered top bar inertness, focus/Escape/
+pause, 200% text and short viewports) and its persistence, Pause/Resume, Reset,
+Share/Play Seed, packs, leaderboards, History/Continue presentation facts, the
+guide demo, offline package playback and the legacy cache migration. Phase 5 was
+merged into `main` through PR #110 on 2026-12-26; its report and verification
+remain the historical Phase 5 records. The platform hint panel branch updates
+the Nonograms smoke for the host panel; final branch command results, package
+details and known verification gaps are in
+[the platform-owned strategic hint panel](platform-hint-panel.md), with the
+decision record in
+[the platform hint panel decision record](cartridge-contract-proposal-platform-hint-panel.md).
 
 ## 2048
 
@@ -472,28 +525,40 @@ in the [Phase 6 verification record](cartridge-phase-6-verification.md).
 
 `packages/cartridge-design-system/src/header.test.ts` covers the shared
 minutes:seconds timer format, localized score formatting, the shared header
-component, the standard vocabulary and the simplified hint panel/trigger
-structure (lightbulb/title/close, explanation, revealed-stage navigation, hidden
-end arrows, circular cooldown ring, no apply/solve action and no
-carousel/padlock/drag/used-counter chrome). The header test also checks the
-platform vocabulary includes `Classic` and `Color`.
+component, the standard vocabulary, the trigger-only hint module, the generic
+`Hint, step {step} of {steps}` label and the retained legacy labels for cached
+contract-2 packages; it no longer tests or exports a panel. The platform panel's
+markup is covered by `apps/web/src/platform-hint.test.ts`: inline bold title,
+` – ` and normal-weight explanation, upper-right close, revealed-stage
+navigation, hidden end arrows, stage dots, cooldown ring and the absence of
+lightbulb/apply/carousel chrome. The header test also checks the platform
+vocabulary includes `Classic` and `Color`.
 `packages/sudoku/src/hint-state.test.ts` and
 `packages/nonograms/src/hint-state.test.ts` cover game-owned hint restoration,
 historical saves without hint state and invalid identities.
 `packages/sudoku/src/grid-hint.test.ts` checks candidate emphasis with pencil
 marks. `packages/cartridge-sdk/src/repository.test.ts` requires every
 runtime-migrated gameplay package to render `GameplayHeader` and use the
-`cds-gameplay-page` shell, and checks that the shared CSS defines both.
+`cds-gameplay-page` shell, checks that the shared CSS defines both, and enforces
+the platform hint panel boundary: runtimes cannot render or style a panel and
+must publish protocol-v3 hint state and handle hint actions, the design system
+must not export or style a panel, and the platform player must mount the panel.
 
 The Sudoku and Sokoban browser tests check the rendered game-name heading,
 context subtitle, compact timer, shared primary/secondary/toggle classes,
 `aria-pressed` active state, Undo terminology, shared corner radius and
 44 px minimum control height. They also check at 393×852 that the header title
 and bottom controls stay inside the cartridge viewport, covering the Sudoku
-title/Hint clipping regression. Sudoku additionally checks the hint panel's
-header replacement, stable board/control geometry, non-overlap, stage/cooldown
-feedback, accounting, both number-pad arrangements and the equal six-cell
-secondary grid. Its hint flow checks that wrong moves and undo leave an open
+title/Hint clipping regression. Sudoku additionally checks the platform hint
+panel's overlay geometry over the top bar and runtime header, covered-chrome
+inertness and hidden runtime header, stable board/control geometry, non-overlap,
+focus/Escape, pause/resume and 200% text, stage/cooldown feedback, accounting,
+both number-pad arrangements and the equal six-cell secondary grid. The shared
+smoke suite also verifies that at 1440×945 and 3840×1600 the board and controls
+float vertically centred and a desktop hint still clears them and covers the
+header, while phone portrait and short phone landscape layouts remain
+bottom-aligned. Its hint flow
+checks that wrong moves and undo leave an open
 hint unchanged without success feedback or a cooldown change; that applying the
 placement keeps the resolved hint open until the player closes it; that pressing
 Hint while cooling evaluates the stored deduction and clears it without
@@ -504,14 +569,94 @@ Unit tests cover partial multi-target elimination with notes, original-hint
 restore regardless of board changes, and pending/resolved/invalid evaluation. The Nonograms smoke checks the shared page shell and
 `GameplayHeader` hierarchy/context/timer, `.cds-button` tool controls,
 `aria-pressed` toggles, `Undo` terminology, viewport fit at phone portrait,
-phone landscape and desktop, and the shared hint panel with Nonogram content,
-one-per-request accounting, eight-second per-stage cooldown, pause-aware time,
-invalidation and persistence behavior. `tests/smoke.mjs` covers the
-reduced-motion/reader non-motion feedback and the hint panel fit at phone
+phone landscape and desktop, and the platform hint panel in the host document
+with Nonogram content, covered top-bar inertness, one-per-request accounting,
+eight-second per-stage cooldown, pause-aware time, invalidation, persistence and
+200% text behavior. `tests/smoke.mjs` covers the host panel's
+reduced-motion/reader non-motion feedback, top-bar inertness and fit at phone
 landscape width; the Sudoku smoke covers the 393×852 phone portrait layout.
 
 
+## Platform-owned strategic hint panel
+
+The 2026-12-26 platform-owned strategic hint panel change
+([decision record](cartridge-contract-proposal-platform-hint-panel.md);
+implementation notes in
+[the platform-owned strategic hint panel](platform-hint-panel.md)) moves the
+panel out of the isolated runtime. Aviarium mounts
+`apps/web/src/PlatformHintPanel.tsx` with `platform-hint.css` from
+`CartridgePlayer`; games keep `StrategicHintTrigger`, hint content and policy,
+and their attempt-save persistence, publish a protocol-v3 `hint` snapshot
+(including `playAreaTop`) and handle `hintAction` intents.
+
+Unit and repository checks:
+
+- `packages/cartridge-runtime/src/protocol.test.ts` covers strict `hint` and
+  `hintAction` schemas, bounded text/geometry/step/cooldown fields,
+  staged/cooldown invariants, protocol-3 and gameplay/review restrictions,
+  contract↔protocol mapping (2→2, 3→3), cached contract-2 compatibility and
+  rejection of contract-3 packages by a contract-2-only host.
+- `apps/web/src/cartridge-host.test.ts` covers cached contract-2 packages
+  staying playable while a contract-3 package is preferred, and fallback to the
+  older compatible package when the current generation is corrupt.
+- `packages/cartridge-sdk/src/manifest.test.ts` covers shipped manifest schema
+  2, contract 3, supported [3], package format 1 and package versions; the
+  registry validator rejects hosts limited to contract 2 or 1.
+- `apps/web/src/platform-hint.test.ts` covers the panel markup and
+  presentation: inline bold title / ` – ` / normal-weight body, upper-right
+  close, no lightbulb, revealed-stage navigation, hidden end arrows, stage dots,
+  cooldown ring, ephemeral messages without navigation and no apply/carousel
+  chrome.
+- `packages/cartridge-design-system/src/header.test.ts` covers the trigger-only
+  design system, the generic `'Hint, step {step} of {steps}'` label, retained
+  legacy labels for cached packages and the absence of a panel export/CSS.
+- `packages/cartridge-sdk/src/repository.test.ts` enforces the platform hint
+  panel boundary described under
+  [Cartridge data contracts and boundaries](#cartridge-data-contracts-and-boundaries).
+
+Browser coverage:
+
+- `tests/sudoku-smoke.mjs` (host-page panel selectors and page-relative
+  geometry) covers the panel over the top bar and runtime header, top-bar
+  `inert`/`aria-hidden`, hidden runtime header, upper-right close, inline title
+  styling, focus on open and resume, Escape from both the host panel and
+  gameplay, pause through the visibility lifecycle (the top bar is covered while
+  a hint is open) hiding the panel and freezing the cooldown, 200% text on host
+  and runtime roots, navigation/swipe/keyboard, accounting,
+  frozen-open/evaluation behavior and board/control stability.
+- `tests/smoke.mjs` covers the host panel's reader/reduced-motion feedback,
+  top-bar inertness and phone-landscape fit.
+- `tests/localization-smoke.mjs` locates the panel, its dots and its close in
+  the host document and keeps the localized trigger stage-label check.
+- `tests/nonograms-smoke.mjs` is updated on the same branch for Nonogram
+  content and policy in the host panel. It keeps the eight-second per-stage
+  cooldown, one-per-request accounting, pause-aware cooldown,
+  frozen-open/evaluation, persistence and ephemeral messages, and updates the
+  200% text and short-viewport checks for the platform panel.
+
+Cached contract-2 packages keep their embedded panel during mixed-cache
+operation; `cartridge-host.test.ts` covers package preference/fallback and the
+unit tests cover protocol/contract rejection. Manual preview should confirm a
+cached contract-2 package still renders its embedded panel while a contract-3
+package uses the platform panel.
+
+Expected checks for this change: `npm run typecheck`, `npm test`,
+`npm run build`, `npm run cartridges:check`, `npm run architecture:check`,
+`npm run changelog:check` (the lead owns the changelog fragment), focused smokes
+(`AVIARIUM_SUDOKU_TEST_DATABASE_URL=... node tests/sudoku-smoke.mjs`, the
+Nonograms equivalent with `AVIARIUM_NONOGRAMS_TEST_DATABASE_URL`, and the
+combined smoke/localization runs), and the full browser suite via
+`AVIARIUM_BROWSER_TEST_DATABASE_URL=... npm run test:browser`. No pass counts or
+results are claimed here; final command results are recorded in
+[the platform-owned strategic hint panel](platform-hint-panel.md).
+
 ## Phase 4 refinement verification
+
+This section records the 2026-12-22 round as verified at the time. The
+in-runtime shared panel it describes was superseded for Sudoku and Nonograms by
+the 2026-12-26 platform-owned panel
+([Platform-owned strategic hint panel](#platform-owned-strategic-hint-panel));
+the hint game-policy, trigger and persistence checks remain relevant.
 
 The 2026-12-22 Sudoku migration refinement round adds these focused checks:
 
@@ -583,6 +728,12 @@ The 2026-12-22 Sudoku migration refinement round adds these focused checks:
 
 ### 2026-12-23 hint interaction, modal and completion round
 
+This section records the 2026-12-23 round. Its hint-presentation ownership (an
+in-runtime design-system panel, with no platform-to-cartridge hint message) was
+superseded on 2026-12-26 by the platform-owned panel and runtime protocol v3
+([Platform-owned strategic hint panel](#platform-owned-strategic-hint-panel));
+the hint game-policy, trigger and persistence rules remain current.
+
 - **Game menu Back priority.** Both `tests/sudoku-smoke.mjs` and
   `tests/sokoban-smoke.mjs` sample the complete Back hit area at mobile width,
   confirm decorative/title layers never win hit testing, and check keyboard
@@ -597,8 +748,8 @@ The 2026-12-22 Sudoku migration refinement round adds these focused checks:
   after completion, then assert every gameplay control is disabled and the
   board is non-actionable while the result sheet is open. The controls remain
   rendered; the cartridge does not remove them or switch layout.
-- **Hints, trigger and persistence.** The Sudoku smoke verifies the simplified
-  panel: one container, dedicated title-row close, explanation priority,
+- **Hints, trigger and persistence.** The Sudoku smoke verified the then
+  in-runtime simplified panel: one container, dedicated title-row close, explanation priority,
   centred compact dots, hidden arrows at the ends without layout shift, no
   carousel/padlock/resistance, subtle stage transitions, keyboard/swipe
   reveal-only navigation and stable board/control geometry. It verifies the
@@ -612,13 +763,17 @@ The 2026-12-22 Sudoku migration refinement round adds these focused checks:
   without hint state and invalid identities are covered by the hint-state and
   save-schema unit tests; they restore no hint. Reader/reduced-motion stage and
   feedback behavior is checked in `tests/smoke.mjs`.
-- **Ownership.** Shared hint panel/navigation/stage-motion/trigger and
-  inactive-control presentation live in the design system. Hint content,
-  identity, validity, highlighting, cooldown policy, accounting and persistence
-  stay game-owned. Game-menu Back priority, the Share modal and completed-game
-  lifecycle stay platform-owned. No platform-to-cartridge message was added for
-  these presentation rules; no cartridge DOM inspection was added. The hint
-  state uses the game-owned attempt save, not a separate hint store.
+- **Ownership (at the time of this round).** At the time of this round, the
+  shared hint panel/navigation/stage-motion/trigger and inactive-control
+  presentation lived in the design system, and no platform-to-cartridge hint
+  message existed. Hint content, identity, validity, highlighting, cooldown
+  policy, accounting and persistence stay game-owned. Game-menu Back priority,
+  the Share modal and completed-game lifecycle stay platform-owned. On
+  2026-12-26 the platform-owned panel superseded the in-runtime panel: panel,
+  navigation and stage-motion presentation moved to the platform, the
+  protocol-v3 `hint`/`hintAction` transfer was added, and no cartridge DOM
+  inspection was added. The hint state still uses the game-owned attempt save,
+  not a separate hint store.
 
 The final refinement verification run must include `npm run typecheck`,
 `npm test`, `npm run build`, `npm run cartridges:check`,

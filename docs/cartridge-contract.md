@@ -6,21 +6,36 @@ self-contained package format, service-worker package lifecycle, platform
 palette consumption and level/pack presentation facts. Phase 3 established the
 prepared-level handoff, completed the first full game migration and removed that
 game's legacy browser surface. Phase 4 completed the second game migration
-(Sudoku) and removed its legacy browser surface without changing this contract;
-it was approved by the product owner on 2026-12-23 and merged into `main` through
-PR #108. Phase 5 (Nonograms) was approved and merged into `main` through PR
-#110. Phase 6 (2048) is implemented locally on branch `agent/cartridge-phase6`
-and is awaiting product-owner preview, review and approval; it is not pushed or
-merged, and Phase 7 has not started. Phases 1–5 are complete and merged. The
-separately approved mandatory How to Play change is
-implemented at manifest schema version 2. Two further optional manifest
-extensions were approved by the product owner on 2026-12-23 for Phase 5 and are
-implemented: beta declarations for Quick Play choices and built-in packs, and
-conditional Quick Play field visibility using the existing `requires` shape.
-The approval is limited to those two extensions and is recorded in
+(Sudoku) and removed its legacy browser surface without changing the data
+contract; it was approved by the product owner on 2026-12-23 and merged into
+`main` through PR #108. Phase 5 (Nonograms) was approved by the product owner
+and merged into `main` through PR #110 on 2026-12-26. Phase 6 (2048) was
+approved and merged into `main` through PR #111 on 2026-12-27. Phases 1–6 are
+complete and merged; Phase 7 has not started. The separately approved mandatory
+How to Play change is implemented at manifest schema version 2. Two further
+optional manifest extensions were approved by the product owner on 2026-12-23
+for Phase 5 and are implemented: beta declarations for Quick Play choices and
+built-in packs, and conditional Quick Play field visibility using the existing
+`requires` shape. The approval is limited to those two extensions and is
+recorded in
 [the beta and conditional Quick Play record](cartridge-contract-proposal-beta-and-conditional-quick-play.md).
-Manifest schema version 2, runtime contract version 2 and package format
-version 1 remain unchanged. The approved final architecture is
+
+Separately from Phase 5, the product owner approved the platform-owned strategic
+hint panel architecture and its scoped contract changes on 2026-12-26: runtime
+contract and protocol version 3 add the `hint` and `hintAction` messages, and
+Aviarium now renders, positions and styles the strategic hint panel over the
+platform top bar and runtime header. It is implemented on branch
+`agent/platform-hint-panel` for owner review and is not merged; no other games
+are migrated, and Zip's next-step hint is unchanged. The decision record is
+[the platform-owned strategic hint panel record](cartridge-contract-proposal-platform-hint-panel.md)
+and the implementation/verification record is
+[the platform-owned strategic hint panel](platform-hint-panel.md).
+
+The runtime contract is now version 3, the host supports contract and protocol
+versions **[2, 3]**, and package format version 1 and manifest schema version 2
+remain unchanged. Cached contract-2 packages keep their embedded hint panel and
+protocol 2; contract-3 packages use the platform panel and protocol 3. The
+approved final architecture is
 [the migration specification](cartridge-architecture.md); deferred obligations
 and their responsible phases are recorded in
 [cartridge-deferred-work.md](cartridge-deferred-work.md). The executable
@@ -66,9 +81,10 @@ discover, present, validate and package one game. It contains no components,
 callbacks, imports, game logic or executable presentation. A migrated game has no
 browser game implementation: all of its browser gameplay, preparation, guide
 demos and other game-specific computation runs from its runtime package. Sokoban
-(Phase 3), Sudoku (Phase 4), Nonograms (Phase 5) and 2048 (Phase 6, implemented
-locally pending approval) have no browser game implementation; the two inherited
-games not yet migrated still use temporary legacy browser adapters. The server-side
+(Phase 3), Sudoku (Phase 4), Nonograms (Phase 5, merged through PR #110) and
+2048 (Phase 6, merged through PR #111) have no browser game implementation; the
+two inherited games not yet migrated still use temporary legacy browser
+adapters. The server-side
 `GameDefinition` remains the shared semantic contract for every game, including
 runtime games.
 
@@ -214,7 +230,8 @@ are all literal `true`: `pauseResume`, `testCompletion`, `saveRestore`,
 
 How to Play is mandatory for every game. Every manifest must contain structured,
 localized guide content and the `how-to-play` menu action. For compatibility with
-existing deployed runtime packages and runtime protocol v2, the `guide` flag
+existing deployed runtime packages, including cached contract-2/protocol-2
+packages, the `guide` flag
 remains in the optional-capability wire object and must be `true`; it is not an
 optional feature. Interactive demonstrations remain optional. A manifest with
 demos must declare them and provide their implementations; a game without demos
@@ -257,12 +274,16 @@ one adds the following requirements:
   accept only a raw seed code, and let the game validate and prepare it. There
   is no board/option editor; sender options are not adopted.
 - `hints` — choose `strategic` or `next-step`; `none` otherwise. Sudoku and
-  Nonograms use the shared strategic trigger/panel and own their solving,
-  content, validity, cooldowns, accounting and persistence. Sudoku counts each
-  newly revealed stage; Nonograms keeps its historical one-per-request
-  accounting, with an eight-second cooldown on each newly revealed stage, a
-  pause-aware cooldown and persisted hint state. Zip retains its simpler
-  next-step hint. Do not add hints to games that have none.
+  Nonograms use the shared strategic trigger and the platform-owned strategic
+  hint panel (runtime protocol v3) and own their solving, content, validity,
+  cooldowns, accounting and persistence. Each strategic-hint runtime publishes
+  the panel's `hint` snapshot (including `playAreaTop`), handles `hintAction`
+  intents and keeps the game-placed `StrategicHintTrigger`; it must not render
+  or style a panel. Sudoku counts each newly revealed stage; Nonograms keeps its
+  historical one-per-request accounting, with an eight-second cooldown on each
+  newly revealed stage, a pause-aware cooldown and persisted hint state. Zip
+  retains its simpler next-step hint, which is unaffected by the panel change.
+  Do not add hints to games that have none.
 - `milestones` — send milestone messages for the platform celebration without
   completing the run or opening the result sheet.
 - `packs` — declare `packs` capability and menu action and provide verified
@@ -300,52 +321,76 @@ action. Player migration phases must make the
 runtime/player behavior match these declarations. Phase 1 did not change the
 players; Phase 2 implemented Sokoban's runtime gameplay shell, Phase 3
 completed its migration, Phase 4 completed Sudoku's, Phase 5 completed
-Nonograms' and Phase 6 implements 2048's locally pending product-owner approval.
-The remaining two games follow in Phases 7–8. New games use the runtime path
-regardless of this existing-game matrix.
+Nonograms' and Phase 6 completed 2048's (merged through PR #111). The
+platform-owned strategic hint panel change on branch `agent/platform-hint-panel`
+updates Sudoku's and Nonograms' hint presentation without migrating another
+game. The remaining two games follow in Phases 7–8. New games use the runtime
+path regardless of this existing-game matrix.
 
 ## Standard controls and runtime modes
 
 The fixed standard control declaration is `back`, `autoSolve`, `reset`, `share`
-and `pauseResume`. The shared design system also provides the strategic hint
-trigger and single compact header-slot panel: lightbulb, technique title,
-dedicated title-row close, explanation, bottom previous/next arrows with
-centered stage dots, a circular forward-arrow cooldown ring and open, reopen,
-highlight and shake feedback. Hints never include an action button that applies
-the deduction or solves the cell; the player makes the move themselves. This
-removed the former optional final action on 2026-12-24 by explicit owner
-instruction. While a hint is open, player moves (correct, incorrect, unrelated,
-notes or undo/redo) never close, replace or change it; the original deduction,
-stage, progression, content and highlights are preserved, pressing Hint only
-highlights the existing panel, and moves never start or reset the cooldown.
-Close/Escape dismiss the panel without evaluating or charging it and without
-correctness feedback; the previous deduction stays stored. On the next Hint
-press the game evaluates it against the current board: if still relevant,
-including partially applied deductions, it reopens immediately at the previous
-stage without charge or cooldown reset; if fully applied or no longer relevant,
-the game clears it and requests a new hint, respecting any remaining cooldown.
-Reset and puzzle completion (including Auto Solve) clear the hint. Cooldowns are
-triggered only by requesting a hint or revealing new information, never by
-applying a deduction. Persistence keeps the original hint identity,
-progression, open/dismissed state and cooldown; restore preserves it regardless
-of later board changes and evaluation happens at the next Hint press. Historical
-saves without hint state restore no invented hint. Conflict/no-hint/unsolvable
-messages are not deductions: they are not persisted, charged or cooled down, but
-while open they also stay unchanged under moves until closed. Validity and
-resolution stay game-owned; there is no universal hint-resolution engine.
-Arrows have no separate backgrounds/borders and are hidden without
-shifting layout at the ends. There is no carousel, neighbouring preview, padlock
-or swipe resistance/bounce. Simple horizontal swipes, previous and keyboard
-left/right revisit already-revealed stages; only the forward arrow can unlock a
-new revealed stage. The panel has no visible numeric countdown, drag handle or
-hints-used counter, and Close/Escape dismiss only the panel. Games own the
-solving logic, explanations, hint
-identity, stage content and highlighting, validation, revealed/viewed/open
-state, stage counts, configurable per-stage cooldown durations/policy,
-accounting and persistence of hint state in their attempt saves. Sudoku uses
-that shared presentation from Phase 4 and Nonograms adopts it in Phase 5 while
-preserving its own accounting and cooldown policy; Zip's next-step hint stays
-unchanged until its own phase.
+and `pauseResume`. The shared design system provides the game-placed strategic
+hint trigger: lightbulb, `Hint` label, active/open state, closed-panel
+non-numeric cooldown fill and short shake feedback. The platform owns and renders
+the strategic hint panel itself in `apps/web/src/PlatformHintPanel.tsx` with
+`platform-hint.css`, mounted by `apps/web/src/CartridgePlayer.tsx`. The panel
+shows the game's technique title (inline bold) followed by ` – ` and the
+explanation (normal weight), a fixed upper-right close, compact previous/next
+arrows with centred stage dots and a circular forward cooldown ring, and no
+panel lightbulb. Hints never include an action button that applies the deduction
+or solves the cell; the player makes the move themselves. This removed the
+former optional final action on 2026-12-24 by explicit owner instruction.
+
+While a hint is open, player moves (correct, incorrect, unrelated, notes or
+undo/redo) never close, replace or change it; the original deduction, stage,
+progression, content and highlights are preserved, pressing Hint only highlights
+the existing panel, and moves never start or reset the cooldown. Close/Escape
+dismiss the panel without evaluating or charging it and without correctness
+feedback; the previous deduction stays stored. On the next Hint press the game
+evaluates it against the current board: if still relevant, including partially
+applied deductions, it reopens immediately at the previous stage without charge
+or cooldown reset; if fully applied or no longer relevant, the game clears it and
+requests a new hint, respecting any remaining cooldown. Reset and puzzle
+completion (including Auto Solve) clear the hint. Cooldowns are triggered only by
+requesting a hint or revealing new information, never by applying a deduction.
+Persistence keeps the original hint identity, progression, open/dismissed state
+and cooldown; restore preserves it regardless of later board changes and
+evaluation happens at the next Hint press. Historical saves without hint state
+restore no invented hint. Conflict/no-hint/unsolvable messages are not
+deductions: they are not persisted, charged or cooled down, but while open they
+also stay unchanged under moves until closed. Validity and resolution stay
+game-owned; there is no universal hint-resolution engine.
+
+Arrows have no separate backgrounds/borders and are hidden without shifting
+layout at the ends. There is no carousel, neighbouring preview, padlock or swipe
+resistance/bounce. Simple horizontal swipes, previous and keyboard left/right
+revisit already-revealed stages; only the forward arrow can unlock a new revealed
+stage. The panel has no visible numeric countdown, drag handle or hints-used
+counter, and Close/Escape dismiss only the panel. The panel is a non-modal
+overlay over the platform top bar and runtime header: it never moves, resizes or
+covers the board or gameplay controls, which stay interactive; the top bar and
+covered notices become inert/`aria-hidden` and the runtime header remains
+`inert`/`aria-hidden`/visibility-hidden. Its content scrolls internally on short,
+reader or enlarged-text viewports. Pause, Reset, Share and the result state hide
+the panel; resume remounts and refocuses it. Focus moves to the panel on open and
+returns to the gameplay document/trigger on ordinary close; Escape dismisses
+only the hint from either focus location. The panel inherits the host player's
+manifest theme and maps reader-mode tokens; reduced motion removes its
+animations.
+
+Games own the solving logic, explanations, hint identity, stage content and
+highlighting, validation, revealed/viewed/open state, stage counts, configurable
+per-stage cooldown durations/policy, accounting and persistence of hint state in
+their attempt saves. Sudoku and Nonograms use the platform panel from branch
+`agent/platform-hint-panel`. Sudoku counts each newly revealed stage; Nonograms
+preserves its historical one-per-request accounting and cooldown policy. Zip's
+next-step hint stays unchanged until its own phase. The runtime-side protocol,
+ownership split and compatibility rules are in
+[Runtime protocol summary](#runtime-protocol-summary) and
+[the platform-owned strategic hint panel record](cartridge-contract-proposal-platform-hint-panel.md);
+implementation and verification detail is in
+[the platform-owned strategic hint panel](platform-hint-panel.md).
 
 It also supplies the standard gameplay page shell and header. The runtime
 renders them: the game name is the primary heading, the
@@ -387,9 +432,10 @@ attempts, results, milestones or new games in seed-review. See
 
 ## Level preparation handoff
 
-Runtime protocol version 2 adds one runtime-to-platform message, `prepared`,
-allowed only in `seed-review`. The host supports contract version 2; the
-package format remains version 1. `seedInput` carries either a player seed
+Runtime protocol version 2 added one runtime-to-platform message, `prepared`,
+allowed only in `seed-review`. The host now supports contract versions **[2, 3]**
+and protocol versions **[2, 3]**; the package format remains version 1.
+`seedInput` carries either a player seed
 `code`, or a raw `seed` with a generator `version`, plus optional `board`
 generation options. The handoff is generic: the same mechanism supports
 randomly selected or generated Quick Play seeds, player and Daily seeds,
@@ -406,9 +452,12 @@ package updates. No extra runtime mode was added for this handoff.
 ## Runtime protocol summary
 
 The manifest and `GameDefinition` are the static, build/server-side contract. A
-live runtime uses runtime protocol v2 over a private `MessageChannel`; the host
-validates every message, binds it to the runtime instance and attempt, and
-rejects stale or duplicated messages. The exact schemas live in
+live runtime now uses runtime protocol **v3** over a private `MessageChannel`;
+the host accepts protocol versions **[2, 3]**, and the protocol version travels
+with the package contract version (contract 2 ↔ protocol 2, contract 3 ↔
+protocol 3). The host validates every message, binds runtime messages to the
+runtime instance and attempt, enforces mode and protocol restrictions and
+rejects invalid, stale or duplicated messages. The exact schemas live in
 [protocol.ts](../packages/cartridge-runtime/src/protocol.ts); the summary below
 records the direction and purpose of each message.
 
@@ -418,6 +467,7 @@ records the direction and purpose of each message.
 | host → runtime | `init` | Once at startup: mode, game, level/pack, optional restored save, preferences/play options, reader/reduced-motion/theme/locales/labels, declared resources and workers, capabilities/controls, test/challenge/replay/allow-new-game, best times/scores, `seedInput` for seed review and a guide demo id where applicable. |
 | host → runtime | `command` | Platform-owned actions: `pause`, `resume`, `suspend`, `reset`, `testComplete`, `requestShare`, `checkpoint`, `newGame`, `shutdown`. The host applies mode and confirmation rules. |
 | host → runtime | `settings` | Changed preferences, reader/reduced-motion state, theme mode or locale. |
+| host → runtime | `hintAction` | Protocol v3 only, in `gameplay`/`review`: validated user intent for the platform hint panel (`close`, `previous`, `next` or `reveal`) with a request id. The runtime deduplicates ids, enforces stage/cooldown/mode rules and answers with authoritative `hint` state. |
 | host → runtime | `ack` | Acknowledges a checkpoint; the host stores the game-owned save data. |
 | runtime → host | `ready` | After `init`, with package/protocol/capability/control identity. |
 | runtime → host | `status` | When available controls or completion state change, so the platform top bar stays accurate. |
@@ -426,6 +476,7 @@ records the direction and purpose of each message.
 | runtime → host | `milestone` | When a non-completion celebration is requested; it does not complete the run. |
 | runtime → host | `share` | When Share is supported and requested, with the game-owned share payload for the platform sheet. |
 | runtime → host | `prepared` | Only in `seed-review`; the prepared level envelope for the platform to validate and hand to gameplay or review. It does not create an attempt or save. |
+| runtime → host | `hint` | Protocol v3 only, in `gameplay`/`review`: the platform hint panel snapshot (`open: false`, or `open: true` with bounded `title`/`body`, `playAreaTop` and optional staged/cooldown/feedback fields). Sent on state, layout, pause, glow and refused-forward changes, not per tick. |
 | runtime → host | `controlRequest` | When the game requests a platform-owned standard action: `back`, `reset`, `pause`, `resume`, `share` or `newGame`. It does not bypass platform confirmation. |
 | runtime → host | `newGame` | When the runtime asks for a new attempt, with a level and optional play options. |
 | runtime → host | `error` / `closed` | Report a runtime failure, then signal final teardown. |
@@ -440,6 +491,27 @@ prepare a level. The runtime receives no platform DOM, storage, cookies or
 general-purpose fetch, and only the resources and worker sources declared by its
 current package. Timer and score values stay local to the runtime; the platform
 receives them in checkpoints and result data, not as per-tick messages.
+
+The strategic hint panel transfer is protocol v3 and is allowed only in
+`gameplay` and `review`; `seed-review` and `guide-demo` never send or receive
+hint state or actions. The runtime sends a `hint` snapshot (`open: false`, or
+`open: true` with bounded `title`/`body`, `playAreaTop` and optional staged
+fields `step`, `revealedStep`, `steps`, `coolingDown`, `remainingMs`,
+`durationMs`, `glowKey` and `nextShakeKey`). A staged hint requires
+`revealedStep`, `steps` and the full cooldown snapshot with
+`step <= revealedStep <= steps`; ephemeral conflict/no-hint messages omit them.
+The platform asks for `close`, `previous`, `next` or `reveal` with a
+deduplicated request id; the game enforces stage bounds, cooldown, mode/pause
+state and accounting and returns the next authoritative snapshot. The panel
+never advances ahead of game state. Snapshots are emitted on state, stage,
+layout, pause, glow and refused-forward changes, not on a timer; the platform
+interpolates the ring and accessible label locally and unmounts the panel while
+hidden. `playAreaTop` is the runtime-viewport CSS-pixel top of playable content;
+the host positions the panel from the measured top bar top to
+`iframe top + playAreaTop - 8px`. The full validation, ownership and
+compatibility rules are in
+[the decision record](cartridge-contract-proposal-platform-hint-panel.md) and
+[the platform-owned strategic hint panel](platform-hint-panel.md).
 
 ## Theme tokens
 
@@ -526,13 +598,29 @@ and worker source declared by its current verified package; there is no general
 resource fetch proxy. Assets the runtime may need are declared rather than
 fetched from same-origin URLs. Sokoban is packaged this way from Phase 3,
 Sudoku from Phase 4, Nonograms from Phase 5 and 2048 from Phase 6; the other two
-games remain on legacy source entries until their phases. Shipped manifests declare manifest schema version 2, runtime
-contract version 2 and host-compatible supported versions [2]. The package
-format remains version 1; cached runtime packages are not invalidated by the
-How to Play change because they do not embed the manifest and their runtime
-contract is unchanged.
-Sokoban's, Sudoku's and Nonograms' package versions are 2 because their runtimes
-use the prepared-level handoff.
+games remain on legacy source entries until their phases.
+
+Shipped manifests declare manifest schema version 2, runtime contract version
+**3** and `supportedContractVersions: [3]`. The current host supports runtime
+contract versions **[2, 3]** and protocol versions **[2, 3]**. Package format
+version 1 remains unchanged. Cached contract-2 packages keep protocol 2 and
+their embedded hint panel and remain playable on the current host; a current
+contract-3 package declares only version 3, so an older contract-2-only host
+rejects it before handshake (see
+[the decision record](cartridge-contract-proposal-platform-hint-panel.md)).
+Runtime packages do not embed the manifest, so earlier manifest schema changes
+did not invalidate cached packages.
+
+Sokoban's, Sudoku's, Nonograms' and 2048's package versions are **3**: their
+rebuilt runtime packages use the contract-3 platform hint protocol (2048 and
+Sokoban have no strategic hint UI but are rebuilt under the current runtime
+contract; Sudoku and Nonograms use the platform panel). Package versions were 2
+for the prepared-level handoff before this change. The inherited Zip and
+Minesweeper manifests update their contract metadata to 3 / [3] but keep
+`packageVersion: 1` because they do not ship runtime packages yet. Package
+versions, package generations and the host's preferred/fallback cache selection
+are otherwise unchanged: an older compatible cached generation stays usable when
+a newer package is unavailable, interrupted or corrupt.
 
 ## Isolated runtime host and package verification
 
@@ -548,8 +636,12 @@ it without relaxing the platform's script policy.
 The protocol is versioned in `packages/cartridge-runtime`. Messages are delivered
 over a private `MessageChannel`, not the window message channel. Each runtime is
 bound to one instance id and attempt id; sequence numbers reject duplicate,
-stale and out-of-order messages. The host rejects state changes outside gameplay
-and control requests that the mode does not allow. The runtime never obtains the
+stale and out-of-order messages. The host rejects state changes outside gameplay,
+control requests that the mode does not allow, and hint messages or actions
+outside protocol 3 or gameplay/review. The host selects the expected protocol
+from the package contract version (contract 2 → protocol 2, contract 3 →
+protocol 3) and rejects a mismatched handshake; it never sends `hintAction` to a
+protocol-2 runtime. The runtime never obtains the
 platform document, platform storage, Cache Storage, IndexedDB or the service
 worker API; the platform's service worker is not required to control the opaque
 runtime. Script self-navigation remains a documented browser limitation: a
@@ -564,6 +656,9 @@ interrupted update leaves the previous generation intact. The host verifies
 every file's integrity and the package's host compatibility before activation
 and may use a previously downloaded compatible generation when the current one
 is missing or corrupt. Incompatible or unsafe packages are never activated.
+Cached contract-2 packages therefore keep their embedded hint panel and remain
+playable while contract-3 packages use the platform panel; deploy the host that
+supports contract versions [2, 3] before or with the new packages.
 
 ## Level and pack presentation facts
 
@@ -742,12 +837,35 @@ The migration adds these checks:
   registration and game-metadata files have only type-only imports, no
   functions, no callbacks and no executable values.
 - **Runtime protocol and packages:** protocol tests cover identity, sequence,
-  mode and command restrictions, invalid messages and package compatibility;
-  host tests cover integrity verification, current-package preference, fallback
-  and rejection of incompatible or missing packages; the build refuses unsafe
-  inline script content and non-self-contained entries. The boundary checker
-  separately classifies runtime UI, allowing framework libraries but rejecting
-  platform/legacy-UI imports and game-logic-to-UI imports.
+  mode and command restrictions, invalid messages, package compatibility,
+  contract↔protocol mapping and the strict `hint`/`hintAction` contracts
+  (bounded fields, staged/cooldown invariants, protocol-3 and gameplay/review
+  restrictions, and rejection of contract-3 packages by a contract-2-only
+  host); host tests cover integrity verification, current-package preference,
+  cached contract-2/current contract-3 fallback and rejection of incompatible
+  or missing packages; the build refuses unsafe inline script content and
+  non-self-contained entries. The boundary checker separately classifies
+  runtime UI, allowing framework libraries but rejecting platform/legacy-UI
+  imports and game-logic-to-UI imports.
+- **Platform-owned strategic hint panel:** `apps/web/src/platform-hint.test.ts`
+  covers the platform panel's inline bold title / ` – ` / normal-weight body,
+  upper-right close, revealed-stage navigation, hidden end arrows, stage dots,
+  cooldown ring, accessible stage labels and ephemeral messages.
+  `packages/cartridge-design-system/src/header.test.ts` covers the retained
+  trigger and generic `'Hint, step {step} of {steps}'` label.
+  `packages/cartridge-sdk/src/repository.test.ts` enforces that runtime
+  packages cannot render or style a hint panel, that strategic-hint runtimes
+  publish `client.hint(...)` with `playAreaTop` and handle `hintAction`, and
+  that `CartridgePlayer`/`PlatformHintPanel`/`platform-hint.css` exist in the
+  platform. The Sudoku smoke, `tests/smoke.mjs` and the localization smoke
+  exercise the host-document panel: geometry over the top bar and runtime
+  header, inert/`aria-hidden` covered chrome, focus on open and resume, Escape
+  only dismissing the hint, pause/resume hiding and remounting, 200% text,
+  reader/reduced-motion behavior, accounting and board/control stability; the
+  Nonograms smoke carries the same host-panel coverage with Nonogram content and
+  policy. Focused browser coverage and expected commands are in
+  [verification](testing.md); final branch results are in
+  [the platform-owned strategic hint panel](platform-hint-panel.md).
 - **Browser runtime and isolation:** `tests/cartridge-runtime-smoke.mjs` uses
   the production build, actual service worker and persistent browser profile for
   the shell, controls, worker, offline restore, queued sync, theme/localization,
@@ -760,14 +878,16 @@ The migration adds these checks:
   leaderboard facts and runtime guide examples.
 - **Sudoku migration:** `tests/sudoku-smoke.mjs` covers worker-backed Quick Play
   generation without a server call, platform Reset/Pause/Resume, seed review
-  validation, the simplified shared strategic hint panel through its stages and
-  independent cooldowns, dismiss/reopen and unrelated-move behavior, frozen
-  open hints under correct/incorrect/unrelated moves and undo, explicit close and
-  evaluation-on-reopen (reopen still-relevant/partially applied; new hint when
-  fully applied or no longer relevant, respecting cooldown), persistence across
-  full close/offline resume, feedback, accounting, layout stability and both
-  number-pad layouts; Share code replay,
-  Auto Solve, the result sheet and pack progression.
+  validation, the platform-owned strategic hint panel through its stages and
+  independent cooldowns (host-document panel, top-bar/header coverage and
+  inertness, focus, Escape, pause/resume, 200% text, reduced motion and reader
+  mode, board/control stability), dismiss/reopen and unrelated-move behavior,
+  frozen open hints under correct/incorrect/unrelated moves and undo, explicit
+  close and evaluation-on-reopen (reopen still-relevant/partially applied; new
+  hint when fully applied or no longer relevant, respecting cooldown),
+  persistence across full close/offline resume, feedback, accounting and both
+  number-pad layouts; Share code replay, Auto Solve, the result sheet and pack
+  progression.
 - **Nonograms migration:** the Nonograms smoke and unit suites cover the runtime
   package, worker generation, seed review and historical seed codes, pack
   progression, strategic hints with Nonogram accounting and cooldown policy,
@@ -779,7 +899,13 @@ The migration adds these checks:
   leaderboard
   presentation, conditional Quick Play fields and beta content, Game settings,
   localization, offline package playback and the legacy Nonogram download-cache
-  migration. Phase 5 was approved and merged through PR #110.
+  migration. The platform hint panel branch updates this suite to locate the
+  panel in the host document and to cover top-bar inertness, focus/Escape/pause,
+  200% text and short-viewport behavior while keeping the Nonogram accounting,
+  cooldown, frozen-open and persistence assertions. Phase 5 was merged into
+  `main` through PR #110; the
+  [Phase 5 verification record](cartridge-phase-5-verification.md) is the
+  historical record of that branch's verification.
 - **2048 migration:** the 2048 smoke and unit suites cover the runtime package,
   seed-free preparation, deterministic generation, historical saves, keyboard
   and touch input, tile movement and merge animation, Pause/Resume, Auto Solve,
@@ -794,10 +920,13 @@ The migration adds these checks:
 
 The Phase 2 browser checks are desktop Chromium against the production build.
 The mandatory Android/iOS installed-PWA real-device gate was owner-confirmed
-before Phase 2 approval. Phase 3, Phase 4, Phase 5 and the Phase 6 branch use the
-same production build and browser suite; owner manual preview and device
-playtesting remain the human gate and are not claimed by the automated checks
-here. Phase 6 is implemented locally and awaits product-owner preview, review
-and approval. The final Phase 6 command results, package details and known
-verification gaps are recorded in the
-[Phase 6 verification record](cartridge-phase-6-verification.md).
+before Phase 2 approval. Phases 3–6 used the same production build and browser
+suite; owner manual preview and device playtesting remain the human gate and are
+not claimed by the automated checks here. Phase 5 was merged into `main` through
+PR #110 on 2026-12-26 and Phase 6 was merged through PR #111 on 2026-12-27; their
+reports and [Phase 5 verification](cartridge-phase-5-verification.md) /
+[Phase 6 verification](cartridge-phase-6-verification.md) records remain the
+historical records of those branches. The platform-owned strategic hint panel
+change is implemented on branch `agent/platform-hint-panel` and awaits owner
+preview, review and approval; its final verification record is
+[the platform-owned strategic hint panel](platform-hint-panel.md).

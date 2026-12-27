@@ -2,15 +2,25 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   commandAllowedInMode, controlRequestAllowedInMode, modeAllowsStateChanges, runtimeAckSchema,
-  runtimeCommandSchema, runtimeInitSchema, runtimeMessageSchema, runtimeResultSchema, runtimeSharePayloadSchema,
+  runtimeCommandSchema, runtimeHintActionMessageSchema, runtimeHintPresentationSchema, runtimeHintSchema,
+  runtimeHostMessageSchema, runtimeInitSchema, runtimeMessageSchema, runtimeProtocolVersion,
+  runtimeResultSchema, runtimeSharePayloadSchema, supportedRuntimeProtocolVersions,
 } from './protocol.js'
 import {
   cartridgePackageSchema, hostRuntimeVersions, packageIsCompatible, resourceDataUrl, RuntimeMessageGuard,
-  type CartridgePackage,
+  runtimeProtocolForContractVersion, type CartridgePackage,
 } from './package.js'
 
 const controls = { back: true, autoSolve: true, reset: true, share: true, pauseResume: true }
 const identity = { instanceId: 'instance-1', attemptId: 'attempt-1' }
+const guardFor = (mode: 'gameplay' | 'review' | 'seed-review' | 'guide-demo' = 'gameplay', protocolVersion: 2 | 3 = 3) =>
+  new RuntimeMessageGuard({ ...identity, mode, protocolVersion })
+const hintOpen = (seq = 0, extra: Record<string, unknown> = {}) => ({
+  type: 'hint', ...identity, seq, open: true,
+  title: 'Hidden single', body: 'Find the one place.',
+  playAreaTop: 120, step: 1, revealedStep: 1, steps: 3,
+  coolingDown: true, remainingMs: 8_000, durationMs: 10_000, ...extra,
+})
 const status = (seq = 0, extra: Record<string, unknown> = {}) => ({
   type: 'status', ...identity, seq, controls, completed: false, ...extra,
 })
@@ -43,7 +53,7 @@ const packageInfo: CartridgePackage = {
 }
 
 test('runtime messages validate schemas and reject duplicate or stale sequence numbers', () => {
-  const guard = new RuntimeMessageGuard({ ...identity, mode: 'gameplay' })
+  const guard = guardFor('gameplay')
   assert.equal(guard.accept(status(0)).ok, true)
   assert.deepEqual(guard.accept(status(0)), { ok: false, reason: 'stale' })
   assert.deepEqual(guard.accept(status(-1)), { ok: false, reason: 'invalid' })
@@ -54,7 +64,7 @@ test('runtime messages validate schemas and reject duplicate or stale sequence n
 })
 
 test('runtime messages are bound to one instance and one attempt', () => {
-  const guard = new RuntimeMessageGuard({ ...identity, mode: 'gameplay' })
+  const guard = guardFor('gameplay')
   assert.deepEqual(guard.accept(status(0, { instanceId: 'other-instance' })),
     { ok: false, reason: 'wrong_instance' })
   assert.deepEqual(guard.accept(status(0, { attemptId: 'other-attempt' })),
@@ -67,7 +77,7 @@ test('runtime messages are bound to one instance and one attempt', () => {
 
 test('only gameplay may create saves, results or new games', () => {
   for (const mode of ['review', 'seed-review', 'guide-demo'] as const) {
-    const guard = new RuntimeMessageGuard({ ...identity, mode })
+    const guard = guardFor(mode)
     assert.deepEqual(guard.accept(checkpoint(0)), { ok: false, reason: 'mode_not_allowed' })
     assert.deepEqual(guard.accept(result(1)), { ok: false, reason: 'mode_not_allowed' })
     assert.deepEqual(guard.accept({ type: 'newGame', ...identity, seq: 2, level: { id: 'next' } }),
@@ -76,7 +86,7 @@ test('only gameplay may create saves, results or new games', () => {
   }
   assert.equal(modeAllowsStateChanges('gameplay'), true)
   assert.equal(modeAllowsStateChanges('review'), false)
-  const gameplay = new RuntimeMessageGuard({ ...identity, mode: 'gameplay' })
+  const gameplay = guardFor('gameplay')
   assert.equal(gameplay.accept(checkpoint(0)).ok, true)
 })
 
@@ -92,7 +102,7 @@ test('platform commands and runtime control requests follow mode restrictions', 
   assert.equal(controlRequestAllowedInMode('reset', 'review'), false)
   assert.equal(controlRequestAllowedInMode('share', 'review'), true)
   assert.equal(controlRequestAllowedInMode('back', 'guide-demo'), true)
-  const review = new RuntimeMessageGuard({ ...identity, mode: 'review' })
+  const review = guardFor('review')
   assert.deepEqual(review.accept({ type: 'controlRequest', ...identity, seq: 0, action: 'reset' }),
     { ok: false, reason: 'control_not_allowed' })
   assert.equal(review.accept({ type: 'controlRequest', ...identity, seq: 0, action: 'share' }).ok, true)
@@ -127,13 +137,13 @@ test('prepared levels are a seed-review handoff only', () => {
   const prepared = { type: 'prepared', ...identity, seq: 0, level: { id: 'level', revision: 1 } }
   assert.equal(runtimeMessageSchema.safeParse(prepared).success, true)
   assert.equal(runtimeMessageSchema.safeParse({ ...prepared, type: 'prepare' }).success, false)
-  const seedReview = new RuntimeMessageGuard({ ...identity, mode: 'seed-review' })
+  const seedReview = guardFor('seed-review', 2)
   assert.equal(seedReview.accept(prepared).ok, true)
   for (const mode of ['gameplay', 'review', 'guide-demo'] as const) {
-    const guard = new RuntimeMessageGuard({ ...identity, mode })
+    const guard = guardFor(mode)
     assert.deepEqual(guard.accept(prepared), { ok: false, reason: 'mode_not_allowed' })
   }
-  const seedWithoutPlaySeed = new RuntimeMessageGuard({ ...identity, mode: 'seed-review' })
+  const seedWithoutPlaySeed = guardFor('seed-review', 2)
   assert.equal(seedWithoutPlaySeed.accept({ ...prepared, seq: 1 }).ok, true)
 })
 
@@ -154,15 +164,88 @@ test('preparation input accepts raw seeds, generator versions and game options',
   assert.equal(runtimeInitSchema.safeParse({ ...init, seedInput: { seed: 's', version: 0 } }).success, false)
 })
 
-test('cartridge package metadata validates and compatibility fails closed', () => {
+test('cartridge package metadata validates and compatibility keeps cached contract-2 packages', () => {
+  const current: CartridgePackage = { ...packageInfo, contractVersion: 3, supportedContractVersions: [3] }
   assert.equal(cartridgePackageSchema.parse(packageInfo).id, 'sokoban')
+  assert.equal(cartridgePackageSchema.parse(current).id, 'sokoban')
+  // Host contract versions [2,3]: old cached packages stay playable, new
+  // contract-3 packages are accepted, and unsupported versions fail closed.
+  assert.deepEqual(hostRuntimeVersions.contractVersions, [2, 3])
   assert.equal(packageIsCompatible(packageInfo, hostRuntimeVersions), true)
+  assert.equal(packageIsCompatible(current, hostRuntimeVersions), true)
   assert.equal(packageIsCompatible({ ...packageInfo, packageFormatVersion: 2 }, hostRuntimeVersions), false)
-  assert.equal(packageIsCompatible({ ...packageInfo, contractVersion: 3, supportedContractVersions: [3] },
+  assert.equal(packageIsCompatible({ ...current, contractVersion: 4, supportedContractVersions: [4] },
     hostRuntimeVersions), false)
   assert.equal(packageIsCompatible({ ...packageInfo, supportedContractVersions: [1] }, hostRuntimeVersions), false)
+  // An old host (contract-2 only) must reject new contract-3 packages.
+  const oldHost = { contractVersions: [2], packageFormatVersion: 1 }
+  assert.equal(packageIsCompatible(packageInfo, oldHost), true)
+  assert.equal(packageIsCompatible(current, oldHost), false)
   assert.equal(cartridgePackageSchema.safeParse({ ...packageInfo, files: [] }).success, false)
   assert.equal(cartridgePackageSchema.safeParse({ ...packageInfo, generation: 'not-a-hash' }).success, false)
+})
+
+test('runtime protocol version follows the package contract version', () => {
+  assert.equal(runtimeProtocolVersion, 3)
+  assert.deepEqual([...supportedRuntimeProtocolVersions], [2, 3])
+  assert.equal(runtimeProtocolForContractVersion(2), 2)
+  assert.equal(runtimeProtocolForContractVersion(3), 3)
+  assert.equal(runtimeProtocolForContractVersion(1), undefined)
+  assert.equal(runtimeProtocolForContractVersion(4), undefined)
+})
+
+test('hint state is typed, data-only and requires layout and stage invariants', () => {
+  assert.equal(runtimeHintSchema.safeParse(hintOpen()).success, true)
+  assert.equal(runtimeHintSchema.safeParse({ type: 'hint', ...identity, seq: 0, open: false }).success, true)
+  // Error/no-hint messages have no stages or cooldown snapshot.
+  assert.equal(runtimeHintSchema.safeParse({
+    type: 'hint', ...identity, seq: 0, open: true, title: 'No hint available', body: 'Try again.', playAreaTop: 90,
+  }).success, true)
+  for (const invalid of [
+    { ...hintOpen(), playAreaTop: undefined },
+    { ...hintOpen(), playAreaTop: -1 },
+    { ...hintOpen(), title: '' },
+    { ...hintOpen(), step: 3, revealedStep: 1 },
+    { ...hintOpen(), revealedStep: undefined },
+    { ...hintOpen(), coolingDown: undefined },
+    { ...hintOpen(), unknown: true },
+    { type: 'hint', ...identity, seq: 0, open: false, title: 'Hidden single' },
+  ]) {
+    assert.equal(runtimeHintSchema.safeParse(invalid).success, false, JSON.stringify(invalid))
+  }
+  assert.equal(runtimeHintPresentationSchema.safeParse({
+    open: true, title: 'Forced', body: 'Look at row 4.', playAreaTop: 80,
+  }).success, true)
+  assert.equal(runtimeHintPresentationSchema.safeParse({ open: false }).success, true)
+  assert.equal(runtimeHintSchema.safeParse({ ...hintOpen(), protocolVersion: 2 }).success, false,
+    'hint state is not smuggled through existing message fields')
+})
+
+test('hint actions are validated host messages and hint state follows protocol/mode rules', () => {
+  assert.equal(runtimeHintActionMessageSchema.safeParse({
+    type: 'hintAction', id: 'action-1', action: 'reveal',
+  }).success, true)
+  for (const action of ['close', 'previous', 'next', 'reveal']) {
+    assert.equal(runtimeHostMessageSchema.safeParse({ type: 'hintAction', id: 'action', action }).success, true)
+  }
+  assert.equal(runtimeHintActionMessageSchema.safeParse({
+    type: 'hintAction', id: 'action', action: 'apply',
+  }).success, false)
+  for (const mode of ['gameplay', 'review'] as const) {
+    const guard = guardFor(mode)
+    assert.equal(guard.accept(hintOpen(0)).ok, true)
+    assert.equal(guard.accept({ type: 'hint', ...identity, seq: 1, open: false }).ok, true)
+  }
+  const legacy = guardFor('gameplay', 2)
+  assert.deepEqual(legacy.accept(hintOpen(0)), { ok: false, reason: 'protocol_not_allowed' })
+  for (const mode of ['seed-review', 'guide-demo'] as const) {
+    assert.deepEqual(guardFor(mode).accept(hintOpen(0)), { ok: false, reason: 'mode_not_allowed' })
+  }
+  const guard = guardFor('gameplay')
+  assert.deepEqual(guard.accept(hintOpen(0, { instanceId: 'other' })), { ok: false, reason: 'wrong_instance' })
+  assert.equal(guard.accept(hintOpen(0)).ok, true)
+  assert.deepEqual(guard.accept(hintOpen(0)), { ok: false, reason: 'stale' })
+  assert.deepEqual(guard.accept({ ...hintOpen(1), seq: -1 }), { ok: false, reason: 'invalid' })
 })
 
 test('declared resource bytes become data URLs', () => {

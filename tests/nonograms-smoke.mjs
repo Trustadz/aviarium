@@ -320,11 +320,18 @@ try {
     await page.locator('.platform-modal').getByRole('button', { name: 'Reset', exact: true }).click()
     await page.locator('.platform-modal').waitFor({ state: 'detached', timeout: 5000 })
   }
+  // The platform hint panel covers the gameplay top bar while it is open, so
+  // pause through the platform's visibility lifecycle (auto-pause on a hidden
+  // document). The host hides the panel while paused and remounts it on resume.
   async function pauseGame() {
-    await page.getByRole('button', { name: 'Pause', exact: true }).tap()
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
     await page.getByRole('heading', { name: 'Game paused' }).waitFor({ timeout: 5000 })
   }
   async function resumeGame() {
+    await page.evaluate(() => { delete document.hidden })
     await page.getByRole('button', { name: 'Resume game' }).tap()
     await page.locator('.cartridge-pause').waitFor({ state: 'detached', timeout: 5000 })
   }
@@ -431,6 +438,22 @@ try {
       return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
     })
   }
+  // Page-relative box for elements inside the opaque runtime iframe as well as
+  // for platform-owned elements (the hint panel now lives in the host document).
+  async function pageElementBox(locator) {
+    const box = await locator.boundingBox()
+    assert.ok(box, 'element must have a page box')
+    return { x: box.x, y: box.y, width: box.width, height: box.height }
+  }
+  // The host panel focuses itself on open/resume; after an ordinary dismissal
+  // the host returns focus to the gameplay iframe and the runtime focuses Hint.
+  async function waitForPanelFocus() {
+    await page.waitForFunction(() => Boolean(document.activeElement?.closest('.cds-hint-panel')))
+  }
+  async function waitForTriggerFocus(frame) {
+    await page.waitForFunction(() => document.activeElement?.tagName === 'IFRAME')
+    await frame.waitForFunction(() => document.activeElement?.classList.contains('cds-hint-trigger'))
+  }
   function assertSameBox(before, after, label) {
     for (const key of ['x', 'y', 'width', 'height'])
       assert.ok(Math.abs(before[key] - after[key]) < 0.6,
@@ -531,7 +554,8 @@ try {
     }
     throw new Error('Timed out waiting for leaderboard ' + key + ' (' + label + '): ' + JSON.stringify(board))
   }
-  function swipeHint(frame, panel, direction) {
+  // The panel lives in the host document now, so swipes target the page locator.
+  function swipeHint(panel, direction) {
     return (async () => {
       await panel.dispatchEvent('pointerdown', { clientX: direction > 0 ? 150 : 250, clientY: 100,
         pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0 })
@@ -598,16 +622,16 @@ try {
 
   // Auto Solve opens the shared result sheet, records the Color leaderboard and
   // offers New game, which generates a fresh v1 Color board.
-  const colorBoardBox = await elementBox(frame.locator('.nonogram-board'))
-  const colorControlsBox = await elementBox(frame.locator('.play-controls'))
+  const colorBoardBox = await pageElementBox(frame.locator('.nonogram-board'))
+  const colorControlsBox = await pageElementBox(frame.locator('.play-controls'))
   await page.getByRole('button', { name: /Auto solve/ }).click()
   let result = await readResult()
   assert.equal(await result.overlay.count(), 1)
   assert.match(result.text, /Puzzle solved!/)
   assert.deepEqual(result.metrics, [{ label: 'Hints used', value: '0' }])
   await page.locator('.result-leaderboard').waitFor({ timeout: 10_000 })
-  assertSameBox(colorBoardBox, await elementBox(frame.locator('.nonogram-board')), 'completed Color board')
-  assertSameBox(colorControlsBox, await elementBox(frame.locator('.play-controls')), 'completed Color controls')
+  assertSameBox(colorBoardBox, await pageElementBox(frame.locator('.nonogram-board')), 'completed Color board')
+  assertSameBox(colorControlsBox, await pageElementBox(frame.locator('.play-controls')), 'completed Color controls')
   assert.equal(await frame.locator('.nonogram-cell').evaluateAll(buttons => buttons.every(button => button.disabled)), true,
     'every completed cell is inactive')
   assert.equal(await frame.locator('.play-controls button').evaluateAll(buttons => buttons.every(button => button.disabled)),
@@ -898,29 +922,37 @@ try {
   await frame.waitForFunction(() => [...document.querySelectorAll('.nonogram-cell')]
     .every(cell => cell.dataset.mark === '0'))
   // Hints: a full-line deduction on row 4, closed and shared-panel semantics.
+  // The trigger stays in the runtime iframe; the platform owns the panel over
+  // the top bar and header while the board and controls remain interactive.
   const hintTrigger = frame.locator('.cds-hint-trigger')
-  const boardBox = await elementBox(frame.locator('.nonogram-board'))
+  const boardBox = await pageElementBox(frame.locator('.nonogram-board'))
   const idleHintBox = await elementBox(hintTrigger)
-  const controlsBox = await elementBox(frame.locator('.play-controls'))
+  const controlsBox = await pageElementBox(frame.locator('.play-controls'))
+  const topbarBox = await pageElementBox(page.locator('.cartridge-topbar'))
+  const headerBox = await pageElementBox(frame.locator('.nonogram-header-region'))
   const idleHintBackground = await hintTrigger.evaluate(element => getComputedStyle(element).backgroundColor)
   const eggLevelId = 'nonograms-egg'
   await hintTrigger.click()
-  await frame.locator('.cds-hint-panel').waitFor({ timeout: 5000 })
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
-  const panelText = async () => (await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim()
-  const stageLabel = async () => (await frame.locator('.cds-hint-nav .visually-hidden').textContent())?.replace(/\s+/g, ' ').trim()
-  assert.equal(await frame.locator('.cds-hint-panel').getAttribute('role'), 'dialog')
-  assert.equal(await frame.locator('.cds-hint-panel-head h2').innerText(), 'Full line')
+  await page.locator('.cds-hint-panel').waitFor({ timeout: 5000 })
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  const panelText = async () => (await page.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim()
+  const stageLabel = async () => (await page.locator('.cds-hint-nav .visually-hidden').textContent())?.replace(/\s+/g, ' ').trim()
+  assert.equal(await page.locator('.cds-hint-panel').getAttribute('role'), 'dialog')
+  assert.equal(await page.locator('.cds-hint-panel').getAttribute('aria-modal'), 'false')
+  assert.equal(await page.locator('#platform-hint-panel').count(), 1, 'the platform hosts the hint panel')
+  assert.equal(await page.locator('.cds-hint-panel-head h2').innerText(), 'Full line')
   assert.match(await panelText(), /Look at row 4\. Its clues fill the entire line, so every square is filled\./)
+  assert.equal(await page.locator('.cds-hint-panel .cds-hint-icon, .cds-hint-panel .lucide-lightbulb').count(), 0,
+    'the hint panel has no lightbulb icon')
   assert.equal(await frame.locator('.nonogram-cell[data-hint-line="true"]').count(), 5, 'stage one highlights the line')
   assert.equal(await frame.locator('.nonogram-cell[data-hint-cell="true"]').count(), 0, 'stage one does not reveal forced squares')
   assert.equal(await frame.locator('.nonogram-cell[data-hint-target="true"]').count(), 0)
   assert.equal(await frame.locator('.nonogram-cell[data-hint-line="true"]').evaluateAll(items =>
     items.map(item => item.dataset.cell).join(',')), '15,16,17,18,19')
-  assert.equal(await frame.locator('.cds-hint-dots .cds-hint-dot').count(), 3)
-  assert.equal(await frame.locator('.cds-hint-grip').count(), 0, 'the hint panel has no drag handle')
+  assert.equal(await page.locator('.cds-hint-dots .cds-hint-dot').count(), 3)
+  assert.equal(await page.locator('.cds-hint-grip').count(), 0, 'the hint panel has no drag handle')
   assert.equal(await frame.locator('.cds-hint-trigger-time').count(), 0, 'the trigger has no numeric countdown')
-  assert.equal(await frame.locator('.cds-hint-card, .cds-hint-track, .cds-hint-viewport, .lucide-lock').count(), 0)
+  assert.equal(await page.locator('.cds-hint-card, .cds-hint-track, .cds-hint-viewport, .lucide-lock').count(), 0)
   assert.equal(await hintTrigger.getAttribute('aria-expanded'), 'true')
   assert.equal(await hintTrigger.getAttribute('aria-disabled'), 'true')
   await page.waitForTimeout(250)
@@ -928,66 +960,142 @@ try {
     'the Hint button shows the active style while its panel is open')
   assert.equal(await frame.locator('.nonogram-header-region').evaluate(element => getComputedStyle(element).visibility), 'hidden')
   assert.equal(await frame.locator('.nonogram-header-region').getAttribute('aria-hidden'), 'true')
-  await frame.waitForFunction(() => document.activeElement?.id === 'nonogram-hint-panel')
-  assertSameBox(boardBox, await elementBox(frame.locator('.nonogram-board')), 'board after opening the hint')
-  assertSameBox(controlsBox, await elementBox(frame.locator('.play-controls')), 'controls after opening the hint')
-  const panelBox = await elementBox(frame.locator('.cds-hint-panel'))
-  const navBox = await elementBox(frame.locator('.cds-hint-nav'))
+  assert.equal(await frame.locator('.nonogram-header-region').evaluate(element => element.inert), true,
+    'the covered gameplay header is inert')
+  await waitForPanelFocus()
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'platform-hint-panel',
+    'the platform panel takes focus when it opens')
+  assert.equal(await page.locator('.cartridge-frame-host').evaluate(element => element.inert), false,
+    'the board and controls stay interactive while the non-modal hint is open')
+  assertSameBox(boardBox, await pageElementBox(frame.locator('.nonogram-board')), 'board after opening the hint')
+  assertSameBox(controlsBox, await pageElementBox(frame.locator('.play-controls')), 'controls after opening the hint')
+  const panelBox = await pageElementBox(page.locator('.cds-hint-panel'))
+  const navBox = await pageElementBox(page.locator('.cds-hint-nav'))
   assert.ok(panelBox.y + panelBox.height <= Math.min(boardBox.y, controlsBox.y) + 0.6,
     'the hint panel never overlaps the board or gameplay controls')
-  const nextHint = frame.locator('.cds-hint-next')
-  const previousHint = frame.locator('.cds-hint-previous')
+  // The panel covers and inerts the platform top bar and the runtime header, and
+  // the title/explanation read as one inline sentence with an upper-right close.
+  assert.ok(panelBox.y <= topbarBox.y + 0.6, 'the hint panel starts at the platform top bar')
+  assert.ok(panelBox.x <= topbarBox.x + 0.6 && panelBox.x + panelBox.width >= topbarBox.x + topbarBox.width - 0.6,
+    'the hint panel spans the top bar')
+  assert.ok(panelBox.y + panelBox.height >= headerBox.y + headerBox.height - 0.6,
+    'the hint panel extends over the gameplay header')
+  assert.equal(await page.locator('.cartridge-topbar').evaluate(element => element.inert), true,
+    'the covered top bar is inert')
+  assert.equal(await page.locator('.cartridge-topbar').getAttribute('aria-hidden'), 'true')
+  assert.equal(await page.locator('.cds-hint-panel-close').evaluate(element => {
+    const close = element.getBoundingClientRect()
+    const panel = element.closest('.cds-hint-panel').getBoundingClientRect()
+    return panel.right - close.right < 16 && close.top - panel.top < 16
+  }), true, 'the close control sits in the upper-right corner')
+  const titleAndBody = await page.locator('.cds-hint-panel-heading').evaluate(element => {
+    const title = element.querySelector('h2')
+    const body = element.querySelector('.cds-hint-panel-body')
+    const style = node => getComputedStyle(node)
+    return {
+      titleWeight: Number(style(title).fontWeight), bodyWeight: Number(style(body).fontWeight),
+      titleDisplay: style(title).display, bodyDisplay: style(body).display,
+      titleTop: title.getBoundingClientRect().top, bodyTop: body.getBoundingClientRect().top,
+      dash: element.querySelector('.cds-hint-dash')?.textContent?.trim(),
+    }
+  })
+  assert.ok(titleAndBody.titleWeight >= 700 && titleAndBody.bodyWeight < 500,
+    'the technique title is bold and the explanation is normal weight')
+  assert.equal(titleAndBody.titleDisplay, 'inline')
+  assert.equal(titleAndBody.bodyDisplay, 'inline')
+  assert.ok(Math.abs(titleAndBody.titleTop - titleAndBody.bodyTop) < 6,
+    'the title and explanation start on the same inline line')
+  assert.equal(titleAndBody.dash, '–')
+  const nextHint = page.locator('.cds-hint-next')
+  const previousHint = page.locator('.cds-hint-previous')
   assert.equal(await stageLabel(), 'Hint, step 1 of 3')
   assert.equal(await nextHint.getAttribute('aria-disabled'), 'true')
   assert.equal(await previousHint.getAttribute('aria-disabled'), 'true')
-  assert.equal(await frame.locator('.cds-hint-ring').count(), 1)
+  assert.equal(await page.locator('.cds-hint-ring').count(), 1)
   assert.match(await nextHint.getAttribute('aria-label'), /Hint available in \d+s/)
-  assert.equal(await frame.locator('.cds-hint-panel-head .cds-hint-panel-close').count(), 1)
+  assert.equal(await page.locator('.cds-hint-panel-head .cds-hint-panel-close').count(), 1)
   assert.equal(await previousHint.getAttribute('aria-hidden'), 'true')
   assert.equal(await nextHint.getAttribute('aria-hidden'), null)
-  const dotsBox = await elementBox(frame.locator('.cds-hint-dots'))
+  const dotsBox = await elementBox(page.locator('.cds-hint-dots'))
 
-  // At 200% text the hint content either fits or scrolls inside the panel; the
-  // panel never covers or moves the board and controls.
+  // At 200% accessibility text in both the platform and runtime documents the
+  // platform slot grows with the top bar and header, so the copy may fit here;
+  // the content must stay an internal scroll container whose full copy is
+  // reachable when it overflows, close/navigation must stay reachable, and the
+  // panel must clear the stationary board and controls.
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
   await frame.evaluate(() => { document.documentElement.style.fontSize = '200%' })
-  await page.waitForTimeout(400)
-  const enlarged = await frame.evaluate(() => {
-    const content = document.querySelector('.cds-hint-panel-content')
+  await page.waitForTimeout(450)
+  const enlarged = await page.evaluate(() => {
     const panel = document.querySelector('.cds-hint-panel')
-    const rect = selector => document.querySelector(selector).getBoundingClientRect()
+    const content = document.querySelector('.cds-hint-panel-content')
+    const close = document.querySelector('.cds-hint-panel-close').getBoundingClientRect()
+    const next = document.querySelector('.cds-hint-next').getBoundingClientRect()
+    const before = content.scrollTop
+    content.scrollTop = content.scrollHeight
+    const reachedBottom = content.scrollTop + content.clientHeight >= content.scrollHeight - 1
+    const scrolled = content.scrollTop > 0
+    content.scrollTop = before
     return {
       overflowY: getComputedStyle(content).overflowY,
-      contentScrolls: content.scrollHeight > content.clientHeight + 1,
+      scrollHeight: content.scrollHeight, clientHeight: content.clientHeight,
+      scrollWidth: content.scrollWidth, clientWidth: content.clientWidth,
       panelScrolls: panel.scrollHeight > panel.clientHeight + 1,
-      closeVisible: (() => {
-        const close = document.querySelector('.cds-hint-panel-close').getBoundingClientRect()
-        return close.width > 0 && close.top >= 0 && close.bottom <= innerHeight
-      })(),
-      panelBottom: rect('.cds-hint-panel').bottom, boardTop: rect('.nonogram-board').top,
-      controlsTop: rect('.play-controls').top,
+      reachedBottom, scrolled,
+      closeVisible: close.width > 0 && close.top >= 0 && close.bottom <= innerHeight,
+      nextVisible: next.width > 0 && next.top >= 0 && next.bottom <= innerHeight,
     }
   })
-  assert.equal(enlarged.overflowY, 'auto')
-  assert.ok(enlarged.contentScrolls || enlarged.panelScrolls || enlarged.overflowY === 'auto',
-    'larger accessibility text stays contained or scrolls inside the hint panel')
+  const enlargedPanel = await pageElementBox(page.locator('.cds-hint-panel'))
+  const enlargedBoard = await pageElementBox(frame.locator('.nonogram-board'))
+  const enlargedControls = await pageElementBox(frame.locator('.play-controls'))
+  assert.equal(enlarged.overflowY, 'auto', 'the hint content is an internal scroll container')
+  assert.equal(enlarged.panelScrolls, false, 'the panel itself does not scroll; its content area does')
+  assert.equal(enlarged.reachedBottom, true, 'the hint content scrolls internally to its end when it overflows')
+  assert.ok(enlarged.scrollHeight <= enlarged.clientHeight + 1 || enlarged.scrolled,
+    'text larger than the panel scrolls inside the content rather than being clipped')
+  assert.ok(enlarged.scrollWidth <= enlarged.clientWidth + 1, 'larger accessibility text does not overflow horizontally')
   assert.equal(enlarged.closeVisible, true, 'the hint close control stays reachable at 200% text')
-  assert.ok(enlarged.panelBottom <= Math.min(enlarged.boardTop, enlarged.controlsTop) + 0.6,
+  assert.equal(enlarged.nextVisible, true, 'the hint navigation stays reachable at 200% text')
+  assert.ok(enlargedPanel.y + enlargedPanel.height <= Math.min(enlargedBoard.y, enlargedControls.y) + 0.6,
     'the larger-text panel still clears the board and controls')
+  await page.evaluate(() => { document.documentElement.style.fontSize = '' })
   await frame.evaluate(() => { document.documentElement.style.fontSize = '' })
-  await page.waitForTimeout(400)
-  assertSameBox(boardBox, await elementBox(frame.locator('.nonogram-board')), 'board after restoring text size')
-  assertSameBox(controlsBox, await elementBox(frame.locator('.play-controls')), 'controls after restoring text size')
+  await page.waitForTimeout(450)
+  assertSameBox(boardBox, await pageElementBox(frame.locator('.nonogram-board')), 'board after restoring text size')
+  assertSameBox(controlsBox, await pageElementBox(frame.locator('.play-controls')), 'controls after restoring text size')
 
-  // Escape closes only the panel.
+  // Escape from the gameplay iframe closes only the hint (never Back), restores
+  // the top bar and header, and returns focus to the gameplay Hint trigger.
   await frame.locator('.nonogram-cell').first().press('Escape')
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   assert.equal(await frame.locator('.nonogram-header-region').evaluate(element => getComputedStyle(element).visibility), 'visible')
+  assert.equal(await frame.locator('.nonogram-header-region').evaluate(element => element.inert), false,
+    'closing the hint restores the gameplay header')
+  assert.equal(await page.locator('.cartridge-topbar').evaluate(element => element.inert), false,
+    'closing the hint restores the top bar')
+  assert.equal(await page.locator('.cartridge-topbar').getAttribute('aria-hidden'), null)
   assert.equal(await page.locator('.cartridge-stage iframe.cartridge-frame').count(), 1,
     'Escape closes the hint without leaving the game')
+  await waitForTriggerFocus(frame)
+  // Escape from the platform panel itself likewise dismisses only the hint.
+  await hintTrigger.click()
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  await waitForPanelFocus()
+  await page.keyboard.press('Escape')
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  assert.equal(await page.locator('.cartridge-stage iframe.cartridge-frame').count(), 1,
+    'Escape from the platform panel closes only the hint')
+  assert.equal(await frame.locator('.nonogram-header-region').evaluate(element => getComputedStyle(element).visibility), 'visible')
+  assert.equal(await page.locator('.cartridge-topbar').evaluate(element => element.inert), false,
+    'Escape from the platform panel restores the top bar')
+  assert.equal(await page.locator('.cartridge-topbar').getAttribute('aria-hidden'), null)
+  await waitForTriggerFocus(frame)
   // Reopen during cooldown; the panel is free and the hint keeps its stage and cost.
   await hintTrigger.click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
   assert.equal(await stageLabel(), 'Hint, step 1 of 3')
   let save = (await waitForSave(eggLevelId, value => value.hintsUsed === 1, 'stage 1 hint accounting')).data
   assert.ok(save.hintCooldownUntil > Date.now(), 'stage one starts its own cooldown')
@@ -997,11 +1105,11 @@ try {
   const stage1Until = save.hintCooldownUntil
   // The forward arrow shakes while the current stage is still cooling.
   await nextHint.click({ force: true })
-  await frame.locator('.cds-hint-next.is-shaking').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-next.is-shaking').waitFor({ timeout: 1500 })
   assert.equal(await stageLabel(), 'Hint, step 1 of 3')
   // While open the Hint button glows, never shakes and never advances.
   await hintTrigger.click({ force: true })
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
   assert.equal(await frame.locator('.cds-hint-trigger.is-shaking').count(), 0)
   assert.equal(await stageLabel(), 'Hint, step 1 of 3')
   assert.equal((await waitForSave(eggLevelId, value => value.hintsUsed === 1, 'open-panel feedback accounting')).data.hintsUsed, 1)
@@ -1012,14 +1120,14 @@ try {
   assert.equal(save.hintCooldownUntil, stage1Until, 'an unrelated move does not reset the hint cooldown')
   assert.equal(save.hintState?.open, true)
   assert.equal(save.hintState?.stage, 1)
-  await frame.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel').waitFor()
   assert.equal(await stageLabel(), 'Hint, step 1 of 3')
-  assertSameBox(boardBox, await elementBox(frame.locator('.nonogram-board')), 'board after an unrelated move')
-  assertSameBox(controlsBox, await elementBox(frame.locator('.play-controls')), 'controls after an unrelated move')
+  assertSameBox(boardBox, await pageElementBox(frame.locator('.nonogram-board')), 'board after an unrelated move')
+  assertSameBox(controlsBox, await pageElementBox(frame.locator('.play-controls')), 'controls after an unrelated move')
   await tool('Undo').tap()
   await frame.waitForFunction(() => document.querySelector('.nonogram-cell')?.dataset.mark === '0')
   assert.equal((await waitForSave(eggLevelId, value => value.board[0] === 0, 'undo save')).data.hintsUsed, 1)
-  await frame.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel').waitFor()
   // Pause freezes the stage cooldown and the timer; resume continues both.
   const clockSeconds = text => {
     const match = /(\d+):(\d{2})/.exec(text)
@@ -1027,7 +1135,10 @@ try {
   }
   const beforePause = cooldownRemaining((await waitForSave(eggLevelId, value => value.hintsUsed === 1, 'pre-pause save')).data)
   const timeBefore = await headerTime(frame)
+  assert.equal(await page.locator('.cartridge-topbar').evaluate(element => element.inert), true,
+    'the Pause control is covered and inert while the hint panel is open')
   await pauseGame()
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   await page.waitForFunction(() => document.querySelector('.cartridge-frame-host')?.getAttribute('data-hidden') === 'true')
   await frame.waitForFunction(() => document.querySelector('.nonogram-play')?.dataset.paused === 'true')
   assert.equal(await page.locator('.cartridge-frame-host').getAttribute('data-hidden'), 'true')
@@ -1042,6 +1153,11 @@ try {
   assert.equal(await headerTime(frame), pausedTimeA,
     'pause freezes the active timer')
   await resumeGame()
+  // The host remounts the panel after resume and the panel takes focus back.
+  await page.locator('.cds-hint-panel').waitFor()
+  await waitForPanelFocus()
+  await page.waitForFunction(() => /Hint available in \d+s/.test(
+    document.querySelector('.cds-hint-next')?.getAttribute('aria-label') ?? ''))
   save = (await waitForSave(eggLevelId, value => value.hintCooldownPausedAt === undefined &&
     value.hintCooldownUntil !== stage1Until, 'resumed hint cooldown save')).data
   const resumedUntil = save.hintCooldownUntil
@@ -1050,15 +1166,18 @@ try {
     Math.round(beforePause) + 'ms -> ' + Math.round(afterResume) + 'ms)')
   assert.ok(afterResume < beforePause + 800, 'resume keeps the remaining cooldown bounded')
   assert.ok(afterResume < 7950, 'resume does not reset the cooldown to a fresh stage')
-  await frame.locator('.cds-hint-panel').waitFor()
   assert.equal(await stageLabel(), 'Hint, step 1 of 3')
   const timeAfter = await headerTime(frame)
   assert.ok(clockSeconds(timeAfter) - clockSeconds(timeBefore) <= 2,
     'the paused interval does not advance the active timer (' + timeBefore + ' -> ' + timeAfter + ')')
   // Dismissing preserves the hint and cooldown; reopening does not advance it.
-  await frame.getByRole('button', { name: 'Close hint' }).click()
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Close hint' }).click()
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await waitForTriggerFocus(frame)
   assert.equal(await frame.locator('.nonogram-header-region').evaluate(element => getComputedStyle(element).visibility), 'visible')
+  assert.equal(await page.locator('.cartridge-topbar').evaluate(element => element.inert), false,
+    'dismissing the hint restores the top bar')
+  assert.equal(await page.locator('.cartridge-topbar').getAttribute('aria-hidden'), null)
   assert.equal(await hintTrigger.getAttribute('aria-expanded'), 'false')
   assert.equal(await hintTrigger.getAttribute('aria-disabled'), null, 'a dismissed hint can be reopened during cooldown')
   assert.match(await hintTrigger.getAttribute('aria-label'), /Hint, step 1 of 3/)
@@ -1073,21 +1192,21 @@ try {
   assert.equal(dismissedSave.hintCooldownUntil, resumedUntil, 'dismissing does not restart the cooldown')
   assert.ok(cooldownRemaining(dismissedSave) <= afterResume + 800, 'dismissing keeps the remaining cooldown')
   await hintTrigger.click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
   assert.equal(await stageLabel(), 'Hint, step 1 of 3')
 
   // Once stage one cools, the arrow reveals stage two (the forced squares).
   await waitForHintReady(nextHint, 'stage 1 cooldown')
   assert.equal(await hintTrigger.getAttribute('aria-disabled'), null)
   await hintTrigger.click()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
   assert.equal(await frame.locator('.cds-hint-trigger.is-shaking').count(), 0)
   assert.equal(await stageLabel(), 'Hint, step 1 of 3')
   assert.equal((await waitForSave(eggLevelId, value => value.hintsUsed === 1, 'ready panel accounting')).data.hintsUsed, 1)
   await nextHint.click()
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
-  assert.equal(await frame.locator('.cds-hint-panel-head h2').innerText(), 'The forced squares')
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
+  assert.equal(await page.locator('.cds-hint-panel-head h2').innerText(), 'The forced squares')
   assert.match(await panelText(), /The highlighted squares in row 4 are forced\. Every remaining placement agrees about them\./)
   save = (await waitForSave(eggLevelId, value => value.hintState?.stage === 2, 'stage 2 hint save')).data
   assert.equal(save.hintsUsed, 1, 'advancing a stage does not spend another hint')
@@ -1096,117 +1215,127 @@ try {
   assert.equal(await nextHint.getAttribute('aria-disabled'), 'true', 'stage two starts cooling down')
   assert.equal(await frame.locator('.nonogram-cell[data-hint-cell="true"]').count(), 5, 'stage two highlights the forced squares')
   assert.equal(await frame.locator('.nonogram-cell[data-hint-line="true"]').count(), 5)
-  assert.match(await frame.locator('.cds-hint-panel-content').getAttribute('class'), /is-entering-next/)
-  assertSameBox(dotsBox, await elementBox(frame.locator('.cds-hint-dots')),
+  assert.match(await page.locator('.cds-hint-panel-heading').getAttribute('class'), /is-entering-next/)
+  assertSameBox(dotsBox, await elementBox(page.locator('.cds-hint-dots')),
     'the stage indicators stay centered when the previous arrow appears')
   const stage2Until = save.hintCooldownUntil
 
-  // At 200% text on a short viewport the panel scrolls as a whole so its close
-  // and navigation controls stay reachable, without covering the board.
+  // On a short 393x600 viewport at 200% text in both documents the platform slot
+  // may fit the panel; its content must still be internally scrollable/reachable,
+  // close and navigation must stay inside the viewport, and the panel must clear
+  // the board and controls.
   await page.setViewportSize({ width: 393, height: 600 })
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
   await frame.evaluate(() => { document.documentElement.style.fontSize = '200%' })
   await page.waitForTimeout(450)
-  const compactHint = await frame.evaluate(() => {
-    const panel = document.querySelector('.cds-hint-panel')
+  const compactHint = await page.evaluate(() => {
+    const content = document.querySelector('.cds-hint-panel-content')
+    const panel = document.querySelector('.cds-hint-panel').getBoundingClientRect()
     const close = document.querySelector('.cds-hint-panel-close').getBoundingClientRect()
+    const next = document.querySelector('.cds-hint-next').getBoundingClientRect()
+    const before = content.scrollTop
+    content.scrollTop = content.scrollHeight
+    const reachedBottom = content.scrollTop + content.clientHeight >= content.scrollHeight - 1
+    content.scrollTop = before
     return {
-      scrolls: panel.scrollHeight > panel.clientHeight + 1,
-      overflowY: getComputedStyle(panel).overflowY,
+      overflowY: getComputedStyle(content).overflowY,
+      reachedBottom,
+      panelScrolls: document.querySelector('.cds-hint-panel').scrollHeight >
+        document.querySelector('.cds-hint-panel').clientHeight + 1,
+      panelInViewport: panel.top >= -0.6 && panel.bottom <= innerHeight + 0.6,
       closeVisible: close.width > 0 && close.top >= 0 && close.bottom <= innerHeight,
+      nextVisible: next.width > 0 && next.top >= 0 && next.bottom <= innerHeight,
     }
   })
-  assert.equal(compactHint.scrolls, true, 'the short-viewport hint panel scrolls internally')
-  assert.equal(compactHint.overflowY, 'auto')
+  const compactPanel = await pageElementBox(page.locator('.cds-hint-panel'))
+  const compactBoard = await pageElementBox(frame.locator('.nonogram-board'))
+  const compactControls = await pageElementBox(frame.locator('.play-controls'))
+  assert.equal(compactHint.overflowY, 'auto', 'the short-viewport hint content keeps its internal scroll container')
+  assert.equal(compactHint.panelScrolls, false, 'the short-viewport panel itself does not scroll')
+  assert.equal(compactHint.reachedBottom, true, 'the hint copy stays reachable by internal scrolling on a short viewport')
+  assert.equal(compactHint.panelInViewport, true, 'the short-viewport hint panel is not clipped by the viewport')
   assert.equal(compactHint.closeVisible, true, 'the hint close control stays reachable on a short viewport')
-  await frame.evaluate(() => {
-    const panel = document.querySelector('.cds-hint-panel')
-    panel.scrollTop = panel.scrollHeight
-    return true
-  })
-  const nextReachable = await frame.evaluate(() => {
-    const next = document.querySelector('.cds-hint-next').getBoundingClientRect()
-    return next.width > 0 && next.top >= 0 && next.bottom <= innerHeight
-  })
-  assert.equal(nextReachable, true, 'the hint navigation stays reachable after scrolling the panel')
-  await frame.evaluate(() => {
-    document.documentElement.style.fontSize = ''
-    document.querySelector('.cds-hint-panel').scrollTop = 0
-    return true
-  })
+  assert.equal(compactHint.nextVisible, true, 'the hint navigation stays reachable on a short viewport')
+  assert.ok(compactPanel.y + compactPanel.height <= Math.min(compactBoard.y, compactControls.y) + 0.6,
+    'the short-viewport hint panel still clears the board and controls')
+  await page.evaluate(() => { document.documentElement.style.fontSize = '' })
+  await frame.evaluate(() => { document.documentElement.style.fontSize = '' })
   await page.setViewportSize({ width: 393, height: 852 })
   await page.waitForTimeout(450)
-  assertSameBox(boardBox, await elementBox(frame.locator('.nonogram-board')), 'board after the short-viewport hint check')
-  assertSameBox(controlsBox, await elementBox(frame.locator('.play-controls')), 'controls after the short-viewport hint check')
+  assertSameBox(boardBox, await pageElementBox(frame.locator('.nonogram-board')), 'board after the short-viewport hint check')
+  assertSameBox(controlsBox, await pageElementBox(frame.locator('.play-controls')), 'controls after the short-viewport hint check')
 
   // Revisiting a revealed stage is free even while cooling.
   await previousHint.click()
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('1 of 3'))
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('1 of 3'))
   assert.equal(await frame.locator('.nonogram-cell[data-hint-cell="true"]').count(), 0,
     'stage one has no forced-square highlight')
-  assert.match(await frame.locator('.cds-hint-panel-content').getAttribute('class'), /is-entering-previous/)
+  assert.match(await page.locator('.cds-hint-panel-heading').getAttribute('class'), /is-entering-previous/)
   assert.equal(await nextHint.getAttribute('aria-disabled'), null,
     'the forward arrow navigates to an already-revealed stage during cooldown')
   await nextHint.click()
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
   assert.equal((await waitForSave(eggLevelId, value => value.hintsUsed === 1, 'revisit accounting')).data.hintsUsed, 1)
   assert.equal(await hintTrigger.getAttribute('aria-label'), 'Hint, step 2 of 3')
-  assertSameBox(navBox, await elementBox(frame.locator('.cds-hint-nav')), 'hint navigation row after revisiting')
+  assertSameBox(navBox, await elementBox(page.locator('.cds-hint-nav')), 'hint navigation row after revisiting')
   // Keyboard and swipe navigation revisit revealed stages only.
-  const panel = frame.locator('.cds-hint-panel')
+  const panel = page.locator('.cds-hint-panel')
   await panel.focus()
   await panel.press('ArrowLeft')
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('1 of 3'))
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('1 of 3'))
   await panel.press('ArrowRight')
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
   assert.equal((await waitForSave(eggLevelId, value => value.hintsUsed === 1, 'keyboard navigation accounting')).data.hintsUsed, 1)
-  await swipeHint(frame, panel, 1)
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('1 of 3'))
-  await swipeHint(frame, panel, -1)
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
-  await swipeHint(frame, panel, -1)
+  await swipeHint(panel, 1)
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('1 of 3'))
+  await swipeHint(panel, -1)
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
+  await swipeHint(panel, -1)
   assert.equal(await stageLabel(), 'Hint, step 2 of 3', 'a swipe cannot reveal stage three')
-  assert.equal(await frame.locator('.cds-hint-dot.is-revealed').count(), 2)
+  assert.equal(await page.locator('.cds-hint-dot.is-revealed').count(), 2)
   assert.equal((await waitForSave(eggLevelId, value => value.hintsUsed === 1, 'swipe accounting')).data.hintsUsed, 1)
   // The forward arrow still shakes while stage two is cooling.
   await nextHint.click({ force: true })
-  await frame.locator('.cds-hint-next.is-shaking').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-next.is-shaking').waitFor({ timeout: 1500 })
   assert.equal(await stageLabel(), 'Hint, step 2 of 3')
-  await frame.getByRole('button', { name: 'Close hint' }).click()
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Close hint' }).click()
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   assert.match(await hintTrigger.getAttribute('aria-label'), /Hint, step 2 of 3/)
   await hintTrigger.click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
   assert.equal((await waitForSave(eggLevelId, value => value.hintsUsed === 1, 'stage 2 reopen accounting')).data.hintsUsed, 1)
 
   // Stage three names the square and adds no usage; the player marks it.
   await waitForHintReady(nextHint, 'stage 2 cooldown')
   await nextHint.click()
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('3 of 3'))
-  assert.equal(await frame.locator('.cds-hint-panel-head h2').innerText(), 'The deduction')
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('3 of 3'))
+  assert.equal(await page.locator('.cds-hint-panel-head h2').innerText(), 'The deduction')
   assert.match(await panelText(), /Fill row 4, column 1\./)
   assert.equal(await frame.locator('.nonogram-cell[data-hint-target="true"]').count(), 1)
   assert.equal(await frame.locator('.nonogram-cell[data-hint-target="true"]').getAttribute('data-cell'), '15')
-  assert.equal(await frame.locator('.cds-hint-apply, button:has-text("Apply")').count(), 0,
+  assert.equal(await page.locator('.cds-hint-panel .cds-hint-apply, .cds-hint-panel button:has-text("Apply")').count(), 0,
     'the hint names the square but offers no apply/solve button')
+  assert.equal(await frame.locator('.cds-hint-apply, button:has-text("Apply")').count(), 0,
+    'the runtime offers no apply/solve button behind the hint either')
   assert.equal(await nextHint.getAttribute('aria-hidden'), 'true', 'no forward arrow is shown at the final stage')
-  assert.equal(await frame.locator('.cds-hint-dots .cds-hint-dot').count(), 3)
-  assertSameBox(dotsBox, await elementBox(frame.locator('.cds-hint-dots')),
+  assert.equal(await page.locator('.cds-hint-dots .cds-hint-dot').count(), 3)
+  assertSameBox(dotsBox, await elementBox(page.locator('.cds-hint-dots')),
     'hiding the final forward arrow keeps the stage indicators centered')
-  assertSameBox(navBox, await elementBox(frame.locator('.cds-hint-nav')), 'hint navigation row at stage three')
+  assertSameBox(navBox, await elementBox(page.locator('.cds-hint-nav')), 'hint navigation row at stage three')
   save = (await waitForSave(eggLevelId, value => value.hintState?.stage === 3, 'stage 3 hint save')).data
   assert.equal(save.hintsUsed, 1, 'stage three adds no hint use')
   assert.equal(save.hintState?.revealed, 3)
   assert.ok(save.hintCooldownUntil > stage2Until, 'stage three starts its own cooldown')
   // Revisit all revealed stages without spending another hint.
   await previousHint.click()
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
   await previousHint.click()
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('1 of 3'))
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('1 of 3'))
   await nextHint.click()
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
   await nextHint.click()
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('3 of 3'))
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('3 of 3'))
   const revisitedSave = (await waitForSave(eggLevelId, value => value.hintsUsed === 1, 'revisit accounting')).data
   assert.equal(revisitedSave.hintCooldownUntil, save.hintCooldownUntil, 'revisiting stages does not restart the cooldown')
   // The player applies the deduction themselves in parts. The hint must stay
@@ -1216,7 +1345,7 @@ try {
   await frame.locator('.nonogram-cell').nth(15).tap()
   await frame.locator('.nonogram-cell').nth(16).tap()
   await frame.waitForFunction(() => document.querySelectorAll('.nonogram-cell')[16]?.dataset.mark === '1')
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'partial application keeps the hint open')
+  assert.equal(await page.locator('.cds-hint-panel').count(), 1, 'partial application keeps the hint open')
   assert.equal(await stageLabel(), 'Hint, step 3 of 3')
   assert.equal(await panelText(), panelBeforeMove, 'partial application adds no success feedback')
   save = (await waitForSave(eggLevelId, value => value.board[15] === 1 && value.board[16] === 1,
@@ -1228,9 +1357,9 @@ try {
 
   // Pressing Hint while the panel is open only highlights the existing panel.
   await hintTrigger.click()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
   assert.equal(await frame.locator('.cds-hint-trigger.is-shaking').count(), 0)
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 1)
+  assert.equal(await page.locator('.cds-hint-panel').count(), 1)
   assert.equal(await stageLabel(), 'Hint, step 3 of 3')
   assert.equal(await panelText(), panelBeforeMove, 'pressing Hint does not change the open deduction')
   save = (await waitForSave(eggLevelId, value => value.hintsUsed === 1, 'open Hint press accounting')).data
@@ -1240,7 +1369,7 @@ try {
   await frame.getByRole('button', { name: 'Mark blank', exact: true }).tap()
   await frame.locator('.nonogram-cell').nth(17).tap()
   await frame.waitForFunction(() => document.querySelectorAll('.nonogram-cell')[17]?.dataset.mark === '2')
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'a wrong mark does not close the open hint')
+  assert.equal(await page.locator('.cds-hint-panel').count(), 1, 'a wrong mark does not close the open hint')
   assert.equal(await panelText(), panelBeforeMove, 'a wrong mark adds no correctness feedback')
   save = (await waitForSave(eggLevelId, value => value.board[17] === 2, 'wrong open mark save')).data
   assert.equal(save.hintsUsed, 1)
@@ -1249,7 +1378,7 @@ try {
   assert.equal(save.hintCooldownUntil, revisitedSave.hintCooldownUntil, 'a wrong mark does not restart the cooldown')
   await tool('Undo').tap()
   await frame.waitForFunction(() => document.querySelectorAll('.nonogram-cell')[17]?.dataset.mark === '0')
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'undo does not close the open hint')
+  assert.equal(await page.locator('.cds-hint-panel').count(), 1, 'undo does not close the open hint')
   assert.equal(await stageLabel(), 'Hint, step 3 of 3')
   assert.equal(await panelText(), panelBeforeMove)
   save = (await waitForSave(eggLevelId, value => value.board[17] === 0 && value.hintState?.open === true,
@@ -1259,8 +1388,8 @@ try {
   await frame.getByRole('button', { name: 'Fill', exact: true }).tap()
 
   // Explicitly dismissing an unresolved hint preserves progression; reopening is free.
-  await frame.getByRole('button', { name: 'Close hint' }).click()
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Close hint' }).click()
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   assert.equal(await frame.locator('.nonogram-header-region').evaluate(element => getComputedStyle(element).visibility), 'visible')
   save = (await waitForSave(eggLevelId, value => value.hintState?.open === false, 'dismissed pending hint save')).data
   assert.equal(save.hintState?.stage, 3, 'dismissing keeps the viewed progression')
@@ -1276,7 +1405,7 @@ try {
   assert.equal(save.hintState?.open, false)
   assert.equal(save.hintState?.stage, 3)
   assert.equal(save.hintCooldownUntil, revisitedSave.hintCooldownUntil)
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 0)
+  assert.equal(await page.locator('.cds-hint-panel').count(), 0)
   await tool('Undo').tap()
   await frame.waitForFunction(() => document.querySelectorAll('.nonogram-cell')[0]?.dataset.mark === '0')
   save = (await waitForSave(eggLevelId, value => value.board[0] === 0 && value.hintState?.open === false,
@@ -1284,8 +1413,8 @@ try {
   assert.equal(save.hintState?.stage, 3)
   assert.equal(save.hintsUsed, 1)
   await hintTrigger.click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
   assert.equal(await stageLabel(), 'Hint, step 3 of 3', 'reopening preserves the revealed progression')
   save = (await waitForSave(eggLevelId, value => value.hintState?.open === true && value.hintState?.stage === 3,
     'reopened pending hint save')).data
@@ -1297,7 +1426,7 @@ try {
   for (const index of [17, 18, 19]) await frame.locator('.nonogram-cell').nth(index).tap()
   await frame.waitForFunction(() => [15, 16, 17, 18, 19]
     .every(index => document.querySelectorAll('.nonogram-cell')[index]?.dataset.mark === '1'))
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'a fully applied deduction stays open')
+  assert.equal(await page.locator('.cds-hint-panel').count(), 1, 'a fully applied deduction stays open')
   assert.equal(await panelText(), panelBeforeMove, 'completing the deduction adds no success feedback')
   assert.equal(await frame.locator('.nonogram-cell[data-hint-target="true"]').count(), 1,
     'the target highlight stays until the player dismisses the hint')
@@ -1312,8 +1441,8 @@ try {
   // Closing a resolved hint keeps the original deduction stored (no correctness
   // feedback). The next Hint press evaluates it: fully applied, so it clears
   // and requests a new hint once the cooldown allows.
-  await frame.getByRole('button', { name: 'Close hint' }).click()
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Close hint' }).click()
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   assert.equal(await frame.locator('.nonogram-header-region').evaluate(element => getComputedStyle(element).visibility), 'visible')
   save = (await waitForSave(eggLevelId, value => value.hintState?.open === false && value.hintState?.stage === 3,
     'dismissed resolved hint save')).data
@@ -1322,28 +1451,28 @@ try {
   assert.match(await hintTrigger.getAttribute('aria-label'), /Hint, step 3 of 3/)
   await waitForCooldownExpiry(save)
   await hintTrigger.click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
   assert.equal(await stageLabel(), 'Hint, step 1 of 3', 'a fully applied hint is replaced by a fresh hint')
   save = (await waitForSave(eggLevelId, value => value.hintsUsed === 2 && value.hintState?.stage === 1,
     'fresh hint accounting')).data
   assert.equal(save.hintState?.open, true)
   // Dismiss this unresolved hint before Auto Solve; completion still clears it.
-  await frame.getByRole('button', { name: 'Close hint' }).click()
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Close hint' }).click()
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
 
   // Auto Solve: completed controls are disabled, the board stays put, the shared
   // result sheet shows the hint metric and the exact pack level leaderboard.
-  const eggBoardBox = await elementBox(frame.locator('.nonogram-board'))
-  const eggControlsBox = await elementBox(frame.locator('.play-controls'))
+  const eggBoardBox = await pageElementBox(frame.locator('.nonogram-board'))
+  const eggControlsBox = await pageElementBox(frame.locator('.play-controls'))
   await page.getByRole('button', { name: /Auto solve/ }).click()
   result = await readResult()
   assert.match(result.text, /Puzzle solved!/)
   assert.deepEqual(result.metrics, [{ label: 'Hints used', value: '2' }])
   await page.locator('.result-leaderboard').waitFor({ timeout: 10_000 })
   assert.equal(await result.overlay.getByRole('button', { name: 'To pack', exact: true }).count(), 1)
-  assertSameBox(eggBoardBox, await elementBox(frame.locator('.nonogram-board')), 'completed pack board')
-  assertSameBox(eggControlsBox, await elementBox(frame.locator('.play-controls')), 'completed pack controls')
+  assertSameBox(eggBoardBox, await pageElementBox(frame.locator('.nonogram-board')), 'completed pack board')
+  assertSameBox(eggControlsBox, await pageElementBox(frame.locator('.play-controls')), 'completed pack controls')
   assert.equal(await frame.locator('.nonogram-cell').evaluateAll(buttons => buttons.every(button => button.disabled)), true)
   assert.equal(await frame.locator('.play-controls button').evaluateAll(buttons => buttons.every(button => button.disabled)), true)
   const eggSave = (await waitForSave(eggLevelId, value => value.completed, 'completed pack save')).data
@@ -1479,75 +1608,75 @@ try {
   assert.equal(await frame.locator('.nonogram-row-clue').first().innerText().then(text => text.trim()), '1')
   // A board where every line has multiple placements and none is forced has no hint.
   await frame.locator('.cds-hint-trigger').click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
-  assert.equal(await frame.locator('.cds-hint-panel-head h2').innerText(), 'No hint available')
-  assert.match((await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' '),
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  assert.equal(await page.locator('.cds-hint-panel-head h2').innerText(), 'No hint available')
+  assert.match((await page.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' '),
     /No line can force a square from the current marks\. Check your blank marks or try a different line\./)
-  assert.equal(await frame.locator('.cds-hint-dots .cds-hint-dot').count(), 0, 'a none hint is not progressive')
-  assert.equal(await frame.locator('.cds-hint-ring').count(), 0)
-  assert.equal(await frame.locator('.cds-hint-next').count(), 0)
-  assert.equal(await frame.locator('.cds-hint-apply').count(), 0)
+  assert.equal(await page.locator('.cds-hint-dots .cds-hint-dot').count(), 0, 'a none hint is not progressive')
+  assert.equal(await page.locator('.cds-hint-ring').count(), 0)
+  assert.equal(await page.locator('.cds-hint-next').count(), 0)
+  assert.equal(await page.locator('.cds-hint-apply').count(), 0)
   assert.equal(await frame.locator('.cds-hint-trigger').getAttribute('aria-disabled'), null,
     'a none hint starts no cooldown')
   assert.equal(await readLocalSave('smoke-nohint'), undefined, 'none hints do not create usage or a save')
   await frame.locator('.nonogram-cell').first().press('Escape')
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   // A conflicting board reports the conflicting line instead of a deduction.
   await nohintCells.nth(0).tap()
   await nohintCells.nth(1).tap()
   await page.waitForTimeout(500)
   assert.equal(await frame.locator('.nonogram-row-clue').first().getAttribute('data-conflict'), 'true')
   await frame.locator('.cds-hint-trigger').click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
-  assert.equal(await frame.locator('.cds-hint-panel-head h2').innerText(), 'Resolve the conflict')
-  assert.match((await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' '),
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  assert.equal(await page.locator('.cds-hint-panel-head h2').innerText(), 'Resolve the conflict')
+  assert.match((await page.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' '),
     /The marks in row 1 no longer fit its clues\. Undo a mark in the highlighted line\./)
   assert.equal(await frame.locator('.nonogram-cell[data-hint-cell="true"]').count(), 5)
   assert.equal(await frame.locator('.nonogram-cell[data-hint-line="true"]').count(), 5)
-  assert.equal(await frame.locator('.cds-hint-dots .cds-hint-dot').count(), 0)
-  assert.equal(await frame.locator('.cds-hint-ring').count(), 0)
+  assert.equal(await page.locator('.cds-hint-dots .cds-hint-dot').count(), 0)
+  assert.equal(await page.locator('.cds-hint-ring').count(), 0)
   await page.waitForTimeout(500)
   const conflictSave = await readLocalSave('smoke-nohint')
   assert.ok(conflictSave, 'the conflicting marks are saved')
   assert.equal(conflictSave.hintsUsed, undefined, 'a conflict hint does not count as a hint use')
   assert.equal(conflictSave.hintCooldownUntil, undefined, 'a conflict hint starts no cooldown')
   assert.equal(conflictSave.hintState, undefined, 'a conflict hint is ephemeral')
-  const conflictText = (await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim()
+  const conflictText = (await page.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim()
   // Like deduction hints, an open ephemeral message is left untouched by a move
   // (here an undo fixing the conflict) and by pressing Hint.
   await frame.getByRole('button', { name: 'Undo', exact: true }).tap()
   await frame.waitForFunction(() => document.querySelectorAll('.nonogram-cell')[1]?.dataset.mark === '0')
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'a move leaves the open conflict hint untouched')
-  assert.equal((await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim(), conflictText)
+  assert.equal(await page.locator('.cds-hint-panel').count(), 1, 'a move leaves the open conflict hint untouched')
+  assert.equal((await page.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim(), conflictText)
   assert.equal(await frame.locator('.nonogram-cell[data-hint-line="true"]').count(), 5)
   await frame.locator('.cds-hint-trigger').click()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
   assert.equal(await frame.locator('.cds-hint-trigger.is-shaking').count(), 0)
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 1)
+  assert.equal(await page.locator('.cds-hint-panel').count(), 1)
   await frame.locator('.nonogram-cell').first().press('Escape')
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   // Closing discards the ephemeral message; the next Hint evaluates fresh (none).
   await frame.getByRole('button', { name: 'Undo', exact: true }).tap()
   await frame.waitForFunction(() => [...document.querySelectorAll('.nonogram-cell')].every(cell => cell.dataset.mark === '0'))
   await frame.locator('.cds-hint-trigger').click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  assert.equal(await frame.locator('.cds-hint-panel-head h2').innerText(), 'No hint available')
+  await page.locator('.cds-hint-panel').waitFor()
+  assert.equal(await page.locator('.cds-hint-panel-head h2').innerText(), 'No hint available')
   await frame.locator('.nonogram-cell').first().press('Escape')
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   // Ephemeral hints are not persisted across leaving and resuming the level.
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'Resume Permutation', exact: true }).waitFor({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Resume Permutation', exact: true }).click()
   frame = await runtimeFrame()
   await page.waitForTimeout(500)
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 0, 'ephemeral hints are not restored')
+  assert.equal(await page.locator('.cds-hint-panel').count(), 0, 'ephemeral hints are not restored')
   await frame.locator('.cds-hint-trigger').click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  assert.equal(await frame.locator('.cds-hint-panel-head h2').innerText(), 'No hint available')
+  await page.locator('.cds-hint-panel').waitFor()
+  assert.equal(await page.locator('.cds-hint-panel-head h2').innerText(), 'No hint available')
   await frame.locator('.nonogram-cell').first().press('Escape')
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
 
   await page.goto(origin + '/games/nonograms/packs', { waitUntil: 'domcontentloaded' })
   await page.getByRole('link', { name: 'Open Painted Aviary pack' }).waitFor()
@@ -1633,13 +1762,13 @@ try {
   frame = await runtimeFrame()
   const easy = V2_EASY
   const easyTrigger = frame.locator('.cds-hint-trigger')
-  const easyNext = frame.locator('.cds-hint-next')
-  const easyStage = async () => (await frame.locator('.cds-hint-nav .visually-hidden').textContent())?.replace(/\s+/g, ' ').trim()
-  const easyPanelText = async () => (await frame.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim()
+  const easyNext = page.locator('.cds-hint-next')
+  const easyStage = async () => (await page.locator('.cds-hint-nav .visually-hidden').textContent())?.replace(/\s+/g, ' ').trim()
+  const easyPanelText = async () => (await page.locator('.cds-hint-panel').innerText()).replace(/\s+/g, ' ').trim()
   await easyTrigger.click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
-  assert.equal(await frame.locator('.cds-hint-panel-head h2').innerText(), 'Full line')
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  assert.equal(await page.locator('.cds-hint-panel-head h2').innerText(), 'Full line')
   assert.equal(await easyStage(), 'Hint, step 1 of 3')
   assert.equal(await frame.locator('.nonogram-cell[data-hint-line="true"]').count(), 5)
   assert.equal(await frame.locator('.nonogram-cell[data-hint-cell="true"]').count(), 0)
@@ -1655,15 +1784,20 @@ try {
   assert.equal(easySave.hintsUsed, 1)
   assert.equal(easySave.hintCooldownUntil, easyStage1Until)
   assert.equal(easySave.hintState?.open, true)
-  await frame.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel').waitFor()
   assert.equal(await easyStage(), 'Hint, step 1 of 3')
   await frame.getByRole('button', { name: 'Undo', exact: true }).tap()
   await frame.waitForFunction(() => document.querySelectorAll('.nonogram-cell')[24]?.dataset.mark === '0')
   await waitForSave(easy.id, value => value.board[24] === 0, 'V2_EASY undo save')
   // Pause freezes cooldown and time; resume continues the same attempt and hint.
+  // The hint panel covers the top bar, so pause arrives through visibility and
+  // the host hides the panel until it remounts it after resume.
   const easyTimeBefore = await headerTime(frame)
   const easyBeforePause = cooldownRemaining((await waitForSave(easy.id, value => value.hintsUsed === 1, 'V2_EASY pre-pause')).data)
+  assert.equal(await page.locator('.cartridge-topbar').evaluate(element => element.inert), true,
+    'the Pause control is covered and inert while the hint panel is open')
   await pauseGame()
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   await page.waitForFunction(() => document.querySelector('.cartridge-frame-host')?.getAttribute('data-hidden') === 'true')
   await frame.waitForFunction(() => document.querySelector('.nonogram-play')?.dataset.paused === 'true')
   assert.equal(await frame.locator('.nonogram-play').getAttribute('data-paused'), 'true')
@@ -1675,21 +1809,24 @@ try {
   assert.equal(cooldownRemaining((await waitForSave(easy.id, value => value.hintCooldownPausedAt !== undefined,
     'V2_EASY paused recheck')).data), easyPausedRemaining)
   await resumeGame()
+  await page.locator('.cds-hint-panel').waitFor()
+  await waitForPanelFocus()
+  await page.waitForFunction(() => /Hint available in \d+s/.test(
+    document.querySelector('.cds-hint-next')?.getAttribute('aria-label') ?? ''))
   easySave = (await waitForSave(easy.id, value => value.hintCooldownPausedAt === undefined &&
     value.hintCooldownUntil !== easyStage1Until, 'V2_EASY resumed cooldown')).data
   const easyAfterResume = cooldownRemaining(easySave)
   assert.ok(easyAfterResume >= easyBeforePause - 1200,
     'resume does not consume the paused cooldown (' + Math.round(easyBeforePause) + ' -> ' + Math.round(easyAfterResume) + ')')
   assert.ok(easyAfterResume < 7950, 'resume does not reset the cooldown to a fresh stage')
-  await frame.locator('.cds-hint-panel').waitFor()
   assert.equal(await easyStage(), 'Hint, step 1 of 3')
   assert.ok(clockSeconds(await headerTime(frame)) - clockSeconds(easyTimeBefore) <= 2,
     'the paused interval does not advance the active timer')
   // Reveal stage two after the cooldown; advancing adds no usage.
   await waitForHintReady(easyNext, 'V2_EASY stage 1 cooldown')
   await easyNext.click()
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
-  assert.equal(await frame.locator('.cds-hint-panel-head h2').innerText(), 'The forced squares')
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
+  assert.equal(await page.locator('.cds-hint-panel-head h2').innerText(), 'The forced squares')
   assert.equal(await frame.locator('.nonogram-cell[data-hint-cell="true"]').count(), 5)
   easySave = (await waitForSave(easy.id, value => value.hintState?.stage === 2, 'V2_EASY stage 2 save')).data
   assert.equal(easySave.hintsUsed, 1)
@@ -1697,27 +1834,29 @@ try {
   assert.ok(easySave.hintCooldownUntil > easyStage1Until)
   const easyStage2Until = easySave.hintCooldownUntil
   // Revisit the viewed stage and skip forward during cooldown without spending.
-  await frame.locator('.cds-hint-previous').click()
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('1 of 3'))
+  await page.locator('.cds-hint-previous').click()
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('1 of 3'))
   easySave = (await waitForSave(easy.id, value => value.hintState?.stage === 1 && value.hintState?.revealed === 2,
     'V2_EASY viewed stage save')).data
   assert.equal(easySave.hintsUsed, 1)
   assert.equal(easySave.hintCooldownUntil, easyStage2Until, 'viewing a stage does not reset the cooldown')
   assert.equal(await frame.locator('.nonogram-cell[data-hint-cell="true"]').count(), 0)
   await easyNext.click()
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
   assert.equal((await waitForSave(easy.id, value => value.hintsUsed === 1, 'V2_EASY revisit accounting')).data.hintsUsed, 1)
   assert.equal(await easyNext.getAttribute('aria-disabled'), 'true', 'the revisited stage still cools down')
   // Stage three names the square; the player marks it themselves.
   await waitForHintReady(easyNext, 'V2_EASY stage 2 cooldown')
   await easyNext.click()
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('3 of 3'))
-  assert.equal(await frame.locator('.cds-hint-panel-head h2').innerText(), 'The deduction')
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('3 of 3'))
+  assert.equal(await page.locator('.cds-hint-panel-head h2').innerText(), 'The deduction')
   assert.match(await easyPanelText(), /Fill row 1, column 1\./)
   assert.equal(await frame.locator('.nonogram-cell[data-hint-target="true"]').count(), 1)
   assert.equal(await frame.locator('.nonogram-cell[data-hint-target="true"]').getAttribute('data-cell'), '0')
-  assert.equal(await frame.locator('.cds-hint-apply, button:has-text("Apply")').count(), 0,
+  assert.equal(await page.locator('.cds-hint-panel .cds-hint-apply, .cds-hint-panel button:has-text("Apply")').count(), 0,
     'the hint offers no apply/solve button')
+  assert.equal(await frame.locator('.cds-hint-apply, button:has-text("Apply")').count(), 0,
+    'the runtime offers no apply/solve button behind the hint either')
   easySave = (await waitForSave(easy.id, value => value.hintState?.stage === 3, 'V2_EASY stage 3 save')).data
   assert.equal(easySave.hintsUsed, 1)
   assert.equal(easySave.hintState?.revealed, 3)
@@ -1728,7 +1867,7 @@ try {
   await frame.locator('.nonogram-cell[data-hint-target="true"]').tap()
   // The first forced square is only part of this deduction: the panel stays
   // open, adds no success feedback and leaves the cooldown untouched.
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'applying the named square keeps the hint open')
+  assert.equal(await page.locator('.cds-hint-panel').count(), 1, 'applying the named square keeps the hint open')
   assert.equal(await easyPanelText(), easyPanelBeforeMove, 'applying the named square adds no success feedback')
   await frame.waitForFunction(() => document.querySelectorAll('.nonogram-cell')[0]?.dataset.mark === '1')
   easySave = (await waitForSave(easy.id, value => value.board[0] === 1 && value.hintState?.open === true,
@@ -1737,8 +1876,8 @@ try {
   assert.equal(easySave.hintState?.stage, 3)
   assert.equal(easySave.hintCooldownUntil, easyStage3Until, 'applying does not start or reset the cooldown')
   // Dismissing the still-pending hint preserves progression and reopening is free.
-  await frame.getByRole('button', { name: 'Close hint' }).click()
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Close hint' }).click()
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   easySave = (await waitForSave(easy.id, value => value.hintState?.open === false && value.hintState?.stage === 3,
     'V2_EASY dismissed pending hint save')).data
   assert.equal(easySave.hintsUsed, 1, 'dismissing a pending hint does not charge another hint')
@@ -1746,8 +1885,8 @@ try {
   assert.match(await easyTrigger.getAttribute('aria-label'), /Hint, step 3 of 3/)
   assert.equal(await easyTrigger.getAttribute('aria-disabled'), null, 'a pending dismissed hint can be reopened during cooldown')
   await easyTrigger.click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
   assert.equal(await easyStage(), 'Hint, step 3 of 3', 'reopening preserves the progression')
   easySave = (await waitForSave(easy.id, value => value.hintState?.open === true && value.hintState?.stage === 3,
     'V2_EASY reopened hint save')).data
@@ -1762,14 +1901,14 @@ try {
     await frame.locator('.nonogram-cell').nth(cell.index).tap()
     await waitForSave(easy.id, value => value.board[cell.index] === cell.value, 'V2_EASY forced square save')
   }
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'a fully applied deduction stays open')
+  assert.equal(await page.locator('.cds-hint-panel').count(), 1, 'a fully applied deduction stays open')
   assert.equal(await easyPanelText(), easyPanelBeforeMove, 'completing the deduction adds no success feedback')
   easySave = (await waitForSave(easy.id, value => easyForced.every(cell => value.board[cell.index] === cell.value) &&
     value.hintState?.open === true, 'V2_EASY resolved open hint save')).data
   assert.equal(easySave.hintsUsed, 1)
   assert.equal(easySave.hintCooldownUntil, easyStage3Until, 'applying does not start or reset the cooldown')
-  await frame.getByRole('button', { name: 'Close hint' }).click()
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Close hint' }).click()
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   easySave = (await waitForSave(easy.id, value => value.hintState?.open === false && value.hintState?.stage === 3,
     'V2_EASY dismissed resolved hint save')).data
   assert.equal(easySave.hintsUsed, 1)
@@ -1781,7 +1920,7 @@ try {
   // feedback only.
   await easyTrigger.click()
   await frame.locator('.cds-hint-trigger.is-shaking').waitFor({ timeout: 1500 })
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 0)
+  assert.equal(await page.locator('.cds-hint-panel').count(), 0)
   easySave = (await waitForSave(easy.id, value => value.hintState === undefined, 'V2_EASY resolved evaluation save')).data
   assert.equal(easySave.hintsUsed, 1)
   assert.equal(easySave.hintCooldownUntil, easyStage3Until)
@@ -1791,8 +1930,8 @@ try {
   // After the cooldown a fresh hint counts as a second hint.
   await waitForHintReady(easyTrigger, 'V2_EASY post-resolution cooldown')
   await easyTrigger.click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
   assert.equal(await easyStage(), 'Hint, step 1 of 3')
   easySave = (await waitForSave(easy.id, value => value.hintsUsed === 2 && value.hintState?.stage === 1,
     'V2_EASY fresh hint save')).data
@@ -1806,7 +1945,7 @@ try {
   await frame.locator('.nonogram-cell').nth(freshForced.index).tap()
   await frame.waitForFunction(({ index, mark }) => document.querySelectorAll('.nonogram-cell')[index]?.dataset.mark === mark,
     { index: freshForced.index, mark: String(wrongValue) })
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'a wrong mark leaves the open hint untouched')
+  assert.equal(await page.locator('.cds-hint-panel').count(), 1, 'a wrong mark leaves the open hint untouched')
   assert.equal(await easyPanelText(), freshPanelText, 'a wrong mark adds no correctness feedback')
   easySave = (await waitForSave(easy.id, value => value.board[freshForced.index] === wrongValue &&
     value.hintState?.open === true, 'V2_EASY wrong open mark save')).data
@@ -1814,22 +1953,22 @@ try {
   assert.equal(easySave.hintState?.stage, 1)
   assert.equal(easySave.hintCooldownUntil, easySecondUntil, 'a wrong mark does not restart the cooldown')
   await easyTrigger.click()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
   assert.equal(await frame.locator('.cds-hint-trigger.is-shaking').count(), 0)
   assert.equal(await easyStage(), 'Hint, step 1 of 3')
   assert.equal(await easyPanelText(), freshPanelText, 'pressing Hint does not change the open deduction')
   await tool('Undo').tap()
   await frame.waitForFunction(({ index }) => document.querySelectorAll('.nonogram-cell')[index]?.dataset.mark === '0',
     { index: freshForced.index })
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'undo leaves the open hint untouched')
+  assert.equal(await page.locator('.cds-hint-panel').count(), 1, 'undo leaves the open hint untouched')
   assert.equal(await easyPanelText(), freshPanelText)
   easySave = (await waitForSave(easy.id, value => value.board[freshForced.index] === 0 && value.hintState?.open === true,
     'V2_EASY wrong undo save')).data
   assert.equal(easySave.hintsUsed, 2)
   assert.equal(easySave.hintCooldownUntil, easySecondUntil)
   // Close the pending hint; moves while closed keep the stored previous hint.
-  await frame.getByRole('button', { name: 'Close hint' }).click()
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Close hint' }).click()
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   easySave = (await waitForSave(easy.id, value => value.hintState?.open === false && value.hintState?.stage === 1,
     'V2_EASY dismissed pending fresh hint save')).data
   assert.equal(easySave.hintsUsed, 2)
@@ -1856,7 +1995,7 @@ try {
   assert.equal(resetRow.id, beforeResetRow.id, 'Reset keeps the same attempt')
   assert.equal(resetRow.data.hintsUsed, 2, 'Reset keeps hints used')
   assert.equal(resetRow.data.hintState, undefined, 'Reset drops the unresolved hint')
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 0)
+  assert.equal(await page.locator('.cds-hint-panel').count(), 0)
   assert.ok(resetRow.data.elapsedMs > 0, 'Reset keeps elapsed time')
   assert.equal(resetRow.data.hintCooldownUntil, beforeResetRow.data.hintCooldownUntil,
     'Reset keeps the remaining hint cooldown deadline')
@@ -1889,8 +2028,8 @@ try {
   // requests a new hint against the conflicted board.
   await waitForHintReady(easyTrigger, 'post-reset hint cooldown')
   await easyTrigger.click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
   assert.equal(await easyStage(), 'Hint, step 1 of 3')
   easySave = (await waitForSave(easy.id, value => value.hintsUsed === 3 && value.hintState?.stage === 1,
     'V2_EASY post-reset hint save')).data
@@ -1904,7 +2043,7 @@ try {
   await frame.locator('.nonogram-cell').nth(resetForced.index).tap()
   await frame.waitForFunction(({ index, mark }) => document.querySelectorAll('.nonogram-cell')[index]?.dataset.mark === mark,
     { index: resetForced.index, mark: String(resetWrongValue) })
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 1, 'a contradictory mark leaves the open hint untouched')
+  assert.equal(await page.locator('.cds-hint-panel').count(), 1, 'a contradictory mark leaves the open hint untouched')
   assert.equal(await easyPanelText(), resetPanelText, 'a contradictory mark adds no correctness feedback')
   easySave = (await waitForSave(easy.id, value => value.board[resetForced.index] === resetWrongValue &&
     value.hintState?.open === true, 'V2_EASY wrong open save')).data
@@ -1912,26 +2051,26 @@ try {
   assert.equal(easySave.hintState?.stage, 1)
   assert.equal(easySave.hintCooldownUntil, resetHintUntil)
   await easyTrigger.click()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
   assert.equal(await frame.locator('.cds-hint-trigger.is-shaking').count(), 0)
-  await frame.getByRole('button', { name: 'Close hint' }).click()
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Close hint' }).click()
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   easySave = (await waitForSave(easy.id, value => value.hintState?.open === false && value.hintState?.stage === 1,
     'V2_EASY dismissed no-longer-relevant hint save')).data
   assert.equal(easySave.hintsUsed, 3)
   assert.equal(easySave.hintCooldownUntil, resetHintUntil)
   await waitForCooldownExpiry(easySave)
   await easyTrigger.click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
-  assert.equal(await frame.locator('.cds-hint-panel-head h2').innerText(), 'Resolve the conflict',
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  assert.equal(await page.locator('.cds-hint-panel-head h2').innerText(), 'Resolve the conflict',
     'a no-longer-relevant deduction is replaced by a new hint request')
   assert.equal(await frame.locator('.nonogram-cell[data-hint-line="true"]').count(), 5)
   easySave = (await waitForSave(easy.id, value => value.hintState === undefined &&
     value.board[resetForced.index] === resetWrongValue, 'V2_EASY no-longer-relevant evaluation save')).data
   assert.equal(easySave.hintsUsed, 3, 'the conflict evaluation does not charge a hint')
-  await frame.getByRole('button', { name: 'Close hint' }).click()
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Close hint' }).click()
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   await tool('Undo').tap()
   await frame.waitForFunction(({ index }) => document.querySelectorAll('.nonogram-cell')[index]?.dataset.mark === '0',
     { index: resetForced.index })
@@ -2180,15 +2319,15 @@ try {
   await easyContinue.getByRole('button', { name: 'Resume' }).click()
   frame = await runtimeFrame()
   assert.equal(await frame.locator('.cds-hint-trigger').count(), 1)
-  const easyBeforeSolveBoard = await elementBox(frame.locator('.nonogram-board'))
-  const easyBeforeSolveControls = await elementBox(frame.locator('.play-controls'))
+  const easyBeforeSolveBoard = await pageElementBox(frame.locator('.nonogram-board'))
+  const easyBeforeSolveControls = await pageElementBox(frame.locator('.play-controls'))
   await page.getByRole('button', { name: /Auto solve/ }).click()
   result = await readResult()
   assert.deepEqual(result.metrics, [{ label: 'Hints used', value: '3' }])
   assert.equal(await result.overlay.getByRole('button', { name: 'New game', exact: true }).count(), 1)
   await page.locator('.result-leaderboard').waitFor({ timeout: 10_000 })
-  assertSameBox(easyBeforeSolveBoard, await elementBox(frame.locator('.nonogram-board')), 'completed V2_EASY board')
-  assertSameBox(easyBeforeSolveControls, await elementBox(frame.locator('.play-controls')), 'completed V2_EASY controls')
+  assertSameBox(easyBeforeSolveBoard, await pageElementBox(frame.locator('.nonogram-board')), 'completed V2_EASY board')
+  assertSameBox(easyBeforeSolveControls, await pageElementBox(frame.locator('.play-controls')), 'completed V2_EASY controls')
   assert.equal(await frame.locator('.nonogram-cell').evaluateAll(buttons => buttons.every(button => button.disabled)), true)
   assert.equal(await frame.locator('.play-controls button').evaluateAll(buttons => buttons.every(button => button.disabled)), true)
   await waitForSave(easy.id, value => value.completed, 'completed V2_EASY save')
@@ -2247,20 +2386,20 @@ try {
     await page.getByRole('button', { name: 'Start puzzle' }).click()
     const attemptFrame = await runtimeFrame()
     await attemptFrame.locator('.cds-hint-trigger').click()
-    await attemptFrame.locator('.cds-hint-panel').waitFor()
-    await attemptFrame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+    await page.locator('.cds-hint-panel').waitFor()
+    await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
     await waitForSave(levelId, value => value.hintsUsed === 1, 'hint attempt save ' + levelId)
     return attemptFrame
   }
   // Persistence attempt: advance to stage two, view stage one, then close the app.
   let persistFrame = await makeAttemptWithHint(codes.persist, V2_MEDIUM.id)
-  assert.equal(await persistFrame.locator('.cds-hint-panel-head h2').innerText(), 'Only one placement')
+  assert.equal(await page.locator('.cds-hint-panel-head h2').innerText(), 'Only one placement')
   assert.equal(await persistFrame.locator('.nonogram-cell[data-hint-line="true"]').count(), 10)
   assert.equal(await persistFrame.locator('.nonogram-cell[data-hint-cell="true"]').count(), 0)
-  await waitForHintReady(persistFrame.locator('.cds-hint-next'), 'persist stage 1 cooldown')
-  await persistFrame.locator('.cds-hint-next').click()
-  await persistFrame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
-  assert.equal(await persistFrame.locator('.cds-hint-panel-head h2').innerText(), 'The forced squares')
+  await waitForHintReady(page.locator('.cds-hint-next'), 'persist stage 1 cooldown')
+  await page.locator('.cds-hint-next').click()
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
+  assert.equal(await page.locator('.cds-hint-panel-head h2').innerText(), 'The forced squares')
   assert.equal(await persistFrame.locator('.nonogram-cell[data-hint-cell="true"]').count(), 10)
   const persistStage2 = (await waitForSave(V2_MEDIUM.id, value => value.hintState?.stage === 2, 'persist stage 2 save')).data
   assert.equal(persistStage2.hintState?.revealed, 2)
@@ -2268,8 +2407,8 @@ try {
   assert.equal(persistStage2.hintsUsed, 1)
   const persistCooldown = persistStage2.hintCooldownUntil
   const persistRemaining = cooldownRemaining(persistStage2)
-  await persistFrame.locator('.cds-hint-previous').click()
-  await persistFrame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('1 of 3'))
+  await page.locator('.cds-hint-previous').click()
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('1 of 3'))
   const persistOpenSave = (await waitForSave(V2_MEDIUM.id, value => value.hintState?.stage === 1 &&
     value.hintState?.revealed === 2 && value.hintState?.open === true, 'persist open-stage save')).data
   assert.equal(persistOpenSave.hintCooldownUntil, persistCooldown, 'viewing a stage does not reset the cooldown')
@@ -2323,7 +2462,7 @@ try {
   await historyContinue.waitFor({ timeout: 15_000 })
   await historyContinue.getByRole('button', { name: 'Resume' }).click()
   frame = await runtimeFrame()
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 0,
+  assert.equal(await page.locator('.cds-hint-panel').count(), 0,
     'a historical save without hintState restores no hint panel')
   assert.equal(await frame.locator('.cds-hint-trigger').getAttribute('aria-expanded'), 'false')
   assert.equal(await frame.locator('.cds-hint-trigger-fill').count(), 0, 'no invented cooldown is restored')
@@ -2331,13 +2470,13 @@ try {
   const historySave = await waitForSave(V1_HARD.id, value => value.hintsUsed === 1, 'historical save after strip')
   assert.equal(historySave.data.hintState, undefined)
   await frame.locator('.cds-hint-trigger').click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  await frame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
-  assert.equal(await frame.locator('.cds-hint-panel-head h2').innerText(), 'Only one placement')
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  assert.equal(await page.locator('.cds-hint-panel-head h2').innerText(), 'Only one placement')
   const freshHistoryHint = (await waitForSave(V1_HARD.id, value => value.hintsUsed === 2, 'fresh historical hint save')).data
   assert.equal(freshHistoryHint.hintState?.stage, 1)
   await frame.locator('.nonogram-cell').first().press('Escape')
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('heading', { name: 'Quick Play' }).waitFor({ timeout: 15_000 })
   // Persistence attempt: full close and offline reopen restores the open panel,
@@ -2350,8 +2489,8 @@ try {
   await persistContinue.waitFor({ timeout: 15_000 })
   await persistContinue.getByRole('button', { name: 'Resume' }).click()
   frame = await runtimeFrame()
-  await frame.locator('.cds-hint-panel').waitFor({ timeout: 10_000 })
-  assert.equal(await frame.locator('.cds-hint-nav .visually-hidden').textContent().then(text => text.trim()), 'Hint, step 1 of 3',
+  await page.locator('.cds-hint-panel').waitFor({ timeout: 10_000 })
+  assert.equal(await page.locator('.cds-hint-nav .visually-hidden').textContent().then(text => text.trim()), 'Hint, step 1 of 3',
     'the open panel and viewed stage are restored')
   assert.equal(await frame.locator('.nonogram-cell[data-hint-line="true"]').count(), 10)
   assert.equal(await frame.locator('.nonogram-cell[data-hint-cell="true"]').count(), 0)
@@ -2362,15 +2501,15 @@ try {
   assert.ok(reopenedRemaining <= persistRemaining + 800, 'reopening does not reset the cooldown')
   assert.equal(await frame.locator('.cds-gameplay-header-time').count(), 1,
     'the persisted attempt kept its captured Show timer setting')
-  await frame.locator('.cds-hint-next').click()
-  await frame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
+  await page.locator('.cds-hint-next').click()
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
   assert.equal(await frame.locator('.nonogram-cell[data-hint-cell="true"]').count(), 10,
     'the previously unlocked stage is immediately available after restart')
   const revisitedPersistSave = (await waitForSave(V2_MEDIUM.id, value => value.hintState?.stage === 2, 'revisited persistence save')).data
   assert.equal(revisitedPersistSave.hintsUsed, 1, 'revisiting the unlocked stage does not spend another hint')
   assert.ok(cooldownRemaining(revisitedPersistSave) <= reopenedRemaining + 800, 'revisiting does not restart the cooldown')
-  await frame.getByRole('button', { name: 'Close hint' }).click()
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Close hint' }).click()
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   const dismissedPersistence = (await waitForSave(V2_MEDIUM.id, value => value.hintState?.open === false,
     'dismissed persistence save')).data
   assert.equal(dismissedPersistence.hintsUsed, 1)
@@ -2385,10 +2524,10 @@ try {
   await persistContinue2.getByRole('button', { name: 'Resume' }).click()
   frame = await runtimeFrame()
   await page.waitForTimeout(500)
-  assert.equal(await frame.locator('.cds-hint-panel').count(), 0, 'a dismissed panel stays dismissed after restart')
+  assert.equal(await page.locator('.cds-hint-panel').count(), 0, 'a dismissed panel stays dismissed after restart')
   await frame.locator('.cds-hint-trigger').click()
-  await frame.locator('.cds-hint-panel').waitFor()
-  assert.equal(await frame.locator('.cds-hint-nav .visually-hidden').textContent().then(text => text.trim()), 'Hint, step 2 of 3',
+  await page.locator('.cds-hint-panel').waitFor()
+  assert.equal(await page.locator('.cds-hint-nav .visually-hidden').textContent().then(text => text.trim()), 'Hint, step 2 of 3',
     'reopening restores the previously viewed stage')
   const afterReopenSave = (await waitForSave(V2_MEDIUM.id, value => value.hintState?.open === true,
     'reopened dismissed hint save')).data
@@ -2396,7 +2535,7 @@ try {
   assert.ok(cooldownRemaining(afterReopenSave) <= reopenedRemaining + 1200,
     'reopening a dismissed hint does not restart the cooldown')
   await frame.locator('.nonogram-cell').first().press('Escape')
-  await frame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('heading', { name: 'Quick Play' }).waitFor({ timeout: 15_000 })
   // Offline Quick Play and Play Seed both generate from the cached package.
@@ -2525,7 +2664,8 @@ try {
   await page.getByRole('button', { name: 'Account settings', exact: true }).click()
   await page.getByRole('combobox', { name: 'Language', exact: true }).click()
   await page.getByRole('option', { name: 'Nederlands', exact: true }).click()
-  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  // The selected locale can relabel the dialog's close button immediately.
+  await page.getByRole('button', { name: /^(Close|Sluiten)$/, exact: true }).click()
   await page.waitForFunction(() => document.documentElement.lang === 'nl')
   await page.getByRole('heading', { name: 'Snel spelen' }).waitFor({ timeout: 15_000 })
   await page.goto(origin + '/games/nonograms/how-to', { waitUntil: 'domcontentloaded' })
@@ -2563,7 +2703,7 @@ try {
   await page.getByRole('button', { name: 'Accountinstellingen', exact: true }).click()
   await page.getByRole('combobox', { name: 'Taal', exact: true }).click()
   await page.getByRole('option', { name: 'English', exact: true }).click()
-  await page.getByRole('button', { name: 'Sluiten', exact: true }).click()
+  await page.getByRole('button', { name: /^(Sluiten|Close)$/, exact: true }).click()
   await page.waitForFunction(() => document.documentElement.lang === 'en')
   await page.getByRole('heading', { name: 'Quick Play' }).waitFor({ timeout: 15_000 })
 

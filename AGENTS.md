@@ -28,15 +28,17 @@ it specifies a narrower scope or a different workflow.
   game registration, shared surfaces, manifests or the runtime host. The
   current implementation baseline is the
   [Phase 6 report](docs/cartridge-phase-6-report.md) and
-  [verification](docs/cartridge-phase-6-verification.md): Phase 6 (2048) is
-  implemented locally on branch `agent/cartridge-phase6` and is awaiting
-  product-owner preview, review and approval — it is not pushed or merged, and
-  Phase 7 has not started. Phase 2, Phase 3, Phase 4 and Phase 5 were approved
-  by the product owner and merged into `main` (Phase 4 through PR #108 and
-  Phase 5 through PR #110); the
+  [verification](docs/cartridge-phase-6-verification.md): Phase 6 (2048) was
+  approved by the product owner and merged into `main` through PR #111 on
+  2026-12-27. For the platform-owned strategic hint panel, the current baseline
+  is the [platform hint report](docs/platform-hint-panel.md) and
+  [contract decision record](docs/cartridge-contract-proposal-platform-hint-panel.md):
+  that change is implemented on branch `agent/platform-hint-panel` and awaits
+  product-owner preview, review and approval; it is not merged, and Phase 7 has
+  not started. Phases 2, 3, 4 and 5 were approved and merged earlier (Phase 4
+  through PR #108, Phase 5 through PR #110); the
   [Phase 5 report](docs/cartridge-phase-5-report.md) and
-  [verification](docs/cartridge-phase-5-verification.md) remain the approved
-  baseline, and the historical
+  [verification](docs/cartridge-phase-5-verification.md), the historical
   [Phase 1 baseline](docs/cartridge-baseline.md) and the phase-by-phase
   deferred work record in
   [cartridge-deferred-work.md](docs/cartridge-deferred-work.md) remain the
@@ -67,9 +69,10 @@ it specifies a narrower scope or a different workflow.
   and mappings, the `guide-demo` runtime mode and a demo implementation; a game
   without demos must not require those. The manifest's `guide` capability flag
   must be true. The mandatory How to Play change was approved by the product
-  owner on 2026-12-23 and uses manifest schema version 2; runtime contract
-  version 2 and package format 1 remain unchanged for cached-package
-  compatibility.
+  owner on 2026-12-23 and uses manifest schema version 2. At that approval the
+  runtime contract was version 2 and the package format 1; the current runtime
+  contract is version 3 (see the hint panel section below), while the package
+  format remains 1 and cached contract-2 packages remain compatible.
 - Quick Play generation options may declare optional, data-only dependencies
   and beta content: per-choice `requires` (approved 2026-12-22) and, since the
   owner's 2026-12-23 approval limited exclusively to these two extensions,
@@ -104,28 +107,51 @@ it specifies a narrower scope or a different workflow.
   Minesweeper). A runtime
   guide uses required manifest content; its runtime demo map and `guide-demo`
   mode exist only when the game declares interactive demonstrations.
-- Shared strategic hint presentation lives in
-  `packages/cartridge-design-system`; solving logic, hint identity, stage
-  content, board highlighting, validation, stage counts, configured cooldown
-  durations/policy, accounting and hint-state persistence stay game-owned. The
-  panel is one compact container: title row with a dedicated close, explanation
-  area, and bottom previous/next arrows with centred dots. Navigation arrows
-  have no separate backgrounds or borders; an arrow with no corresponding stage
-  is hidden without shifting the dots/slots. Simple swipes, previous and
-  keyboard left/right revisit revealed stages only; forward is the only
-  progression action. Keep the circular cooldown ring, no numeric countdown,
-  subtle stage motion, and accessible/reduced-motion/reader behavior. Do not
-  reintroduce carousel cards, neighbouring previews, padlocks, swipe
-  resistance/bounce, nested cards or drag handles. The shared trigger keeps its
-  active state while open: pressing Hint always glows the panel without shaking
-  or advancing. Closed-panel cooldown fills the trigger without changing its
-  dimensions; unresolved hints reopen during cooldown, while no unresolved hint
-  gives short shake feedback and starts nothing. The panel fills available
-  header space, never moves/resizes/covers the board or controls, and scrolls
-  internally on short, reader or enlarged-text viewports. Games with
-  multi-tiered/phased strategic hints (Sudoku, Nonograms) bottom-align the board
-  and controls in the gameplay area instead of vertically centring them, so the
-  header space above the board is as large as possible. Hints never include an
+- Strategic hint presentation is owned by Aviarium. The platform renders and
+  positions the panel from the player shell (`apps/web/src/PlatformHintPanel.tsx`
+  and `platform-hint.css`, mounted by `CartridgePlayer`); it is not rendered or
+  styled by cartridges. Games own solving logic, hint identity, stage content,
+  board highlighting, validation, stage counts, configured cooldown
+  durations/policy/enforcement, accounting and hint-state persistence, and keep
+  placement/rendering of the existing `StrategicHintTrigger` from
+  `packages/cartridge-design-system`. The trigger is the only shared
+  design-system hint component; do not reintroduce a cartridge-side
+  `StrategicHintPanel` or panel CSS. The panel is one compact container: the
+  technique title is inline in bold followed by a dash and the normal-weight
+  explanation; the dedicated close control sits in the upper-right corner;
+  bottom previous/next arrows flank centred progression dots. The panel has no
+  lightbulb icon. Navigation arrows have no separate backgrounds or borders; an
+  arrow with no corresponding stage is hidden without shifting the dots/slots.
+  Simple swipes, previous and keyboard left/right revisit revealed stages only;
+  forward is the only progression action. Keep the circular cooldown ring, no
+  numeric countdown, subtle stage motion, and accessible/reduced-motion/reader
+  behavior. Do not reintroduce carousel cards, neighbouring previews, padlocks,
+  swipe resistance/bounce, nested cards, drag handles or an apply/solve action.
+  The game-placed trigger keeps its active state while open: pressing Hint
+  always glows the platform panel without shaking or advancing. Closed-panel
+  cooldown fills the trigger without changing its dimensions; unresolved hints
+  reopen during cooldown, while no unresolved hint gives short shake feedback
+  and starts nothing.
+- The platform panel overlays the gameplay top bar and the runtime header when
+  open; covered top-bar controls and notices become inert/unavailable, and the
+  runtime header stays inert, aria-hidden and visibility-hidden. The board and
+  gameplay controls remain stationary and interactive beneath it. Aviarium
+  calculates the panel slot from the game-reported `playAreaTop` (the top of
+  playable content in the runtime viewport) and keeps an 8px gap above it; the
+  panel never covers playable content. The panel scrolls internally when
+  needed, keeps close/navigation reachable at 200% text and on short/landscape
+  viewports, and never silently clips content or controls. The player shell
+  hides the panel while paused or while Reset/Share/result overlays are active,
+  remounting/focusing it on resume without closing the game-owned hint state.
+  Escape from the platform panel or from gameplay focus dismisses only the hint;
+  ordinary dismissal returns focus to the game's Hint trigger. Games with
+  multi-tiered/phased strategic hints (Sudoku, Nonograms) keep the board and
+  controls bottom-aligned on stacked/portrait and short landscape layouts so the
+  playable content sits as low as reasonably possible; on wider desktop
+  side-by-side layouts the board and controls float vertically centred, with the
+  hint area above them. The host owns the device
+  bottom safe-area inset; the runtime supplies only an 8px inner bottom gap, so
+  the old double host/runtime bottom padding is removed. Hints never include an
   action button that applies the deduction or solves the cell; the player makes
   the move themselves. The former optional final action was removed by owner
   instruction on 2026-12-24. While a hint is open, player moves (correct,
@@ -150,12 +176,27 @@ it specifies a narrower scope or a different workflow.
   from historical saves without that state. Conflict/no-hint/unsolvable messages
   are not deductions: they are never persisted and start no usage or cooldown,
   but while open they are likewise not closed or changed by moves; closing
-  discards them and the next Hint evaluates fresh. Nonograms uses this shared panel from Phase 5 while keeping its own
+  discards them and the next Hint evaluates fresh.
+- The platform hint panel uses the typed, versioned, data-only runtime protocol
+  v3 (contract v3): runtime→host `hint` snapshots carry the localized
+  title/body, `playAreaTop`, staged progression, cooldown snapshot and
+  glow/shake keys; host→runtime `hintAction` carries only close/previous/next/
+  reveal intents. The game remains authoritative over stage bounds, cooldown,
+  accounting and saves and answers every action with updated hint state. Do not
+  send per-tick cooldown messages; send snapshots on state/layout/pause
+  changes, and let the platform animate the ring/label locally. Strict schemas
+  and the message guard bind identity, sequence and mode (gameplay/review only);
+  do not add fields to existing strict messages or bypass the protocol. The
+  current host supports runtime contract/protocol versions [2, 3]: cached
+  contract-2 packages keep their embedded panel and speak protocol 2, while new
+  contract-3 packages use the platform panel and protocol 3 and declare
+  supported versions [3]. Package format stays 1. Do not add a universal hint
+  engine, a generic overlay framework, direct cross-boundary DOM access or
+  game-id branches. Nonograms uses the platform panel while keeping its own
   hint policy: one `hintsUsed` per newly requested hint (not per revealed
   stage), an eight-second cooldown on each newly revealed stage, per-stage
   cooldown resets, and a pause-aware cooldown persisted with the hint state.
   Zip keeps its existing next-step hint presentation until its own migration.
-  Do not add a universal hint engine or game-id branches.
 - Completed games keep their gameplay controls rendered in place and inactive;
   the game disables its controls/board with real disabled semantics and does not
   remove the control region or switch the board layout. The shared design system
@@ -235,16 +276,20 @@ it specifies a narrower scope or a different workflow.
   installed-PWA gate and merged into `main`. Phase 3 was approved and merged
   into `main`. Phase 4 was approved by the product owner on 2026-12-23 after
   confirming historical-save and shared-seed-code compatibility and was merged
-  into `main` through PR #108. Phase 5 was approved by the product owner and
-  merged into `main` through PR #110. Phase 6 (2048) is implemented locally on
-  branch `agent/cartridge-phase6` and awaits product-owner preview, review and
-  approval; it is not pushed or merged, and Phase 7 must not start without
-  explicit owner authorization. Phase 5 uses the two optional manifest
-  extensions approved by the owner on 2026-12-23 (beta declarations and
-  conditional Quick Play fields), whose approval was limited exclusively to
-  those extensions and recorded in
+  into `main` through PR #108. Phase 5 (Nonograms) was approved by the product
+  owner and merged into `main` through PR #110 on 2026-12-26; it uses the two
+  optional manifest extensions approved on 2026-12-23 (beta declarations and
+  conditional Quick Play fields), recorded in
   [the decision record](docs/cartridge-contract-proposal-beta-and-conditional-quick-play.md).
-  Phase 6 adds no platform–game contract change.
+  Phase 6 (2048) was approved by the product owner and merged into `main`
+  through PR #111 on 2026-12-27; it adds no platform–game contract change.
+  The platform-owned strategic hint panel architecture and its scoped runtime/
+  presentation contract change were explicitly approved by the owner on
+  2026-12-26 and are recorded in
+  [the platform hint contract record](docs/cartridge-contract-proposal-platform-hint-panel.md);
+  that change is implemented on branch `agent/platform-hint-panel` and awaits
+  product-owner preview, review and approval. Phase 7 must not start without
+  explicit owner authorization.
 
 ## Beta games
 

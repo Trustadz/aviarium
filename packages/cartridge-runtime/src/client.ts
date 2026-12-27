@@ -3,8 +3,8 @@ import {
   runtimeControlRequestSchema, runtimeHostMessageSchema, runtimeInitSchema, runtimeMessageSchema,
   runtimeNewGameSchema, runtimePreparedSchema, runtimeProtocolVersion, runtimeResultMessageSchema,
   runtimeSharePayloadSchema, type RuntimeAck, type RuntimeCommand, type RuntimeControlAvailability,
-  type RuntimeInit, type RuntimeMessage, type RuntimeNewGame, type RuntimePackageMeta, type RuntimeResult,
-  type RuntimeSettings, type RuntimeSharePayload, type RuntimeStatus,
+  type RuntimeHintAction, type RuntimeHintPresentation, type RuntimeInit, type RuntimeMessage, type RuntimeNewGame,
+  type RuntimePackageMeta, type RuntimeResult, type RuntimeSettings, type RuntimeSharePayload, type RuntimeStatus,
 } from './protocol.js'
 
 export interface RuntimeClientHandlers {
@@ -13,6 +13,8 @@ export interface RuntimeClientHandlers {
   /** Called for each deduplicated platform command. */
   onCommand(command: RuntimeCommand): void | Promise<void>
   onSettings(settings: RuntimeSettings): void | Promise<void>
+  /** Platform hints-panel interaction intents; the runtime remains authoritative. */
+  onHintAction?(action: RuntimeHintAction): void | Promise<void>
 }
 
 export interface RuntimeCheckpointRequest {
@@ -34,6 +36,8 @@ export interface RuntimeClient {
   prepared(level: unknown): void
   controlRequest(action: 'back' | 'reset' | 'pause' | 'resume' | 'share' | 'newGame'): void
   newGame(level: unknown, playOptions?: Record<string, unknown>): void
+  /** Publish the platform-owned hint panel state and playable-area geometry. */
+  hint(presentation: RuntimeHintPresentation): void
   error(code: string, message: string): void
   closed(): void
   destroy(): void
@@ -58,6 +62,7 @@ export function startCartridgeRuntime(meta: RuntimePackageMeta, handlers: Runtim
   let sequence = 0
   let closed = false
   const seenCommands = new Set<string>()
+  const seenHintActions = new Set<string>()
   const pending = new Map<string, PendingCheckpoint>()
 
   function destroy() {
@@ -155,6 +160,17 @@ export function startCartridgeRuntime(meta: RuntimePackageMeta, handlers: Runtim
       void Promise.resolve().then(() => handlers.onSettings(message.settings)).catch(() => undefined)
       return
     }
+    if (message.type === 'hintAction') {
+      if (seenHintActions.has(message.id)) return
+      seenHintActions.add(message.id)
+      if (seenHintActions.size > 200) {
+        const first = seenHintActions.values().next().value
+        if (first !== undefined) seenHintActions.delete(first)
+      }
+      if (!handlers.onHintAction) return
+      void Promise.resolve().then(() => handlers.onHintAction?.(message.action)).catch(() => undefined)
+      return
+    }
     if (message.type === 'ack') {
       const entry = pending.get(message.requestId)
       if (!entry) return
@@ -228,6 +244,11 @@ export function startCartridgeRuntime(meta: RuntimePackageMeta, handlers: Runtim
       if (!instanceId || !attemptId || !attemptMode || attemptMode !== 'gameplay') return
       post(runtimeNewGameSchema.parse({ type: 'newGame', ...base(), level,
         ...(playOptions === undefined ? {} : { playOptions }) }) as RuntimeNewGame)
+    },
+    hint(presentation) {
+      if (!instanceId || !attemptId || !attemptMode) return
+      if (attemptMode !== 'gameplay' && attemptMode !== 'review') return
+      post({ type: 'hint', ...base(), ...presentation })
     },
     error: sendError,
     closed() {

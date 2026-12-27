@@ -1,3 +1,4 @@
+import '../../cartridge-runtime/src/zod-config.js'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {

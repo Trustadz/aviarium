@@ -2,10 +2,12 @@ import type { CartridgeLocaleResources, CartridgeManifest, RuntimeMode } from '.
 import type { PresentationFacts } from '../../../packages/game-sdk/src/presentation.js'
 import {
   cartridgeCatalogSchema, cartridgePackageSchema, commandAllowedInMode, hostRuntimeVersions,
-  packageIsCompatible, resourceDataUrl, runtimeAckSchema, runtimeCommandSchema, runtimeHostMessageSchema,
-  runtimeHelloSchema, runtimeInitSchema, runtimeProtocolVersion, RuntimeMessageGuard,
+  packageIsCompatible, resourceDataUrl, runtimeAckSchema, runtimeCommandSchema, runtimeHintActionMessageSchema,
+  runtimeHostMessageSchema, runtimeHelloSchema, runtimeInitSchema, runtimeProtocolForContractVersion,
+  runtimeProtocolVersion, RuntimeMessageGuard,
   type CartridgePackage, type RuntimeCommandAction, type RuntimeControlAvailability, type RuntimeHello,
-  type RuntimeInit, type RuntimeMessage, type RuntimeResult, type RuntimeSharePayload,
+  type RuntimeHint, type RuntimeHintAction, type RuntimeInit, type RuntimeMessage, type RuntimeProtocolVersion,
+  type RuntimeResult, type RuntimeSharePayload,
 } from '../../../packages/cartridge-runtime/src/index.js'
 import { openGameDownload } from './offline.js'
 import { downloadDevPackage } from './dev-package.js'
@@ -19,6 +21,8 @@ export interface CartridgeHostCallbacks {
   onReady(ready: { capabilities: NonNullable<RuntimeInit['capabilities']>; controls: RuntimeInit['controls'] }): void
   onStatus(status: { controls: RuntimeControlAvailability; completed: boolean }): void
   onCheckpoint(checkpoint: { data: unknown; presentation?: PresentationFacts; completed: boolean }): Promise<void>
+  /** Validated hint panel state/content and playable-area geometry from the runtime. */
+  onHint?(hint: RuntimeHint): void
   onResult(result: RuntimeResult): void
   onMilestone(label?: string): Promise<void>
   onShare(payload: RuntimeSharePayload): void
@@ -248,6 +252,7 @@ export class CartridgeHost {
   readonly mode: RuntimeMode
   private packageInfo: CartridgePackage | undefined
   private port: MessagePort | undefined
+  private protocolVersion: RuntimeProtocolVersion = runtimeProtocolVersion
   private iframe: HTMLIFrameElement | undefined
   private guard: RuntimeMessageGuard | undefined
   private files: ReadonlyMap<string, Uint8Array> | undefined
@@ -322,18 +327,25 @@ export class CartridgeHost {
   private async acceptHello(hello: RuntimeHello, event: MessageEvent) {
     const packageInfo = this.packageInfo
     if (!packageInfo || this.helloReceived) return Promise.resolve()
-    if (hello.protocolVersion !== runtimeProtocolVersion) throw new Error('runtime_protocol_unsupported')
+    // Cached contract-2 packages keep their embedded hint panel and speak
+    // protocol 2; contract-3 packages use the platform panel and protocol 3.
+    const expectedProtocol = runtimeProtocolForContractVersion(packageInfo.contractVersion)
+    if (!expectedProtocol || hello.protocolVersion !== expectedProtocol) throw new Error('runtime_protocol_unsupported')
     if (hello.packageId !== packageInfo.id || hello.packageVersion !== packageInfo.packageVersion ||
         hello.contractVersion !== packageInfo.contractVersion) throw new Error('runtime_package_mismatch')
     if (!packageInfo.supportedContractVersions.some(version => hostRuntimeVersions.contractVersions.includes(version)))
       throw new Error('runtime_contract_unsupported')
     if (!hello.modes.includes(this.mode)) throw new Error('runtime_mode_unsupported')
     this.helloReceived = true
+    this.protocolVersion = hello.protocolVersion
     const channel = new MessageChannel()
     this.port = channel.port1
     this.port.onmessage = portEvent => this.onPortMessage(portEvent)
     this.port.start?.()
-    this.guard = new RuntimeMessageGuard({ instanceId: this.instanceId, attemptId: this.attemptId, mode: this.mode })
+    this.guard = new RuntimeMessageGuard({
+      instanceId: this.instanceId, attemptId: this.attemptId, mode: this.mode,
+      protocolVersion: this.protocolVersion,
+    })
     const locale = this.options.locale
     const defaultLocale = this.options.manifest.localization.default
     const locales = this.options.locales
@@ -342,7 +354,7 @@ export class CartridgeHost {
     const files = this.files
     if (!files) throw new Error('cartridge_files_missing')
     const init: RuntimeInit = runtimeInitSchema.parse({
-      type: 'init', protocolVersion: runtimeProtocolVersion, instanceId: this.instanceId, attemptId: this.attemptId,
+      type: 'init', protocolVersion: this.protocolVersion, instanceId: this.instanceId, attemptId: this.attemptId,
       mode: this.mode, gameId: this.options.gameId, level: this.options.level, pack: this.options.pack,
       initialState: this.options.initialState, preferences: this.options.preferences,
       playOptions: this.options.playOptions, reader: this.options.reader,
@@ -392,6 +404,7 @@ export class CartridgeHost {
       case 'ready': this.onReady(message); break
       case 'status': this.options.onStatus({ controls: message.controls, completed: message.completed }); break
       case 'checkpoint': void this.handleCheckpoint(message); break
+      case 'hint': this.options.onHint?.(message); break
       case 'result': this.options.onResult(message.result); break
       case 'milestone': void this.handleMilestone(message.label); break
       case 'share': this.options.onShare(message.payload); break
@@ -415,7 +428,7 @@ export class CartridgeHost {
     if (!this.packageInfo || ready.packageId !== this.packageInfo.id ||
         ready.packageVersion !== this.packageInfo.packageVersion ||
         ready.contractVersion !== this.packageInfo.contractVersion ||
-        ready.protocolVersion !== runtimeProtocolVersion ||
+        ready.protocolVersion !== this.protocolVersion ||
         !ready.modes.includes(this.mode)) {
       this.fail('runtime_ready_mismatch', 'The cartridge runtime is incompatible with Aviarium.')
       return
@@ -501,6 +514,19 @@ export class CartridgeHost {
     if (action === 'testComplete' && !this.options.testMode) return false
     if (!commandAllowedInMode(action, this.mode)) return false
     const message = runtimeCommandSchema.parse({ type: 'command', id: crypto.randomUUID(), action })
+    this.port.postMessage(message)
+    return true
+  }
+
+  /**
+   * Ask the runtime's platform hint panel to close or navigate. The runtime
+   * validates cooldown/stage bounds and answers with authoritative hint state.
+   * Cached protocol-2 packages use their embedded panel, so no action is sent.
+   */
+  sendHintAction(action: RuntimeHintAction) {
+    if (this.destroyed || !this.port || this.protocolVersion < 3) return false
+    if (this.mode !== 'gameplay' && this.mode !== 'review') return false
+    const message = runtimeHintActionMessageSchema.parse({ type: 'hintAction', id: crypto.randomUUID(), action })
     this.port.postMessage(message)
     return true
   }
