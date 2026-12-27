@@ -1,0 +1,172 @@
+/* Platform-owned strategic hint panel. The host positions this overlay over
+   its gameplay top bar and the runtime header; games supply only the typed hint
+   state/content and the playable-area boundary. The board and gameplay controls
+   stay interactive below it. */
+
+.platform-hint-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+}
+
+.cds-hint-panel {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px 2px;
+  overflow: hidden;
+  outline: none;
+  color: var(--text, #222);
+  border: 1px solid color-mix(in srgb, var(--border, #c9c9c9) 70%, var(--accent, #2c5948) 30%);
+  border-radius: 16px;
+  --cds-hint-bg: color-mix(in srgb, var(--surface, #fff) 86%, var(--accent, #2c5948) 14%);
+  --cds-hint-bg-strong: color-mix(in srgb, var(--surface, #fff) 78%, var(--accent, #2c5948) 22%);
+  background: var(--cds-hint-bg);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--text, #222) 9%, transparent);
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.cds-hint-panel:focus-visible { outline: 3px solid var(--accent, #2c5948); outline-offset: -3px; }
+.cds-hint-panel-content::-webkit-scrollbar { width: 6px; height: 6px; }
+.cds-hint-panel-content::-webkit-scrollbar-track { background: transparent; }
+.cds-hint-panel-content::-webkit-scrollbar-thumb {
+  border-radius: 99px; background: color-mix(in srgb, var(--accent, #2c5948) 65%, transparent);
+}
+.cds-hint-panel-content {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent, #2c5948) 65%, transparent) transparent;
+}
+.cds-hint-panel-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: 2px;
+}
+.cds-hint-panel-head { position: static; margin: 0; padding: 0; }
+.cds-hint-panel-close {
+  position: absolute; top: 2px; right: 2px; z-index: 2;
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; margin: 0;
+  border-radius: 12px; color: var(--text, #222);
+}
+.cds-hint-panel-heading {
+  display: block;
+  min-width: 0;
+  padding: 4px 38px 2px 2px;
+  overflow-wrap: anywhere;
+}
+/* Technique title and explanation read as one inline sentence: bold title,
+   dash, normal-weight explanation. */
+.cds-hint-panel-heading h2 {
+  display: inline; margin: 0; font-size: .95rem; font-weight: 760; line-height: 1.36;
+  letter-spacing: -.01em;
+}
+.cds-hint-dash { font-weight: 400; }
+.cds-hint-panel-body {
+  display: inline; margin: 0; color: var(--text, #222); font-size: .93rem; font-weight: 400;
+  line-height: 1.36; overflow-wrap: anywhere;
+}
+.cds-hint-nav {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center;
+  min-height: 40px; gap: 0; flex: none;
+}
+.cds-hint-nav-button {
+  justify-self: center; width: 44px; min-width: 44px; min-height: 44px; padding: 0;
+  border: 0; border-radius: 10px; background: transparent; color: var(--text, #222);
+  box-shadow: none; white-space: nowrap;
+}
+.cds-hint-nav-button:hover:not(:disabled) { background: transparent; }
+.cds-hint-nav-button[aria-disabled=true] { color: var(--muted, #455f56); }
+.cds-hint-nav-button.is-hidden { visibility: hidden; pointer-events: none; }
+.cds-hint-nav-center { display: flex; align-items: center; justify-content: center; min-width: 0; }
+.cds-hint-dots { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.cds-hint-dot {
+  width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--border, #c9c9c9); background: transparent;
+}
+.cds-hint-dot.is-revealed { background: color-mix(in srgb, var(--accent, #2c5948) 45%, transparent); border-color: var(--accent, #2c5948); }
+.cds-hint-dot.is-current { width: 9px; height: 9px; background: var(--accent-strong, #214838); border-color: var(--accent-strong, #214838); }
+.cds-hint-next-icon { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; }
+.cds-hint-ring {
+  position: absolute; inset: 0; width: 44px; height: 44px; transform: rotate(-90deg);
+  pointer-events: none; overflow: visible;
+}
+.cds-hint-ring-track { fill: none; stroke: color-mix(in srgb, var(--border, #c9c9c9) 75%, transparent); stroke-width: 2.5; }
+.cds-hint-ring-progress {
+  fill: none; stroke: var(--accent, #2c5948); stroke-width: 2.5; stroke-linecap: round;
+  transition: stroke-dashoffset 150ms linear;
+}
+@keyframes cds-hint-enter-next {
+  from { opacity: 0; transform: translateX(10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes cds-hint-enter-previous {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.cds-hint-panel-heading.is-entering-next { animation: cds-hint-enter-next 180ms ease-out; }
+.cds-hint-panel-heading.is-entering-previous { animation: cds-hint-enter-previous 180ms ease-out; }
+@keyframes cds-hint-glow {
+  0%, 100% {
+    background-color: var(--cds-hint-bg);
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--text, #222) 9%, transparent);
+  }
+  40% {
+    background-color: var(--cds-hint-bg-strong);
+    box-shadow: 0 0 0 1px var(--accent, #2c5948), 0 0 26px color-mix(in srgb, var(--accent, #2c5948) 42%, transparent);
+  }
+}
+.cds-hint-panel.is-glowing { animation: cds-hint-glow 720ms ease-in-out; }
+.cds-hint-next.is-shaking { animation: cds-hint-shake 320ms ease-in-out; }
+
+/* Very short slots (for example 200% text in phone landscape) cannot fit the
+   close control, explanation and navigation without overlap. There the whole
+   panel scrolls: close stays upper-right, navigation remains a full 44px touch
+   target below the copy, and nothing is silently clipped. */
+.platform-hint-panel.is-compact { overflow-y: auto; overscroll-behavior: contain; }
+.platform-hint-panel.is-compact .cds-hint-panel-content { flex: none; overflow: visible; }
+.platform-hint-panel.is-compact .cds-hint-panel-head { display: flex; align-items: flex-start; gap: 4px; }
+.platform-hint-panel.is-compact .cds-hint-panel-close {
+  position: static; order: 2; flex: none; margin-inline-start: auto;
+}
+.platform-hint-panel.is-compact .cds-hint-panel-heading { order: 1; flex: 1 1 auto; padding: 4px 2px 2px; }
+
+/* Reader mode keeps the panel's structural reader treatment and maps the
+   runtime's reader tokens; manifest colours still style the host top bar. */
+.cartridge-player.reader .platform-hint-panel {
+  --surface: #fff; --text: #000; --muted: #353535; --accent: #111; --accent-strong: #111;
+  --tint: #eee; --border: #777; --button-text: #fff;
+}
+.app[data-theme=dark] .cartridge-player.reader .platform-hint-panel {
+  --surface: #141414; --text: #fff; --muted: #ddd; --accent: #fff; --accent-strong: #fff;
+  --tint: #303030; --border: #aaa; --button-text: #111;
+}
+.reader .cds-hint-panel { border-width: 2px; box-shadow: none; }
+.reader .cds-hint-panel.is-glowing {
+  animation: none !important;
+  background: var(--cds-hint-bg-strong);
+  border-color: var(--text, #222);
+}
+.reader .cds-hint-next.is-shaking { animation: none !important; transform: none !important; }
+.reader .cds-hint-panel-heading { animation: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cds-hint-panel.is-glowing, .cds-hint-next.is-shaking,
+  .cds-hint-panel-heading.is-entering-next, .cds-hint-panel-heading.is-entering-previous {
+    animation: none !important;
+    transform: none !important;
+  }
+  .cds-hint-panel.is-glowing {
+    background: var(--cds-hint-bg-strong);
+    border-color: var(--accent, #2c5948);
+  }
+  .cds-hint-next.is-shaking {
+    background: var(--tint, #f1f1f1);
+    border-color: var(--accent, #2c5948);
+  }
+  .cds-hint-ring-progress { transition: none; }
+}

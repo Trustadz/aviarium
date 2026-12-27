@@ -1,4 +1,6 @@
 .cartridge-player {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -74,5 +76,9 @@
 .game-frame:has(> .cartridge-player) {
   display: flex; flex-direction: column; height: 100dvh; min-height: 0;
   padding-top: max(6px, env(safe-area-inset-top));
+  /* The host owns the device safe-area inset; the runtime supplies only its
+     compact inner bottom gap. The old 16px host + 14px runtime double gap is
+     removed, so the board and controls sit as low as the safe area permits. */
+  padding-bottom: max(0px, env(safe-area-inset-bottom));
 }
 .game-frame > .cartridge-player { flex: 1; min-height: 0; width: 100%; max-width: 1120px; margin-inline: auto; }

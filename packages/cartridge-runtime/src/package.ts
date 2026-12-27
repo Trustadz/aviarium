@@ -4,7 +4,7 @@ import {
 } from '../../cartridge-sdk/src/manifest.js'
 import {
   controlRequestAllowedInMode, modeAllowsStateChanges, runtimeCommandActionSchema, runtimeMessageSchema,
-  type RuntimeMessage,
+  type RuntimeMessage, type RuntimeProtocolVersion,
 } from './protocol.js'
 
 export const cartridgePackageFileSchema = z.strictObject({
@@ -63,8 +63,22 @@ export const hostRuntimeVersions: HostRuntimeVersions = {
   contractVersions: supportedRuntimeContractVersions, packageFormatVersion: cartridgePackageFormatVersion,
 }
 
+/**
+ * Contract version and runtime protocol version travel together. Contract 2
+ * packages keep the embedded hint panel and speak protocol 2; contract 3
+ * packages use the platform-owned hint panel and protocol 3. A new host accepts
+ * both so cached contract-2 packages remain playable; a new package declares
+ * only contract 3, so an older host rejects it before handshake.
+ */
+export function runtimeProtocolForContractVersion(contractVersion: number): RuntimeProtocolVersion | undefined {
+  if (contractVersion === 2) return 2
+  if (contractVersion === 3) return 3
+  return undefined
+}
+
 export type RuntimeMessageRejection =
   | 'invalid' | 'wrong_instance' | 'wrong_attempt' | 'stale' | 'mode_not_allowed' | 'control_not_allowed'
+  | 'protocol_not_allowed'
 
 export type RuntimeMessageAcceptance =
   | { ok: true; message: RuntimeMessage }
@@ -81,6 +95,7 @@ export class RuntimeMessageGuard {
     instanceId: string
     attemptId: string
     mode: RuntimeMode
+    protocolVersion: RuntimeProtocolVersion
   }) {}
 
   accept(input: unknown): RuntimeMessageAcceptance {
@@ -96,6 +111,12 @@ export class RuntimeMessageGuard {
     }
     if (message.type === 'prepared' && this.identity.mode !== 'seed-review') {
       return { ok: false, reason: 'mode_not_allowed' }
+    }
+    if (message.type === 'hint') {
+      if (this.identity.protocolVersion < 3) return { ok: false, reason: 'protocol_not_allowed' }
+      if (this.identity.mode !== 'gameplay' && this.identity.mode !== 'review') {
+        return { ok: false, reason: 'mode_not_allowed' }
+      }
     }
     if (message.type === 'controlRequest' &&
         !controlRequestAllowedInMode(message.action, this.identity.mode)) {

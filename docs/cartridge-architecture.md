@@ -4,32 +4,35 @@
 > preserved here. Section 3.20 was strengthened by product-owner direction to
 > record the permanent approval rules, section 3.14 records the Phase 4
 > product-owner direction for the shared gameplay header and control variants,
-> and section 3.15 records the Phase 4 product-owner direction for the shared
-> strategic hint panel. Sections 3.11 and 4 make the product-owner active
-> elapsed-time requirement explicit; this clarifies the required attempt
-> `elapsedMs` and adds no field, protocol or schema. The mandatory How to Play
-> contract change separately approved by the product owner on 2026-12-23 requires
-> written guide content and a menu action for every game; interactive demos remain
-> optional and manifest schema version 2 records the change. Two optional manifest
-> extensions for beta content and conditional Quick Play fields were approved by
-> the product owner on 2026-12-23 for Phase 5; that approval is limited
-> exclusively to those extensions and is recorded in
+> and section 3.15 records the 2026-12-23/2026-12-24 strategic hint interaction
+> direction and the 2026-12-26 platform-owned strategic hint panel direction.
+> Sections 3.11 and 4 make the product-owner active elapsed-time requirement
+> explicit; this clarifies the required attempt `elapsedMs` and adds no field,
+> protocol or schema. The mandatory How to Play contract change separately
+> approved by the product owner on 2026-12-23 requires written guide content and
+> a menu action for every game; interactive demos remain optional and manifest
+> schema version 2 records the change. Two optional manifest extensions for beta
+> content and conditional Quick Play fields were approved by the product owner
+> on 2026-12-23 for Phase 5; that approval is limited exclusively to those
+> extensions and is recorded in
 > [the beta and conditional Quick Play decision record](cartridge-contract-proposal-beta-and-conditional-quick-play.md).
 > The implementation baseline was refreshed after Phase 4, after Phase 5
-> merged, and for the Phase 6 branch: Phases 1–5 are complete and merged
-> (Phase 4 through PR #108 and Phase 5 through PR #110), and Phase 6 (2048) is
-> implemented locally on branch `agent/cartridge-phase6`, awaiting product-owner
-> preview, review and approval; it is not pushed or merged, and Phase 7 has not
-> started. The opening status and final "Current implementation baseline"
-> reflect this rather than the original pre-Phase-1 assignment. The phase plan
-> below remains the approved sequence and working rules; do not implement a
-> later phase without explicit approval.
+> merged, for the platform hint panel branch, and for Phase 6: Phases 1–6 are
+> complete and merged (Phase 4 through PR #108, Phase 5 through PR #110 on
+> 2026-12-26, Phase 6 through PR #111 on 2026-12-27). The platform-owned
+> strategic hint panel was separately approved by the product owner on
+> 2026-12-26 and implemented on branch `agent/platform-hint-panel` for owner
+> review; it is not merged, no other game is migrated by it, and Phase 7 has not
+> started. The opening status and final "Current implementation baseline" reflect
+> this rather than the original pre-Phase-1 assignment. The phase plan below
+> remains the approved sequence and working rules; do not implement a later
+> phase without explicit approval.
 
 You are a senior software architect and full-stack engineer working in the Aviarium repository.
 
 This prompt is the final authoritative migration specification. It supersedes all previous migration prompts and is self-contained for a new conversation.
 
-Status: the architecture and Phase 0 direction have been accepted by the product owner. The implementation baseline is Phases 1–5 complete and merged, with Phase 6 (2048) implemented locally on branch `agent/cartridge-phase6` and awaiting product-owner preview, review and approval. Phases 1–5 have been delivered and approved; Phase 6 is not yet approved or merged, and Phase 7 is not authorized. The mandatory Phase 2 real-device gate and the security and beta clarifications below were satisfied for the completed phases. The phase plan remains the approved sequence.
+Status: the architecture and Phase 0 direction have been accepted by the product owner. The implementation baseline is Phases 1–6 complete and merged (Phase 4 through PR #108, Phase 5 through PR #110 on 2026-12-26, Phase 6 through PR #111 on 2026-12-27), with the separately approved platform-owned strategic hint panel implemented on branch `agent/platform-hint-panel` for owner review and not merged. Phases 1–6 have been delivered and approved; Phase 7 is not authorized. The mandatory Phase 2 real-device gate and the security and beta clarifications below were satisfied for the completed phases. The phase plan remains the approved sequence. The platform hint panel change is not a migration phase and does not authorize starting Phase 7.
 
 Supporting evidence: the Phase 0 experiment report and artifacts in the preflight experiment directory (`experiments/cartridge-preflight/`). The standalone experiment is supporting evidence, not proof that the production implementation works.
 
@@ -574,9 +577,12 @@ continuous runtime protocol traffic. The page shell provides safe inner
 spacing from the cartridge viewport and consistent spacing before the
 game-owned layout. Games retain their board rendering, control arrangement and
 appropriate sizing. Games with multi-tiered/phased strategic hints bottom-align
-their board and controls inside the gameplay area instead of vertically centring
-them, so the header slot above the board has the maximum room for the shared
-hint panel (Sudoku and Nonograms use this default).
+their board and controls inside the gameplay area on stacked/portrait and short
+landscape layouts instead of vertically centring them, so the playable area above
+the board has the maximum room for the platform-owned hint panel overlay. On
+wider desktop side-by-side layouts the board and controls float vertically
+centred; the hint panel remains above the playable content and still fits in the
+space above the board (Sudoku and Nonograms use this default; see section 3.15).
 
 Gameplay controls map to shared variants: filled primary inputs, outlined
 secondary actions, and outlined toggles with the shared active state. Equivalent
@@ -635,60 +641,78 @@ Automated enforcement and testing:
 
 Preserve distinct hint mechanics.
 
-- Sudoku and Nonograms use strategic/explanatory multi-stage hints. Use the same shared strategic hint component wherever their functionality is equivalent.
+- Sudoku and Nonograms use strategic/explanatory multi-stage hints. They share the game-placed strategic trigger and the platform-owned strategic hint panel.
 - Preserve existing differences in hint calculation, cooldown policy, stage progression restrictions, board highlighting, hint penalties and attempt/leaderboard accounting.
-- Zip uses a next-step hint. Preserve that mechanic; use shared button/cooldown primitives where appropriate, not a strategic drawer.
+- Zip uses a next-step hint. Preserve that mechanic; use shared button/cooldown primitives where appropriate, not a strategic panel.
 - Future games may have other hint patterns.
 - Do not add hints to Sokoban, 2048 or Minesweeper.
-- Hints remain inside the isolated game runtime.
+- The strategic hint panel is platform-owned and rendered by Aviarium over its top bar and the runtime header; the Hint trigger stays game-placed inside the runtime. Runtimes must not render or style a panel, and the platform must not inspect cartridge DOM.
 
 Shared presentation/interaction:
 
-- hint button styling and iconography;
+- the game-placed Hint button styling, iconography and states;
 - standard labels;
 - availability and disabled states;
-- explanation panel appearance;
-- action placement;
-- reveal and apply interaction patterns;
-- dismissal behavior;
-- cooldown visualization;
-- hint count presentation;
+- platform hint panel appearance, inline title/explanation, close and compact navigation;
+- reveal interaction (revealed-stage revisiting and forward reveal); there is no apply action;
+- dismissal, Escape and focus restoration;
+- platform top-bar/header coverage and inertness;
+- cooldown ring and closed-trigger fill visualization;
+- hint count presentation where applicable;
 - loading and unavailable-hint feedback;
-- keyboard, touch and accessibility behavior;
-- reader mode and reduced-motion behavior.
+- keyboard, touch, swipe and accessibility behavior;
+- reader mode, reduced-motion, 200% text and responsive behavior.
 
 Game-owned hint policy:
 
 - hint content;
 - hint calculation and solving algorithms;
-- cooldown durations;
+- cooldown durations and enforcement;
 - availability;
 - number of stages;
 - stage progression restrictions;
 - board highlighting;
 - hint penalties and accounting;
+- hint identity, open/dismissed/revealed state and its persistence;
 - gameplay changes caused by hints.
 
-Pause suspends hint cooldowns; paused time must not consume cooldown duration. The game or a shared game-agnostic timing utility handles suspension; the platform does not implement or manage game-specific cooldowns.
+Pause suspends hint cooldowns; paused time must not consume cooldown duration. The game or a shared game-agnostic timing utility handles suspension. The platform only visualizes the cooldown from game snapshots (and unmounts the panel while paused/hidden); it does not implement or manage game-specific cooldowns.
 
 Do not build a universal hint engine, arbitrary hint UI description language or shared solving framework.
 
-Phase 4 product-owner direction (Sudoku implementation; 2026-12-23 simplification round):
+Current strategic hint direction (platform-owned panel approved by the product
+owner on 2026-12-26; interaction rules from the 2026-12-23/2026-12-24
+simplification rounds):
 
-- The shared strategic hint surface is one compact panel that temporarily
-  replaces the gameplay header and timer and fills the available space above
-  the board, not a drawer over the controls. Opening, closing and navigating
-  must not move or resize the board or gameplay controls, and the panel must
-  never cover them. Its content scrolls inside on short, reader or
-  enlarged-text viewports. Close and Escape dismiss only the panel.
-- The panel has one container with consistent padding: a compact title row with
-  the lightbulb, technique name and a dedicated close button that cannot overlap
-  the explanation; the explanation using the remaining height; and a compact
+- The strategic hint panel is platform-owned: Aviarium renders, positions, sizes
+  and styles it as a non-modal overlay above the platform top bar and the
+  runtime gameplay header, never as a drawer over the controls. The panel is
+  mounted by the player shell outside the clipped runtime stage. The host
+  measures the top bar top and computes the panel bottom from the game-reported
+  `playAreaTop` minus an 8px gap; opening, closing and navigating must not move
+  or resize the board or gameplay controls, and the panel must never cover the
+  playable content. The board and controls stay interactive while covered
+  platform chrome (top bar and affected notices) becomes inert/`aria-hidden`;
+  the runtime header remains inert/`aria-hidden`/visibility-hidden. Pause,
+  Reset, Share and the result state hide the panel; resume remounts and
+  refocuses it. Focus moves to the panel on open and returns to the gameplay
+  document/trigger on ordinary close. Close and Escape dismiss only the panel,
+  from either the platform panel or gameplay focus. The panel content scrolls
+  inside on short, reader or 200%-text viewports; when the available slot is
+  too short for close, copy and navigation to coexist (for example phone
+  landscape at 200% text), the whole panel scrolls so close stays upper-right
+  and navigation remains a full-size target below the copy.
+- The panel has one container: a compact title/explanation flow where the
+  technique title is inline bold, followed by ` – ` and the explanation in
+  normal weight, with a close control fixed in the upper-right; and a compact
   bottom navigation row with previous/next arrows and centred stage indicators.
-  Navigation arrows have no separate button backgrounds or borders. An arrow
-  with no corresponding previous/next stage is hidden without shifting the
-  dots or the other slot. The forward arrow carries the circular cooldown
-  indicator with no numeric countdown. Simple horizontal swipes, previous and
+  There is no panel lightbulb (the trigger keeps it). Navigation arrows have no
+  separate button backgrounds or borders. An arrow with no corresponding
+  previous/next stage is hidden without shifting the dots or the other slot.
+  The forward arrow carries the circular cooldown indicator with no numeric
+  countdown; the platform interpolates its ring and accessible label locally
+  from the game's snapshot and stops while the panel is hidden. Simple
+  horizontal swipes, previous and
   keyboard left/right revisit revealed stages only; the forward control is the
   only progression action and only when the game's cooldown permits. There is
   no carousel, neighbouring-card preview, padlock, swipe resistance/bounce,
@@ -718,7 +742,11 @@ Phase 4 product-owner direction (Sudoku implementation; 2026-12-23 simplificatio
   relevance is evaluated only when the player presses Hint again. Historical
   saves without hint state restore no invented hint. The platform's
   existing save/restore/sync infrastructure stores the game-owned data; there is
-  no separate hint store or new runtime protocol.
+  no separate hint store. Panel presentation and interaction travel over runtime
+  protocol v3 (`hint` snapshots and `hintAction` intents), approved on
+  2026-12-26; cached contract-2 packages keep their embedded panel and protocol
+  2. See
+  [the decision record](cartridge-contract-proposal-platform-hint-panel.md).
 - The Hint button opens a new hint when available, reopens a dismissed
   unresolved hint at its viewed stage even during cooldown, and never advances
   progression. While the panel is visible, pressing Hint always draws attention
@@ -727,9 +755,10 @@ Phase 4 product-owner direction (Sudoku implementation; 2026-12-23 simplificatio
   is shown directly on the Hint button as the Zip-style gradual bottom fill,
   without numeric text or dimension changes. With no unresolved hint, a
   cooldown request gives short shake feedback. The active visual state remains
-  while the panel is visible. Each newly revealed stage counts as one hint use
-  and starts its own game-configured cooldown. Manual package and attempt-save
-  navigation must not bypass the cooldown or create a new hint.
+  while the panel is visible. For Sudoku, each newly revealed stage counts as
+  one hint use and starts its own game-configured cooldown; Nonograms keeps its
+  one-per-request policy below. Manual package and attempt-save navigation must
+  not bypass the cooldown or create a new hint.
 - Cooldown timing is pause-aware and continues after a suggested move. It is not
   restarted by applying a move, dismissal, reopening, navigation, swiping, time
   passing or unrelated moves. A hint and its progression persist until Reset,
@@ -742,31 +771,34 @@ Phase 4 product-owner direction (Sudoku implementation; 2026-12-23 simplificatio
   highlight; candidate emphasis is appropriate where a deduction eliminates a
   specific candidate. Ordinary selection, matching digits, conflicts and hint
   targets remain distinguishable.
-- The shared component owns presentation, navigation, stage motion, cooldown
-  visualization, trigger feedback and accessibility. The game owns solving,
-  content, highlighting, validation, stage counts, revealed/viewed/open state,
-  cooldown policy, accounting and persistence in its own attempt save. This is
-  the approved simplified Phase 4 direction after the carousel prototype was
-  rejected and removed.
-- Phase 4 applied this shared panel to Sudoku only. At that point Zip's simpler
-  next-step hint and Nonograms' existing hint presentation remained unchanged;
-  Nonograms adopts the shared panel in Phase 5 (below).
-- Phase 5 adopts the shared trigger/panel for Nonograms. Nonograms keeps its
-  historical hint policy: `hintsUsed` increments once per newly requested hint,
-  not once per revealed stage; every newly revealed stage starts its own
-  eight-second cooldown (each stage reset), pause freezes the cooldown and the
-  remaining time resumes in the same attempt, and the original hint,
-  revealed/viewed stages, open/dismissed panel, usage and remaining cooldown are
-  persisted in Nonograms' game-owned attempt save. Restore preserves the
-  original state regardless of later board changes; relevance is evaluated only
-  at the next Hint press. Conflict and no-hint messages stay ephemeral (not
+- The platform panel owns presentation, navigation, stage motion, cooldown
+  visualization and accessibility; the shared design-system trigger owns the
+  game-placed Hint button and its feedback. The game owns solving, content,
+  highlighting, validation, stage counts, revealed/viewed/open state, cooldown
+  policy, accounting and persistence in its own attempt save. This is the
+  approved direction after the carousel prototype was rejected and removed, and
+  after the panel moved to platform ownership on 2026-12-26.
+- Phase 4 applied the simplified shared trigger/panel to Sudoku only. At that
+  point Zip's simpler next-step hint and Nonograms' existing hint presentation
+  remained unchanged; Phase 5 then applied the shared trigger/panel to
+  Nonograms. Those panels were rendered inside the runtime and replaced the
+  runtime header; the 2026-12-26 platform-owned panel supersedes that
+  presentation for both games while keeping their game policy.
+- Nonograms keeps its historical hint policy: `hintsUsed` increments once per
+  newly requested hint, not once per revealed stage; every newly revealed stage
+  starts its own eight-second cooldown (each stage reset), pause freezes the
+  cooldown and the remaining time resumes in the same attempt, and the original
+  hint, revealed/viewed stages, open/dismissed panel, usage and remaining
+  cooldown are persisted in Nonograms' game-owned attempt save. Restore preserves
+  the original state regardless of later board changes; relevance is evaluated
+  only at the next Hint press. Conflict and no-hint messages stay ephemeral (not
   persisted, and while open they remain unchanged under moves until closed), and
-  historical saves without hint state restore no hint. Nonograms' technique titles,
-  explanations and stage/conflict/no-hint copy live in its game locales; the
-  shared component contains no Nonogram solving logic. Hint accounting remains
-  game-owned policy rather than a shared-panel or platform rule; the shared
-  panel's presentation applies, but the per-stage accounting direction described
-  above remains Sudoku's implementation.
+  historical saves without hint state restore no hint. Nonograms' technique
+  titles, explanations and stage/conflict/no-hint copy live in its game locales;
+  the platform panel and shared trigger contain no Nonogram solving logic. Hint
+  accounting remains game-owned policy rather than a platform rule; the
+  platform panel's presentation applies, but the per-stage accounting direction
+  described above remains Sudoku's implementation.
 
 ### 3.16 Seed sharing and Play Seed
 
@@ -1078,7 +1110,7 @@ Checks must detect:
 - unapproved custom toolbar APIs;
 - shared design-system dependencies that expose platform internals or game code;
 - game-specific copies of conventional shared components;
-- game-specific solving algorithms or content in the shared hint package;
+- game-specific solving algorithms or content in the platform hint panel or shared design-system package;
 - Reset being offered by Minesweeper or 2048;
 - user-facing seed sharing/Play Seed on 2048;
 - Pause/Reset/Auto Solve remaining actionable after completion;
@@ -1108,7 +1140,7 @@ Verify:
 - test completion works only in test environments;
 - test-generated results rank in test environments but cannot enter correctly configured production data;
 - reset semantics and negative cases are correct;
-- hint components share presentation without sharing game logic;
+- strategic hints use the platform-owned panel presentation and shared trigger without sharing game logic;
 - shared design-system import boundaries hold;
 - stable-game compatibility and beta-graduation wipe behavior are preserved;
 - the platform's service worker does not need to control the opaque runtime;
@@ -1255,7 +1287,7 @@ Verify gameplay, workers, online/offline generation, packs, historical saves, se
 
 Remove legacy browser presentation integration. Update the provisional contract only where necessary; verify Sokoban compatibility. Provide a play-testing checklist and wait for approval. Stop and report.
 
-### Phase 5 — Nonograms migration (complete and merged)
+### Phase 5 — Nonograms migration (merged through PR #110)
 
 Migrate Nonograms completely.
 
@@ -1264,18 +1296,21 @@ Verify gameplay, Pause/Resume, test completion, Reset, Share, shared strategic h
 Remove legacy browser presentation integration. Provide a play-testing checklist and wait for approval. Stop and report.
 
 Status: Phase 5 (Nonograms) was approved by the product owner and merged into
-`main` through PR #110. The implementation followed the 2026-12-23
+`main` through PR #110 on 2026-12-26. The implementation followed the 2026-12-23
 authorizations: the two approved optional manifest extensions (beta declarations
 and conditional Quick Play fields, limited to those extensions) and the
 migration of Nonograms, including the shared strategic hint panel, the shared
 gameplay header/page shell, shared control variants, game-owned settings and
 save/hint state, built-in packs, seeds/share, presentation facts,
 service-worker legacy cache migration and removal of the legacy browser surface.
-The implementation and verification records are
+The shared hint panel it introduced was later superseded for Sudoku and
+Nonograms by the separately approved platform-owned panel (section 3.15); that
+is not a Phase 7 step. The historical implementation and verification records
+remain
 [the Phase 5 report](cartridge-phase-5-report.md) and
 [the Phase 5 verification](cartridge-phase-5-verification.md).
 
-### Phase 6 — 2048 migration (implemented locally; awaiting product-owner approval)
+### Phase 6 — 2048 migration (approved and merged into main through PR #111)
 
 Migrate 2048 completely.
 
@@ -1283,18 +1318,20 @@ Verify gameplay, Pause/Resume (new), test completion (new), no Reset, no Share, 
 
 Preserve internal seed data, Challenge mechanics, result validation and testing support. Provide a play-testing checklist and wait for approval. Stop and report.
 
-Status: the Phase 6 implementation is on branch `agent/cartridge-phase6` and is
-awaiting product-owner preview, review and approval. It is not pushed or merged,
-and Phase 7 has not started and must not start without explicit approval. The
-migration completes 2048's runtime package, Pause/Resume, test-environment Auto
-Solve, milestone and game-over flows, score and time boards, Daily Challenges,
-historical saves, offline package restore, guide and documentation updates, the
-current-release light and dark game surfaces, removal of the 2048 History
-destination, and removal of the legacy browser integration and all user-facing
-seed-code surfaces, including exact-board replay. The implementation follows the
-existing v2 contract with no platform–game contract change; the platform changes
-required to enforce manifest seed-sharing, derive runtime History support from
-the manifest menu action and deliver challenge seeds are recorded in
+Status: Phase 6 (2048) was approved by the product owner and merged into `main`
+through PR #111 on 2026-12-27; Phase 7 has not started and must not start without
+explicit approval. The migration completes 2048's runtime package, Pause/Resume,
+test-environment Auto Solve, milestone and game-over flows, score and time
+boards, Daily Challenges, historical saves, offline package restore, guide and
+documentation updates, the current-release light and dark game surfaces, removal
+of the 2048 History destination, and removal of the legacy browser integration
+and all user-facing seed-code surfaces, including exact-board replay. At Phase 6
+approval it followed the existing v2 contract with no platform–game contract
+change; the separate platform hint panel change advances the runtime
+contract/protocol to v3 and rebuilds the 2048 package under it without changing
+2048's behaviour, saves or seeds. The platform changes required to enforce
+manifest seed-sharing, derive runtime History support from the manifest menu
+action and deliver challenge seeds are recorded in
 [the Phase 6 report](cartridge-phase-6-report.md). The implementation and
 verification records are
 [the Phase 6 report](cartridge-phase-6-report.md) and
@@ -1324,7 +1361,7 @@ Remove:
 - per-game top bars and redundant controls;
 - obsolete platform attempt-deleting Reset behavior;
 - unreachable Settings and unused Finish controls;
-- duplicate HintDrawer implementations replaced by shared components (NonogramHintDrawer was removed with Nonograms' Phase 5 migration);
+- duplicate game-specific hint drawers replaced by the shared trigger and the platform-owned hint panel (NonogramHintDrawer was removed with Nonograms' Phase 5 migration);
 - old game-specific pause panels and nav controls;
 - platform game CSS and other obsolete integration;
 - temporary migration exceptions;
@@ -1390,7 +1427,7 @@ The migration is complete when:
 - shared design-system components are used where applicable;
 - old compatible game packages with older shared components can remain playable;
 - no forced download is required solely for shared component styling;
-- strategic hints use shared presentation components without shared solving logic;
+- strategic hints use the platform-owned panel and shared trigger without shared solving logic;
 - Zip retains its next-step hint; no hints are added to games lacking them;
 - game-specific UI and board controls remain isolated and game-owned;
 - stable-game compatibility guarantees are preserved;
@@ -1416,12 +1453,12 @@ The migration is complete when:
 
 ## Current implementation baseline
 
-Phases 1–5 are complete and merged. Phase 4 (Sudoku) was approved by the product owner on 2026-12-23 and merged into `main` through PR #108. Phase 5 (Nonograms) was approved and merged into `main` through PR #110. Phase 6 (2048) is implemented locally on branch `agent/cartridge-phase6` and awaits product-owner preview, review and approval; it is not pushed or merged, and Phase 7 has not started and must not start without explicit approval. Stop and wait for explicit approval before publishing or starting a later phase.
+Phases 1–6 are complete and merged. Phase 4 (Sudoku) was approved by the product owner on 2026-12-23 and merged into `main` through PR #108. Phase 5 (Nonograms) was approved and merged into `main` through PR #110 on 2026-12-26. Phase 6 (2048) was approved and merged into `main` through PR #111 on 2026-12-27. Separately, the product owner approved the platform-owned strategic hint panel on 2026-12-26; it is implemented on branch `agent/platform-hint-panel` and awaits owner preview, review and approval. It is not merged, no other game is migrated by it, Phase 7 has not started and must not start without explicit approval. Stop and wait for explicit approval before publishing or starting a later phase.
 
 Sokoban, Sudoku, Nonograms and 2048 have no browser game implementation: their gameplay, level preparation, guides and demos run in packaged runtime packages. Nonograms' legacy browser player, guide, hint drawer, CSS, messages, worker and adapter are removed. 2048's legacy browser player, guide, CSS and adapter, its user-facing seed-sharing and exact-board replay surfaces, and its History destination, are removed. Zip and Minesweeper still use temporary legacy browser adapters and executable presentation until Phases 7–8. New games must use the approved runtime architecture and must not add legacy browser adapters; the temporary legacy surfaces are migrated and removed in those later phases and Phase 9.
 
-The separately approved mandatory How to Play contract change is implemented at manifest schema version 2: every game supplies required structured localized guide content and a menu action, written content renders offline without the runtime, and interactive examples remain optional. Two optional Quick Play extensions were approved by the product owner on 2026-12-23 for Phase 5, limited exclusively to beta declarations (`choices[].beta`, `betaPacks`) and conditional field visibility (`fields[].requires`); they are implemented and recorded in [the decision record](cartridge-contract-proposal-beta-and-conditional-quick-play.md). Manifest schema version 2, runtime contract version 2 and package format 1 are unchanged, so cached runtime packages remain compatible.
+The separately approved mandatory How to Play contract change is implemented at manifest schema version 2: every game supplies required structured localized guide content and a menu action, written content renders offline without the runtime, and interactive examples remain optional. Two optional Quick Play extensions were approved by the product owner on 2026-12-23 for Phase 5, limited exclusively to beta declarations (`choices[].beta`, `betaPacks`) and conditional field visibility (`fields[].requires`); they are implemented and recorded in [the decision record](cartridge-contract-proposal-beta-and-conditional-quick-play.md). Manifest schema version 2 and package format 1 are unchanged. Runtime contract version 3 is current and the host supports contract and protocol versions [2, 3]: cached contract-2 packages keep their embedded hint panel and protocol 2, while contract-3 packages use the platform-owned panel and protocol 3. That runtime/presentation change is recorded in [the platform hint panel decision record](cartridge-contract-proposal-platform-hint-panel.md), with implementation notes in [the platform-owned strategic hint panel](platform-hint-panel.md).
 
-Nonograms remains a stable game. Its Color Quick Play variation and Painted Aviary pack are beta content declared in the manifest and gated by the existing **Show beta games** preference; Classic is unaffected. Its hint presentation uses the shared strategic trigger/panel while Nonograms keeps its own one-per-request hint accounting, eight-second per-stage cooldowns, per-stage resets, pause-aware cooldown and saved hint state. Its game save format (1/2), ruleset (1), seeds and generator versions (v1 Color/old Classic, v2 Classic) remain compatible; historical saves without hint state restore none.
+Nonograms remains a stable game. Its Color Quick Play variation and Painted Aviary pack are beta content declared in the manifest and gated by the existing **Show beta games** preference; Classic is unaffected. Its hint presentation uses the platform-owned strategic hint panel and shared trigger from branch `agent/platform-hint-panel` while Nonograms keeps its own one-per-request hint accounting, eight-second per-stage cooldowns, per-stage resets, pause-aware cooldown and saved hint state. Its game save format (1/2), ruleset (1), seeds and generator versions (v1 Color/old Classic, v2 Classic) remain compatible; historical saves without hint state restore none.
 
-The contract remains provisional until all six games are verified, as section 3.20 requires. Phase 6 (2048) is authorized and implemented locally on branch `agent/cartridge-phase6`; Phase 7 is not authorized. Do not modify production application code past the current phase, change any game's beta/stable status, wipe any leaderboards, push, merge, publish or open a PR without explicit approval.
+The contract remains provisional until all six games are verified, as section 3.20 requires. Phase 6 (2048) is approved and merged; Phase 7 is not authorized. The platform-owned hint panel change is a separate approved contract/presentation change, not a migration phase. Do not modify production application code past the current phase, change any game's beta/stable status, wipe any leaderboards, push, merge, publish or open a PR without explicit approval.

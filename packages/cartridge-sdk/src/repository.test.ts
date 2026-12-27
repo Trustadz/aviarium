@@ -147,6 +147,46 @@ test('runtime gameplay surfaces use the shared gameplay header and page shell', 
   assert.match(designSystem, /\.cds-gameplay-page\b/)
 })
 
+test('strategic hint panels are platform-owned; runtimes cannot render or style one', () => {
+  const panelPattern = /StrategicHintPanel|cds-hint-panel|cds-hint-nav|cds-hint-dots|cds-hint-ring|cds-hint-icon|hintArea/
+  for (const [id, directory] of Object.entries(architectureConfig.gameRuntimePackages ?? {})) {
+    const files = readdirSync(join(root, directory), { recursive: true, encoding: 'utf8' })
+      .filter(name => /\.(?:tsx?|jsx?|css)$/.test(name))
+    let usesTrigger = false
+    for (const file of files) {
+      const source = readFileSync(join(root, directory, file), 'utf8')
+      assert.doesNotMatch(source, panelPattern, id + ' runtime must not render or style the platform hint panel (' + file + ')')
+      if (/StrategicHintTrigger/.test(source)) usesTrigger = true
+      if (/client\.hint\(/.test(source)) {
+        assert.match(source, /playAreaTop/, id + ' hint state must report where playable content begins')
+      }
+    }
+    // Every game that offers strategic hints uses the typed platform protocol,
+    // not a private in-runtime panel. Sokoban has no strategic hints.
+    if (usesTrigger) {
+      const all = files.map(file => readFileSync(join(root, directory, file), 'utf8')).join('\n')
+      assert.match(all, /client\.hint\(/, id + ' hint trigger must publish platform hint state')
+      assert.match(all, /onHintAction/, id + ' hint trigger must handle platform hint actions')
+      assert.match(all, /hintAction\(/, id + ' runtime must expose a hint action handler')
+    }
+  }
+  // The shared design system keeps only the game-placed trigger; the panel is
+  // Aviarium's own presentation, mounted by the player shell.
+  const designIndex = readFileSync(join(root, 'packages/cartridge-design-system/src/index.ts'), 'utf8')
+  const designCss = readFileSync(join(root, 'packages/cartridge-design-system/src/design-system.css'), 'utf8')
+  const designHint = readFileSync(join(root, 'packages/cartridge-design-system/src/StrategicHint.tsx'), 'utf8')
+  assert.doesNotMatch(designIndex, /StrategicHintPanel/, 'the design system must not export the removed panel')
+  assert.doesNotMatch(designCss, /\.cds-hint-panel\b/, 'the design system must not style the platform hint panel')
+  assert.doesNotMatch(designHint, /StrategicHintPanel|cds-hint-panel/, 'the shared hint module must only provide the trigger')
+  const player = readFileSync(join(root, 'apps/web/src/CartridgePlayer.tsx'), 'utf8')
+  const platformPanel = readFileSync(join(root, 'apps/web/src/PlatformHintPanel.tsx'), 'utf8')
+  const platformCss = readFileSync(join(root, 'apps/web/src/platform-hint.css'), 'utf8')
+  assert.match(player, /PlatformHintPanel/, 'the player shell must render the platform hint panel')
+  assert.match(player, /platform-hint\.css/, 'the player shell must style the platform hint panel')
+  assert.match(platformPanel, /platform-hint-panel/, 'the platform hint panel must be platform-rendered')
+  assert.match(platformCss, /\.cds-hint-panel\b/, 'the platform owns hint panel styling')
+})
+
 function checkGuideDemoSources(manifest: CartridgeManifest): void {
   const demos = manifest.guide.demos ?? []
   // Written instructions require no demo source. Only a declared interactive

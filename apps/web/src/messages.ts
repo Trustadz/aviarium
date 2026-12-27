@@ -159,6 +159,7 @@ export const dutch = {
   "Hint available in {count}s": "Hint beschikbaar over {count} seconden",
   "Hints used: {count}": "Hints gebruikt: {count}",
   "Hint, step {step} of 3": "Hint, stap {step} van 3",
+  "Hint, step {step} of {steps}": "Hint, stap {step} van {steps}",
   "Close hint": "Hint sluiten",
   "Previous hint stage": "Vorige hintfase",
   "Next hint stage": "Volgende hintfase",

@@ -1,12 +1,12 @@
 import {
-  forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState,
+  forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { Eraser, Pencil, Redo2, Undo2 } from 'lucide-react'
-import type { RuntimeClient, RuntimeCommandAction, RuntimeInit } from '../../cartridge-runtime/src/index.js'
-import {
-  GameplayHeader, StrategicHintPanel, StrategicHintTrigger,
-} from '../../cartridge-design-system/src/index.js'
+import type {
+  RuntimeClient, RuntimeCommandAction, RuntimeHintAction, RuntimeInit,
+} from '../../cartridge-runtime/src/index.js'
+import { GameplayHeader, StrategicHintTrigger } from '../../cartridge-design-system/src/index.js'
 import {
   candidateMasks, conflicts, rulesFor, sudokuGeometry, sudokuSize, type Board,
 } from '../src/rules.js'
@@ -32,6 +32,7 @@ import { sudokuCompletionWave } from '../src/completion.js'
 
 export interface RuntimeSudokuHandle {
   command(action: RuntimeCommandAction): Promise<void>
+  hintAction(action: RuntimeHintAction): void
   shutdown(): Promise<void>
 }
 
@@ -47,7 +48,6 @@ interface RuntimeSudokuProps {
 }
 
 const maxElapsedMs = 365 * 86_400_000
-const hintPanelId = 'sudoku-hint-panel'
 const hintTriggerId = 'sudoku-hint-trigger'
 
 function digitUsedUp(entries: readonly number[], digit: number) {
@@ -106,7 +106,15 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
       ? Math.max(hintCooldownForStage(1), hintCooldownForStage(2), hintCooldownForStage(3)) : 0)
   const [hintPanelGlow, setHintPanelGlow] = useState(0)
   const [hintTriggerShake, setHintTriggerShake] = useState(0)
-  const [hintArea, setHintArea] = useState({ top: 0, maxHeight: 0 })
+  const [hintNextShake, setHintNextShake] = useState(0)
+  const [hintLayoutTick, setHintLayoutTick] = useState(0)
+  const hintOpenRef = useRef(hintOpen)
+  hintOpenRef.current = hintOpen
+  const hintRef = useRef(hint)
+  hintRef.current = hint
+  const dismissHintRef = useRef<() => void>(() => undefined)
+  const hintSent = useRef(false)
+  const hintPublished = useRef('')
   const [lostLife, setLostLife] = useState<number>()
   const [completionWave, setCompletionWave] = useState<NonNullable<ReturnType<typeof sudokuCompletionWave>> & { id: number }>()
   const completionWaveId = useRef(0)
@@ -154,33 +162,35 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
     return () => clearInterval(timer)
   }, [paused, finished, hintCoolingDown])
 
-  useLayoutEffect(() => {
+  /**
+   * The game reports where its playable content starts; the platform owns the
+   * panel slot above it. Re-emit when the board/controls move or the runtime
+   * viewport changes (rotation, text scaling, header wrapping).
+   */
+  useEffect(() => {
     const page = pageRef.current
-    const header = headerRef.current
-    if (!page || !header) return
-    const measure = () => {
-      const pageRect = page.getBoundingClientRect()
-      const headerRect = header.getBoundingClientRect()
-      const boardRect = boardRef.current?.querySelector('.board')?.getBoundingClientRect()
-      const controlsRect = page.querySelector('.play-controls .number-pad')?.getBoundingClientRect()
-      const boundary = Math.min(boardRect?.top ?? Infinity, controlsRect?.top ?? Infinity)
-      if (!Number.isFinite(boundary)) return
-      const top = Math.max(0, headerRect.top - pageRect.top)
-      const maxHeight = Math.max(0, boundary - headerRect.top - 8)
-      setHintArea(current => current.top === top && current.maxHeight === maxHeight
-        ? current : { top, maxHeight })
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
+    if (!page) return
+    const bump = () => setHintLayoutTick(value => value + 1)
+    const observer = new ResizeObserver(bump)
     observer.observe(page)
-    observer.observe(header)
     if (boardRef.current) observer.observe(boardRef.current)
-    window.addEventListener('resize', measure)
+    const controls = page.querySelector('.play-controls')
+    if (controls) observer.observe(controls)
+    window.addEventListener('resize', bump)
     return () => {
       observer.disconnect()
-      window.removeEventListener('resize', measure)
+      window.removeEventListener('resize', bump)
     }
   }, [])
+
+  function playAreaTop() {
+    const page = pageRef.current
+    if (!page) return undefined
+    const boardTop = boardRef.current?.querySelector('.board')?.getBoundingClientRect().top
+    const controlsTop = page.querySelector('.play-controls .number-pad')?.getBoundingClientRect().top
+    const boundary = Math.min(boardTop ?? Infinity, controlsTop ?? Infinity)
+    return Number.isFinite(boundary) ? Math.max(0, boundary) : undefined
+  }
 
   function takeElapsed() {
     const now = Date.now()
@@ -271,6 +281,7 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
     // new hint while respecting the remaining cooldown).
     void persistHintState(hint, false)
   }
+  dismissHintRef.current = dismissHint
 
   function clearHint() {
     setHintOpen(false)
@@ -489,6 +500,40 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
     void persistHintState(nextHint, hintOpen)
   }
 
+  /** Process platform hint panel intents. Stage bounds, cooldown and saves stay here. */
+  function handleHintAction(action: RuntimeHintAction) {
+    if (action === 'close') {
+      if (hintOpenRef.current && hintRef.current) dismissHintRef.current()
+      return
+    }
+    if (!isGameplay || pausedRef.current || finished || !hintOpenRef.current) return
+    const current = hintRef.current
+    if (!current?.stage) return
+    if (action === 'previous') {
+      if (current.stage > 1) viewHintStage(current.stage - 1)
+      return
+    }
+    if (action === 'next') {
+      if (current.stage < current.revealed) viewHintStage(current.stage + 1)
+      return
+    }
+    if (current.stage < current.revealed) {
+      viewHintStage(current.stage + 1)
+      return
+    }
+    if (current.stage === current.revealed && current.revealed < 3 && !advanceHint()) {
+      setHintNextShake(value => value + 1)
+    }
+  }
+
+  function currentHintCooldown() {
+    const current = saveRef.current
+    const remaining = current.hintCooldownPausedAt !== undefined
+      ? hintCooldownRemainingWhilePaused(current)
+      : hintCooldownRemaining(current, Date.now())
+    return Math.max(0, remaining)
+  }
+
   function selectCell(cell: number) {
     select(cell)
   }
@@ -518,8 +563,12 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
     setSave(resumed)
     setHintNow(now)
     void queueCheckpoint()
-    window.requestAnimationFrame(() => boardRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')
-      ?.focus({ preventScroll: true }))
+    // With a hint open, the platform panel takes focus on resume; otherwise
+    // return keyboard focus to the board.
+    if (!hintOpen) {
+      window.requestAnimationFrame(() => boardRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')
+        ?.focus({ preventScroll: true }))
+    }
   }
 
   function requestReset() {
@@ -591,6 +640,9 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
           break
       }
     },
+    hintAction(action) {
+      handleHintAction(action)
+    },
     shutdown,
   }))
 
@@ -647,6 +699,13 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
         else pauseGame()
       } else if (event.key === 'Escape') {
         event.preventDefault()
+        // With a hint open, Escape dismisses only the hint. Focus can be in the
+        // platform panel (handled there) or back in the gameplay document.
+        if (hintOpenRef.current && hintRef.current && !pausedRef.current &&
+            !(saveRef.current.completed || saveRef.current.lives === 0)) {
+          dismissHintRef.current()
+          return
+        }
         client.controlRequest('back')
       }
     }
@@ -725,6 +784,51 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
       revealedStep: revealed,
     }
   })() : undefined
+
+  // Publish the hint snapshot and playable-area boundary for the platform
+  // panel. Cooldown values are snapshots; the platform animates between them
+  // and the game remains authoritative when it processes an action. The
+  // trigger ticks its cooldown locally; snapshots are emitted only on
+  // state/layout changes so no per-tick messages cross the runtime boundary.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!panelVisible || !visibleHint || !hintView) {
+      if (hintSent.current) {
+        hintSent.current = false
+        hintPublished.current = ''
+        client.hint({ open: false })
+      }
+      return
+    }
+    // Measure after layout settles (rAF) so transient font/layout frames cannot
+    // publish a stale playable-area boundary; a ResizeObserver bump re-schedules.
+    let frame = 0
+    const publish = () => {
+      const top = playAreaTop()
+      if (top === undefined) return
+      const staged = Boolean(visibleHint.stage)
+      const remaining = currentHintCooldown()
+      const payload = {
+        open: true as const, title: hintView.title, body: hintView.body, playAreaTop: top,
+        ...(staged ? {
+          step: hintView.step!, revealedStep: hintView.revealedStep!, steps: 3 as const,
+          coolingDown: remaining > 0, remainingMs: remaining,
+          durationMs: hintCooldownForStage(hintView.revealedStep ?? 1),
+        } : {}),
+        glowKey: hintPanelGlow,
+        nextShakeKey: hintNextShake,
+      }
+      const key = JSON.stringify(payload)
+      if (key === hintPublished.current) return
+      hintPublished.current = key
+      hintSent.current = true
+      client.hint(payload)
+    }
+    frame = window.requestAnimationFrame(publish)
+    return () => window.cancelAnimationFrame(frame)
+  }, [client, panelVisible, visibleHint, hintView?.title, hintView?.body, hintView?.step, hintView?.revealedStep,
+    hintPanelGlow, hintNextShake, hintLayoutTick, paused])
+
   const hintUnavailable = hintCoolingDown && (!hint || hintOpen)
   const labels = init.platformLabels
   const packArt = chapter?.background ?? chapter?.cover
@@ -746,14 +850,6 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
   return <section ref={pageRef} className={'cds cds-gameplay-page play-page sudoku-play' + (pack ? ` pack-play pack-${chapter?.theme ?? packTheme(pack)}` : '')}
     aria-labelledby="sudoku-title">
     {packArt && <img className="pack-play-art" alt="" src={packArt}/>}
-    {panelVisible && visibleHint && hintView && <StrategicHintPanel
-      labels={labels} open={panelVisible} controlsId={hintPanelId}
-      title={hintView.title} body={hintView.body} step={hintView.step} revealedStep={hintView.revealedStep}
-      coolingDown={hintCoolingDown} remainingMs={hintCooldown}
-      durationMs={hintCooldownForStage(hintView.revealedStep ?? 1)}
-      onStepChange={viewHintStage} onRevealNext={advanceHint}
-      glowKey={hintPanelGlow} onClose={dismissHint} className="sudoku-hint-panel"
-      style={{ top: hintArea.top, height: hintArea.maxHeight, maxHeight: hintArea.maxHeight }}/>}
     <div ref={headerRef} className="sudoku-header-region"
       aria-hidden={panelVisible || undefined} inert={panelVisible || undefined}>
       <GameplayHeader titleId="sudoku-title" title={t('Sudoku')} subtitle={subtitle}
@@ -811,7 +907,7 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
             step={hint?.stage} coolingDown={hintCoolingDown} cooldownRemainingMs={hintCooldown}
             cooldownDurationMs={hintCooldownDuration}
             disabled={finished || paused || solving} ariaDisabled={hintUnavailable}
-            controlsId={hintPanelId} shakeKey={hintTriggerShake} onClick={handleHintTrigger}/>}
+            shakeKey={hintTriggerShake} onClick={handleHintTrigger}/>}
         </div>
         {lostLife !== undefined && <p role="status" className="error">
           {t('Wrong digit. {count, plural, one {# life} other {# lives}} left.', { count: lostLife })}

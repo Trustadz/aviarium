@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, Pause, Play, RotateCcw, Share2, WandSparkles } from 'lucide-react'
 import { useIntl } from 'react-intl'
 import type { CartridgeLocaleResources, CartridgeManifest } from '../../../packages/cartridge-sdk/src/manifest.js'
@@ -7,16 +7,20 @@ import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import type { PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import type { GameAttempt, PlayOptions } from '../../../packages/game-sdk/src/progress.js'
 import type { PresentationFacts } from '../../../packages/game-sdk/src/presentation.js'
-import type { RuntimeControlAvailability, RuntimeSharePayload } from '../../../packages/cartridge-runtime/src/index.js'
+import type {
+  RuntimeControlAvailability, RuntimeHint, RuntimeHintAction, RuntimeSharePayload,
+} from '../../../packages/cartridge-runtime/src/index.js'
 import { useT } from './i18n.js'
 import { usePlatformLabels } from './platform-labels.js'
 import type { WebGame } from './game-web.js'
 import type { LocalSession, ProfilePreferences } from './storage.js'
 import { CartridgeHost, cartridgeNonce } from './cartridge-host.js'
+import { PlatformHintPanel } from './PlatformHintPanel.js'
 import { PlatformModal } from './PlatformModal.js'
 import { runtimePreferences as selectRuntimePreferences } from './cartridge-preparation.js'
 import '../../../packages/cartridge-design-system/src/design-system.css'
 import './cartridge-player.css'
+import './platform-hint.css'
 import './platform-modal.css'
 
 export interface CartridgePlayerProps {
@@ -52,6 +56,8 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
   const t = useT()
   const { locale } = useIntl()
   const mode = review ? 'review' : 'gameplay'
+  const playerRef = useRef<HTMLElement>(null)
+  const topbarRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<CartridgeHost | undefined>(undefined)
@@ -75,6 +81,8 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
   const [overlayPaused, setOverlayPaused] = useState(false)
   const [share, setShare] = useState<RuntimeSharePayload>()
   const [shareCopied, setShareCopied] = useState(false)
+  const [hint, setHint] = useState<RuntimeHint>()
+  const [hintLayout, setHintLayout] = useState<{ top: number; height: number }>()
   const [shuttingDown, setShuttingDown] = useState(false)
 
   const pausedRef = useRef(paused)
@@ -223,6 +231,8 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
     setPaused(false)
     setOverlay(undefined)
     setShare(undefined)
+    setHint(undefined)
+    setHintLayout(undefined)
     setCapabilities(manifest.capabilities.optional)
     const host = new CartridgeHost({
       gameId: game.id, instanceId: crypto.randomUUID(), attemptId: session.id, mode,
@@ -240,6 +250,7 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
         setLoading(false)
       },
       onStatus: next => { if (!cancelled) setStatus(next) },
+      onHint: nextHint => { if (!cancelled) setHint(nextHint) },
       onCheckpoint: async checkpoint => {
         await callbacksRef.current.persist(checkpoint.data as GameAttempt, checkpoint.presentation)
       },
@@ -274,6 +285,7 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
         if (error.fatal) {
           setFatal(true)
           setLoading(false)
+          setHint(undefined)
           return
         }
         if (error.code === 'share_unavailable' && overlayPausedRef.current && !overlayRef.current) {
@@ -287,7 +299,9 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
           ? t('The game could not save your progress.') : t('The game could not complete that action.'))
       },
       onClosed: () => {
-        if (!cancelled && !shuttingDownRef.current) setFatal(true)
+        if (cancelled) return
+        setHint(undefined)
+        if (!shuttingDownRef.current) setFatal(true)
       },
     })
     hostRef.current = host
@@ -356,15 +370,57 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
   const controls = status?.controls
   const completed = status?.completed ?? false
   const hidden = paused || overlay !== undefined
+  const openHint = hint?.open ? hint : undefined
+  const hintPanelVisible = Boolean(openHint) && !paused && overlay === undefined && !loading && !fatal && ready && !completed
+  const hintPlayAreaTop = openHint?.playAreaTop
   const backLabel = t('Back')
+  useLayoutEffect(() => {
+    if (!hintPanelVisible || hintPlayAreaTop === undefined) {
+      setHintLayout(undefined)
+      return
+    }
+    const measure = () => {
+      const player = playerRef.current
+      const topbar = topbarRef.current
+      const stage = stageRef.current
+      const iframe = stage?.querySelector<HTMLIFrameElement>('iframe.cartridge-frame')
+      if (!player || !topbar || !iframe) return
+      const playerRect = player.getBoundingClientRect()
+      const topbarRect = topbar.getBoundingClientRect()
+      const iframeRect = iframe.getBoundingClientRect()
+      const top = Math.max(0, topbarRect.top - playerRect.top)
+      // The runtime reports where playable content starts in its own viewport.
+      // Aviarium owns the top bar/header space above it and keeps an 8px gap.
+      const bottom = iframeRect.top - playerRect.top + hintPlayAreaTop - 8
+      const height = Math.max(0, bottom - top)
+      setHintLayout(current => current && Math.abs(current.top - top) < 0.5 && Math.abs(current.height - height) < 0.5
+        ? current : { top, height })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    for (const element of [playerRef.current, topbarRef.current, stageRef.current,
+      stageRef.current?.querySelector('iframe.cartridge-frame')]) {
+      if (element) observer.observe(element)
+    }
+    window.addEventListener('resize', measure)
+    window.visualViewport?.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+      window.visualViewport?.removeEventListener('resize', measure)
+    }
+  }, [hintPanelVisible, hintPlayAreaTop])
+
   const showAutoSolve = Boolean(testMode) && mode === 'gameplay'
   const showReset = mode === 'gameplay' && capabilities.reset
   const showShare = capabilities.seedSharing
   const showPause = mode === 'gameplay'
 
-  return <section className={'cartridge-player' + (reader ? ' reader' : '')} style={style} data-theme={theme}
-    aria-label={game.title}>
-    <div className="cartridge-topbar cds" inert={overlay !== undefined || undefined}>
+  return <section ref={playerRef} className={'cartridge-player' + (reader ? ' reader' : '')} style={style} data-theme={theme}
+    data-hint-open={hintPanelVisible || undefined} aria-label={game.title}>
+    <div ref={topbarRef} className="cartridge-topbar cds"
+      inert={overlay !== undefined || hintPanelVisible || undefined}
+      aria-hidden={hintPanelVisible || undefined}>
       <button type="button" className="cds-button cds-button--quiet cartridge-topbar-back"
         onClick={() => { void leavePlayer() }}>
         <ArrowLeft size={17} aria-hidden="true"/><span>{backLabel}</span>
@@ -390,9 +446,10 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
         </button>}
       </div>
     </div>
-    {notice && <p className="cartridge-notice" role="alert">{notice}
+    {notice && <p className="cartridge-notice" role="alert"
+      inert={hintPanelVisible || undefined} aria-hidden={hintPanelVisible || undefined}>{notice}
       <button type="button" className="text-button" onClick={() => setNotice(undefined)}>{t('Close')}</button></p>}
-    {replay && <p className="notice replay-notice" role="status">{replay.label}</p>}
+    {replay && <p className="notice replay-notice" role="status" aria-hidden={hintPanelVisible || undefined}>{replay.label}</p>}
     <div className="cartridge-stage">
       <div ref={stageRef} className="cartridge-frame-host" data-hidden={hidden ? 'true' : 'false'}
         inert={hidden || undefined} aria-hidden={hidden || undefined}/>
@@ -438,5 +495,28 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
         </div>}
       </PlatformModal>
     </div>
+    {openHint && hintPanelVisible && hintLayout && hintLayout.height > 0 && <PlatformHintPanel
+      labels={platformLabels}
+      hint={{
+        title: openHint.title, body: openHint.body,
+        ...(openHint.step === undefined ? {} : { step: openHint.step }),
+        ...(openHint.revealedStep === undefined ? {} : { revealedStep: openHint.revealedStep }),
+        ...(openHint.steps === undefined ? {} : { steps: openHint.steps }),
+        ...(openHint.coolingDown === undefined ? {} : { coolingDown: openHint.coolingDown }),
+        ...(openHint.remainingMs === undefined ? {} : { remainingMs: openHint.remainingMs }),
+        ...(openHint.durationMs === undefined ? {} : { durationMs: openHint.durationMs }),
+        ...(openHint.glowKey === undefined ? {} : { glowKey: openHint.glowKey }),
+        ...(openHint.nextShakeKey === undefined ? {} : { nextShakeKey: openHint.nextShakeKey }),
+      }}
+      revision={openHint.seq}
+      compact={hintLayout.height < 120}
+      style={{ top: hintLayout.top, height: hintLayout.height }}
+      onAction={(action: RuntimeHintAction) => {
+        // On ordinary dismissal, hand focus to the gameplay document before the
+        // runtime focuses its Hint trigger. The runtime owns the trigger focus;
+        // focusing the iframe afterwards would reset its active element to body.
+        if (action === 'close') hostRef.current?.focus()
+        hostRef.current?.sendHintAction(action)
+      }}/>}
   </section>
 }

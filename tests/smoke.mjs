@@ -314,6 +314,41 @@ async function gameFitsInFrame(frame, label, boardSelector) {
   assert.ok(bounds.boardWidth > 60 && bounds.boardHeight > 60, label + ': the board should remain usable.')
 }
 
+async function assertGameAlignment(frame, label, boardSelector, expected) {
+  await frame.evaluate(() => new Promise(resolve => setTimeout(resolve, 120)))
+  const data = await frame.evaluate(selector => {
+    const rect = element => element.getBoundingClientRect()
+    const boardWrap = rect(document.querySelector('.board-wrap'))
+    const board = rect(document.querySelector(selector))
+    const controlsEl = document.querySelector('.play-controls')
+    const controls = rect(controlsEl)
+    const children = Array.from(controlsEl.children).filter(child => child.getBoundingClientRect().height > 0)
+    const controlsTop = Math.min(...children.map(child => child.getBoundingClientRect().top))
+    const controlsBottom = Math.max(...children.map(child => child.getBoundingClientRect().bottom))
+    return {
+      boardCenterDelta: (board.top + board.bottom) / 2 - (boardWrap.top + boardWrap.bottom) / 2,
+      controlsCenterDelta: (controlsTop + controlsBottom) / 2 - (controls.top + controls.bottom) / 2,
+      boardBottom: board.bottom,
+      boardWrapBottom: boardWrap.bottom,
+      controlsBottom,
+      controlsBoxBottom: controls.bottom,
+      boardAlign: getComputedStyle(document.querySelector('.board-wrap')).alignItems,
+      controlsAlign: getComputedStyle(controlsEl).alignContent,
+    }
+  }, boardSelector)
+  if (expected === 'center') {
+    assert.ok(Math.abs(data.boardCenterDelta) <= 1.5, label + ': the board should float in the vertical middle.')
+    assert.ok(Math.abs(data.controlsCenterDelta) <= 2, label + ': the controls should sit in the vertical middle.')
+    assert.equal(data.boardAlign, 'center', label + ': the board wrapper centers its board on desktop.')
+    assert.equal(data.controlsAlign, 'center', label + ': the controls center their group on desktop.')
+    return
+  }
+  assert.ok(Math.abs(data.boardBottom - data.boardWrapBottom) <= 1, label + ': the board stays bottom-aligned.')
+  assert.ok(Math.abs(data.controlsBottom - data.controlsBoxBottom) <= 1, label + ': the controls stay bottom-aligned.')
+  assert.notEqual(data.boardAlign, 'center', label + ': the board does not center outside desktop.')
+  assert.notEqual(data.controlsAlign, 'center', label + ': the controls do not center outside desktop.')
+}
+
 async function savedSessions(page) {
   return page.evaluate(async () => {
     for (let attempt = 0; attempt < 50; attempt += 1) {
@@ -1320,34 +1355,54 @@ try {
   if (process.env.AVIARIUM_SCREENSHOTS) await page.screenshot({ path: process.env.AVIARIUM_SCREENSHOTS + '/player-reader-mobile.png', fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   await gameFitsInFrame(playerFrame, 'Sudoku phone portrait 390x844', '.board')
+  await assertGameAlignment(playerFrame, 'Sudoku phone portrait 390x844', '.board', 'bottom')
   await page.setViewportSize({ width: 812, height: 375 })
   await gameFitsInFrame(playerFrame, 'Sudoku phone landscape 812x375', '.board')
+  await assertGameAlignment(playerFrame, 'Sudoku phone landscape 812x375', '.board', 'bottom')
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const frameBox = locator => locator.evaluate(element => {
-    const rect = element.getBoundingClientRect()
-    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
-  })
-  const boardBeforeHint = await frameBox(playerFrame.locator('.board'))
-  const controlsBeforeHint = await frameBox(playerFrame.locator('.play-controls'))
+  // The hint panel is platform-owned, so its state, geometry and reduced-motion
+  // behavior are checked in the host document while board/highlights stay in the iframe.
+  const hostBox = async locator => {
+    const box = await locator.boundingBox()
+    assert.ok(box, 'element must have a page box')
+    return { x: box.x, y: box.y, width: box.width, height: box.height }
+  }
+  const controlsGroupBox = async () => {
+    const local = await playerFrame.locator('.play-controls').evaluate(element => {
+      const rects = Array.from(element.children)
+        .filter(child => child.getBoundingClientRect().height > 0)
+        .map(child => child.getBoundingClientRect())
+      const left = Math.min(...rects.map(rect => rect.left)), top = Math.min(...rects.map(rect => rect.top))
+      const right = Math.max(...rects.map(rect => rect.right)), bottom = Math.max(...rects.map(rect => rect.bottom))
+      return { x: left, y: top, width: right - left, height: bottom - top }
+    })
+    const frameBox = await page.locator('.cartridge-stage iframe.cartridge-frame').boundingBox()
+    assert.ok(frameBox, 'the runtime frame must have a page box')
+    return { x: frameBox.x + local.x, y: frameBox.y + local.y, width: local.width, height: local.height }
+  }
+  const boardBeforeHint = await hostBox(playerFrame.locator('.board'))
+  const controlsBeforeHint = await hostBox(playerFrame.locator('.play-controls'))
   await playerFrame.getByRole('button', { name: 'Auto notes', exact: true }).click()
   await playerFrame.locator('.cell-notes').first().waitFor()
   await playerFrame.getByRole('button', { name: 'Hint', exact: true }).click()
-  await playerFrame.locator('.cds-hint-panel').waitFor()
-  await playerFrame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
-  assert.equal(await playerFrame.locator('.cds-hint-panel').evaluate(element =>
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  assert.equal(await page.locator('.cds-hint-panel').evaluate(element =>
     getComputedStyle(element).animationName), 'none', 'reduced motion removes the hint glow animation')
-  assert.deepEqual(await frameBox(playerFrame.locator('.board')), boardBeforeHint,
+  assert.deepEqual(await hostBox(playerFrame.locator('.board')), boardBeforeHint,
     'opening a Sudoku hint must not resize the board')
-  assert.deepEqual(await frameBox(playerFrame.locator('.play-controls')), controlsBeforeHint,
+  assert.deepEqual(await hostBox(playerFrame.locator('.play-controls')), controlsBeforeHint,
     'opening a Sudoku hint must not move the gameplay controls')
-  const hintPanelBox = await frameBox(playerFrame.locator('.cds-hint-panel'))
+  const hintPanelBox = await hostBox(page.locator('.cds-hint-panel'))
   assert.ok(hintPanelBox.y + hintPanelBox.height <= Math.min(boardBeforeHint.y, controlsBeforeHint.y) + 0.6,
     'the hint panel never covers the board or gameplay controls')
+  assert.equal(await page.locator('.cartridge-topbar').evaluate(element => element.inert), true,
+    'the hint panel covers and inerts the top bar in reader mode')
   await gameFitsInFrame(playerFrame, 'Sudoku phone landscape hint 812x375', '.board')
   await page.setViewportSize({ width: 390, height: 844 })
-  const readerHintNext = playerFrame.locator('.cds-hint-next')
+  const readerHintNext = page.locator('.cds-hint-next')
   await readerHintNext.click()
-  await playerFrame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
+  await page.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
   assert.ok(await playerFrame.locator('.cell.hinted').count() > 0, 'reader hint targets are highlighted')
   assert.ok(await playerFrame.locator('.cell.hinted .cell-notes').count() > 0,
     'reader hint targets keep pencil marks')
@@ -1362,26 +1417,45 @@ try {
   assert.notEqual(readerHintStyle.background, 'rgba(0, 0, 0, 0)')
   const readerHintTrigger = playerFrame.locator('.cds-hint-trigger')
   await readerHintNext.click({ force: true })
-  await playerFrame.locator('.cds-hint-next.is-shaking').waitFor({ timeout: 1500 })
+  await page.locator('.cds-hint-next.is-shaking').waitFor({ timeout: 1500 })
   assert.equal(await readerHintNext.evaluate(element => getComputedStyle(element).animationName), 'none',
     'reader/reduced-motion shuffle feedback is non-motion')
   await readerHintTrigger.click({ force: true })
-  await playerFrame.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
-  assert.equal(await playerFrame.locator('.cds-hint-panel').evaluate(element =>
+  await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
+  assert.equal(await page.locator('.cds-hint-panel').evaluate(element =>
     getComputedStyle(element).animationName), 'none', 'reader/reduced-motion panel attention is non-motion')
-  assert.equal(await playerFrame.locator('.cds-hint-panel-content').evaluate(element =>
+  assert.equal(await page.locator('.cds-hint-panel-heading').evaluate(element =>
     getComputedStyle(element).animationName), 'none', 'reader/reduced-motion stage movement is non-motion')
   assert.equal(await playerFrame.locator('.cds-hint-trigger.is-shaking').count(), 0,
     'the Hint button does not shake while the panel is open')
-  await playerFrame.getByRole('button', { name: 'Close hint' }).click()
-  await playerFrame.locator('.cds-hint-panel').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Close hint' }).click()
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   assert.equal(await readerHintTrigger.isDisabled(), false, 'the Hint button stays interactive for reopening')
   assert.match(await readerHintTrigger.getAttribute('aria-label'), /Hint, step 2 of 3/)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.setViewportSize({ width: 1440, height: 945 })
   await gameFitsInFrame(playerFrame, 'Sudoku desktop 1440x945', '.board')
+  await assertGameAlignment(playerFrame, 'Sudoku desktop 1440x945', '.board', 'center')
+  const desktopBoard = await hostBox(playerFrame.locator('.board'))
+  const desktopControls = await controlsGroupBox()
+  const desktopHeader = await hostBox(playerFrame.locator('.sudoku-header-region'))
+  await readerHintTrigger.click()
+  await page.locator('.cds-hint-panel').waitFor()
+  await page.waitForTimeout(250)
+  const desktopHint = await hostBox(page.locator('.cds-hint-panel'))
+  assert.deepEqual(await hostBox(playerFrame.locator('.board')), desktopBoard,
+    'opening a desktop hint must not move the centered board')
+  assert.deepEqual(await controlsGroupBox(), desktopControls,
+    'opening a desktop hint must not move the centered controls')
+  assert.ok(desktopHint.y + desktopHint.height <= Math.min(desktopBoard.y, desktopControls.y) + 0.6,
+    'the desktop hint panel clears the centered board and controls')
+  assert.ok(desktopHint.y + desktopHint.height >= desktopHeader.y + desktopHeader.height - 0.6,
+    'the desktop hint panel still extends over the gameplay header')
+  await page.getByRole('button', { name: 'Close hint' }).click()
+  await page.locator('.cds-hint-panel').waitFor({ state: 'detached' })
   await page.setViewportSize({ width: 3840, height: 1600 })
   await gameFitsInFrame(playerFrame, 'Sudoku ultrawide 3840x1600', '.board')
+  await assertGameAlignment(playerFrame, 'Sudoku ultrawide 3840x1600', '.board', 'center')
   await page.setViewportSize({ width: 844, height: 390 })
   const keypadBounds = await playerFrame.getByRole('button', { name: '1', exact: true }).boundingBox()
   assert.ok(keypadBounds && keypadBounds.y + keypadBounds.height <= 390)
@@ -1813,22 +1887,24 @@ try {
   // Progressive shared hint panel: a line, its forced squares, then one square.
   const hintTrigger = nonogramFrame.locator('.cds-hint-trigger')
   await hintTrigger.tap()
-  const hintPanel = nonogramFrame.locator('.cds-hint-panel')
+  const hintPanel = nonogramPage.locator('.cds-hint-panel')
   await hintPanel.waitFor()
   assert.equal(await hintPanel.getAttribute('data-open'), 'true')
+  assert.equal(await nonogramPage.locator('.cartridge-topbar').evaluate(element => element.inert), true,
+    'the platform hint panel covers the top bar')
   assert.ok(await nonogramFrame.locator('.nonogram-cell[data-hint-line=true]').count() > 0,
     'a hint highlights the line to inspect')
-  assert.equal(await nonogramFrame.locator('.cds-hint-ring').count(), 1,
+  assert.equal(await nonogramPage.locator('.cds-hint-ring').count(), 1,
     'the hint trigger carries a circular cooldown ring')
   assert.equal(await nonogramFrame.locator('.cds-hint-trigger-time').count(), 0,
     'the shared trigger has no numeric countdown')
-  const hintNext = nonogramFrame.locator('.cds-hint-next')
+  const hintNext = nonogramPage.locator('.cds-hint-next')
   await until(async () => (await hintNext.getAttribute('aria-disabled')) === 'true',
     'the first hint stage starts on cooldown')
   await until(async () => (await hintNext.getAttribute('aria-disabled')) !== 'true',
     'the first hint stage is available')
   await hintNext.tap()
-  await nonogramFrame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
+  await nonogramPage.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('2 of 3'))
   assert.ok(await nonogramFrame.locator('.nonogram-cell[data-hint-cell=true]').count() > 0,
     'a hint highlights the squares the clues force')
   await until(async () => (await hintNext.getAttribute('aria-disabled')) === 'true',
@@ -1836,10 +1912,10 @@ try {
   await until(async () => (await hintNext.getAttribute('aria-disabled')) !== 'true',
     'the deeper hint is available')
   await hintNext.tap()
-  await nonogramFrame.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('3 of 3'))
+  await nonogramPage.waitForFunction(() => document.querySelector('.cds-hint-nav .visually-hidden')?.textContent?.includes('3 of 3'))
   assert.equal(await nonogramFrame.locator('.nonogram-cell[data-hint-target=true]').count(), 1,
     'the final hint stage names one square')
-  await nonogramFrame.getByRole('button', { name: 'Close hint', exact: true }).tap()
+  await nonogramPage.getByRole('button', { name: 'Close hint', exact: true }).tap()
   await hintPanel.waitFor({ state: 'detached' })
   assert.equal(await hintTrigger.getAttribute('aria-expanded'), 'false')
   assert.match(await hintTrigger.getAttribute('aria-label'), /Hint, step 3 of 3/)
@@ -1895,14 +1971,19 @@ try {
   await undo.click()
   assert.equal(await rowClue.getAttribute('data-complete'), 'false')
   await gameFitsInFrame(nonogramFrame, 'Nonogram phone portrait 390x844', nonogramBoard)
+  await assertGameAlignment(nonogramFrame, 'Nonogram phone portrait 390x844', nonogramBoard, 'bottom')
   await nonogramPage.setViewportSize({ width: 375, height: 812 })
   await gameFitsInFrame(nonogramFrame, 'Nonogram phone portrait 375x812', nonogramBoard)
+  await assertGameAlignment(nonogramFrame, 'Nonogram phone portrait 375x812', nonogramBoard, 'bottom')
   await nonogramPage.setViewportSize({ width: 812, height: 375 })
   await gameFitsInFrame(nonogramFrame, 'Nonogram phone landscape 812x375', nonogramBoard)
+  await assertGameAlignment(nonogramFrame, 'Nonogram phone landscape 812x375', nonogramBoard, 'bottom')
   await nonogramPage.setViewportSize({ width: 1440, height: 945 })
   await gameFitsInFrame(nonogramFrame, 'Nonogram desktop 1440x945', nonogramBoard)
+  await assertGameAlignment(nonogramFrame, 'Nonogram desktop 1440x945', nonogramBoard, 'center')
   await nonogramPage.setViewportSize({ width: 3840, height: 1600 })
   await gameFitsInFrame(nonogramFrame, 'Nonogram ultrawide 3840x1600', nonogramBoard)
+  await assertGameAlignment(nonogramFrame, 'Nonogram ultrawide 3840x1600', nonogramBoard, 'center')
   await nonogramPage.setViewportSize({ width: 390, height: 844 })
   const beforeComplete = await nonogramFrame.locator(nonogramBoard).boundingBox()
   const target = solveByDeduction(egg.content).cells

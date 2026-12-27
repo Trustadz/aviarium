@@ -16,6 +16,6 @@ export {
   type GameplayHeaderProps,
 } from './GameplayHeader.js'
 export {
-  StrategicHintPanel, StrategicHintTrigger,
-  type StrategicHintPanelProps, type StrategicHintTriggerProps,
+  StrategicHintTrigger,
+  type StrategicHintTriggerProps,
 } from './StrategicHint.js'

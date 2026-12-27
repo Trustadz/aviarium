@@ -35,8 +35,13 @@ root the `cds-gameplay-page` class (plus `cds` for shared box sizing):
 - Keep live timer and score values inside the runtime. Do not add a per-tick
   runtime protocol message just to render the header.
 - The page shell supplies safe inner spacing from the cartridge viewport and
-  consistent spacing between the header and game layout. Games retain their
-  board rendering, control arrangement and appropriate sizing.
+  consistent spacing between the header and game layout. The host player frame
+  owns the device bottom safe-area inset; the gameplay page supplies only an 8px
+  inner bottom gap and must not add `env(safe-area-inset-bottom)` or another
+  bottom inset, which would double-pad. Games retain their board rendering,
+  control arrangement and appropriate sizing.
+- The strategic hint panel is platform-owned and is not rendered by this
+  package; see [Strategic hints](#strategic-hints).
 
 ## Control variants
 
@@ -68,68 +73,80 @@ new controls and guide examples must use `Undo`. Use the standard platform
 labels passed in the runtime handshake for shared vocabulary (`Time`,
 `Score`, `Undo`, `Hint`, etc.).
 
+## Strategic hints
+
+`StrategicHintTrigger` is the game-placed gameplay Hint button for games that
+declare `hints: 'strategic'`. The strategic hint panel itself is **owned and
+rendered by Aviarium** ([PlatformHintPanel.tsx](../../apps/web/src/PlatformHintPanel.tsx),
+[platform-hint.css](../../apps/web/src/platform-hint.css)), not by this package.
+`StrategicHintPanel` was removed from the exports and CSS on 2026-12-26; runtimes
+must not render or style a hint panel.
+
+The trigger:
+
+- shows the lightbulb, `Hint` label and standard states. Its props are `labels`,
+  `open`, `hasHint`, `step`, `steps`, `coolingDown`, `cooldownRemainingMs`,
+  `cooldownDurationMs`, `disabled`, `ariaDisabled`, `controlsId`, `id`,
+  `className`, `onClick` and `shakeKey`;
+- keeps its active/open state while the panel is visible. Pressing it while open
+  only asks the game to glow the existing panel; it never advances or resets the
+  hint;
+- when closed and a cooldown is running, fills from the bottom with the remaining
+  cooldown (the game supplies `cooldownDurationMs`). The fill is absolutely
+  positioned, has no numeric countdown and never changes the button's
+  dimensions;
+- with an unresolved dismissed hint, reopens it immediately at its viewed stage
+  even during cooldown. With no unresolved hint and a cooldown running, pressing
+  it gives short shake feedback and starts no hint;
+- uses the generic platform label `'Hint, step {step} of {steps}'` for staged
+  state. The old fixed `'Hint, step {step} of 3'` and other panel-only platform
+  labels remain in the standard vocabulary only so cached contract-2 packages
+  can still render their embedded panel; new code must use the generic label.
+  `controlsId` remains only for old in-iframe panels; new runtimes omit it
+  because ARIA IDREFs cannot cross the runtime/host document boundary.
+
+Hint content, solving, identity, stage counts and progression, highlighting,
+cooldown durations and enforcement, validity/resolution, accounting and persisted
+hint state stay game-owned. A runtime using strategic hints must publish a
+protocol-v3 `hint` snapshot (including `playAreaTop`) and handle `hintAction`
+intents; the platform renders the panel over its top bar and the runtime header,
+never covering the board or controls. See
+[the platform hint panel decision record](../../docs/cartridge-contract-proposal-platform-hint-panel.md),
+[the platform-owned strategic hint panel](../../docs/platform-hint-panel.md) and
+[the cartridge contract](../../docs/cartridge-contract.md#standard-controls-and-runtime-modes).
+
+Keep the existing interaction and game-policy rules:
+
+- Hints never include an action button that applies the deduction or solves the
+  cell; the player makes the move themselves.
+- While a hint is open, player moves (correct, incorrect, unrelated, notes or
+  undo/redo) never close, replace or change it; the original deduction, stage,
+  progression, content and highlights are preserved. Pressing Hint while open
+  only highlights the panel, and moves never start or reset the cooldown.
+- Close/Escape dismiss the panel without evaluating or charging it and without
+  correctness feedback; the previous deduction stays stored. On the next Hint
+  press the game evaluates it against the current board: still relevant
+  (including partially applied) reopens immediately at the previous stage for
+  free; fully applied or no longer relevant clears it and requests a new hint,
+  respecting the remaining cooldown.
+- Reset and puzzle completion (including Auto Solve) clear the hint.
+  Conflict/no-hint/unsolvable messages are not deductions: they are not
+  persisted, charged or cooled down, but while open they stay unchanged under
+  moves until closed.
+- Games own validity and resolution; there is no universal hint-resolution
+  engine. A game persists the original hint identity, revealed/viewed stages,
+  open/dismissed state, usage and remaining cooldown in its own attempt save.
+  Restore preserves that state regardless of later board changes; historical
+  saves without hint state restore no hint.
+- Games with multi-tiered/phased strategic hints keep the board and controls
+  bottom-aligned on stacked/portrait and short landscape layouts so the playable
+  area above the board has the maximum room for the platform panel, and float
+  them vertically centred on wider desktop side-by-side layouts (Sudoku and
+  Nonograms). Zip's simpler next-step hint remains game-owned and unaffected by
+  the platform panel.
+
 ## Other shared components
 
-- `StrategicHintTrigger`, `StrategicHintPanel`: shared strategic hint trigger and
-  single compact panel. When the panel is visible the trigger keeps its active
-  visual state. Pressing the gameplay Hint button while the panel is open always
-  glows the existing panel and never shakes or advances progression. When the
-  panel is closed and a cooldown is active, the remaining cooldown fills the
-  trigger from the bottom using the Zip-style gradual fill; it has no numeric
-  countdown and is absolutely positioned so it never changes the button's
-  dimensions. A closed staged hint is evaluated by the game when Hint is pressed
-  again: still-relevant or partially applied advice reopens immediately at its
-  previous stage (even during cooldown); fully applied or no-longer-relevant
-  advice is cleared and the game requests a new hint, respecting the remaining
-  cooldown. If no hint is available and the cooldown runs, the trigger gives
-  short shake feedback and never starts a new hint while cooling. The game
-  passes the configured cooldown duration.
-- The panel is one container: a compact title row with the lightbulb, technique
-  name and dedicated close button no longer overlapping the explanation; the
-  explanation taking the remaining height; and a compact bottom navigation row
-  with previous/next arrows and centred stage dots. Navigation arrows have no
-  separate button background or border. An arrow with no previous/next stage is
-  hidden while its slot and the centred dots keep their layout; the next arrow
-  is hidden at the final stage. The forward arrow carries the circular cooldown
-  ring and no numeric label. `step` is the viewed stage and `revealedStep` the
-  highest unlocked stage. Previous, keyboard left/right and simple horizontal
-  swipes only revisit revealed stages; the forward control is the only
-  progression action and only when the game permits it. Stage changes use a
-  subtle content transition. There is no carousel, neighbouring-card preview,
-  padlock, resistance/bounce or drag handle. The component adds no used counter.
-- The panel owns presentation, title/explanation layout, revealed-stage
-  navigation, stage motion, cooldown ring, trigger feedback and accessibility.
-  The game owns solving logic, stage text, board highlighting, validation, stage
-  counts, configured cooldown durations/policy, accounted hint state and its
-  persistence. The shared component never invents unrevealed content. A game
-  persists the original hint's identity, unlocked/viewed stages, open or
-  dismissed panel, cooldown and accounting in its own attempt save; restoring
-  preserves that state and the game evaluates relevance against the current
-  board only when Hint is pressed again. Historical saves without hint state
-  restore no hint. The panel fills the available header
-  space and must not move, resize or cover the board or gameplay controls;
-  content scrolls inside short, reader or enlarged-text viewports. Hints never
-  include an action button that applies the deduction or solves the cell; the
-  player makes the move themselves. While a hint is open, player moves (correct,
-  incorrect, unrelated, notes or undo/redo) never close, replace or change it,
-  and never start or reset its cooldown; pressing Hint while open only
-  highlights it. Close/Escape dismiss the panel without evaluating or charging
-  it and without correctness feedback, keeping the original deduction stored.
-  On the next Hint press the game evaluates it against the current board: still
-  relevant (including partially applied) reopens immediately at the previous
-  stage for free; fully applied or no longer relevant clears it and requests a
-  new hint, respecting any remaining cooldown. Reset and puzzle completion (and
-  Auto Solve) clear the hint. Conflict/no-hint/unsolvable messages are not
-  deductions: they are not persisted, charged or cooled down, but while open
-  they also stay unchanged under moves until closed. Games own validity and
-  resolution; no universal resolution engine is added. Games with
-  multi-tiered/phased hints bottom-align the board and controls in the gameplay
-  area so the header slot is as large as possible (Sudoku and Nonograms use this
-  layout). Close and
-  Escape dismiss only the panel. Nonograms uses this shared panel from Phase 5
-  while keeping its game-owned hint policy (one use per requested hint and an
-  eight-second cooldown per newly revealed stage); Zip's simpler next-step hint
-  remains unchanged until its migration.
 - **Inactive gameplay controls.** A completed game keeps its gameplay controls
   rendered in the same positions and uses the shared disabled state. Do not
   remove the control region, switch the board layout, rely on platform DOM
@@ -143,20 +160,22 @@ labels passed in the runtime handshake for shared vocabulary (`Time`,
 ## Conformance
 
 - `src/header.test.ts` covers shared timer/score formatting and vocabulary plus
-  the simplified hint panel, hidden end-stage arrows, trigger cooldown fill,
-  circular cooldown ring, no apply/solve action, and the absence of drag or
-  used-counter chrome. `packages/sudoku/src/grid-hint.test.ts` covers hint
-  candidate emphasis with pencil marks. Sudoku's browser coverage also checks
-  open/closed Hint feedback, cooldown visibility, revealed-stage navigation and
-  swipe, keyboard navigation, persisted hint state across full restarts, stable
-  layout, target styling with notes, pause-aware cooldowns and history
-  accounting. Both migrated-game browser suites check completed layout and
-  inactive controls.
+  the strategic hint trigger: open/active state, closed-panel cooldown fill,
+  generic stage label, shake feedback, and the absence of a panel export or
+  panel CSS. The platform panel's markup and presentation are covered by
+  `apps/web/src/platform-hint.test.ts` and the browser suites.
 - `packages/cartridge-sdk/src/repository.test.ts` requires runtime gameplay
-  packages to use `GameplayHeader` and the shared page shell.
-- `tests/sudoku-smoke.mjs` and `tests/sokoban-smoke.mjs` cover the rendered
-  header, shared variants, active states, timer and viewport fit/clipping.
-  `tests/sudoku-smoke.mjs` also drives the strategic hint panel through its
-  stages, cooldowns, feedback, persistence, layout stability, accounting and two
-  number-pad layouts; `tests/smoke.mjs` covers reader/reduced-motion stage and
-  feedback behavior.
+  packages to use `GameplayHeader` and the shared page shell, and enforces the
+  platform hint panel boundary: runtimes cannot render or style a panel, and
+  strategic-hint runtimes must publish `client.hint(...)` with `playAreaTop`,
+  handle `onHintAction` and expose a `hintAction` handle; the design system must
+  not export or style a panel; the platform panel must exist.
+- `packages/sudoku/src/grid-hint.test.ts` covers candidate emphasis with pencil
+  marks; `hint-state` tests cover restoration and historical saves.
+- `tests/sudoku-smoke.mjs`, `tests/smoke.mjs`, `tests/localization-smoke.mjs`
+  and `tests/nonograms-smoke.mjs` cover the rendered header, shared trigger,
+  host-document panel (geometry over the top bar/header, covered-chrome
+  inertness, focus/Escape/pause/200% text/reader/reduced motion), stable
+  board/control geometry, accounting, persistence and the two number-pad
+  layouts. See
+  [verification](../../docs/testing.md#platform-owned-strategic-hint-panel).

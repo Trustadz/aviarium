@@ -5,11 +5,12 @@ Status: **provisional during the cartridge migration.** The executable
 save validation, packs and results for every game. Its data-only discovery
 surface is the cartridge manifest described in
 [the cartridge contract](cartridge-contract.md); the approved architecture is
-[the migration specification](cartridge-architecture.md). Phases 1–5 are
-complete and merged; Phase 4 (Sudoku) was merged through PR #108 and Phase 5
-(Nonograms) through PR #110. Phase 6 (2048) is implemented locally on branch
-`agent/cartridge-phase6` and awaits product-owner preview, review and approval;
-it is not merged, and Phase 7 has not started.
+[the migration specification](cartridge-architecture.md). Phases 1–6 are
+complete and merged; Phase 4 (Sudoku) was merged through PR #108, Phase 5
+(Nonograms) through PR #110 on 2026-12-26 and Phase 6 (2048) through PR #111 on
+2026-12-27. The platform-owned strategic hint panel architecture (separate from
+the migration phases) is implemented on branch `agent/platform-hint-panel` and
+awaits product-owner preview, review and approval; Phase 7 has not started.
 A new game must use the cartridge runtime. The browser implementation for
 Sokoban, Sudoku, Nonograms and 2048 is entirely in their runtime packages. The
 two inherited games that have not migrated (Zip and Minesweeper) still use
@@ -184,12 +185,15 @@ manifest artwork.
 The shared design system (`packages/cartridge-design-system`) is game-agnostic
 runtime UI bundled into each cartridge package. It owns the standard gameplay
 page shell and `GameplayHeader`, conventional button variants and active/disabled
-styling, shared labels, the strategic hint trigger/panel, and their responsive,
-reader, reduced-motion and accessibility behavior. It owns no game rules, content,
-stage logic, hint validity, scoring, state or persistence, and it is not a
-platform presentation registry. Aviarium still owns platform chrome, menus, the
-top bar, result sheet, leaderboards and Challenges. Games supply the board,
-controls and game-specific content inside the runtime.
+styling, shared labels, the game-placed strategic hint trigger, and their
+responsive, reader, reduced-motion and accessibility behavior. It owns no game
+rules, content, stage logic, hint validity, scoring, state or persistence, and
+it is not a platform presentation registry. Aviarium owns the platform chrome,
+menus, top bar, result sheet, leaderboards and Challenges, and it now renders the
+strategic hint panel itself from the player shell using the game's typed hint
+snapshot and playable-area boundary (runtime protocol v3). Games keep hint
+content/policy, the board, controls and game-specific content inside the
+runtime.
 
 Manifest palette tokens consumed by platform-owned surfaces must be concrete
 colours; they may not depend on CSS custom properties that exist only in game
@@ -376,11 +380,14 @@ branch. If one does, the contract is missing a hook.
 
 ## Migration status and temporary compatibility
 
-- Phases 1–5 are complete and merged. Phase 6 (2048) is implemented locally on
-  branch `agent/cartridge-phase6` and awaits product-owner preview, review and
-  approval. Sokoban, Sudoku, Nonograms and 2048 have no browser game
-  implementation; their gameplay, preparation, guides and demos are packaged
-  runtimes. Zip and Minesweeper still use the transitional `WebGame`
+- Phases 1–6 are complete and merged; Phase 5 (Nonograms) was approved and
+  merged through PR #110 on 2026-12-26 and Phase 6 (2048) through PR #111 on
+  2026-12-27. The separate platform-owned strategic hint panel architecture is
+  implemented on branch `agent/platform-hint-panel` and awaits product-owner
+  preview, review and approval; Phase 7 has not started. Sokoban, Sudoku,
+  Nonograms and 2048 have no browser game implementation; their gameplay,
+  preparation, guides and demos are packaged runtimes. Zip and Minesweeper
+  still use the transitional `WebGame`
   player/presentation and legacy menu/seed/guide-demo/offline bridges until
   Phases 7–8. Do not add a new game to those legacy maps or copy those
   mechanisms. 2048 has no user-facing seed sharing, Play Seed, seed codes or

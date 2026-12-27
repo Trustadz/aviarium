@@ -1,7 +1,8 @@
+import '../../cartridge-runtime/src/zod-config.js'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  startCartridgeRuntime, type RuntimeClient, type RuntimeInit, type RuntimeSettings,
+  startCartridgeRuntime, type RuntimeClient, type RuntimeHintAction, type RuntimeInit, type RuntimeSettings,
 } from '../../cartridge-runtime/src/index.js'
 import type { PublishedLevel, SudokuSave } from '../src/contracts.js'
 import { prepareInitialSave, prepareLevel, prepareSeedLevel, translator } from './helpers.js'
@@ -66,6 +67,9 @@ function Root() {
       },
       async onCommand(command) {
         await handleRef.current?.command(command.action)
+      },
+      async onHintAction(action: RuntimeHintAction) {
+        handleRef.current?.hintAction(action)
       },
       async onSettings(settings: RuntimeSettings) {
         document.body.classList.toggle('reader', settings.reader)

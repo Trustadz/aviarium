@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z, type RefinementCtx } from 'zod'
 import { optionalCapabilitiesSchema, runtimeModeSchema, standardControlsSchema, type OptionalCartridgeCapabilities, type RuntimeMode, type StandardControls } from '../../cartridge-sdk/src/manifest.js'
 import { presentationFactsSchema, type PresentationFacts } from '../../game-sdk/src/presentation.js'
 
@@ -7,7 +7,16 @@ import { presentationFactsSchema, type PresentationFacts } from '../../game-sdk/
  * creation and lifecycle; the isolated runtime owns gameplay and game-specific
  * computation. Game save data stays game-owned and is opaque to this layer.
  */
-export const runtimeProtocolVersion = 2
+/**
+ * Runtime protocol version 3 adds the platform-owned strategic hint panel:
+ * runtime-to-host hint presentation/layout state and host-to-runtime hint
+ * actions. The host keeps protocol version 2 for cached contract-2 packages,
+ * which render their embedded panel until they update.
+ */
+export const runtimeProtocolVersion = 3
+export const supportedRuntimeProtocolVersions = [2, 3] as const
+export type RuntimeProtocolVersion = typeof supportedRuntimeProtocolVersions[number]
+export const runtimeProtocolVersionSchema = z.union([z.literal(2), z.literal(3)])
 
 export const runtimeModeList = ['gameplay', 'review', 'seed-review', 'guide-demo'] as const
 
@@ -62,7 +71,7 @@ export type RuntimeSettings = z.infer<typeof runtimeSettingsSchema>
 /** Handshake before the private channel exists. Validated by source window identity. */
 export const runtimeHelloSchema = z.strictObject({
   type: z.literal('hello'),
-  protocolVersion: z.literal(runtimeProtocolVersion),
+  protocolVersion: runtimeProtocolVersionSchema,
   packageId: z.string().min(1).max(64),
   packageVersion: z.number().int().positive(),
   contractVersion: z.number().int().positive(),
@@ -73,7 +82,7 @@ export type RuntimeHello = z.infer<typeof runtimeHelloSchema>
 
 export const runtimeInitSchema = z.strictObject({
   type: z.literal('init'),
-  protocolVersion: z.literal(runtimeProtocolVersion),
+  protocolVersion: runtimeProtocolVersionSchema,
   instanceId: id,
   attemptId: id,
   mode: runtimeModeSchema,
@@ -148,8 +157,25 @@ export const runtimeAckSchema = z.strictObject({
 })
 export type RuntimeAck = z.infer<typeof runtimeAckSchema>
 
+/**
+ * Platform interaction intents for the strategic hint panel. The runtime keeps
+ * authority over stage bounds, cooldown enforcement, accounting and saves; the
+ * platform only asks to close or move through the hint and waits for updated
+ * hint state. Added in runtime protocol v3.
+ */
+export const runtimeHintActionSchema = z.enum(['close', 'previous', 'next', 'reveal'])
+export type RuntimeHintAction = z.infer<typeof runtimeHintActionSchema>
+
+export const runtimeHintActionMessageSchema = z.strictObject({
+  type: z.literal('hintAction'),
+  id: requestId,
+  action: runtimeHintActionSchema,
+})
+export type RuntimeHintActionMessage = z.infer<typeof runtimeHintActionMessageSchema>
+
 export const runtimeHostMessageSchema = z.union([
   runtimeInitSchema, runtimeCommandSchema, runtimeHostSettingsSchema, runtimeAckSchema,
+  runtimeHintActionMessageSchema,
 ])
 export type RuntimeHostMessage = z.infer<typeof runtimeHostMessageSchema>
 
@@ -162,7 +188,7 @@ const runtimeMessageBase = {
 export const runtimeReadySchema = z.strictObject({
   type: z.literal('ready'),
   ...runtimeMessageBase,
-  protocolVersion: z.literal(runtimeProtocolVersion),
+  protocolVersion: runtimeProtocolVersionSchema,
   packageId: z.string().min(1).max(64),
   packageVersion: z.number().int().positive(),
   contractVersion: z.number().int().positive(),
@@ -223,6 +249,66 @@ export const runtimePreparedSchema = z.strictObject({
 })
 export type RuntimePrepared = z.infer<typeof runtimePreparedSchema>
 
+const hintOpenFields = {
+  open: z.literal(true),
+  /** Game-localized technique/message title and explanation; plain text only. */
+  title: z.string().min(1).max(300),
+  body: z.string().min(1).max(6000),
+  /**
+   * Top of the playable content in runtime-viewport CSS pixels. Aviarium uses
+   * it to size the panel over the platform top bar and runtime header without
+   * moving the board or controls.
+   */
+  playAreaTop: z.number().finite().min(0).max(100_000),
+  /** Present for staged deductions; absent for transient messages. */
+  step: z.number().int().min(1).max(8).optional(),
+  revealedStep: z.number().int().min(1).max(8).optional(),
+  steps: z.number().int().min(1).max(8).optional(),
+  /** Cooldown snapshot; the platform animates it locally and the game enforces it. */
+  coolingDown: z.boolean().optional(),
+  remainingMs: z.number().finite().min(0).max(86_400_000).optional(),
+  durationMs: z.number().finite().min(0).max(86_400_000).optional(),
+  /** Increment to request attention glow on the existing open panel. */
+  glowKey: z.number().int().nonnegative().optional(),
+  /** Increment when a reveal request is refused so the forward control can shake. */
+  nextShakeKey: z.number().int().nonnegative().optional(),
+}
+
+function validateHintPresentation(value: {
+  open: boolean
+  step?: number
+  revealedStep?: number
+  steps?: number
+  coolingDown?: boolean
+  remainingMs?: number
+  durationMs?: number
+}, context: RefinementCtx) {
+  if (!value.open || value.step === undefined) return
+  if (value.revealedStep === undefined || value.steps === undefined) {
+    context.addIssue({ code: 'custom', path: ['step'], message: 'staged hints require revealedStep and steps' })
+    return
+  }
+  if (value.step > value.revealedStep || value.revealedStep > value.steps) {
+    context.addIssue({ code: 'custom', path: ['step'], message: 'hint stage is outside the revealed progression' })
+  }
+  if (value.coolingDown === undefined || value.remainingMs === undefined || value.durationMs === undefined) {
+    context.addIssue({ code: 'custom', path: ['coolingDown'], message: 'staged hints require a cooldown snapshot' })
+  }
+}
+
+/** Runtime-owned hint panel state before transport identity is attached. */
+export const runtimeHintPresentationSchema = z.discriminatedUnion('open', [
+  z.strictObject({ open: z.literal(false) }),
+  z.strictObject(hintOpenFields),
+]).superRefine(validateHintPresentation)
+export type RuntimeHintPresentation = z.infer<typeof runtimeHintPresentationSchema>
+
+export const runtimeHintSchema = z.discriminatedUnion('open', [
+  z.strictObject({ type: z.literal('hint'), ...runtimeMessageBase, open: z.literal(false) }),
+  z.strictObject({ type: z.literal('hint'), ...runtimeMessageBase, ...hintOpenFields }),
+]).superRefine(validateHintPresentation)
+export type RuntimeHint = z.infer<typeof runtimeHintSchema>
+
 export const runtimeControlRequestSchema = z.strictObject({
   type: z.literal('controlRequest'),
   ...runtimeMessageBase,
@@ -255,7 +341,7 @@ export type RuntimeClosed = z.infer<typeof runtimeClosedSchema>
 export const runtimeMessageSchema = z.union([
   runtimeReadySchema, runtimeStatusSchema, runtimeCheckpointSchema,
   runtimeResultMessageSchema, runtimeMilestoneSchema, runtimeShareSchema, runtimePreparedSchema,
-  runtimeControlRequestSchema, runtimeNewGameSchema, runtimeErrorSchema, runtimeClosedSchema,
+  runtimeHintSchema, runtimeControlRequestSchema, runtimeNewGameSchema, runtimeErrorSchema, runtimeClosedSchema,
 ])
 export type RuntimeMessage = z.infer<typeof runtimeMessageSchema>
 

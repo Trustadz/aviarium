@@ -55,9 +55,11 @@ async function putPackage(stores: FakeCaches, packageInfo: ReturnType<typeof mak
   await cache.put('/__cartridge-package', new Response(JSON.stringify(packageInfo)))
 }
 
-test('host verifies cached packages and falls back to an older compatible package', async () => {
+test('host keeps cached contract-2 packages playable while loading a contract-3 package', async () => {
+  // Cached packages keep the embedded hint panel (contract 2); current
+  // packages use the platform hint panel (contract 3). Both must be usable.
   const oldPackage = makePackage('aaaaaaaaaaaaaaaa')
-  const currentPackage = makePackage('bbbbbbbbbbbbbbbb')
+  const currentPackage = makePackage('bbbbbbbbbbbbbbbb', { contractVersion: 3, supportedContractVersions: [3] })
   const stores = new FakeCaches()
   const originalCaches = globalThis.caches
   const originalFetch = globalThis.fetch

@@ -1,13 +1,20 @@
 # Nonograms
 
 Status: shipped game with two variations, **Classic Nonograms** and **Color
-Nonograms**. Phase 5 migrates Nonograms to the isolated cartridge runtime on
-branch `agent/cartridge-phase5`; the migration is implemented locally and awaits
-product-owner preview, review and approval. This document records the product
-and technical decisions for the game. Platform-wide rules are in
+Nonograms**. Phase 5 migrated Nonograms to the isolated cartridge runtime; it
+was merged into `main` through PR #110 on 2026-12-26. On branch
+`agent/platform-hint-panel` its strategic hint presentation moves to the
+platform-owned strategic hint panel (runtime contract/protocol v3, approved by
+the product owner on 2026-12-26 and awaiting owner review); game hint policy,
+accounting, cooldowns and saved state are unchanged. This document records the
+product and technical decisions for the game. Platform-wide rules are in
 [rules for adding a game](../new-game-rules.md),
 [the cartridge contract](../cartridge-contract.md) and
-[the game contract](../game-contract.md). The migration record is in the
+[the game contract](../game-contract.md). The platform hint panel change is
+recorded in
+[the platform hint panel decision record](../cartridge-contract-proposal-platform-hint-panel.md)
+and [the platform-owned strategic hint panel](../platform-hint-panel.md). The
+Phase 5 migration record is in the
 [Phase 5 report](../cartridge-phase-5-report.md) and
 [verification](../cartridge-phase-5-verification.md).
 
@@ -131,10 +138,13 @@ and technical decisions for the game. Platform-wide rules are in
   progress line.
 - The play screen fits the dynamic viewport. The board derives its cell size
   from both available dimensions, and on a phone it spans the full viewport
-  width. Like Sudoku, the board and controls are aligned to the bottom of the
-  gameplay area instead of being vertically centred, so the header slot above
-  the board has the maximum room for the multi-stage hint panel. Rows have a
-  fixed cell height, so a clue can never pull the grid apart.
+  width. Like Sudoku, the board and controls stay bottom-aligned on stacked,
+  portrait and short landscape layouts so the playable area above the board has
+  the maximum room for the platform-owned multi-stage hint panel overlay (which
+  covers the platform top bar and runtime header, not the board). On wider
+  desktop side-by-side layouts they float vertically centred while the hint
+  panel remains above them. Rows have a fixed cell height, so a clue can never
+  pull the grid apart.
 - Classic clues are compact plain numbers. A completed line dims its clues; a
   conflicting line turns its clue numbers red and shakes them briefly. There are
   no check or exclamation symbols. The board has the usual blank `×` mark.
@@ -154,10 +164,12 @@ and technical decisions for the game. Platform-wide rules are in
   reverses one stroke. A keyboard uses arrows to move, Space for the selected
   tool, X for a blank mark, and number keys 1–8 to fill with a palette color.
   `R` requests Reset, `P` requests Pause/Resume and Escape requests Back through
-  the platform's control requests; Escape closes only the hint panel while it
-  is open.
-- Pause hides the board and stops the clock and hint cooldown; Resume continues
-  the same attempt and the same remaining cooldown. Reset uses the platform
+  the platform's control requests; while a hint is open, Escape closes only the
+  hint from either the platform panel or gameplay focus.
+- Pause hides the board, stops the clock and the hint cooldown, and unmounts an
+  open hint panel; Resume continues the same attempt, the same remaining
+  cooldown and, when a hint was open, remounts and refocuses the platform panel.
+  Reset uses the platform
   confirmation, clears marks/undo/hint and keeps the attempt, elapsed time,
   `hintsUsed`, cooldown and pack fields. A solved attempt is not resettable.
   The platform owns both flows.
@@ -183,17 +195,41 @@ and technical decisions for the game. Platform-wide rules are in
 
 ### Hints
 
-- Nonograms adopts the shared strategic hint trigger and single compact
-  header-slot panel. The panel temporarily replaces the header/timer, shows the
-  technique and explanation, the squares the line forces, and the exact square
-  to fill or cross out. The hint never offers a button that applies the
-  deduction or solves the square; the player marks it themselves. It never
-  moves, resizes or covers the board or controls
-  and scrolls internally on short/reader/enlarged-text viewports. The board and
-  controls are bottom-aligned like Sudoku, maximising the header space above the
-  board: at 1440×945 the full explanation fits with the navigation row; on
-  shorter desktop heights the shared panel scrolls internally. Sudoku uses the
-  same shared-panel behaviour.
+- Nonograms uses the game-placed shared strategic hint trigger and the
+  platform-owned strategic hint panel (runtime contract/protocol v3, branch
+  `agent/platform-hint-panel`). The platform panel is a non-modal overlay over
+  the Aviarium top bar and the runtime header, positioned from the game-reported
+  board top (`playAreaTop`) with an 8px gap above the board. It shows the
+  technique title inline bold followed by ` – ` and the explanation in normal
+  weight, the squares the line forces, and the exact square to fill or cross
+  out. There is no panel lightbulb (the trigger keeps it), no action button that
+  applies the deduction or solves the square, and no numeric countdown,
+  carousel, padlock or drag handle; the player marks the square themselves. The
+  panel never moves, resizes or covers the board or controls; the board and
+  controls stay interactive, while the covered platform top bar (and affected
+  notices) becomes inert/`aria-hidden` and the runtime header remains
+  `inert`/`aria-hidden`/visibility-hidden. Its content scrolls internally on
+  short, reader or 200%-text viewports. Like Sudoku, the board and controls stay
+  bottom-aligned on stacked/portrait and short landscape layouts, maximising the
+  playable area above the board, and float vertically centred on wider desktop
+  side-by-side layouts. Pause, Reset, Share
+  and the result state hide and unmount the panel; resume remounts and refocuses
+  it. Escape from the platform panel or gameplay focus dismisses only the hint.
+  Focus moves to the panel on open and returns to the gameplay document/trigger
+  on ordinary close. The panel inherits the host player's manifest theme and
+  maps reader-mode tokens; reduced motion removes its animations.
+- The runtime publishes `client.hint(...)` snapshots (title/body, `playAreaTop`
+  and stage/cooldown/glow/`nextShakeKey` fields) on hint state, stage, layout,
+  pause and feedback changes, and handles `hintAction` (`close`, `previous`,
+  `next`, `reveal`) intents. Snapshots are not sent per tick: the platform
+  interpolates the cooldown ring and accessible label locally, and the game
+  returns authoritative state after every intent. `nextShakeKey` drives
+  non-motion feedback when a forward reveal is refused. The runtime does not
+  render or style the panel.
+- The Hint trigger opens or reopens the hint, keeps its active state while the
+  panel is visible, always glows the existing panel, and never shakes or
+  advances while open. Closed, it shows the non-numeric gradual cooldown fill;
+  with no unresolved hint, a cooldown request shakes and starts nothing.
 - Hint policy remains Nonogram-owned:
   - `hintsUsed` increments **once per newly requested hint**, not once per
     revealed stage. This preserves the historical accounting and result-sheet
@@ -228,9 +264,13 @@ and technical decisions for the game. Platform-wide rules are in
     nonogram `nonogramHints` (Hints) and `nonogramTimer` (Show timer) settings
     are edited in the platform-owned **Game settings** surface, not in Quick
     Play, and pack rules still override them.
-- Reader/reduced-motion and 200% text behavior follow the shared panel rules.
-  The legacy card-based hint surface (which stayed open through forced-cell
-  marks, forgot dismissed hints and used a numeric cooldown bar) is removed.
+- Reader/reduced-motion and 200% text behavior follow the platform panel rules
+  (reader-mode panel tokens, non-motion feedback, internal scrolling and
+  reachable close/navigation at 200% text and short viewports). The legacy
+  card-based hint surface (which stayed open through forced-cell marks, forgot
+  dismissed hints and used a numeric cooldown bar) is removed; the in-runtime
+  shared panel introduced with Phase 5 was superseded by the platform-owned
+  panel on branch `agent/platform-hint-panel`.
 
 ### Guide
 
@@ -311,11 +351,14 @@ already held remain as before.
   pack level.
 - No new game id, route, table, or scheduler is introduced. The platform pack,
   save, leaderboard, and challenge contracts are unchanged.
-- The Phase 5 migration adds only the two product-owner-approved optional
+- The Phase 5 migration added only the two product-owner-approved optional
   manifest extensions for beta declarations and conditional Quick Play fields
-  (limited to those extensions). Manifest schema version 2, runtime contract
-  version 2, package format 1, Nonograms' save formats/ruleset and seed formats
-  are unchanged.
+  (limited to those extensions). Manifest schema version 2, package format 1,
+  Nonograms' save formats/ruleset and seed formats are unchanged. Runtime
+  contract version is now 3 (host supports contract/protocol versions [2, 3])
+  for the platform-owned strategic hint panel on branch
+  `agent/platform-hint-panel`; the Nonograms package version is 3. Cached
+  contract-2 packages keep their embedded panel and protocol 2.
 - Nonograms' legacy browser player, guide, hint drawer, quick-play worker,
   Color helper, stroke helper, CSS, messages and platform branches are removed.
   The migration adds a platform service-worker step that moves an existing
@@ -348,6 +391,20 @@ already held remain as before.
   new hint once the remaining eight-second cooldown permits. Make a wrong mark
   on a fresh hint, close it, and confirm the next Hint evaluates it as no longer
   relevant (showing the conflict/new hint) rather than reopening the old advice.
+- With a hint open, confirm the platform panel overlays the top bar and runtime
+  header, the top bar is inert/`aria-hidden` and the runtime header hidden, the
+  board and controls stay stationary and interactive, focus moves into the host
+  panel, and the panel shows the inline bold title / ` – ` / normal-weight
+  explanation, upper-right close, revealed-stage navigation and dots, and no
+  panel lightbulb or apply button. Close with the upper-right close and with
+  Escape from both the host panel and gameplay focus, confirming only the hint
+  closes and the top bar is restored. Since the top bar is covered while a hint
+  is open, pause through the platform visibility lifecycle and confirm the panel
+  unmounts, the cooldown freezes, and Resume remounts and refocuses it. At 200%
+  text and a short viewport, confirm content scrolls inside the panel, close and
+  navigation remain reachable, and the panel clears the board and controls.
+  Check reader mode and reduced motion: readable panel tokens and non-motion
+  feedback.
 - Complete a row and a column and confirm their number boxes darken; create a
   conflict and confirm the affected clue rows/columns shake briefly, without
   an underline and without losing their colors.
@@ -357,9 +414,9 @@ already held remain as before.
   confirm historical saves without hint state restore no hint. Submit a forged
   completed save and confirm the server rejects it.
 - Pause while a hint cooldown is running, wait, resume and confirm the same
-  remaining cooldown; close and reopen offline and confirm the open/dismissed
-  hint, viewed/revealed stages, usage and cooldown return without a duplicate
-  charge.
+  remaining cooldown (the panel unmounts while paused and remounts/refocuses on
+  resume); close and reopen offline and confirm the open/dismissed hint,
+  viewed/revealed stages, usage and cooldown return without a duplicate charge.
 - Use Reset with confirmation and confirm marks/undo/hint clear while the
   attempt, elapsed time, `hintsUsed` and cooldown remain.
 - Use Share and Play Seed with historical v1 Classic, v1 Color and v2 Classic
@@ -370,8 +427,8 @@ already held remain as before.
 - Start a Classic and a Color Quick Play at each size and difficulty, confirm
   the generated board is solvable and its leaderboard is separate from Classic.
 - Check 15 × 15 play at 390 × 844 and 812 × 375 with no scrolling or clipped
-  controls, and confirm the shared header/hint panel and completed inactive
-  controls.
+  controls, and confirm the shared header, platform hint panel and completed
+  inactive controls.
 - Check the guide's Color Nonograms section in English and Dutch and confirm the
   goal demo auto-sizes.
 - Confirm the legacy `aviarium-game-nonograms` download cache migrates to the
