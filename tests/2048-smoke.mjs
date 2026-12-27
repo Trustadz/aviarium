@@ -289,12 +289,18 @@ try {
     'the first 2048 save')
   const quickLevelId = quickSave.data.level
   quickSave = await swipeMove(board, quickLevelId, quickSave.data.moves.length)
+  const pauseRequestedAt = await page.evaluate(() => Date.now())
   await page.getByRole('button', { name: 'Pause', exact: true }).click()
   await page.getByRole('dialog', { name: 'Game paused' }).waitFor()
-  const paused = await until(async () => {
+  // Wait for a checkpoint written after the pause request, not the pre-pause
+  // save that already has the same move count. Let any already-queued
+  // active-time checkpoint settle before freezing the paused value.
+  await until(async () => {
     const row = await localSaveFor(quickLevelId, false)
-    return row && row.data.moves.length === quickSave.data.moves.length ? row : undefined
+    return row && row.updated > pauseRequestedAt
   }, 'paused 2048 save')
+  await delay(500)
+  const paused = await localSaveFor(quickLevelId, false)
   const pausedElapsed = paused.data.elapsedMs
   await delay(1000)
   assert.equal((await localSaveFor(quickLevelId, false)).data.elapsedMs, pausedElapsed,
