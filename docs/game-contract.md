@@ -5,18 +5,19 @@ Status: **provisional during the cartridge migration.** The executable
 save validation, packs and results for every game. Its data-only discovery
 surface is the cartridge manifest described in
 [the cartridge contract](cartridge-contract.md); the approved architecture is
-[the migration specification](cartridge-architecture.md). Phases 1–6 are
+[the migration specification](cartridge-architecture.md). Phases 1–7 are
 complete and merged; Phase 4 (Sudoku) was merged through PR #108, Phase 5
-(Nonograms) through PR #110 on 2026-12-26 and Phase 6 (2048) through PR #111 on
-2026-12-27. The platform-owned strategic hint panel architecture (separate from
-the migration phases) was merged through PR #113. Phase 7 (Zip) is implemented
-locally on branch `agent/cartridge-phase7` and awaits product-owner preview,
-review and approval. A new game must use the cartridge runtime. The browser
-implementation for Sokoban, Sudoku, Nonograms, 2048 and Zip is entirely in its
-runtime package. The one inherited game that has not migrated (Minesweeper)
-still uses a temporary `WebGame` browser adapter and executable presentation
-bridge; do not add a new game to those maps. The executable `GameDefinition` and server adapters
-are not legacy: they remain required server/shared contract inputs. The
+(Nonograms) through PR #110 on 2026-12-26, Phase 6 (2048) through PR #111 on
+2026-12-27 and Phase 7 (Zip) through PR #115 on 2026-12-27. The platform-owned
+strategic hint panel architecture (separate from the migration phases) was
+merged through PR #113. Phase 8 (Minesweeper) is implemented locally on branch
+`agent/cartridge-phase8` and awaits product-owner preview, review and approval.
+A new game must use the cartridge runtime. The browser implementation for
+Sokoban, Sudoku, Nonograms, 2048, Zip and Minesweeper is entirely in its runtime
+package. No game still uses a temporary `WebGame` browser adapter or executable
+presentation bridge; those unused legacy maps are scheduled for Phase 9 removal.
+Do not add a new game to those maps. The executable `GameDefinition` and server
+adapters are not legacy: they remain required server/shared contract inputs. The
 deprecated part is executable browser presentation and the transitional browser
 integration itself.
 The shared `GameDefinition`, the server game adapters, the game registry and a
@@ -31,13 +32,12 @@ game-specific server modules are deleted and the pack-content test uses the
 definition adapter. The server compatibility adapter still wraps the legacy
 `ServerGame` shape for transitional server composition; a new game supplies a
 `GameDefinition`, not a separate server adapter shape. On the web, board identity,
-initial save creation and pack level materialization come from the shared
-definitions for legacy games; runtime games use server-materialized pack levels
-and board keys cached with the pack. The remaining game-supplied `WebGame`
-adapter surface (player and presentation, pack labels,
-favorite/history/leaderboard-link overrides and guide-demo components) exists only
-for the one inherited unmigrated game; runtime games use platform-composed
-metadata and the runtime host instead. Quick
+initial save creation and pack level materialization are platform/definition-owned;
+runtime games use server-materialized pack levels and board keys cached with the
+pack. The `WebGame` adapter surface (player and presentation, pack labels,
+favorite/history/leaderboard-link overrides and guide-demo components) is unused
+by any game; runtime games use platform-composed metadata and the runtime host.
+Quick
 Play mutation extras from `GameDefinition.generation.describe` are a legacy
 compatibility hook, the level catalog uses the generic
 `/api/games/:game/catalog`, and challenge replay uses the generic Quick Play
@@ -121,9 +121,10 @@ content is rendered by Aviarium from manifest data, including offline, without
 starting the runtime. Interactive demonstrations are optional; a game that
 declares demos needs game-owned implementations and the `guide-demo` mode, while a
 game without demos needs no demo components, mappings, placeholders or
-`guide-demo` mode. Only the one inherited game still on the transitional legacy
-path supplies a legacy `Player` and the remaining menu/seed/guide-demo bridges; a new
-game does not. The runtime submits data-only results to Aviarium's
+`guide-demo` mode. No game still supplies a legacy `Player` or the transitional
+menu/seed/guide-demo bridges; those unused shells are scheduled for Phase 9
+removal, and a new game must not use them. The runtime submits data-only results
+to Aviarium's
 [result sheet](result-sheet.md); it does not render the sheet, success panels,
 metrics, actions or celebration.
 
@@ -380,18 +381,20 @@ branch. If one does, the contract is missing a hook.
 
 ## Migration status and temporary compatibility
 
-- Phases 1–6 are complete and merged; Phase 5 (Nonograms) was approved and
-  merged through PR #110 on 2026-12-26 and Phase 6 (2048) through PR #111 on
-  2026-12-27. The separate platform-owned strategic hint panel architecture was
-  merged through PR #113. Phase 7 (Zip) is implemented locally on branch
-  `agent/cartridge-phase7` and awaits product-owner preview, review and
-  approval. Sokoban, Sudoku, Nonograms, 2048 and Zip have no browser game
-  implementation; their gameplay, preparation, guides and demos are packaged
-  runtimes. Minesweeper still uses the transitional `WebGame`
-  player/presentation and legacy menu/seed/guide-demo/offline bridges until
-  Phase 8. Do not add a new game to those legacy maps or copy those mechanisms.
-  2048 has no user-facing seed sharing, Play Seed, seed codes or exact-board
-  replay; its deterministic seeds remain internal and server-validated.
+- Phases 1–7 are complete and merged; Phase 5 (Nonograms) was approved and
+  merged through PR #110 on 2026-12-26, Phase 6 (2048) through PR #111 and
+  Phase 7 (Zip) through PR #115 on 2026-12-27. The separate platform-owned
+  strategic hint panel architecture was merged through PR #113. Phase 8
+  (Minesweeper) is implemented locally on branch `agent/cartridge-phase8` and
+  awaits product-owner preview, review and approval. Sokoban, Sudoku, Nonograms,
+  2048, Zip and Minesweeper have no browser game implementation; their gameplay,
+  preparation, guides and demos are packaged runtimes. No game still uses the
+  transitional `WebGame` player/presentation or legacy
+  menu/seed/guide-demo/offline bridges; those unused legacy maps are scheduled
+  for Phase 9 removal. Do not add a new game to those legacy maps or copy those
+  mechanisms. 2048 has no user-facing seed sharing, Play Seed, seed codes or
+  exact-board replay; its deterministic seeds remain internal and server-validated.
+  Minesweeper keeps Share, Play Seed and seeded Quick Play, and has no Reset.
 - The server compatibility map is injected and definition-backed; the
   transitional `ServerGame` wrapper remains server-side. A new game supplies a
   `GameDefinition` through the server adapter map, not a separate server adapter
@@ -407,8 +410,8 @@ branch. If one does, the contract is missing a hook.
 - Runtime games have no browser executable definition. Board identity, saves,
   pack levels, catalog and Quick Play extras remain platform/definition-owned;
   server pack responses include materialized levels and board keys so runtime
-  games do not need a browser definition. Only the one inherited game retains a
-  legacy browser definition.
+  games do not need a browser definition. The legacy browser definition map is
+  empty, and its remaining shell is scheduled for Phase 9 removal.
 - The package-backed fixture remains the proof that a new game can be discovered
   through its manifest and server definition without a platform game-id branch;
   the source-scan test rejects new game-id branches in generic platform modules.

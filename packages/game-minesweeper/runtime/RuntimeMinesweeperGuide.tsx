@@ -1,16 +1,15 @@
 import { useState, type KeyboardEvent } from 'react'
 import { Flag, RotateCcw } from 'lucide-react'
-import { applyMinesweeperMove, initialMinesweeperState, minesweeperTerminal } from '../../../packages/game-minesweeper/src/rules.js'
-import type { MinesweeperContent } from '../../../packages/game-minesweeper/src/types.js'
-import { useT } from './i18n.js'
+import { applyMinesweeperMove, initialMinesweeperState, minesweeperTerminal } from '../src/rules.js'
+import type { MinesweeperContent } from '../src/types.js'
 import { MinesweeperBoard } from './MinesweeperBoard.js'
+import type { RuntimeTranslate } from './helpers.js'
 
 const content: MinesweeperContent = {
   width: 6, height: 6, mineCount: 6, mines: [0, 3, 27, 30, 32, 35],
 }
 
-export function MinesweeperExample() {
-  const t = useT()
+export function MinesweeperExample({ translate: t }: { translate: RuntimeTranslate }) {
   const [state, setState] = useState(initialMinesweeperState())
   const [cursor, setCursor] = useState(0)
   const [flagMode, setFlagMode] = useState(false)
@@ -67,15 +66,19 @@ export function MinesweeperExample() {
     <p>{t('Tap a square to open it. Start with the middle: the first square is always safe.')}</p>
     <MinesweeperBoard content={content} view={state} cursor={cursor} cellSize={34}
       label={t('Minesweeper practice board')} flagMode={flagMode} disabled={terminal}
-      onPrimary={primary} onSecondary={secondary} onCursor={setCursor} onKeyDown={key}/>
+      translate={t} onPrimary={primary} onSecondary={secondary} onCursor={setCursor} onKeyDown={key}/>
     <div className="guide-buttons" role="group" aria-label={t('Minesweeper controls')}>
-      <button type="button" aria-pressed={flagMode} onClick={() => setFlagMode(value => !value)}>
+      <button type="button" className="cds-button" aria-pressed={flagMode} onClick={() => setFlagMode(value => !value)}>
         <Flag size={16} aria-hidden="true"/> {t('Flag mode')}
       </button>
     </div>
     <p className="guide-feedback" role="status">{feedback}</p>
-    <button type="button" className="text-button" onClick={resetExample}>
+    <button type="button" className="cds-button cds-button--quiet" onClick={resetExample}>
       <RotateCcw size={16} aria-hidden="true"/> {t('Reset example')}
     </button>
   </>
+}
+
+export const guideDemoContent = {
+  example: MinesweeperExample,
 }

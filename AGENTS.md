@@ -27,29 +27,26 @@ it specifies a narrower scope or a different workflow.
   provisional [cartridge contract](docs/cartridge-contract.md) before changing
   game registration, shared surfaces, manifests or the runtime host. The
   current implementation baseline is the
-  [Phase 6 report](docs/cartridge-phase-6-report.md) and
-  [verification](docs/cartridge-phase-6-verification.md): Phase 6 (2048) was
-  approved by the product owner and merged into `main` through PR #111 on
-  2026-12-27. Phase 7 (Zip) is implemented locally on branch
-  `agent/cartridge-phase7` and awaits product-owner preview, review and
-  approval; its records are the
   [Phase 7 report](docs/cartridge-phase-7-report.md) and
-  [verification](docs/cartridge-phase-7-verification.md). For the platform-owned
-  strategic hint panel, the current baseline is the
-  [platform hint report](docs/platform-hint-panel.md) and
-  [contract decision record](docs/cartridge-contract-proposal-platform-hint-panel.md):
-  that change was merged into `main` through PR #113. Phases 2, 3, 4 and 5 were
-  approved and merged earlier (Phase 4 through PR #108, Phase 5 through PR
-  #110); the
-  [Phase 5 report](docs/cartridge-phase-5-report.md) and
-  [verification](docs/cartridge-phase-5-verification.md), the historical
-  [Phase 1 baseline](docs/cartridge-baseline.md) and the phase-by-phase
-  deferred work record in
+  [verification](docs/cartridge-phase-7-verification.md): Phase 7 (Zip) was
+  approved by the product owner and merged into `main` through PR #115 on
+  2026-12-27. Phase 8 (Minesweeper) is implemented locally on branch
+  `agent/cartridge-phase8` and awaits product-owner preview, review and
+  approval; its records are the [Phase 8 report](docs/cartridge-phase-8-report.md)
+  and [verification](docs/cartridge-phase-8-verification.md). The platform-owned
+  strategic hint panel was approved and merged into `main` through PR #113.
+  Phases 2, 3, 4, 5 and 6 were approved and merged earlier (Phase 4 through PR
+  #108, Phase 5 through PR #110 and Phase 6 through PR #111); the
+  [Phase 5 report](docs/cartridge-phase-5-report.md),
+  [Phase 6 report](docs/cartridge-phase-6-report.md),
+  [platform hint report](docs/platform-hint-panel.md), the historical
+  [Phase 1 baseline](docs/cartridge-baseline.md) and the phase-by-phase deferred
+  work record in
   [cartridge-deferred-work.md](docs/cartridge-deferred-work.md) remain the
-  migration record. The current runtime baseline has Sokoban, Sudoku,
-  Nonograms, 2048 and Zip as packaged runtime games; Minesweeper still uses a
-  temporary legacy browser `WebGame`/`Player` adapter and its legacy preview,
-  guide-demo, seed and offline bridges until Phase 8.
+  migration record. The current runtime baseline has Sokoban, Sudoku, Nonograms,
+  2048, Zip and Minesweeper as packaged runtime games; no game uses the
+  temporary legacy browser adapters, which remain scheduled for Phase 9
+  removal.
 - The approved runtime path is mandatory for new games. Do not add a new game to
   the legacy browser maps or copy those mechanisms. The executable
   `GameDefinition` and server adapters are not legacy: they remain required
@@ -107,9 +104,9 @@ it specifies a narrower scope or a different workflow.
   A new game must not add a legacy `WebGame`/`Player` adapter, executable browser
   preview, or legacy guide-demo, seed or offline bridge, or an entry in
   `apps/web/src/cartridge-definitions.ts` or `apps/web/game-assets.ts`;
-  those are temporary entries for the one inherited unmigrated game
-  (Minesweeper). A runtime
-  guide uses required manifest content; its runtime demo map and `guide-demo`
+  the legacy browser maps are now empty; the remaining temporary entries and
+  bridges are scheduled for Phase 9 removal. A runtime guide uses required
+  manifest content; its runtime demo map and `guide-demo`
   mode exist only when the game declares interactive demonstrations.
 - Strategic hint presentation is owned by Aviarium. The platform renders and
   positions the panel from the player shell (`apps/web/src/PlatformHintPanel.tsx`
@@ -292,10 +289,12 @@ it specifies a narrower scope or a different workflow.
   presentation contract change were explicitly approved by the owner on
   2026-12-26 and are recorded in
   [the platform hint contract record](docs/cartridge-contract-proposal-platform-hint-panel.md);
-  that change was merged into `main` through PR #113. Phase 7 (Zip) is
-  implemented locally on branch `agent/cartridge-phase7` and awaits
-  product-owner preview, review and approval; Phase 8 must not start without
-  explicit owner authorization.
+  that change was merged into `main` through PR #113. Phase 7 (Zip) was
+  approved and merged through PR #115 on 2026-12-27. Phase 8 (Minesweeper) was
+  explicitly authorized on 2026-12-27 and is implemented locally on branch
+  `agent/cartridge-phase8`; it awaits product-owner preview, review and
+  approval. Do not start Phase 9 or any further phase without explicit owner
+  authorization.
 
 ## Beta games
 

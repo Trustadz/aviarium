@@ -1,6 +1,6 @@
 # Verification
 
-Run `npm run typecheck`, `npm test`, and `npm run build`. Core tests cover the solver outcomes, difficulty, generated puzzle reproducibility, move rules, leaderboard board grouping and cooldowns, and backup settings. Cartridge tests also cover runtime protocol v3 hint schemas and host/package compatibility, the platform-owned strategic hint panel and the trigger-only design system. Nonogram tests also cover Classic and Color clue derivation, touching colors and same-color gaps, format 2 save validation, Color hints, deterministic random Color generation, separate Classic/Color quick boards, verification of all six Painted Aviary boards, the runtime seed/share/pack/save helpers, saved hint state and invalidation, paused hint cooldowns, level presentation facts, the Phase 5 runtime title/level behavior and the 2048 replay, milestone, score/time and Auto Solve helpers. `npm test` also runs the changelog compiler and pull-request diff-rule tests in `scripts/*.test.mjs`; `npm run changelog:check` validates the actual fragments. The separate **Changelog** workflow runs on pull requests and pushes to `main` without the browser suite.
+Run `npm run typecheck`, `npm test`, and `npm run build`. Core tests cover the solver outcomes, difficulty, generated puzzle reproducibility, move rules, leaderboard board grouping and cooldowns, and backup settings. Cartridge tests also cover runtime protocol v3 hint schemas and host/package compatibility, the platform-owned strategic hint panel and the trigger-only design system. Nonogram tests also cover Classic and Color clue derivation, touching colors and same-color gaps, format 2 save validation, Color hints, deterministic random Color generation, separate Classic/Color quick boards, verification of all six Painted Aviary boards, the runtime seed/share/pack/save helpers, saved hint state and invalidation, paused hint cooldowns, level presentation facts, the Phase 5 runtime title/level behavior, the 2048 replay, milestone, score/time and Auto Solve helpers, the Zip runtime helpers and the Minesweeper seed-code, materialization-identity, share and presentation-fact helpers. `npm test` also runs the changelog compiler and pull-request diff-rule tests in `scripts/*.test.mjs`; `npm run changelog:check` validates the actual fragments. The separate **Changelog** workflow runs on pull requests and pushes to `main` without the browser suite.
 
 For a new game, the [new-game verification checklist](new-game-rules.md#11-verification-checklist) separates the checks required for every game from checks required only for enabled capabilities. The commands and suites below are the repository-wide minimum; run the capability-specific suites only when the game declares that capability.
 
@@ -58,10 +58,9 @@ declared workers, bundled styles and declared resources, with SHA-256 integrity
 and byte metadata in `dist/cartridges/cartridges.json`. The Vite production
 build embeds the package catalog as the shell asset `/cartridge-packages.json`
 and copies the package files under `dist/web/cartridges/`; the service worker
-caches versioned package generations. The remaining inherited legacy game
-(Minesweeper) still uses the manifest runtime metadata and
-`apps/web/game-assets.ts` offline list until Phase 8. Nonograms is packaged
-from Phase 5, 2048 from Phase 6 and Zip from Phase 7.
+caches versioned package generations. No game uses the legacy manifest runtime
+metadata or `apps/web/game-assets.ts` offline list now. Nonograms is packaged
+from Phase 5, 2048 from Phase 6, Zip from Phase 7 and Minesweeper from Phase 8.
 
 `npm test` includes the Phase 2 protocol, package, host-fallback and
 presentation-fact tests. The browser suite runs two additional scripts against
@@ -115,12 +114,15 @@ and verification records are in the [Phase 5 report](cartridge-phase-5-report.md
 strategic hint panel change was merged into `main` through PR #113; its
 verification is recorded in
 [the platform-owned strategic hint panel](platform-hint-panel.md). Phase 7 (Zip)
-is implemented locally on branch `agent/cartridge-phase7` and awaits
-product-owner preview, review and approval; its report and verification record
-are in
+was approved and merged into `main` through PR #115 on 2026-12-27; its report and
+verification record are in
 [the Phase 7 report](cartridge-phase-7-report.md) and
-[Phase 7 verification](cartridge-phase-7-verification.md). No Phase 4,
-Phase 5, Phase 6 or Phase 7 real-device pass is claimed. Browser-level offline
+[Phase 7 verification](cartridge-phase-7-verification.md). Phase 8 (Minesweeper)
+is implemented locally on branch `agent/cartridge-phase8`; its checklist and
+verification record are in the
+[Phase 8 report](cartridge-phase-8-report.md) and
+[Phase 8 verification](cartridge-phase-8-verification.md). No Phase 4, Phase 5,
+Phase 6, Phase 7 or Phase 8 real-device pass is claimed. Browser-level offline
 close/reopen is not proof of an installed PWA surviving a complete app
 termination.
 
@@ -130,7 +132,7 @@ Its focused browser checks are updated to look for the panel in the host
 document, assert covered platform-chrome inertness and host-panel focus/Escape
 behavior, and cover 200% text and short viewports; see
 [Platform-owned strategic hint panel](#platform-owned-strategic-hint-panel).
-The final branch command results and known gaps are recorded in
+The final command results and known gaps are recorded in
 [the platform-owned strategic hint panel](platform-hint-panel.md).
 
 For a local Compose smoke test, install Chromium or run `npx playwright install chromium`. Set `AVIARIUM_CHROMIUM` if using a system Chromium executable. Set `AVIARIUM_TEST_URL` to the local running app. The script defaults to `http://localhost:4183`. Point it at a disposable deployment. It creates saves and exercises packs and Quick Play when administrator and player fixtures are supplied.
@@ -439,9 +441,9 @@ runtime frame and shared header for the Phase 5 migration.
 `tests/leaderboards-smoke.mjs`,
 `tests/oidc-smoke.mjs`, `tests/pack-migration.mjs` and
 `tests/cartridge-runtime-smoke.mjs` needed no Nonogram selector changes for the
-Phase 5 migration; on the platform hint panel branch,
-`tests/localization-smoke.mjs` is updated because the panel (and its dots and
-close control) now lives in the host document. The dedicated smoke is the source
+Phase 5 migration; the merged platform hint panel updates
+`tests/localization-smoke.mjs` because the panel (and its dots and close control)
+now lives in the host document. The dedicated smoke is the source
 of truth for exact assertions.
 
 The focused smoke inserts three test-only built-in fixture packs into its
@@ -473,9 +475,9 @@ pause, 200% text and short viewports) and its persistence, Pause/Resume, Reset,
 Share/Play Seed, packs, leaderboards, History/Continue presentation facts, the
 guide demo, offline package playback and the legacy cache migration. Phase 5 was
 merged into `main` through PR #110 on 2026-12-26; its report and verification
-remain the historical Phase 5 records. The platform hint panel branch updates
-the Nonograms smoke for the host panel; final branch command results, package
-details and known verification gaps are in
+remain the historical Phase 5 records. The merged platform hint panel updates
+the Nonograms smoke for the host panel; final command results, package details
+and known verification gaps are in
 [the platform-owned strategic hint panel](platform-hint-panel.md), with the
 decision record in
 [the platform hint panel decision record](cartridge-contract-proposal-platform-hint-panel.md).
@@ -568,6 +570,33 @@ annotation. There is no manifest-schema, runtime-protocol or
 executable-game-contract change. The owner-facing checklist is in the
 [Phase 7 report](cartridge-phase-7-report.md); final results and known gaps are
 in the [Phase 7 verification record](cartridge-phase-7-verification.md).
+
+## Minesweeper
+
+Minesweeper runs from `packages/game-minesweeper/runtime/` as a contract-3,
+package-version-2 cartridge. The unit tests cover the unchanged seed,
+first-click relocation, rating, move replay and save validation, plus the runtime
+helper boundary: raw and shared seed preparation, the server materialization
+identity, share-code construction, save restore, fresh new-game seeds and the
+`Flags` completion fact.
+
+The production browser smoke drives the runtime through a Quick Play board,
+long-press flagging, Share code generation, Pause/Resume, the preserved
+window-blur pause, absence of Reset, a mine-hit loss, the shared result sheet and
+the guide example (including Flag mode and Reset example) in a guide-demo iframe.
+The beta test-environment smoke opens a Play Seed code, confirms the prepared
+level and difficulty, runs Auto Solve, completes a winning result and checks the
+`Flags: 0` leaderboard annotation. The shared runtime smoke covers the
+test/production Auto Solve distinction and cached-package offline restore for the
+shared runtime mechanism.
+
+The Phase 8 migration uses the generic runtime seed-pool selection and reporting
+introduced with Phase 7. Its manifest surface token carries the legacy game-page
+colours, and the declared `Flags` completion fact drives the leaderboard
+annotation. There is no manifest-schema, runtime-protocol or
+executable-game-contract change. The owner-facing checklist is in the
+[Phase 8 report](cartridge-phase-8-report.md); final results and known gaps are
+in the [Phase 8 verification record](cartridge-phase-8-verification.md).
 
 ## Shared gameplay presentation
 
@@ -676,7 +705,7 @@ Browser coverage:
   top-bar inertness and phone-landscape fit.
 - `tests/localization-smoke.mjs` locates the panel, its dots and its close in
   the host document and keeps the localized trigger stage-label check.
-- `tests/nonograms-smoke.mjs` is updated on the same branch for Nonogram
+- `tests/nonograms-smoke.mjs` is updated for Nonogram
   content and policy in the host panel. It keeps the eight-second per-stage
   cooldown, one-per-request accounting, pause-aware cooldown,
   frozen-open/evaluation, persistence and ephemeral messages, and updates the

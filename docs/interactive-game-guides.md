@@ -37,11 +37,11 @@ These rules apply to interactive demonstrations when a game provides them.
   are mandatory. Interactive demonstrations remain optional.
 - A game that declares interactive demonstrations declares their ids in the
   manifest's `guide.demos`, adds game-owned example components alongside its
-  runtime entry and exports them through its runtime demo map. Only an inherited
-  game that has not migrated may continue to use its legacy browser adapter for
-  guide demos until its phase. The repository test checks that declared demo
-  references and runtime/adapter exports match. A new game must not add a legacy
-  guide adapter. A game without demos adds no demo components, mappings or
+  runtime entry and exports them through its runtime demo map. No game remains
+  on the legacy browser adapter path; its unused guide-demo shell is scheduled
+  for Phase 9 removal. The repository test checks that declared demo references
+  and runtime/adapter exports match. A new game must not add a legacy guide
+  adapter. A game without demos adds no demo components, mappings or
   placeholders and does not declare the `guide-demo` runtime mode.
 - Add game-owned English and Dutch guide copy to the package's locale resources.
   Use `{ source: 'game', key }` references in the manifest; platform standard
@@ -51,16 +51,17 @@ These rules apply to interactive demonstrations when a game provides them.
   game menu at `/games/<id>/how-to`. The written instruction page renders from
   static manifest/locale data and works offline without launching the runtime.
   Reuse the guide layout and feedback styles; runtime-migrated examples use the
-  current design-system button variants and standard labels, while the
-  [legacy guide styles](../apps/web/src/game-guide.css) apply only to games not
-  yet migrated. The game supplies its board-specific styling.
+  current design-system button variants and standard labels; the
+  [legacy guide styles](../apps/web/src/game-guide.css) are unused by any game
+  and are scheduled for Phase 9 removal. The game supplies its board-specific
+  styling.
 - The shared guide header shows the game's Library card art by default. A game
   can provide `wideArt` for a wider composition in the guide and any Featured
   slide. Keep the subject readable in the compact mobile crop.
 - Runtime-migrated guide demo components, when provided, execute in the isolated
-  demo runtime; legacy adapter demos remain until their phases. Guide demos must
-  not create attempts, saves, completions, leaderboard entries or Challenge
-  claims.
+  demo runtime; the unused legacy adapter demo shell is scheduled for Phase 9
+  removal. Guide demos must not create attempts, saves, completions, leaderboard
+  entries or Challenge claims.
 
 ## Match supported inputs and presentation modes
 
@@ -118,6 +119,7 @@ held-number example. See [guide smoke coverage](../tests/smoke.mjs) and
 - [Zip](../packages/game-zip/runtime/RuntimeZipGuide.tsx) starts on a 5 × 5
   board with four checkpoints and one wall, using the real path rules to teach
   tracing, exact-route dragging, tap-to-jump, and the final-number rule.
-- [Minesweeper](../apps/web/src/MinesweeperGuide.tsx) starts with a fixed 6 × 6
-  board and uses the real reveal, flag, and chord rules to teach the first safe
-  square, numbers, and flag mode.
+- [Minesweeper](../packages/game-minesweeper/runtime/RuntimeMinesweeperGuide.tsx)
+  starts with a fixed 6 × 6 board and uses the real reveal, flag, and chord
+  rules to teach the first safe square, numbers, and flag mode in the isolated
+  runtime.
