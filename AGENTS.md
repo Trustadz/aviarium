@@ -341,6 +341,10 @@ it specifies a narrower scope or a different workflow.
 - Let the user test and approve before merging. A request to review or test
   does not authorize merging or publishing. A request to publish the change
   authorizes merging its passing PR and running the release workflow.
+- Describe the final branch, not the session. Commit messages, PR titles/bodies
+  and implementation records state what the branch changes relative to `main`.
+  Do not narrate drafts, self-corrections, reverts, review iterations or
+  “feedback” passes.
 
 ## Release
 
