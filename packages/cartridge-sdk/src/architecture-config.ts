@@ -24,6 +24,7 @@ export const architectureConfig: BoundaryConfig = {
     sudoku: 'packages/sudoku/runtime/',
     nonograms: 'packages/nonograms/runtime/',
     '2048': 'packages/game-2048/runtime/',
+    minesweeper: 'packages/game-minesweeper/runtime/',
     sokoban: 'packages/game-sokoban/runtime/',
     zip: 'packages/game-zip/runtime/',
   },
@@ -32,10 +33,7 @@ export const architectureConfig: BoundaryConfig = {
     nonograms: [],
     '2048': [],
     zip: [],
-    minesweeper: [
-      'apps/web/src/Minesweeper.tsx', 'apps/web/src/MinesweeperBoard.tsx', 'apps/web/src/MinesweeperGuide.tsx',
-      'apps/web/src/MinesweeperMinimap.tsx', 'apps/web/src/minesweeper-web.tsx',
-    ],
+    minesweeper: [],
   },
   allowedGameImporters: {
     sudoku: ['apps/server/src/cartridge-adapters.ts'],
@@ -47,7 +45,7 @@ export const architectureConfig: BoundaryConfig = {
     ],
     zip: ['apps/server/src/cartridge-adapters.ts'],
     minesweeper: [
-      'apps/web/src/registry.ts', 'apps/web/src/cartridge-definitions.ts', 'apps/server/src/cartridge-adapters.ts',
+      'apps/server/src/cartridge-adapters.ts',
     ],
     sokoban: ['apps/server/src/cartridge-adapters.ts'],
   },
@@ -56,7 +54,7 @@ export const architectureConfig: BoundaryConfig = {
     nonograms: ['packages/nonograms/runtime/nonograms.css', 'packages/nonograms/runtime/runtime.css'],
     '2048': ['packages/game-2048/runtime/twenty48.css', 'packages/game-2048/runtime/runtime.css'],
     zip: ['packages/game-zip/runtime/zip.css', 'packages/game-zip/runtime/runtime.css'],
-    minesweeper: ['apps/web/src/minesweeper.css'],
+    minesweeper: ['packages/game-minesweeper/runtime/minesweeper.css', 'packages/game-minesweeper/runtime/runtime.css'],
     sokoban: ['packages/game-sokoban/runtime/sokoban.css', 'packages/game-sokoban/runtime/runtime.css'],
   },
   forbiddenGameRuntimeImports: ['react', 'react-dom', 'fastify', 'pg'],

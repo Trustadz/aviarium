@@ -17,7 +17,7 @@ an origin.
 | Nonograms play | [RuntimeNonograms.tsx](../packages/nonograms/runtime/RuntimeNonograms.tsx), [puzzles.ts](../packages/nonograms/src/puzzles.ts), [contracts.ts](../packages/nonograms/src/contracts.ts), [hint-state.ts](../packages/nonograms/src/hint-state.ts), [presentation.ts](../packages/nonograms/src/presentation.ts) | Keep clue validation, saved marks and hint state, Classic and Color save formats, seeded Quick Play and presentation facts aligned across the runtime and server. |
 | 2048 play | [RuntimeTwenty48.tsx](../packages/game-2048/runtime/RuntimeTwenty48.tsx), [Twenty48Board.tsx](../packages/game-2048/runtime/Twenty48Board.tsx), [rules.ts](../packages/game-2048/src/rules.ts), [contracts.ts](../packages/game-2048/src/contracts.ts), [auto-solve.ts](../packages/game-2048/src/auto-solve.ts) | Keep seed reproduction, move replay, score verification, milestone and game-over flow, and Auto Solve aligned across the runtime and server. |
 | Zip play | [RuntimeZip.tsx](../packages/game-zip/runtime/RuntimeZip.tsx), [ZipBoard.tsx](../packages/game-zip/runtime/ZipBoard.tsx), [helpers.ts](../packages/game-zip/runtime/helpers.ts), [rules.ts](../packages/game-zip/src/rules.ts), [difficulty.ts](../packages/game-zip/src/difficulty.ts), [generation.ts](../packages/game-zip/src/generation.ts), [game.ts](../packages/game-zip/src/game.ts) | Keep the mandatory unique-solution rule, the human-reasoning difficulty score, varied masked boards, targeted pre-generated seed pool, exact-route drag rule, proof path, checkpoint order, walls, save validation, pause-aware next-step hint cooldown and time result aligned across the runtime and server. |
-| Minesweeper play | [Minesweeper.tsx](../apps/web/src/Minesweeper.tsx), [rules.ts](../packages/game-minesweeper/src/rules.ts), [contracts.ts](../packages/game-minesweeper/src/contracts.ts), [difficulty.ts](../packages/game-minesweeper/src/difficulty.ts) | Keep seed reproduction, first-click relocation, calculated difficulty and rating, pre-generated seed pool, save replay validation, and time results aligned across the browser and server. |
+| Minesweeper play | [RuntimeMinesweeper.tsx](../packages/game-minesweeper/runtime/RuntimeMinesweeper.tsx), [MinesweeperBoard.tsx](../packages/game-minesweeper/runtime/MinesweeperBoard.tsx), [MinesweeperMinimap.tsx](../packages/game-minesweeper/runtime/MinesweeperMinimap.tsx), [rules.ts](../packages/game-minesweeper/src/rules.ts), [contracts.ts](../packages/game-minesweeper/src/contracts.ts), [difficulty.ts](../packages/game-minesweeper/src/difficulty.ts) | Keep seed reproduction, first-click relocation, calculated difficulty and rating, pre-generated seed pool, save replay validation, and time results aligned across the runtime and server. |
 | Sokoban play | [RuntimeSokoban.tsx](../packages/game-sokoban/runtime/RuntimeSokoban.tsx), [SokobanBoard.tsx](../packages/game-sokoban/runtime/ui/SokobanBoard.tsx), [board.ts](../packages/game-sokoban/src/board.ts), [generator.ts](../packages/game-sokoban/src/generator.ts) | Keep the classic push-only rules, deterministic five-tier generator, legal-forward-solution proof, save replay, and active-time result aligned across the runtime and server. |
 | Local and synced progress | [storage.ts](../apps/web/src/storage.ts), [progress.ts](../apps/server/src/progress.ts) | Check account isolation, reconnect and retry, concurrent edits, and old saves. |
 | Leaderboards | [leaderboards.ts](../apps/server/src/leaderboards.ts), [Leaderboards.tsx](../apps/web/src/Leaderboards.tsx), [leaderboards.ts](../packages/game-sdk/src/leaderboards.ts) | Check board grouping, the per-exact-puzzle cooldown, tie ranks, moderation notices, and that a completion still syncs when its result is suppressed. |
@@ -259,12 +259,12 @@ manifest registry supplies its browser metadata and runtime discovery.
 
 - Declare a game in a data-only cartridge manifest under `packages/<game>/cartridge.manifest.json`, with its game-owned locale resources and required structured guide content. After all required files, assets and server adapter registration exist, run `npm run cartridges:generate` to build the generated registration; do not hand-edit it. Aviarium assigns the `/games/<id>` route and derives library metadata, artwork, theme tokens, guides, options and capabilities from the manifest. See the provisional [cartridge contract](cartridge-contract.md).
 - Register the executable server definition through [cartridge-adapters.ts](../apps/server/src/cartridge-adapters.ts). The registry and [games.ts](../apps/server/src/games.ts) derive their runtime/compatibility views from the definitions and generated manifests. The definition supplies content and save parsers, pack verification, optional generated-level resolution, optional leaderboard board grouping and result interpretation, and any game-specific routes. Shared pack routes are under `/api/games/:game/packs`.
-- A new runtime game does **not** register in [registry.ts](../apps/web/src/registry.ts) or [cartridge-definitions.ts](../apps/web/src/cartridge-definitions.ts). Those maps and the legacy `Player`, preview, guide-demo, seed and offline bridges are temporary for the one inherited game that has not migrated (Minesweeper). Do not add a new game or copy those mechanisms. Aviarium owns the Library and card presentation, the game menu, result sheet, leaderboards, Challenges and pack chrome; games do not supply their markup or CSS. See [presentation ownership](game-contract.md#presentation-ownership).
-- A game's self-contained runtime entry, workers, styles and declared resources are declared in the manifest and built by `scripts/build-cartridges.ts` when the entry lives under `packages/<game>/runtime/`. Runtime games have no browser game implementation outside that package; the production service worker caches each package generation and serves app-route requests from the cached shell while auth and other server routes remain network-only. Only the remaining inherited unmigrated game (Minesweeper) still uses the manifest runtime metadata and [game-assets.ts](../apps/web/game-assets.ts) offline list.
+- A new runtime game does **not** register in [registry.ts](../apps/web/src/registry.ts) or [cartridge-definitions.ts](../apps/web/src/cartridge-definitions.ts). Those maps and the legacy `Player`, preview, guide-demo, seed and offline bridges are now unused and are scheduled for Phase 9 removal. Do not add a new game or copy those mechanisms. Aviarium owns the Library and card presentation, the game menu, result sheet, leaderboards, Challenges and pack chrome; games do not supply their markup or CSS. See [presentation ownership](game-contract.md#presentation-ownership).
+- A game's self-contained runtime entry, workers, styles and declared resources are declared in the manifest and built by `scripts/build-cartridges.ts` when the entry lives under `packages/<game>/runtime/`. Runtime games have no browser game implementation outside that package; the production service worker caches each package generation and serves app-route requests from the cached shell while auth and other server routes remain network-only. No game still uses the manifest runtime metadata and [game-assets.ts](../apps/web/game-assets.ts) offline list; the remaining legacy offline shell is scheduled for Phase 9 removal.
 
 The shared types, pack progression rules, and attempt metadata live in `packages/game-sdk`. A game can supply a different puzzle and board representation. Sudoku keeps its existing flat save and pack fields. New games can store a published level's game-specific payload in the `content` column. Level and pack identifiers are unique across the library. Prefix new built-in and generated IDs with the game ID. Existing Sudoku IDs stay valid.
 
-## Cartridge architecture migration (Phases 1–6 complete and merged; Phase 7 Zip implemented locally; platform-owned strategic hint panel merged)
+## Cartridge architecture migration (Phases 1–7 complete and merged; Phase 8 implemented locally on branch `agent/cartridge-phase8`)
 
 Aviarium is moving from an executable browser game registry to data-only
 cartridge manifests, self-contained game packages and an isolated runtime host.
@@ -281,9 +281,10 @@ migration and was merged into `main`. Phase 4 completed the Sudoku migration, wa
 and was merged into `main` through PR #108. Phase 5 (Nonograms) was approved by
 the product owner and merged into `main` through PR #110 on 2026-12-26. Phase 6
 (2048) was approved by the product owner and merged into `main` through PR #111
-on 2026-12-27. Phase 7 (Zip) is implemented locally on branch
-`agent/cartridge-phase7` and awaits product-owner preview, review and approval;
-Phase 8 has not started.
+on 2026-12-27. Phase 7 (Zip) was approved by the product owner and merged into
+`main` through PR #115 on 2026-12-27. Phase 8 (Minesweeper) was authorized by
+the product owner on 2026-12-27 and is implemented locally on branch
+`agent/cartridge-phase8`; it awaits product-owner preview, review and approval.
 
 Separately from the migration phases, the product owner approved the
 platform-owned strategic hint panel and its scoped runtime/presentation contract
@@ -327,12 +328,12 @@ one.
 - `packages/game-sdk` remains the shared executable game contract. The server
   registry joins manifest ids to explicit `GameDefinition` adapters; browser
   runtime games are composed from the generated manifests, while the legacy
-  browser adapter maps cover only the two unmigrated games. Sokoban's gameplay
-  lives in `packages/game-sokoban/runtime/`, Sudoku's in
-  `packages/sudoku/runtime/`, Nonograms' in `packages/nonograms/runtime/`,
-  2048's in `packages/game-2048/runtime/` and Zip's in
-  `packages/game-zip/runtime/`; Minesweeper stays on the legacy adapter until
-  Phase 8. The game runtime UI may use permitted framework libraries
+  browser adapter maps are empty. Sokoban's gameplay lives in
+  `packages/game-sokoban/runtime/`, Sudoku's in `packages/sudoku/runtime/`,
+  Nonograms' in `packages/nonograms/runtime/`, 2048's in
+  `packages/game-2048/runtime/`, Zip's in `packages/game-zip/runtime/` and
+  Minesweeper's in `packages/game-minesweeper/runtime/`. The game runtime UI may
+  use permitted framework libraries
   (React)
   and game-agnostic shared packages, but it may not import platform modules or
   the legacy game UI. The shared game logic under `packages/<game>/src` remains
@@ -518,6 +519,13 @@ difficulty also changes generated content, but its compact deterministic
 generator stays under the two-second budget, so it generates locally and does
 not opt into the pool.
 
+The build-generated runtime game metadata exposes the declared ordered rating
+tiers. The generic runtime Quick Play and Play Seed screens use that metadata to
+warm and select approved seeds, pass a selected seed through the existing
+seed-review input and report prepared plays through the shared pool helpers, so
+runtime pool games keep the same catalog, offline cache and play history without
+a game-id branch.
+
 ## Game contract
 
 The shared game contract is documented in [game contract](game-contract.md) and
@@ -535,11 +543,11 @@ gameplay header/page shell and game-placed strategic hint trigger. The
 platform-owned strategic hint panel lives in
 `apps/web/src/PlatformHintPanel.tsx` and `platform-hint.css` and is mounted by
 the player shell. Sokoban (Phase 3), Sudoku (Phase 4), Nonograms (Phase 5,
-merged through PR #110), 2048 (Phase 6, merged through PR #111) and Zip
-(Phase 7, implemented locally on branch `agent/cartridge-phase7`) use the
-isolated runtime with the shared gameplay header; Sudoku and Nonograms use the
-platform hint panel. The remaining inherited game (Minesweeper) continues on the
-legacy browser adapter until Phase 8. The server compatibility map is
+merged through PR #110), 2048 (Phase 6, merged through PR #111), Zip
+(Phase 7, merged through PR #115) and Minesweeper (Phase 8, implemented locally
+on branch `agent/cartridge-phase8`) use the isolated runtime with the shared
+gameplay header; Sudoku and Nonograms use the platform hint panel. No game
+remains on the legacy browser adapter. The server compatibility map is
 built from the definitions and injected into the platform registrations. Daily
 challenges now derive their registry from the same definitions, so a new game
 with `generation` and `leaderboard` is eligible without a challenge adapter. Game
@@ -551,9 +559,9 @@ composition; a new game supplies a `GameDefinition`, not a separate server
 adapter shape. On the web, board identity, initial save creation and pack level
 materialization come from the shared definitions for legacy games; runtime
 games use server-materialized pack levels and board keys cached with the pack.
-Only the remaining inherited unmigrated game (Minesweeper) still has a
-`WebGame` player, presentation or bridge surface. Runtime games have none, and
-new games must not add one.
+No game still has a `WebGame` player, presentation or bridge surface; the
+remaining temporary legacy shell is scheduled for Phase 9 removal. Runtime games
+have none, and new games must not add one.
 
 ## Current scope
 
@@ -571,12 +579,18 @@ use the platform-owned strategic hint panel without changing game hint policy.
 Pause/Resume, test-environment Auto Solve, the score and time boards, milestone
 celebrations and internal deterministic seeds; its legacy browser player,
 guide, History destination and user-facing seed surfaces are removed.
-Zip runs in the isolated runtime from Phase 7 (implemented locally on branch
-`agent/cartridge-phase7`) with Pause/Resume, platform Reset confirmation, Share,
-test-environment Auto Solve, the platform rated seed pool with curated-board
-fallback, the next-step hint with a pause-aware seven-second cooldown, its guide
-demonstrations, and offline package restore; its legacy browser files and its
-cache-floor branch in the shared seed pool are removed.
+Zip runs in the isolated runtime from Phase 7 (merged through PR #115) with
+Pause/Resume, platform Reset confirmation, Share, test-environment Auto Solve,
+the platform rated seed pool with curated-board fallback, the next-step hint
+with a pause-aware seven-second cooldown, its guide demonstrations, and offline
+package restore; its legacy browser files and its cache-floor branch in the
+shared seed pool are removed.
+Minesweeper runs in the isolated runtime from Phase 8 (implemented locally on
+branch `agent/cartridge-phase8`) with Pause/Resume, Share, test-environment Auto
+Solve, the no-Reset control set, seeded Quick Play, Play Seed and pool
+reporting, the declared `Flags` leaderboard fact, Daily Challenges and offline
+package restore; its legacy browser player, guide, CSS, adapter and browser
+registry entries are removed.
 Nonograms includes a built-in Color pixel-art pack and Color Quick Play; Color
 and Classic results use separate leaderboard boards. Color is beta content
 declared in the manifest (`beta` choice and `betaPacks`) and follows the account

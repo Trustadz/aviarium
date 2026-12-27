@@ -21,12 +21,12 @@ function clone<T>(value: T): T {
 }
 
 const adapterSources: Record<string, { file: string; demos: string }> = {
-  minesweeper: { file: 'apps/web/src/minesweeper-web.tsx', demos: 'minesweeperDemos' },
 }
 
 const runtimeDemoSources: Record<string, { file: string; demos: string }> = {
   sudoku: { file: 'packages/sudoku/runtime/RuntimeSudokuGuide.tsx', demos: 'guideDemoContent' },
   '2048': { file: 'packages/game-2048/runtime/RuntimeTwenty48Guide.tsx', demos: 'guideDemoContent' },
+  minesweeper: { file: 'packages/game-minesweeper/runtime/RuntimeMinesweeperGuide.tsx', demos: 'guideDemoContent' },
   nonograms: { file: 'packages/nonograms/runtime/RuntimeNonogramsGuide.tsx', demos: 'guideDemoContent' },
   sokoban: { file: 'packages/game-sokoban/runtime/helpers.ts', demos: 'guideDemoContent' },
   zip: { file: 'packages/game-zip/runtime/RuntimeZipGuide.tsx', demos: 'guideDemoContent' },
@@ -43,13 +43,7 @@ const frozenGameUiFiles = {
   "sudoku": [],
   "nonograms": [],
   "zip": [],
-  "minesweeper": [
-    "apps/web/src/Minesweeper.tsx",
-    "apps/web/src/MinesweeperBoard.tsx",
-    "apps/web/src/MinesweeperGuide.tsx",
-    "apps/web/src/MinesweeperMinimap.tsx",
-    "apps/web/src/minesweeper-web.tsx"
-  ]
+  "minesweeper": []
 }
 
 const frozenAllowedGameImporters = {
@@ -67,8 +61,6 @@ const frozenAllowedGameImporters = {
     "apps/server/src/cartridge-adapters.ts"
   ],
   "minesweeper": [
-    "apps/web/src/registry.ts",
-    "apps/web/src/cartridge-definitions.ts",
     "apps/server/src/cartridge-adapters.ts"
   ],
   "sokoban": [
@@ -78,7 +70,6 @@ const frozenAllowedGameImporters = {
 
 const frozenPlatformGameIdBranchExceptions = [
   'apps/web/src/LibraryHero.tsx',
-  'apps/web/src/main.tsx',
 ] as const
 
 test('the committed generated registry is current and validated', () => {
@@ -364,7 +355,6 @@ test('each manifest omits capabilities that its games do not offer', () => {
 test('platform modules do not branch on game ids', () => {
   const exceptions = new Map([
     ['apps/web/src/LibraryHero.tsx', 'marketing announcements and a homepage pack cover'],
-    ['apps/web/src/main.tsx', 'legacy compact seed-share layout, to remove with the player shell'],
   ])
   const ignored = new Set([
     ...Object.values(architectureConfig.gameUiFiles).flat(),

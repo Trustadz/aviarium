@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { generateQuickPuzzle, quickPlayVersion } from '../dist/packages/sudoku/src/quick-play.js'
 import { quickPlayId } from '../dist/packages/sudoku/src/seed-code.js'
-import { formatSeedCode as formatGameSeedCode } from '../dist/packages/game-sdk/src/seed-code.js'
+import { formatSeedCode as formatGameSeedCode, parseSeedCode } from '../dist/packages/game-sdk/src/seed-code.js'
 import { zipColumn, zipRow } from '../dist/packages/game-zip/src/rules.js'
 import { generateZipPuzzle } from '../dist/packages/game-zip/src/generation.js'
 import { createZipAttempt, zipGeneratorVersion, zipLevelId } from '../dist/packages/game-zip/src/contracts.js'
@@ -284,6 +284,24 @@ async function zipGuideFrame(page, demo) {
   const frame = await handle.contentFrame()
   if (!frame) throw new Error('The Zip guide frame is unavailable: ' + demo)
   await frame.locator('.zip-guide-runtime').waitFor({ timeout: 20000 })
+  return frame
+}
+
+async function minesweeperRuntimeFrame(page) {
+  const handle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
+    { state: 'attached', timeout: 20000 })
+  const frame = await handle.contentFrame()
+  if (!frame) throw new Error('The Minesweeper runtime frame is unavailable.')
+  await frame.locator('.minesweeper-play').waitFor({ timeout: 20000 })
+  return frame
+}
+
+async function minesweeperGuideFrame(page, demo = 'example') {
+  const handle = await page.waitForSelector('.cartridge-guide-example[data-demo="' + demo +
+    '"] iframe.cartridge-frame', { state: 'attached', timeout: 20000 })
+  const frame = await handle.contentFrame()
+  if (!frame) throw new Error('The Minesweeper guide frame is unavailable: ' + demo)
+  await frame.locator('.minesweeper-guide-runtime').waitFor({ timeout: 20000 })
   return frame
 }
 
@@ -792,20 +810,23 @@ async function practiceGameGuides(browser, token) {
     await zipTimerOn
 
     await open('minesweeper')
-    const practice = page.getByRole('grid', { name: 'Minesweeper practice board' })
+    const minesweeperGuide = await minesweeperGuideFrame(page, 'example')
+    const practice = minesweeperGuide.getByRole('grid', { name: 'Minesweeper practice board' })
     await practice.locator('.ms-cell').nth(14).tap()
-    await page.getByText('The number counts the mines in the eight neighbouring squares.', { exact: false }).waitFor()
-    await page.getByRole('button', { name: 'Flag mode', exact: true }).tap()
+    await minesweeperGuide.getByText('The number counts the mines in the eight neighbouring squares.', { exact: false }).waitFor()
+    await minesweeperGuide.getByRole('button', { name: 'Flag mode', exact: true }).tap()
     await practice.locator('.ms-cell:not(.is-revealed)').first().tap()
-    await page.getByText('Flag toggled.', { exact: false }).waitFor()
-    await page.getByRole('button', { name: 'Reset example' }).tap()
+    await minesweeperGuide.getByText('Flag toggled.', { exact: false }).waitFor()
+    await minesweeperGuide.getByRole('button', { name: 'Reset example' }).tap()
     assert.equal(await practice.locator('.ms-cell.is-revealed').count(), 0)
 
-    // A real Quick Play board: reveal, flag, then lose. Resume and seed
-    // replay are covered by the game's unit tests and the manual checklist.
+    // A real Quick Play board: reveal, flag, share, pause, then lose. Resume
+    // and seed replay are covered by the game's unit tests and the manual
+    // checklist.
     await page.goto(origin + '/games/minesweeper')
-    await page.getByRole('button', { name: 'Start sweep', exact: true }).tap()
-    const board = page.getByRole('grid', { name: 'Minesweeper board' })
+    await page.getByRole('button', { name: 'Start puzzle', exact: true }).tap()
+    const minesweeperFrame = await minesweeperRuntimeFrame(page)
+    const board = minesweeperFrame.getByRole('grid', { name: 'Minesweeper board' })
     await board.waitFor()
     // A long press places exactly one flag and must not toggle it again when
     // the browser follows the gesture with contextmenu and click events.
@@ -822,33 +843,40 @@ async function practiceGameGuides(browser, token) {
     await minesweeperTouch.detach()
     await board.locator('.ms-cell').nth(40).tap()
     assert.equal(await board.locator('.ms-cell.is-flagged').count(), 1, 'the flag survives the reveal')
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+    assert.ok(await minesweeperFrame.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
       document.documentElement.scrollHeight <= innerHeight), 'Minesweeper fits a phone')
+    await page.getByRole('button', { name: 'Share', exact: true }).tap()
+    const shareCode = await page.locator('.cartridge-share-code').innerText()
+    const parsedShare = parseSeedCode(shareCode, 'minesweeper')
+    assert.ok(parsedShare.ok, 'Share produces a Minesweeper seed code')
+    assert.equal(parsedShare.value.game, 'minesweeper')
+    assert.ok(['easy', 'medium', 'hard', 'extreme', 'genius']
+      .includes(parsedShare.value.board.difficulty), 'the shared board carries a difficulty')
+    await page.getByRole('button', { name: 'Close', exact: true }).tap()
+    await page.locator('.cartridge-share-code').waitFor({ state: 'detached' })
     const minesweeperSeconds = async () => {
-      const value = await page.locator('.minesweeper-scores > div').nth(1).locator('strong').innerText()
-      const [minutes, seconds] = value.split(':').map(Number)
-      return minutes * 60 + seconds
+      const value = await minesweeperFrame.locator('.cds-gameplay-header-time').textContent()
+      const match = value.match(/(\d+):(\d+)/)
+      if (!match) throw new Error('The Minesweeper timer is unavailable.')
+      return Number(match[1]) * 60 + Number(match[2])
     }
     await page.waitForTimeout(1200)
     await page.getByRole('button', { name: 'Pause', exact: true }).tap()
-    await page.locator('.minesweeper-pause').waitFor()
+    await page.locator('.cartridge-pause').waitFor()
     const pausedAt = await minesweeperSeconds()
     await page.waitForTimeout(1400)
     assert.equal(await minesweeperSeconds(), pausedAt, 'the timer is frozen while paused')
     await page.getByRole('button', { name: 'Resume game' }).tap()
     await page.waitForTimeout(1400)
     assert.ok(await minesweeperSeconds() > pausedAt, 'the timer resumes from the paused value')
-    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
-    await page.locator('.minesweeper-pause').waitFor()
+    await minesweeperFrame.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await page.locator('.cartridge-pause').waitFor()
     const blurredAt = await minesweeperSeconds()
     await page.waitForTimeout(1400)
     assert.equal(await minesweeperSeconds(), blurredAt, 'the timer is frozen while the window is unfocused')
     await page.getByRole('button', { name: 'Resume game' }).tap()
-    // Reset lives in the top bar, not beside the board/minimap.
-    await page.getByRole('button', { name: 'Reset', exact: true }).tap()
-    await page.waitForTimeout(400)
-    assert.equal(await board.locator('.ms-cell.is-revealed').count(), 0, 'top-bar reset clears the board')
-    await board.locator('.ms-cell').nth(40).tap()
+    assert.equal(await page.getByRole('button', { name: 'Reset', exact: true }).count(), 0,
+      'Minesweeper offers no Reset')
     await until(async () => {
       const data = await latestSave()
       return data?.game === 'minesweeper' && data.completed === false
@@ -857,7 +885,7 @@ async function practiceGameGuides(browser, token) {
     assert.ok(saved?.mines?.length, 'the Mine layout is saved')
     const loseAt = saved.mines.find(cell => !saved.flags.includes(cell))
     assert.ok(loseAt !== undefined, 'a hidden mine is available')
-    await page.getByRole('grid', { name: 'Minesweeper board' }).locator('.ms-cell').nth(loseAt).tap()
+    await board.locator('.ms-cell').nth(loseAt).tap()
     const lossSheet = page.locator('.result-sheet-overlay')
     await lossSheet.waitFor()
     assert.equal(await lossSheet.locator('.result-sheet-details').getAttribute('data-open'), 'false',
@@ -869,6 +897,8 @@ async function practiceGameGuides(browser, token) {
     await page.getByRole('heading', { name: 'Minesweeper', exact: true, level: 1 }).waitFor()
     // The menu is a same-document route change; give it a beat before a full
     // document navigation so a late route update cannot win the race.
+    await page.waitForTimeout(500)
+
     await page.waitForTimeout(500)
 
     const tallSeed = 'z3.tall-9'

@@ -1021,7 +1021,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
           }
         }}/>
       : playing && LegacyPlayer ? <LegacyPlayer key={playing.session.id} session={playing.session} level={playing.level} pack={playing.pack}
-        preferences={playingPreferences} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode} compact={playing.game.id === 'minesweeper'}/> : undefined}
+        preferences={playingPreferences} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode}/> : undefined}
         bestMs={playing.challenge ? undefined : Number.isFinite(bestMs) ? bestMs : undefined}
         bestScore={playing.challenge ? undefined : bestScore || undefined}
         testMode={Boolean(account?.testRole)} reportResult={playing.review ? () => undefined : reportResult} celebrateMilestone={playing.review ? undefined : celebrateMilestone} persist={playing.review ? () => Promise.resolve() : data => record(playing, data)}

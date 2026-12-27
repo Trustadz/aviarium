@@ -30,7 +30,7 @@
     "className": "minesweeper-theme",
     "palette": {
       "light": {
-        "surface": "#fffdf2",
+        "surface": "#f4edf7",
         "text": "#38283f",
         "muted": "#685273",
         "accent": "#694084",
@@ -43,7 +43,7 @@
         "feedback": "#503066"
       },
       "dark": {
-        "surface": "#30213c",
+        "surface": "#20172a",
         "text": "#faeff9",
         "muted": "#ccbad1",
         "accent": "#dbc0f2",
@@ -190,17 +190,18 @@
       3
     ],
     "packageFormatVersion": 1,
-    "packageVersion": 1,
+    "packageVersion": 2,
     "modes": [
       "gameplay",
       "review",
       "seed-review",
       "guide-demo"
     ],
-    "entry": "apps/web/src/Minesweeper.tsx",
+    "entry": "packages/game-minesweeper/runtime/entry.tsx",
     "workers": [],
     "styles": [
-      "apps/web/src/minesweeper.css"
+      "packages/game-minesweeper/runtime/minesweeper.css",
+      "packages/game-minesweeper/runtime/runtime.css"
     ],
     "resources": []
   },
@@ -289,5 +290,15 @@
       "example"
     ]
   },
-  "order": 4
+  "order": 4,
+  "presentationFacts": [
+    {
+      "key": "flags",
+      "label": {
+        "source": "game",
+        "key": "Flags"
+      },
+      "format": "number"
+    }
+  ]
 }

@@ -171,6 +171,48 @@
   background: var(--game-page);
 }
 
+/* minesweeper platform theme tokens (manifest-derived) */
+:is(.app:not(.reader) .minesweeper-theme,
+.app:not(.reader).minesweeper-theme,
+.app:not(.reader):has(> .game-theme.minesweeper-theme)) {
+  --surface: #f4edf7;
+  --text: #38283f;
+  --muted: #685273;
+  --accent: #694084;
+  --accent-strong: #503066;
+  --button-text: #fffbfd;
+  --tint: #eddef1;
+  --border: #c2b1ca;
+  --error-background: #f7e1e8;
+  --error-text: #7b1f3a;
+  --feedback: #503066;
+  --game-page: #f4edf7;
+  color: var(--text);
+}
+:is(.app[data-theme=dark]:not(.reader) .minesweeper-theme,
+.app[data-theme=dark]:not(.reader).minesweeper-theme,
+.app[data-theme=dark]:not(.reader):has(> .game-theme.minesweeper-theme)) {
+  --surface: #20172a;
+  --text: #faeff9;
+  --muted: #ccbad1;
+  --accent: #dbc0f2;
+  --accent-strong: #ead4fa;
+  --button-text: #2c1a3a;
+  --tint: #483254;
+  --border: #765d83;
+  --error-background: #4a2035;
+  --error-text: #ffd4e2;
+  --feedback: #ead4fa;
+  --game-page: #20172a;
+  color: var(--text);
+}
+:is(.app:not(.reader):has(> .game-theme.minesweeper-theme)) {
+  background: var(--game-page);
+}
+:is(.app[data-theme=dark]:not(.reader):has(> .game-theme.minesweeper-theme)) {
+  background: var(--game-page);
+}
+
 /* sokoban platform theme tokens (manifest-derived) */
 :is(.app:not(.reader) .sokoban-theme,
 .app:not(.reader).sokoban-theme,

@@ -10,10 +10,12 @@ game's legacy browser surface. Phase 4 completed the second game migration
 contract; it was approved by the product owner on 2026-12-23 and merged into
 `main` through PR #108. Phase 5 (Nonograms) was approved by the product owner
 and merged into `main` through PR #110 on 2026-12-26. Phase 6 (2048) was
-approved and merged into `main` through PR #111 on 2026-12-27. Phases 1–6 are
-complete and merged; Phase 7 (Zip) is implemented locally on branch
-`agent/cartridge-phase7` and awaits product-owner preview, review and approval.
-The separately approved mandatory
+approved and merged into `main` through PR #111 on 2026-12-27. Phase 7 (Zip) was
+approved and merged into `main` through PR #115 on 2026-12-27. Phase 8
+(Minesweeper) was authorized by the product owner on 2026-12-27 and is
+implemented locally on branch `agent/cartridge-phase8`; it awaits product-owner
+preview, review and approval. Phases 1–7 are complete and merged. The separately
+approved mandatory
 How to Play change is implemented at manifest schema version 2. Two further
 optional manifest extensions were approved by the product owner on 2026-12-23
 for Phase 5 and are implemented: beta declarations for Quick Play choices and
@@ -27,8 +29,8 @@ hint panel architecture and its scoped contract changes on 2026-12-26: runtime
 contract and protocol version 3 add the `hint` and `hintAction` messages, and
 Aviarium now renders, positions and styles the strategic hint panel over the
 platform top bar and runtime header. It was merged into `main` through PR #113;
-no other games are migrated, and Zip's next-step hint remains unchanged. The
-decision record is
+it does not migrate another game, and Zip's next-step hint remains game-owned in
+its Phase 7 runtime. The decision record is
 [the platform-owned strategic hint panel record](cartridge-contract-proposal-platform-hint-panel.md)
 and the implementation/verification record is
 [the platform-owned strategic hint panel](platform-hint-panel.md).
@@ -45,8 +47,8 @@ and their responsible phases are recorded in
 game, including runtime games; its data-only discovery surface is the manifest.
 The approved integration path for a new game is the runtime package. The old
 executable browser presentation (`WebGame` player, preview, guide-demo,
-seed and offline bridges) is temporary for the one inherited game that has not
-migrated (Minesweeper) and is not a new-game mechanism. Phase
+seed and offline bridges) is no longer used by any game and is scheduled for
+Phase 9 removal; it is not a new-game mechanism. Phase
 2's implementation evidence is in [the Phase 2 report](cartridge-phase-2-report.md).
 Phase 2 was approved by the product owner on 2026-12-18 and merged into `main`;
 Phase 3 was approved and merged into `main`; Phase 4 was approved and merged
@@ -83,10 +85,11 @@ discover, present, validate and package one game. It contains no components,
 callbacks, imports, game logic or executable presentation. A migrated game has no
 browser game implementation: all of its browser gameplay, preparation, guide
 demos and other game-specific computation runs from its runtime package. Sokoban
-(Phase 3), Sudoku (Phase 4), Nonograms (Phase 5, merged through PR #110), 2048 (Phase 6, merged through PR
-#111) and Zip (Phase 7, implemented locally on branch `agent/cartridge-phase7`)
-have no browser game implementation; the remaining inherited game (Minesweeper)
-still uses a temporary legacy browser adapter. The server-side
+(Phase 3), Sudoku (Phase 4), Nonograms (Phase 5, merged through PR #110), 2048
+(Phase 6, merged through PR #111), Zip (Phase 7, merged through PR #115) and
+Minesweeper (Phase 8, implemented locally on branch `agent/cartridge-phase8`)
+have no browser game implementation; no game still uses a legacy browser adapter.
+The server-side
 `GameDefinition` remains the shared semantic contract for every game, including
 runtime games.
 
@@ -323,12 +326,12 @@ action. Player migration phases must make the
 runtime/player behavior match these declarations. Phase 1 did not change the
 players; Phase 2 implemented Sokoban's runtime gameplay shell, Phase 3
 completed its migration, Phase 4 completed Sudoku's, Phase 5 completed
-Nonograms', Phase 6 completed 2048's (merged through PR #111) and Phase 7
-completed Zip's locally on branch `agent/cartridge-phase7`. The platform-owned
-strategic hint panel change merged through PR #113 updates Sudoku's and
-Nonograms' hint presentation without migrating another game. The remaining
-inherited game follows in Phase 8. New games use the runtime
-path regardless of this existing-game matrix.
+Nonograms', Phase 6 completed 2048's (merged through PR #111), Phase 7 completed
+Zip's (merged through PR #115) and Phase 8 completed Minesweeper's locally on
+branch `agent/cartridge-phase8`. The platform-owned strategic hint panel change
+merged through PR #113 updates Sudoku's and Nonograms' hint presentation without
+migrating another game. New games use the runtime path regardless of this
+existing-game matrix.
 
 ## Standard controls and runtime modes
 
@@ -535,9 +538,9 @@ to concrete light/dark values in Phase 2; Sudoku's platform-variable references
 were also resolved so the shipped palette is concrete. Internal game CSS may
 still use its own custom properties and reader fallbacks. Sokoban's game CSS is
 bundled into its runtime package from Phase 3, Sudoku's from Phase 4,
-Nonograms' from Phase 5, 2048's from Phase 6 and Zip's from Phase 7, while the
-platform theme CSS for runtime games is generated from the manifest palette.
-The remaining inherited legacy game keeps its browser CSS until Phase 8.
+Nonograms' from Phase 5, 2048's from Phase 6, Zip's from Phase 7 and
+Minesweeper's from Phase 8, while the platform theme CSS for runtime games is
+generated from the manifest palette.
 
 Runtime-migrated game routes use the manifest game surface. The game menu, the
 game page frame and the isolated runtime share that background, and the platform
@@ -572,14 +575,12 @@ manifest declares the demo ids only when the game provides demonstrations; every
 demo reference must be declared, every declared demo must be referenced, and a
 game with demos needs the `guide-demo` runtime mode and its game-owned
 implementation. Games without demos need no demo components, mappings,
-placeholders or `guide-demo` mode. Legacy browser adapters export matching guide
-components only for games that still use the legacy path; runtime games provide
+placeholders or `guide-demo` mode. Legacy browser adapters are now unused; runtime games provide
 their demo content in the runtime package. The repository test compares declared
 demos with the runtime/adapter implementation when demos are declared. Guide
 demos are not a general tutorial programming framework. Sokoban runs its guide
 demos in the isolated guide-demo mode from Phase 3, Sudoku from Phase 4,
-Nonograms from Phase 5, 2048 from Phase 6 and Zip from Phase 7. The remaining
-inherited legacy game continues to use its browser guide-demo components until
+Nonograms from Phase 5, 2048 from Phase 6, Zip from Phase 7 and Minesweeper from
 Phase 8.
 
 ## Runtime package metadata
@@ -602,8 +603,8 @@ byte sizes and package/contract versions. A runtime may receive only resources
 and worker source declared by its current verified package; there is no general
 resource fetch proxy. Assets the runtime may need are declared rather than
 fetched from same-origin URLs. Sokoban is packaged this way from Phase 3,
-Sudoku from Phase 4, Nonograms from Phase 5 and 2048 from Phase 6; the other two
-games remain on legacy source entries until their phases.
+Sudoku from Phase 4, Nonograms from Phase 5, 2048 from Phase 6, Zip from Phase
+7 and Minesweeper from Phase 8.
 
 Shipped manifests declare manifest schema version 2, runtime contract version
 **3** and `supportedContractVersions: [3]`. The current host supports runtime
@@ -620,12 +621,12 @@ Sokoban's, Sudoku's, Nonograms' and 2048's package versions are **3**: their
 rebuilt runtime packages use the contract-3 platform hint protocol (2048 and
 Sokoban have no strategic hint UI but are rebuilt under the current runtime
 contract; Sudoku and Nonograms use the platform panel). Package versions were 2
-for the prepared-level handoff before this change. The inherited Zip and
-Minesweeper manifests update their contract metadata to 3 / [3] but keep
-`packageVersion: 1` because they do not ship runtime packages yet. Package
-versions, package generations and the host's preferred/fallback cache selection
-are otherwise unchanged: an older compatible cached generation stays usable when
-a newer package is unavailable, interrupted or corrupt.
+for the prepared-level handoff before this change. Zip's and Minesweeper's
+package versions are **2**: they build their first packaged runtimes under
+contract 3. Package versions, package generations and the host's
+preferred/fallback cache selection are otherwise unchanged: an older compatible
+cached generation stays usable when a newer package is unavailable, interrupted
+or corrupt.
 
 ## Isolated runtime host and package verification
 
@@ -744,15 +745,15 @@ generated manifest registry to explicit executable adapter maps. Runtime browser
 games are composed directly from their generated manifests and packages:
 
 - `apps/server/src/cartridge-adapters.ts` + `game-registry.ts`; Sokoban's,
-  Sudoku's, Nonograms' and 2048's game packages are still imported by the server
-  adapter for validation and generation.
-- `apps/web/src/cartridge-definitions.ts` + `game-definitions.ts` for the two
-  inherited games whose browser adapters have not migrated yet (Zip and
-  Minesweeper). Sokoban, Sudoku, Nonograms and 2048 are absent from this legacy
-  map; the registry composes them from their manifests and runtimes. A new
-  runtime game must not add an entry here.
-- `apps/web/src/registry.ts` composes runtime-game metadata and the remaining
-  legacy presentations. A new runtime game does not add a legacy adapter there.
+  Sudoku's, Nonograms', 2048's, Zip's and Minesweeper's game packages are still
+  imported by the server adapter for validation and generation.
+- `apps/web/src/cartridge-definitions.ts` + `game-definitions.ts` remain as an
+  empty legacy adapter map; all six games are absent from it and the registry
+  composes them from their manifests and runtimes. A new runtime game must not
+  add an entry here.
+- `apps/web/src/registry.ts` composes runtime-game metadata; no game uses the
+  legacy presentation map. A new runtime game does not add a legacy adapter
+  there.
 - `apps/web/src/cartridge-host.ts` and `CartridgePlayer.tsx` for the isolated
   runtime host and platform gameplay shell, driven by the manifest runtime data.
 
@@ -781,9 +782,8 @@ self-contained runtime entry under `packages/<game>/runtime/`, and the
 corresponding server-adapter/generated-registration entries. Run
 `npm run cartridges:generate` only after all required files, assets and server
 adapter registration exist; never hand-edit the generated registration. It does
-not require or permit a legacy browser adapter. Only the one inherited game
-whose non-gameplay surface has not migrated still has entries in the transitional
-legacy web maps; Sokoban, Sudoku, Nonograms, 2048 and Zip have none. A new game must not add entries to
+not require or permit a legacy browser adapter. The transitional legacy web maps
+are now empty; all six games use the manifest/runtime path. A new game must not add entries to
 `apps/web/src/cartridge-definitions.ts`, the legacy adapter map in
 `apps/web/src/registry.ts`, or `apps/web/game-assets.ts`. The boundary test
 rejects a platform module that imports a game package or game UI outside the
@@ -934,7 +934,10 @@ reports and [Phase 5 verification](cartridge-phase-5-verification.md) /
 historical records of those branches. The platform-owned strategic hint panel
 change was merged into `main` through PR #113; its verification record is
 [the platform-owned strategic hint panel](platform-hint-panel.md). Phase 7 (Zip)
-is implemented locally on branch `agent/cartridge-phase7` and awaits
-product-owner preview, review and approval; see the
+was approved and merged into `main` through PR #115 on 2026-12-27; see the
 [Phase 7 report](cartridge-phase-7-report.md) and
-[Phase 7 verification](cartridge-phase-7-verification.md).
+[Phase 7 verification](cartridge-phase-7-verification.md). Phase 8 (Minesweeper)
+is implemented locally on branch `agent/cartridge-phase8` and awaits
+product-owner preview, review and approval; see the
+[Phase 8 report](cartridge-phase-8-report.md) and
+[Phase 8 verification](cartridge-phase-8-verification.md).

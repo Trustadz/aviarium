@@ -2,11 +2,11 @@
 
 Status: shipped game with two variations, **Classic Nonograms** and **Color
 Nonograms**. Phase 5 migrated Nonograms to the isolated cartridge runtime; it
-was merged into `main` through PR #110 on 2026-12-26. On branch
-`agent/platform-hint-panel` its strategic hint presentation moves to the
-platform-owned strategic hint panel (runtime contract/protocol v3, approved by
-the product owner on 2026-12-26 and awaiting owner review); game hint policy,
-accounting, cooldowns and saved state are unchanged. This document records the
+was merged into `main` through PR #110 on 2026-12-26. Its strategic hint
+presentation moved to the platform-owned strategic hint panel (runtime
+contract/protocol v3, approved by the product owner on 2026-12-26 and merged
+through PR #113 on 2026-12-27); game hint policy, accounting, cooldowns and
+saved state are unchanged. This document records the
 product and technical decisions for the game. Platform-wide rules are in
 [rules for adding a game](../new-game-rules.md),
 [the cartridge contract](../cartridge-contract.md) and
@@ -196,8 +196,8 @@ Phase 5 migration record is in the
 ### Hints
 
 - Nonograms uses the game-placed shared strategic hint trigger and the
-  platform-owned strategic hint panel (runtime contract/protocol v3, branch
-  `agent/platform-hint-panel`). The platform panel is a non-modal overlay over
+  platform-owned strategic hint panel (runtime contract/protocol v3, merged
+  through PR #113). The platform panel is a non-modal overlay over
   the Aviarium top bar and the runtime header, positioned from the game-reported
   board top (`playAreaTop`) with an 8px gap above the board. It shows the
   technique title inline bold followed by ` – ` and the explanation in normal
@@ -270,7 +270,7 @@ Phase 5 migration record is in the
   card-based hint surface (which stayed open through forced-cell marks, forgot
   dismissed hints and used a numeric cooldown bar) is removed; the in-runtime
   shared panel introduced with Phase 5 was superseded by the platform-owned
-  panel on branch `agent/platform-hint-panel`.
+  panel merged through PR #113.
 
 ### Guide
 
@@ -356,8 +356,8 @@ already held remain as before.
   (limited to those extensions). Manifest schema version 2, package format 1,
   Nonograms' save formats/ruleset and seed formats are unchanged. Runtime
   contract version is now 3 (host supports contract/protocol versions [2, 3])
-  for the platform-owned strategic hint panel on branch
-  `agent/platform-hint-panel`; the Nonograms package version is 3. Cached
+  for the platform-owned strategic hint panel merged through PR #113; the
+  Nonograms package version is 3. Cached
   contract-2 packages keep their embedded panel and protocol 2.
 - Nonograms' legacy browser player, guide, hint drawer, quick-play worker,
   Color helper, stroke helper, CSS, messages and platform branches are removed.

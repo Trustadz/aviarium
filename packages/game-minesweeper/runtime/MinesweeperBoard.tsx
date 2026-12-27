@@ -1,8 +1,7 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { Bomb, Flag } from 'lucide-react'
-import type { MinesweeperContent } from '../../../packages/game-minesweeper/src/types.js'
-import { adjacentMines } from '../../../packages/game-minesweeper/src/rules.js'
-import { useT } from './i18n.js'
+import type { MinesweeperContent } from '../src/types.js'
+import { adjacentMines } from '../src/rules.js'
 
 export interface MinesweeperView {
   mines: ReadonlySet<number>
@@ -13,7 +12,7 @@ export interface MinesweeperView {
 }
 
 export function MinesweeperBoard({ content, view, cursor, cellSize, label, flagMode, disabled,
-  autoFocus, className, onPrimary, onSecondary, onCursor, onKeyDown }: {
+  autoFocus, className, translate, onPrimary, onSecondary, onCursor, onKeyDown }: {
   content: MinesweeperContent
   view: MinesweeperView
   cursor: number
@@ -23,12 +22,13 @@ export function MinesweeperBoard({ content, view, cursor, cellSize, label, flagM
   disabled?: boolean
   autoFocus?: boolean
   className?: string
+  translate: (message: string, values?: Record<string, string | number>) => string
   onPrimary: (cell: number) => void
   onSecondary: (cell: number) => void
   onCursor: (cell: number) => void
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>, cell: number) => void
 }) {
-  const t = useT()
+  const t = translate
   const refs = useRef(new Map<number, HTMLButtonElement>())
   const press = useRef<{ timer: number; cell: number; pointerId: number; x: number; y: number } | undefined>(undefined)
   const skipClick = useRef<number | null>(null)

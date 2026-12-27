@@ -15,16 +15,13 @@ import {
   defaultConnectMessage, defaultContinueLabel, defaultFavoriteKey, defaultLevelTitle, defaultResultDetail,
   runtimePackPresentation,
 } from './game-defaults.js'
-import { minesweeperDemos, minesweeperWeb } from './minesweeper-web.js'
 
 interface WebCartridgeAdapter {
   game: WebGameAdapter
   demos: Readonly<Record<string, ComponentType<GuideExampleProps>>>
 }
 
-const adapters: Readonly<Record<string, WebCartridgeAdapter>> = {
-  minesweeper: { game: minesweeperWeb, demos: minesweeperDemos },
-}
+const adapters: Readonly<Record<string, WebCartridgeAdapter>> = {}
 
 function guideSections(manifest: CartridgeManifest, locales: CartridgeLocaleResources,
   demos: Readonly<Record<string, ComponentType<GuideExampleProps>>>): GuideSection[] | undefined {

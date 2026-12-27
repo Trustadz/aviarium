@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react'
-import type { MinesweeperContent } from '../../../packages/game-minesweeper/src/types.js'
+import type { MinesweeperContent } from '../src/types.js'
 import type { MinesweeperView } from './MinesweeperBoard.js'
-import { useT } from './i18n.js'
 
 interface Viewport {
   left: number
@@ -26,14 +25,15 @@ function percentage(value: number, total: number) {
  * current viewport. Tapping or dragging it jumps the board. This is the same
  * navigation aid used by Minesweeper X and negfeed on large boards.
  */
-export function MinesweeperMinimap({ content, view, wrapRef, sizeKey, onJump }: {
+export function MinesweeperMinimap({ content, view, wrapRef, sizeKey, translate, onJump }: {
   content: MinesweeperContent
   view: MinesweeperView
   wrapRef: RefObject<HTMLDivElement | null>
   sizeKey: number
+  translate: (message: string, values?: Record<string, string | number>) => string
   onJump: (x: number, y: number) => void
 }) {
-  const t = useT()
+  const t = translate
   const [viewport, setViewport] = useState<Viewport>(emptyViewport)
   const dragging = useRef<number | null>(null)
   const cells = useMemo(() => Array.from({ length: content.width * content.height }, (_, cell) => {

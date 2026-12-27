@@ -6,8 +6,9 @@ approved the platform-owned hint panel architecture and its scoped
 runtime/presentation contract changes on 2026-12-26. The approved contract
 decision is recorded in
 [the platform hint contract record](cartridge-contract-proposal-platform-hint-panel.md).
-Phase 7 (Zip) was implemented later on branch `agent/cartridge-phase7`; Zip keeps
-its game-owned next-step hint.
+Phase 7 (Zip) was implemented later and merged through PR #115 on 2026-12-27;
+Zip keeps its game-owned next-step hint. Phase 8 (Minesweeper) is implemented
+locally on branch `agent/cartridge-phase8`; Minesweeper declares no hints.
 
 ## Summary
 
@@ -27,7 +28,7 @@ game layout, and duplicated panel markup/CSS in every cartridge. The change
 moves that presentation to Aviarium and introduces the typed runtime protocol v3
 hint contract. Zip's next-step hints are unaffected; at that approval no other
 game was migrated. Phase 7 later migrated Zip without moving its next-step hint
-to the strategic panel.
+to the strategic panel, and Phase 8 migrated Minesweeper, which declares no hints.
 
 ## Ownership
 
@@ -103,11 +104,10 @@ hiding it.
 - Package format stays 1; manifest schema stays 2; no new manifest fields are
   introduced. Shipped manifests declare contract 3 / supported `[3]`. Packages
   for Sokoban, Sudoku, Nonograms and 2048 are version 3 (rebuilt under contract
-  3; only Sudoku and Nonograms expose strategic hints), while the legacy Zip and
-  Minesweeper manifests keep package version 1 and only update their contract
-  metadata. The Phase 6 (2048) migration merged through PR #111 is included in
-  this branch's base; 2048 has no strategic hint UI and its behaviour, saves and
-  seeds are unchanged.
+  3; only Sudoku and Nonograms expose strategic hints). Zip's and Minesweeper's
+  runtime packages are version 2 from Phases 7 and 8. The Phase 6 (2048)
+  migration merged through PR #111 is included in the base; 2048 has no strategic
+  hint UI and its behaviour, saves and seeds are unchanged.
 - Game saves, hint-state formats, seeds, generators, rulesets and history are
   unchanged. No hint state moved into the platform.
 
@@ -229,7 +229,7 @@ restoration and legacy cache migration.
 
 ## Preview and manual acceptance
 
-Run a local test-environment preview from this branch using the
+Run a local test-environment preview from a checkout containing this change using the
 [development workflow](development.md#run-an-isolated-preview) and
 [test-mode settings](deployment.md#test-without-pocket-id), backed by a
 disposable database. Use a **secure origin** for acceptance: either an HTTPS
@@ -237,7 +237,7 @@ origin (a public preview alias or a trusted local certificate) or `localhost`
 through port forwarding. Packaged games, service workers and offline play need a
 secure context because browsers restrict Cache Storage, `crypto.subtle` and
 `crypto.randomUUID`; plain LAN HTTP cannot load a runtime package. Preview URLs
-are specific to the review host and are not recorded in this branch.
+are specific to the review host and are not recorded in the change.
 
 1. **Sudoku panel overlay and controls.** Open Sudoku Quick Play, request a
    hint. The panel starts at the top bar and covers the gameplay header; the
@@ -287,8 +287,8 @@ are specific to the review host and are not recorded in this branch.
   panel.
 - This change does not add a universal hint engine, a generic overlay framework,
   cross-boundary DOM access or game-id branches.
-- Phase 6 (2048) merged into `main` through PR #111 while this branch was in
-  review; the branch now includes that merge. 2048 was rebuilt under runtime
+- Phase 6 (2048) merged into `main` through PR #111 while this change was in
+  review; the change now includes that merge. 2048 was rebuilt under runtime
   contract/protocol 3 (package version 3) with no behaviour, save or seed
   changes, and it has no strategic hint UI; its smoke and the rest of the full
   browser suite pass.

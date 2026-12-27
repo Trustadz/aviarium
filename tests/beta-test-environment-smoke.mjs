@@ -7,6 +7,7 @@ import pg from 'pg'
 import { chromium } from 'playwright'
 import { createMinesweeperAttempt, quickMinesweeper } from '../dist/packages/game-minesweeper/src/contracts.js'
 import { applyMinesweeperMove, areaOf, encodeMove, initialMinesweeperState, sortedCells } from '../dist/packages/game-minesweeper/src/rules.js'
+import { formatSeedCode } from '../dist/packages/game-sdk/src/seed-code.js'
 
 const database = process.env.AVIARIUM_BETA_TEST_DATABASE_URL
 if (!database) throw new Error('Set AVIARIUM_BETA_TEST_DATABASE_URL.')
@@ -39,7 +40,7 @@ try {
     [digest(token), user.id])
 
   browser = await chromium.launch({ executablePath: process.env.AVIARIUM_CHROMIUM })
-  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } })
+  const context = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 390, height: 844 } })
   await context.addCookies([{ name: 'aviarium-test', value: token, url: origin }])
   const level = quickMinesweeper('beta-leaderboard-fixture', 'easy')
   const { content, seed, generatorVersion: version } = level
@@ -142,7 +143,27 @@ try {
   await page.goto(origin + '/leaderboards')
   await betaCard.waitFor()
   await betaStats.first().waitFor()
-  console.log('Passed test-mode beta defaults, opt-out, persistence, and leaderboard visibility for prior results.')
+
+  // Play Seed prepares the code in the runtime; Auto Solve then completes the
+  // run through the normal result and leaderboard paths in test mode.
+  const seedCode = formatSeedCode({
+    game: 'minesweeper', version: 3, seed: 'e.auto-smoke', board: { difficulty: 'easy' }, options: {},
+  })
+  await page.goto(origin + '/games/minesweeper/seed?code=' + encodeURIComponent(seedCode), { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
+  const runtimeHandle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
+    { state: 'attached', timeout: 20000 })
+  const gameFrame = await runtimeHandle.contentFrame()
+  if (!gameFrame) throw new Error('The Minesweeper runtime frame is unavailable.')
+  await gameFrame.locator('.minesweeper-play').waitFor({ timeout: 20000 })
+  assert.match(await gameFrame.locator('.cds-gameplay-header').innerText(), /Minesweeper/)
+  assert.match(await gameFrame.locator('.cds-gameplay-header-subtitle').innerText(), /Easy/)
+  await page.getByRole('button', { name: 'Auto solve', exact: true }).click()
+  await page.locator('.result-sheet-overlay').waitFor()
+  await page.getByRole('heading', { name: 'Board cleared!' }).waitFor()
+  await page.goto(origin + '/games/minesweeper/leaderboards/board/quick%3Aeasy', { waitUntil: 'networkidle' })
+  await page.locator('.leaderboard-tag').filter({ hasText: 'Flags: 0' }).first().waitFor({ timeout: 20000 })
+  console.log('Passed test-mode beta defaults, opt-out, persistence, leaderboard visibility, Play Seed, Auto Solve and the Flags fact.')
 } finally {
   await browser?.close()
   if (app.exitCode === null && app.signalCode === null) {

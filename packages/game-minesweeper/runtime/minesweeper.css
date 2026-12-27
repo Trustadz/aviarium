@@ -1,39 +1,69 @@
+/* Minesweeper · Ember lavender and plum theme. The runtime owns the board and
+   guide visuals; the platform owns gameplay chrome outside the isolated
+   document. */
+.minesweeper-theme {
+  --surface: #f4edf7; --text: #38283f; --muted: #685273;
+  --accent: #694084; --accent-strong: #503066; --button-text: #fffbfd;
+  --tint: #eddef1; --border: #c2b1ca;
+  --error-background: #f7e1e8; --error-text: #7b1f3a; --feedback: #503066;
+  --game-page: #f4edf7;
+  --ms-frame: #543366;
+  --ms-hidden: #d7bbdf; --ms-hidden-hover: #e3cde9;
+  --ms-revealed: #fff6fb; --ms-revealed-line: #e6d5ec;
+  --ms-mine-bg: #f2d3d9; --ms-explode: #9c365b; --ms-flag: #9c365b; --ms-wrong: #7b1f3a;
+  --ms-number-1: #0d6e9c; --ms-number-2: #2b7a4b; --ms-number-3: #b03a28;
+  --ms-number-4: #5b3a8a; --ms-number-5: #8a4b1f; --ms-number-6: #0f766e;
+  --ms-number-7: #3b3b3b; --ms-number-8: #6b5a45;
+  --card-art: linear-gradient(135deg, #f4edf7, #f8d9d2);
+  color: var(--text);
+}
+.app[data-theme=dark] .minesweeper-theme,
+.app[data-theme=dark].minesweeper-theme {
+  --surface: #20172a; --text: #faeff9; --muted: #ccbad1;
+  --accent: #dbc0f2; --accent-strong: #ead4fa; --button-text: #2c1a3a;
+  --tint: #483254; --border: #765d83;
+  --error-background: #4a2035; --error-text: #ffd4e2; --feedback: #ead4fa;
+  --game-page: #20172a;
+  --ms-frame: #543366;
+  --ms-hidden: #685279; --ms-hidden-hover: #785e8a;
+  --ms-revealed: #291e35; --ms-revealed-line: #39274a;
+  --ms-mine-bg: #5a2c3e; --ms-explode: #d96a8b; --ms-flag: #f4d58d; --ms-wrong: #ffd0c4;
+  --ms-number-1: #7dd3fc; --ms-number-2: #86efac; --ms-number-3: #fca5a5;
+  --ms-number-4: #c4b5fd; --ms-number-5: #fdba74; --ms-number-6: #5eead4;
+  --ms-number-7: #e5e7eb; --ms-number-8: #d6d3d1;
+  --card-art: linear-gradient(135deg, #2a1d36, #4a2c55);
+}
+.app.reader .minesweeper-theme,
+.app.reader.minesweeper-theme {
+  --surface: #fff; --text: #000; --muted: #353535; --accent: #111; --accent-strong: #111;
+  --button-text: #fff; --tint: #eee; --border: #777;
+  --error-background: #eee; --error-text: #111; --feedback: #111; --game-page: #fff;
+  --ms-frame: #333; --ms-hidden: #e3e3e3; --ms-hidden-hover: #d0d0d0;
+  --ms-revealed: #fff; --ms-revealed-line: #999; --ms-mine-bg: #ddd; --ms-explode: #555;
+  --ms-flag: #111; --ms-wrong: #000;
+  --ms-number-1: #000; --ms-number-2: #000; --ms-number-3: #000; --ms-number-4: #000;
+  --ms-number-5: #000; --ms-number-6: #000; --ms-number-7: #000; --ms-number-8: #000;
+  --card-art: var(--tint);
+}
+.app[data-theme=dark].reader .minesweeper-theme,
+.app[data-theme=dark].reader.minesweeper-theme {
+  --surface: #141414; --text: #fff; --muted: #ddd; --accent: #fff; --accent-strong: #fff;
+  --button-text: #111; --tint: #303030; --border: #aaa;
+  --error-background: #303030; --error-text: #fff; --feedback: #fff; --game-page: #080808;
+  --ms-frame: #ccc; --ms-hidden: #303030; --ms-hidden-hover: #3d3d3d;
+  --ms-revealed: #080808; --ms-revealed-line: #777; --ms-mine-bg: #444; --ms-explode: #ddd;
+  --ms-flag: #fff; --ms-wrong: #fff;
+  --ms-number-1: #fff; --ms-number-2: #fff; --ms-number-3: #fff; --ms-number-4: #fff;
+  --ms-number-5: #fff; --ms-number-6: #fff; --ms-number-7: #fff; --ms-number-8: #fff;
+}
 
 .minesweeper-play {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(6px, 1.2vh, 12px);
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
   height: 100%;
   min-height: 0;
 }
-
-.minesweeper-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 12px;
-}
-.minesweeper-heading h1 { font-size: clamp(1.8rem, 4.5vw, 3.2rem); line-height: .9; }
-.minesweeper-heading .eyebrow { margin-bottom: 2px; }
-.minesweeper-scores { display: flex; gap: 8px; }
-.minesweeper-scores > div {
-  display: grid;
-  gap: 1px;
-  min-width: 68px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  text-align: end;
-}
-.minesweeper-scores span {
-  color: var(--muted);
-  font-size: .66rem;
-  font-weight: 800;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-}
-.minesweeper-scores strong { font-size: clamp(1rem, 2.4vw, 1.35rem); font-variant-numeric: tabular-nums; }
 
 .minesweeper-controls {
   display: grid;
@@ -52,13 +82,6 @@
   min-height: 38px;
   padding: 6px 11px;
   font-size: .84rem;
-}
-.minesweeper-flag-mode.is-active,
-.minesweeper-actions .is-active {
-  border-color: var(--accent);
-  background: var(--tint);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .minesweeper-board-wrap {
@@ -141,10 +164,6 @@
 .ms-cell[data-count="8"] .ms-number { color: var(--ms-number-8); }
 .minesweeper-board[data-flag-mode=true] .ms-cell:not(.is-revealed):not(.is-mine) { cursor: crosshair; }
 
-.minesweeper-finished { display: grid; gap: 8px; padding: 12px 16px; }
-.minesweeper-finished h2 { margin: 0; }
-.minesweeper-finished p { margin: 0; }
-
 @keyframes ms-explode {
   from { transform: scale(.72); }
   60% { transform: scale(1.08); }
@@ -190,112 +209,14 @@
   pointer-events: none;
 }
 
-/* Library thumbnails and the game preview. */
-.minesweeper-preview {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-}
-.minesweeper-preview-board {
-  display: grid;
-  grid-template-columns: repeat(var(--ms-preview-columns), 1fr);
-  gap: 2px;
-  width: min(82%, 220px);
-  aspect-ratio: 1;
-  padding: 4px;
-  border-radius: 7px;
-  background: var(--ms-frame);
-}
-.minesweeper-preview.is-thumbnail .minesweeper-preview-board { width: min(100%, 126px); }
-.minesweeper-preview-cell {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  border-radius: 1px;
-  background: var(--ms-hidden);
-  color: var(--text);
-  font-size: clamp(.34rem, 1.4vw, .62rem);
-  font-weight: 800;
-  line-height: 1;
-}
-.minesweeper-preview-cell[data-revealed=true] { background: var(--ms-revealed); }
-.minesweeper-preview-cell[data-mine=true] { background: var(--ms-mine-bg); }
-.minesweeper-preview-cell[data-flag=true] { background: var(--ms-hidden); }
-.minesweeper-preview-cell[data-count="1"] { color: var(--ms-number-1); }
-.minesweeper-preview-cell[data-count="2"] { color: var(--ms-number-2); }
-.minesweeper-preview-cell[data-count="3"] { color: var(--ms-number-3); }
-.minesweeper-preview-cell[data-count="4"] { color: var(--ms-number-4); }
-.minesweeper-preview-cell[data-count="5"] { color: var(--ms-number-5); }
-.minesweeper-preview-cell[data-count="6"] { color: var(--ms-number-6); }
-.minesweeper-preview-cell[data-count="7"] { color: var(--ms-number-7); }
-.minesweeper-preview-cell[data-count="8"] { color: var(--ms-number-8); }
-.minesweeper-preview-flag {
-  width: 38%;
-  height: 48%;
-  border-left: 2px solid var(--ms-flag);
-  position: relative;
-}
-.minesweeper-preview-flag::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  border-top: 4px solid transparent;
-  border-bottom: 4px solid transparent;
-  border-left: 7px solid var(--ms-flag);
-}
-.minesweeper-preview-mine {
-  width: 46%;
-  height: 46%;
-  border-radius: 50%;
-  background: var(--text);
-}
-.minesweeper-ember {
-  width: min(28%, 82px);
-  height: auto;
-  flex: none;
-  object-fit: contain;
-}
-.minesweeper-preview.is-thumbnail .minesweeper-ember { display: none; }
-.app.reader .minesweeper-ember { filter: grayscale(1); }
-.guide-example .minesweeper-board { margin-inline: auto; }
-
 @media (max-height: 680px) {
-  .minesweeper-heading h1 { font-size: clamp(1.5rem, 4vw, 2.2rem); }
   .minesweeper-actions button { min-height: 34px; padding-block: 4px; }
 }
 @media (max-width: 420px) {
-  .minesweeper-scores > div { min-width: 60px; padding: 5px 8px; }
   .minesweeper-controls { gap: 5px; }
   .minesweeper-board-meta { font-size: .66rem; }
   .minesweeper-actions button { font-size: .78rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ms-cell.is-exploded { animation: none; }
-}
-
-
-.minesweeper-play .minesweeper-reset {
-  flex-direction: column;
-  gap: 0;
-  padding: 3px 6px;
-  font-size: .68rem;
-  line-height: 1.05;
-}
-.minesweeper-play .minesweeper-reset-label {
-  font-size: .6rem;
-  font-weight: 700;
-  letter-spacing: .02em;
-}
-
-.minesweeper-board-wrap > .minesweeper-pause {
-  width: 100%;
-  height: 100%;
-  min-height: 160px;
-  aspect-ratio: auto;
 }

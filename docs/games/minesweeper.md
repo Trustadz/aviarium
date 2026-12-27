@@ -15,6 +15,10 @@ decisions for the game. Platform-wide rules are in
   menu, Continue, History, leaderboards, an interactive guide, offline
   install, pre-generated rated seed pools, and a beta-only featured Library
   slide. It has no packs or authoring surface.
+- Gameplay, level preparation and the guide demonstration run in the isolated
+  runtime package at `packages/game-minesweeper/runtime/`. Aviarium supplies the
+  top bar, Pause/Resume, Share, result sheet, dialogs, menus and navigation; the
+  legacy browser player, guide, CSS and adapter are removed.
 - The game is in **beta**: the shared `beta` metadata flag is set. Beta games
   are opt-in, so accounts that have not enabled **Show beta games** do not see
   it on browse surfaces. Direct links still work.
@@ -55,14 +59,15 @@ decisions for the game. Platform-wide rules are in
   - A mine is revealed: a **loss**. The board reveals the mines and the run is
     not ranked. A loss is finished but does not count as a completed attempt;
     see [the save section](#save-replay-and-validation).
-- A new game creates a new seed. **Restart** throws away the current attempt
-  and starts the same level again; the first reveal and timer reset.
+- There is no Reset or Restart control. A new game creates a new seed from the
+  result sheet and Quick Play. The first reveal starts the timer.
 - The timer starts at the first reveal, not when the menu opens. It runs only
   while the player is actively on the game screen and can be paused with the
-  **Pause** control. It also pauses automatically when the tab is hidden or the
-  window loses focus, and it does not resume until the player chooses
-  **Resume**. Time while paused is not counted. The shared platform records
-  `elapsedMs`; the game shows it in the header and the shared result sheet.
+  platform **Pause** control in the top bar. It also pauses automatically when
+  the tab is hidden or the window loses focus, and it does not resume until the
+  player chooses **Resume**. Time while paused is not counted. The shared
+  platform records `elapsedMs`; the game shows it in the shared header and the
+  shared result sheet.
 
 ## Difficulty and rating
 
@@ -159,20 +164,22 @@ Minesweeper opts into the same platform pool as Zip:
   `game_seed_ratings`, keeps a never-played daily reserve per tier, and
   exposes the standard seed-pool list/draw/report routes and admin settings.
   No Minesweeper-specific table, route, or scheduler is added.
-- Quick Play prefetches all five tier lists, picks an approved seed, and
-  generates it locally. The tier is guaranteed by the server rating, and the
-  server validates the resulting save. A seed play is reported so usage counts
-  and the daily reserve stay accurate.
-- If the pool is unreachable, Quick Play falls back to generating and rating a
-  fresh board on the device. The local generator is capped at 900 ms and four
-  attempts. On this development machine, 30-sample means for a full tier
-  search were Easy 1.3 ms, Medium 5.0 ms, Hard 12.0 ms, Extreme 21.3 ms and
-  Genius 40.6 ms, so an S24-class phone has comfortable headroom; the pool is
-  preferred anyway because it is instant, approved, and shared.
-- The seed screen looks up the prefixed seed's server rating; if it is not
-  rated yet, it runs the same local rater and shows the tier immediately. The
-  play-start report submits the seed, and the server rates it for the
-  leaderboard.
+- The platform Quick Play menu warms all five tier lists, picks an approved
+  seed and passes it to the runtime through the existing seed-review input. The
+  prepared level uses the same materialized board identity as the server, and
+  the platform reports the play so usage counts and the daily reserve stay
+  accurate.
+- If no approved pool seed is reachable, the runtime generates a fresh
+  tier-prefixed seed and keeps the closest measured band when none of its few
+  candidate seeds reaches the requested tier. The platform reports that local
+  play and the server validates the resulting save. On this development machine,
+  30-sample means for a full tier search were Easy 1.3 ms, Medium 5.0 ms, Hard
+  12.0 ms, Extreme 21.3 ms and Genius 40.6 ms, so an S24-class phone has
+  comfortable headroom; the pool is preferred because it is instant, approved,
+  and shared.
+- The platform Play Seed screen prepares the code in the runtime, shows the
+  prepared level's board difficulty and reports the shared play so the server
+  can rate it for the leaderboard.
 - Daily challenges draw an approved, never-played seed for the selected tier
   when the pool is available. The generic challenge fallback still generates
   and rates locally if the pool cannot provide a seed. Beta games are included
@@ -214,8 +221,10 @@ Minesweeper opts into the same platform pool as Zip:
   action opens the saved level.
 - The result `aids` record difficulty, width, height, mine count, cleared safe
   cells, flags, action count, rating, 3BV and guess count. The numeric rating
-  stays internal; the board tag shows "No flags" for a flag-free win or the
-  flag count otherwise.
+  stays internal. The completion presentation fact `Flags` carries the flag
+  count, and shared leaderboard rows render it as `Flags: N`; historical rows
+  without the fact keep their stored shape, and the former "No flags" leaderboard
+  wording is replaced by the declared fact.
 - The personal best is derived from the player's completed attempts; the
   shared "Your best" strip and leaderboard handle ranking, ties, moderation,
   and avatars.
@@ -299,19 +308,20 @@ when the board actually overflows.
 
 - **Game menu**: Continue, Quick Play with a remembered difficulty, Play a
   seed, Leaderboards, History, and How to play. No packs.
-- **Play screen**: compact header with Back, game name, difficulty state, Mines
-  left, and Time. The board fills the space between the header and the
-  controls. The controls sit underneath it: Flag mode, Pause, Fit board when
-  the board is larger than the view, Restart, and the overview/minimap. Pausing
-  replaces the board with a **Game paused** panel and a **Resume game** button. There is no
-  helper paragraph under the board. In test mode the game navigation also
-  offers **Auto solve**, matching the Sudoku testing aid.
+- **Play screen**: shared game-name header with the mode and difficulty
+  context, Mines left in the score slot and Time. The board fills the space
+  between the header and the controls. The controls underneath it are Flag mode,
+  Fit board when the board is larger than the view, and the overview/minimap.
+  The platform top bar owns Back, Auto Solve in test environments, Share and
+  Pause/Resume; there is no Reset control. Pausing uses the platform paused
+  state. There is no helper paragraph under the board.
 - **Pointer and touch**: click or tap to reveal; right-click or long-press to
   flag; tapping a revealed number chords it. Flag mode makes every tap toggle a
   flag.
 - **Keyboard**: arrow keys move a visible focus cursor; Space or Enter reveals;
-  F toggles a flag; C chords. The board has a roving tabindex and a labelled
-  grid role. State changes are announced through a polite live region.
+  F toggles a flag; C chords; P pauses or resumes; Escape leaves the game. The
+  board has a roving tabindex and a labelled grid role. State changes are
+  announced through a polite live region.
 - **Result sheet**: the shared Aviarium result sheet shows Board cleared! or
   Mine hit! and the time. It adds no flags, moves, or difficulty metrics. A win
   offers **New game**, **Back to menu**, and **Leaderboard**. A loss is a game
@@ -319,13 +329,14 @@ when the board actually overflows.
   closes the dark modal layer and leaves the compact score while the revealed
   board and header controls can be inspected. The difficulty is not an extra
   score on the sheet; the leaderboard identifies the board.
-- **Top-bar reset**: Restart is the borderless icon at the far right. It resets
-  the whole level, board, flags, and timer. Daily challenges and closed-challenge
-  replays remain non-resettable by the platform's attempt rules.
-- **Test mode**: the navigation offers **Auto solve**, which reveals every safe
-  cell from the current state (including unflagging safe flags and making the
-  first safe reveal when needed), commits a normal winning save, and posts it
-  through the normal leaderboard path. It is hidden for non-test accounts.
+- **Reset**: Minesweeper offers no Reset control or keyboard reset. Daily
+  challenges and closed-challenge replays keep the platform's non-resettable
+  attempt semantics.
+- **Test mode**: the platform top bar offers **Auto solve**, which reveals
+  every safe cell from the current state (including unflagging safe flags and
+  making the first safe reveal when needed), commits a normal winning save, and
+  posts it through the normal leaderboard path. It is hidden for non-test
+  accounts.
 - **History**: winning runs with the cleared time and a replay action. Losses
   are deliberately absent because they are not completed attempts.
 
@@ -355,8 +366,8 @@ when the board actually overflows.
   is absent from Continue and History, and a daily challenge closes without a
   result.
 - Win a board, confirm the result sheet, rating, standings, the matching
-  difficulty board, the "No flags" tag, the seed code, and the exact-board play
-  action.
+  difficulty board, the `Flags: N` annotation, the seed code, and the
+  exact-board play action.
 - Replay the same exact seed inside 30 days and confirm the cooldown behavior.
 - Play with keyboard only, touch only, reader mode, reduced motion, and at
   320 px, 390 px, tablet, desktop, and ultrawide widths. On a phone, confirm
@@ -368,12 +379,12 @@ when the board actually overflows.
 - Check the admin **Seed pools** panel lists Minesweeper with all five tiers;
   request a fill and confirm approved/unplayed counts rise. Then start a Quick
   Play board and confirm its seed is in the pool.
-- Open a shared tier-prefixed seed; confirm the seed screen shows its rating and
-  that the server records the play.
-- In test mode, open a game and use **Auto solve**; confirm it wins, posts a
-  result, and the result sheet shows the run. Start from a board with a first
-  reveal and a flag as well.
+- Open a shared tier-prefixed seed; confirm the prepared level shows its board
+  difficulty and that the server records the play.
+- In test mode, open a game and use **Auto solve** in the top bar; confirm it
+  wins, posts a result, and the result sheet shows the run. Start from a board
+  with a first reveal and a flag as well.
 - Open How to play from the game menu, reveal the example, flag a cell, and
-  reset the example. Check the Dutch copy.
+  reset the example in the isolated guide frame. Check the Dutch copy.
 - Open the game directly while beta games are hidden and confirm it still
   loads.
