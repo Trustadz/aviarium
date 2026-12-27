@@ -15,21 +15,21 @@
 > the product owner on 2026-12-23 for Phase 5; that approval is limited
 > exclusively to those extensions and is recorded in
 > [the beta and conditional Quick Play decision record](cartridge-contract-proposal-beta-and-conditional-quick-play.md).
-> The implementation baseline was refreshed after Phase 4 and again for the
-> Phase 5 branch: Phases 1–4 are complete and merged, Phase 4 was approved and
-> merged into `main` through PR #108, and Phase 5 (Nonograms) is implemented
-> locally on branch `agent/cartridge-phase5`, awaiting product-owner preview,
-> review and approval; it is not pushed or merged, and Phase 6 has not started.
-> The opening status and final "Current implementation baseline" reflect this
-> rather than the original pre-Phase-1 assignment. The phase plan below remains
-> the approved sequence and working rules; do not implement a later phase
-> without explicit approval.
+> The implementation baseline was refreshed after Phase 4, after Phase 5
+> merged, and for the Phase 6 branch: Phases 1–5 are complete and merged
+> (Phase 4 through PR #108 and Phase 5 through PR #110), and Phase 6 (2048) is
+> implemented locally on branch `agent/cartridge-phase6`, awaiting product-owner
+> preview, review and approval; it is not pushed or merged, and Phase 7 has not
+> started. The opening status and final "Current implementation baseline"
+> reflect this rather than the original pre-Phase-1 assignment. The phase plan
+> below remains the approved sequence and working rules; do not implement a
+> later phase without explicit approval.
 
 You are a senior software architect and full-stack engineer working in the Aviarium repository.
 
 This prompt is the final authoritative migration specification. It supersedes all previous migration prompts and is self-contained for a new conversation.
 
-Status: the architecture and Phase 0 direction have been accepted by the product owner. The implementation baseline is Phase 4 complete and merged, with Phase 5 implemented locally on branch `agent/cartridge-phase5` and awaiting product-owner preview, review and approval. Phases 1–4 have been delivered and approved; Phase 5 is not yet approved or merged, and Phase 6 is not authorized. The mandatory Phase 2 real-device gate and the security and beta clarifications below were satisfied for the completed phases. The phase plan remains the approved sequence.
+Status: the architecture and Phase 0 direction have been accepted by the product owner. The implementation baseline is Phases 1–5 complete and merged, with Phase 6 (2048) implemented locally on branch `agent/cartridge-phase6` and awaiting product-owner preview, review and approval. Phases 1–5 have been delivered and approved; Phase 6 is not yet approved or merged, and Phase 7 is not authorized. The mandatory Phase 2 real-device gate and the security and beta clarifications below were satisfied for the completed phases. The phase plan remains the approved sequence.
 
 Supporting evidence: the Phase 0 experiment report and artifacts in the preflight experiment directory (`experiments/cartridge-preflight/`). The standalone experiment is supporting evidence, not proof that the production implementation works.
 
@@ -1255,7 +1255,7 @@ Verify gameplay, workers, online/offline generation, packs, historical saves, se
 
 Remove legacy browser presentation integration. Update the provisional contract only where necessary; verify Sokoban compatibility. Provide a play-testing checklist and wait for approval. Stop and report.
 
-### Phase 5 — Nonograms migration (implemented locally; awaiting product-owner approval)
+### Phase 5 — Nonograms migration (complete and merged)
 
 Migrate Nonograms completely.
 
@@ -1263,26 +1263,42 @@ Verify gameplay, Pause/Resume, test completion, Reset, Share, shared strategic h
 
 Remove legacy browser presentation integration. Provide a play-testing checklist and wait for approval. Stop and report.
 
-Status: the Phase 5 implementation is on branch `agent/cartridge-phase5` and is
-awaiting product-owner preview, review and approval. It is not pushed or merged,
-and Phase 6 has not started and must not start without explicit approval. The
-implementation follows the 2026-12-23 authorizations: the two approved optional
-manifest extensions (beta declarations and conditional Quick Play fields, limited
-to those extensions) and the migration of Nonograms, including the shared
-strategic hint panel, the shared gameplay header/page shell, shared control
-variants, game-owned settings and save/hint state, built-in packs, seeds/share,
-presentation facts, service-worker legacy cache migration and removal of the
-legacy browser surface. The implementation and verification records are
+Status: Phase 5 (Nonograms) was approved by the product owner and merged into
+`main` through PR #110. The implementation followed the 2026-12-23
+authorizations: the two approved optional manifest extensions (beta declarations
+and conditional Quick Play fields, limited to those extensions) and the
+migration of Nonograms, including the shared strategic hint panel, the shared
+gameplay header/page shell, shared control variants, game-owned settings and
+save/hint state, built-in packs, seeds/share, presentation facts,
+service-worker legacy cache migration and removal of the legacy browser surface.
+The implementation and verification records are
 [the Phase 5 report](cartridge-phase-5-report.md) and
 [the Phase 5 verification](cartridge-phase-5-verification.md).
 
-### Phase 6 — 2048 migration
+### Phase 6 — 2048 migration (implemented locally; awaiting product-owner approval)
 
 Migrate 2048 completely.
 
 Verify gameplay, Pause/Resume (new), test completion (new), no Reset, no Share, no Play Seed, no Hints, leaderboard score/time behavior and milestone flow, internal deterministic generation and seeds, historical saves, guide accuracy, and removal of all user-facing seed-code surfaces including any seed-based exact-board replay.
 
 Preserve internal seed data, Challenge mechanics, result validation and testing support. Provide a play-testing checklist and wait for approval. Stop and report.
+
+Status: the Phase 6 implementation is on branch `agent/cartridge-phase6` and is
+awaiting product-owner preview, review and approval. It is not pushed or merged,
+and Phase 7 has not started and must not start without explicit approval. The
+migration completes 2048's runtime package, Pause/Resume, test-environment Auto
+Solve, milestone and game-over flows, score and time boards, Daily Challenges,
+historical saves, offline package restore, guide and documentation updates, the
+current-release light and dark game surfaces, removal of the 2048 History
+destination, and removal of the legacy browser integration and all user-facing
+seed-code surfaces, including exact-board replay. The implementation follows the
+existing v2 contract with no platform–game contract change; the platform changes
+required to enforce manifest seed-sharing, derive runtime History support from
+the manifest menu action and deliver challenge seeds are recorded in
+[the Phase 6 report](cartridge-phase-6-report.md). The implementation and
+verification records are
+[the Phase 6 report](cartridge-phase-6-report.md) and
+[the Phase 6 verification](cartridge-phase-6-verification.md).
 
 ### Phase 7 — Zip migration
 
@@ -1310,7 +1326,6 @@ Remove:
 - unreachable Settings and unused Finish controls;
 - duplicate HintDrawer implementations replaced by shared components (NonogramHintDrawer was removed with Nonograms' Phase 5 migration);
 - old game-specific pause panels and nav controls;
-- obsolete 2048 seed-sharing UI, Play Seed route, seed chips and guide text;
 - platform game CSS and other obsolete integration;
 - temporary migration exceptions;
 - dead code and obsolete docs.
@@ -1401,12 +1416,12 @@ The migration is complete when:
 
 ## Current implementation baseline
 
-Phases 1–4 are complete and merged. Phase 4 (Sudoku) was approved by the product owner on 2026-12-23 and merged into `main` through PR #108. Phase 5 (Nonograms) is implemented locally on branch `agent/cartridge-phase5` and awaits product-owner preview, review and approval; it is not pushed or merged, and Phase 6 has not started and must not start without explicit approval. Stop and wait for explicit approval before publishing or starting a later phase.
+Phases 1–5 are complete and merged. Phase 4 (Sudoku) was approved by the product owner on 2026-12-23 and merged into `main` through PR #108. Phase 5 (Nonograms) was approved and merged into `main` through PR #110. Phase 6 (2048) is implemented locally on branch `agent/cartridge-phase6` and awaits product-owner preview, review and approval; it is not pushed or merged, and Phase 7 has not started and must not start without explicit approval. Stop and wait for explicit approval before publishing or starting a later phase.
 
-Sokoban, Sudoku and Nonograms have no browser game implementation: their gameplay, level preparation, guides and demos run in packaged runtime packages. Nonograms' legacy browser player, guide, hint drawer, CSS, messages, worker and adapter are removed. 2048, Zip and Minesweeper still use temporary legacy browser adapters and executable presentation until Phases 6–8. New games must use the approved runtime architecture and must not add legacy browser adapters; the temporary legacy surfaces are migrated and removed in those later phases and Phase 9.
+Sokoban, Sudoku, Nonograms and 2048 have no browser game implementation: their gameplay, level preparation, guides and demos run in packaged runtime packages. Nonograms' legacy browser player, guide, hint drawer, CSS, messages, worker and adapter are removed. 2048's legacy browser player, guide, CSS and adapter, its user-facing seed-sharing and exact-board replay surfaces, and its History destination, are removed. Zip and Minesweeper still use temporary legacy browser adapters and executable presentation until Phases 7–8. New games must use the approved runtime architecture and must not add legacy browser adapters; the temporary legacy surfaces are migrated and removed in those later phases and Phase 9.
 
 The separately approved mandatory How to Play contract change is implemented at manifest schema version 2: every game supplies required structured localized guide content and a menu action, written content renders offline without the runtime, and interactive examples remain optional. Two optional Quick Play extensions were approved by the product owner on 2026-12-23 for Phase 5, limited exclusively to beta declarations (`choices[].beta`, `betaPacks`) and conditional field visibility (`fields[].requires`); they are implemented and recorded in [the decision record](cartridge-contract-proposal-beta-and-conditional-quick-play.md). Manifest schema version 2, runtime contract version 2 and package format 1 are unchanged, so cached runtime packages remain compatible.
 
 Nonograms remains a stable game. Its Color Quick Play variation and Painted Aviary pack are beta content declared in the manifest and gated by the existing **Show beta games** preference; Classic is unaffected. Its hint presentation uses the shared strategic trigger/panel while Nonograms keeps its own one-per-request hint accounting, eight-second per-stage cooldowns, per-stage resets, pause-aware cooldown and saved hint state. Its game save format (1/2), ruleset (1), seeds and generator versions (v1 Color/old Classic, v2 Classic) remain compatible; historical saves without hint state restore none.
 
-The contract remains provisional until all six games are verified, as section 3.20 requires. No production phase beyond Phase 4 is approved. Do not modify production application code past the current phase, change any game's beta/stable status, wipe any leaderboards, push, merge, publish or open a PR without explicit approval.
+The contract remains provisional until all six games are verified, as section 3.20 requires. Phase 6 (2048) is authorized and implemented locally on branch `agent/cartridge-phase6`; Phase 7 is not authorized. Do not modify production application code past the current phase, change any game's beta/stable status, wipe any leaderboards, push, merge, publish or open a PR without explicit approval.

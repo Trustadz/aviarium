@@ -421,9 +421,10 @@ function StandingsTable({ rows, total, board, game, play, title, label = 'top' }
             </div></td>
             <td className="leaderboard-time">{formatLeaderboardValue(row.value, row.unit)}</td>
             {showBoard && <td className="leaderboard-board-cell"><div className="leaderboard-board-inner">
-              {row.seedCode && <SeedChip code={row.seedCode}/>}
-              {row.level && <button className="text-button leaderboard-play" aria-label={t('Play this board')}
-                onClick={() => play(row.level!)}>{t('Play')}</button>}
+              {game.seedSharing !== false && row.seedCode && <SeedChip code={row.seedCode}/>}
+              {row.level && (game.seedSharing !== false || Boolean(row.level.pack)) &&
+                <button className="text-button leaderboard-play" aria-label={t('Play this board')}
+                  onClick={() => play(row.level!)}>{t('Play')}</button>}
             </div></td>}
           </tr>
         })}</tbody>
@@ -513,6 +514,8 @@ export function LeaderboardBoardView({ game, boardKey, accountId, online, back, 
     }
   }
   const title = detail ? leaderboardBoardTitle(t, detail.board, game) : ''
+  const replayableLevel = detail?.level && (game.seedSharing !== false || Boolean(detail.level.pack))
+    ? detail.level : undefined
   return <section className="catalog leaderboard-board">
     <div className="game-navigation"><button className="text-button back" onClick={back}>
       <ArrowLeft size={17}/> {t('Back')}</button>
@@ -532,11 +535,11 @@ export function LeaderboardBoardView({ game, boardKey, accountId, online, back, 
             <span className="badge">{t('{count, plural, one {# player} other {# players}}', { count: detail.total })}</span>
           </div>
         </div>
-        {detail.level && <button className="primary" onClick={() => play(detail.level!)}>{t('Play this board')}</button>}
+        {replayableLevel && <button className="primary" onClick={() => play(replayableLevel)}>{t('Play this board')}</button>}
       </div>
       <PlayerBestStrip you={detail.you} cooldown={detail.cooldown} total={detail.total}
-        play={detail.level ? () => play(detail.level!) : openGame}
-        playLabel={detail.level ? t('Play this board') : t('Play a puzzle')}/>
+        play={replayableLevel ? () => play(replayableLevel) : openGame}
+        playLabel={replayableLevel ? t('Play this board') : t('Play a puzzle')}/>
       {detail.top.length > 0 && <div className="tabs" role="group" aria-label={t('Records')}>
         <button type="button" aria-pressed={mode === 'best'} onClick={() => setMode('best')}>{t('Standings')}</button>
         <button type="button" aria-pressed={mode === 'all'} onClick={() => setMode('all')}>{t('All records')}</button>
@@ -545,8 +548,8 @@ export function LeaderboardBoardView({ game, boardKey, accountId, online, back, 
         game={game} play={play} title={title}/> : <div className="empty leaderboard-empty">
         <Trophy size={28} aria-hidden="true"/>
         <h2>{t('No posted results')}</h2>
-        {detail.level
-          ? <button className="primary" onClick={() => play(detail.level!)}>{t('Play this board')}</button>
+        {replayableLevel
+          ? <button className="primary" onClick={() => play(replayableLevel)}>{t('Play this board')}</button>
           : <button className="primary" onClick={openGame}>{t('Play a puzzle')}</button>}
       </div>) : <>
         {recordsProblem && <p className="error" role="alert">{knownMessage(t, recordsProblem)}</p>}

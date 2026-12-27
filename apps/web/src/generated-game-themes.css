@@ -87,6 +87,48 @@
   background: var(--game-page);
 }
 
+/* 2048 platform theme tokens (manifest-derived) */
+:is(.app:not(.reader) .twenty48-theme,
+.app:not(.reader).twenty48-theme,
+.app:not(.reader):has(> .game-theme.twenty48-theme)) {
+  --surface: #f3e7c8;
+  --text: #3d2f1b;
+  --muted: #6b5638;
+  --accent: #b87308;
+  --accent-strong: #8a5200;
+  --button-text: #fffaf0;
+  --tint: #f6e5b8;
+  --border: #d8c08e;
+  --error-background: #f8e1d2;
+  --error-text: #8a3d1d;
+  --feedback: #6b4a16;
+  --game-page: #f3e7c8;
+  color: var(--text);
+}
+:is(.app[data-theme=dark]:not(.reader) .twenty48-theme,
+.app[data-theme=dark]:not(.reader).twenty48-theme,
+.app[data-theme=dark]:not(.reader):has(> .game-theme.twenty48-theme)) {
+  --surface: #1f1710;
+  --text: #f8ecd8;
+  --muted: #d4c1a2;
+  --accent: #f0b429;
+  --accent-strong: #ffd166;
+  --button-text: #2a1d0e;
+  --tint: #3d2d1e;
+  --border: #5c4630;
+  --error-background: #542f24;
+  --error-text: #ffc8b0;
+  --feedback: #f5d9a3;
+  --game-page: #1f1710;
+  color: var(--text);
+}
+:is(.app:not(.reader):has(> .game-theme.twenty48-theme)) {
+  background: var(--game-page);
+}
+:is(.app[data-theme=dark]:not(.reader):has(> .game-theme.twenty48-theme)) {
+  background: var(--game-page);
+}
+
 /* sokoban platform theme tokens (manifest-derived) */
 :is(.app:not(.reader) .sokoban-theme,
 .app:not(.reader).sokoban-theme,

@@ -69,14 +69,20 @@ function boardInfo(game: ServerGame, board: LeaderboardBoardKey, level?: LevelRe
   }
 }
 
-function standing(row: SummaryRow, viewer: string, level?: LevelRecord): LeaderboardStanding {
+function standing(row: SummaryRow, viewer: string, level: LevelRecord | undefined,
+  seedSharing = true): LeaderboardStanding {
+  // Seed codes and generated-board replay are user-facing seed surfaces. Games
+  // without the manifest seed-sharing capability keep their stored history but
+  // do not expose either from leaderboards; pack levels remain replayable.
+  const replayLevel = level && (seedSharing || level.pack) ? level : undefined
   return {
     rank: row.rank, position: row.position, name: row.name, value: Number(row.score_value),
     unit: row.value_unit as LeaderboardValueUnit,
     completedAt: iso(row.completed_at), recordedAt: iso(row.recorded_at),
     you: row.owner_id === viewer,
     avatarUrl: row.avatar ? '/api/users/' + row.owner_id + '/avatar' : undefined,
-    level, seedCode: row.seed_code, aids: row.aids,
+    ...(replayLevel ? { level: replayLevel } : {}),
+    ...(seedSharing ? { seedCode: row.seed_code } : {}), aids: row.aids,
     presentation: row.presentation && typeof row.presentation === 'object'
       ? row.presentation as LeaderboardStanding['presentation'] : null,
   }
@@ -123,7 +129,8 @@ export async function boardSummaries(db: Pool | PoolClient, game: ServerGame, ke
   }
   const result = new Map<string, Summary>()
   for (const [key, items] of grouped) {
-    const standings = items.map(row => standing(row, viewer, levels.get(row.level_id + ':' + row.level_revision)))
+    const standings = items.map(row => standing(row, viewer,
+      levels.get(row.level_id + ':' + row.level_revision), game.seedSharing !== false))
     result.set(key, {
       top: standings.filter(item => item.rank <= limit),
       you: standings.find(item => item.you) ?? null,
@@ -163,7 +170,7 @@ export async function boardWindows(db: Pool | PoolClient, game: ServerGame, keys
     WHERE ranked.position BETWEEN coalesce(windows.first_position,1) AND coalesce(windows.first_position,1)+2
     ORDER BY ranked.board_key, ranked.position`, [game.id, unique, viewer])
   const result = new Map<string, LeaderboardStanding[]>(unique.map(key => [key, []]))
-  for (const row of rows) result.get(row.board_key)!.push(standing(row, viewer))
+  for (const row of rows) result.get(row.board_key)!.push(standing(row, viewer, undefined, game.seedSharing !== false))
   return result
 }
 
@@ -539,7 +546,7 @@ export function registerLeaderboards(app: FastifyInstance, serverGames: Readonly
       rank: row.rank, name: row.name, value: Number(row.score_value), unit: row.value_unit as LeaderboardValueUnit,
       completedAt: iso(row.completed_at), recordedAt: iso(row.recorded_at), you: row.owner_id === user.id,
       avatarUrl: row.avatar ? '/api/users/' + row.owner_id + '/avatar' : undefined,
-      seedCode: row.seed_code ?? undefined, aids: row.aids,
+      seedCode: game.seedSharing === false ? undefined : row.seed_code ?? undefined, aids: row.aids,
       presentation: row.presentation && typeof row.presentation === 'object'
         ? row.presentation as LeaderboardStanding['presentation'] : null,
     })
@@ -619,7 +626,8 @@ export function registerLeaderboards(app: FastifyInstance, serverGames: Readonly
       ORDER BY ranked.rank_value, ranked.completed_at, ranked.id
       OFFSET $3 LIMIT $4`, [game.id, key, query.offset, query.limit])
     const levels = await levelsForPairs(pool, game, rows.map(row => [row.level_id, row.level_revision] as const))
-    return { rows: rows.map(row => standing(row, user.id, levels.get(row.level_id + ':' + row.level_revision))),
+    return { rows: rows.map(row => standing(row, user.id,
+      levels.get(row.level_id + ':' + row.level_revision), game.seedSharing !== false)),
       total: rows[0]?.total ?? 0 } satisfies LeaderboardRecords
   })
 

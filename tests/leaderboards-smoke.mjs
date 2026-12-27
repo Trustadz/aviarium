@@ -231,7 +231,9 @@ const records2048 = await request(boardUrl('2048', 'quick:classic') + '/records?
 const own2048 = records2048.rows.filter(row => row.you)
 assert.equal(records2048.total, 2)
 assert.equal(own2048.length, 2)
-assert.ok(own2048.every(row => row.seedCode === '2048-V1-' + seed2048))
+assert.ok(own2048.every(row => row.seedCode === undefined))
+assert.ok(own2048.every(row => row.level === undefined))
+console.log('2048 leaderboard rows expose no seed code or exact-board replay')
 const results2048 = await request('/api/admin/leaderboards/results?game=2048', { headers: adminHeaders })
 assert.equal(results2048.filter(result => result.board.key === 'quick:classic' && result.status === 'active').length, 2)
 console.log('2048 same-seed replay passed')
@@ -383,6 +385,8 @@ try {
   await page.getByRole('button', { name: 'All records' }).click()
   await page.locator('.leaderboard-table tbody tr[data-you="true"]').nth(1).waitFor()
   assert.equal(await page.locator('.leaderboard-table tbody tr[data-you="true"]').count(), 2)
+  assert.equal(await page.locator('.leaderboard-seed').count(), 0, '2048 rows show no seed chip')
+  assert.equal(await page.locator('.leaderboard-play').count(), 0, '2048 rows offer no exact-board replay')
   console.log('2048 browser board passed')
 
   const adminContext = await browser.newContext({ viewport: { width: 1280, height: 900 } })
@@ -438,4 +442,4 @@ try {
   if (browser) await browser.close()
   await db.end()
 }
-console.log('Leaderboard checks passed: boards, cooldown, 2048 seed replay and time board, moderation, notices and exact puzzle play')
+console.log('Leaderboard checks passed: boards, cooldown, 2048 score/time boards without seed replay, moderation, notices and exact puzzle play')

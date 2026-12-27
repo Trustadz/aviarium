@@ -62,7 +62,11 @@ selection; a stored rotation changes only when an admin adds a selection.
 - **Slot** (`challenge_slots`): one game in the occurrence. Exactly one slot per
   game per day. It stores the chosen options/choices, the slot seed, and the
   exact `published_levels` revision (`source='Challenge'`,
-  `catalog_visible=false`). Aviarium renders each slot as a compact card in the
+  `catalog_visible=false`). The challenge level view includes the stored seed and
+  generator version through the existing optional level fields so a deterministic
+  runtime can reproduce ongoing spawns; the seed is not a user-facing control and
+  challenge standings still expose no seed code or exact-board replay. Aviarium
+  renders each slot as a compact card in the
   game's colors, with the approved portrait artwork (or the game's mascot/icon for
   other eligible games) beside the puzzle view. Completed slots move to a
   separate **Completed** section at the bottom. Cards show the game title,

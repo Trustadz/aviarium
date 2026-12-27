@@ -27,22 +27,23 @@ it specifies a narrower scope or a different workflow.
   provisional [cartridge contract](docs/cartridge-contract.md) before changing
   game registration, shared surfaces, manifests or the runtime host. The
   current implementation baseline is the
-  [Phase 5 report](docs/cartridge-phase-5-report.md) and
-  [verification](docs/cartridge-phase-5-verification.md): Phase 5 (Nonograms) is
-  implemented locally on branch `agent/cartridge-phase5` and is awaiting
+  [Phase 6 report](docs/cartridge-phase-6-report.md) and
+  [verification](docs/cartridge-phase-6-verification.md): Phase 6 (2048) is
+  implemented locally on branch `agent/cartridge-phase6` and is awaiting
   product-owner preview, review and approval — it is not pushed or merged, and
-  Phase 6 has not started. Phase 2, Phase 3 and Phase 4 were approved by the
-  product owner and merged into `main` (Phase 4 through PR #108); the
-  [Phase 4 report](docs/cartridge-phase-4-report.md) and
-  [verification](docs/cartridge-phase-4-verification.md) remain the approved
+  Phase 7 has not started. Phase 2, Phase 3, Phase 4 and Phase 5 were approved
+  by the product owner and merged into `main` (Phase 4 through PR #108 and
+  Phase 5 through PR #110); the
+  [Phase 5 report](docs/cartridge-phase-5-report.md) and
+  [verification](docs/cartridge-phase-5-verification.md) remain the approved
   baseline, and the historical
   [Phase 1 baseline](docs/cartridge-baseline.md) and the phase-by-phase
   deferred work record in
   [cartridge-deferred-work.md](docs/cartridge-deferred-work.md) remain the
-  migration record. The current runtime baseline has Sokoban, Sudoku and
-  Nonograms as packaged runtime games; 2048, Zip and Minesweeper still use
+  migration record. The current runtime baseline has Sokoban, Sudoku,
+  Nonograms and 2048 as packaged runtime games; Zip and Minesweeper still use
   temporary legacy browser `WebGame`/`Player` adapters and their legacy preview,
-  guide-demo, seed and offline bridges until Phases 6–8.
+  guide-demo, seed and offline bridges until Phases 7–8.
 - The approved runtime path is mandatory for new games. Do not add a new game to
   the legacy browser maps or copy those mechanisms. The executable
   `GameDefinition` and server adapters are not legacy: they remain required
@@ -99,8 +100,8 @@ it specifies a narrower scope or a different workflow.
   A new game must not add a legacy `WebGame`/`Player` adapter, executable browser
   preview, or legacy guide-demo, seed or offline bridge, or an entry in
   `apps/web/src/cartridge-definitions.ts` or `apps/web/game-assets.ts`;
-  those are temporary entries for the three inherited unmigrated games (2048,
-  Zip and Minesweeper). A runtime
+  those are temporary entries for the two inherited unmigrated games (Zip and
+  Minesweeper). A runtime
   guide uses required manifest content; its runtime demo map and `guide-demo`
   mode exist only when the game declares interactive demonstrations.
 - Shared strategic hint presentation lives in
@@ -234,15 +235,16 @@ it specifies a narrower scope or a different workflow.
   installed-PWA gate and merged into `main`. Phase 3 was approved and merged
   into `main`. Phase 4 was approved by the product owner on 2026-12-23 after
   confirming historical-save and shared-seed-code compatibility and was merged
-  into `main` through PR #108. Phase 5 (Nonograms) is implemented locally on
-  branch `agent/cartridge-phase5` and awaits product-owner preview, review and
-  approval; it is not pushed or merged, and Phase 6 must not start without
+  into `main` through PR #108. Phase 5 was approved by the product owner and
+  merged into `main` through PR #110. Phase 6 (2048) is implemented locally on
+  branch `agent/cartridge-phase6` and awaits product-owner preview, review and
+  approval; it is not pushed or merged, and Phase 7 must not start without
   explicit owner authorization. Phase 5 uses the two optional manifest
   extensions approved by the owner on 2026-12-23 (beta declarations and
   conditional Quick Play fields), whose approval was limited exclusively to
   those extensions and recorded in
-  [the decision record](docs/cartridge-contract-proposal-beta-and-conditional-quick-play.md);
-  the Phase 5 migration's own product approval is still pending.
+  [the decision record](docs/cartridge-contract-proposal-beta-and-conditional-quick-play.md).
+  Phase 6 adds no platform–game contract change.
 
 ## Beta games
 

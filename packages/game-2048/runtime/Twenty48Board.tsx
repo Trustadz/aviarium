@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
-import { boardFromTiles, moveTiles, spawnTile, type Direction, type Tile } from '../../../packages/game-2048/src/rules.js'
-import { useT } from './i18n.js'
-import './twenty48.css'
+import {
+  boardFromTiles, moveTiles, spawnTile, tilesFromBoard,
+  type Board, type Direction, type Tile,
+} from '../src/rules.js'
+import type { RuntimeTranslate } from './helpers.js'
 
 // Keep these in step with the --twenty48-* variables in twenty48.css.
 const slideMs = 180
@@ -84,15 +86,30 @@ export function useTwenty48Tiles(initial: readonly Tile[]) {
       mergeAnimationMs: hasPendingMerge ? resolveAfterMs + popMs : 0 }
   }
 
+  /** Finish any in-flight tile motion at the board the save already holds. */
+  function settle() {
+    clearMotion()
+    showTiles(settledTiles(tilesRef.current))
+  }
+
+  /** Replace the visual tiles without motion, for test completion. */
+  function replace(board: Board) {
+    clearMotion()
+    const next = tilesFromBoard(board, nextId.current)
+    nextId.current += next.length
+    showTiles(next)
+  }
+
   function reset() {
     clearMotion()
     showTiles(initial.map(tile => ({ ...tile, id: nextId.current++ })))
   }
 
-  return { tiles, slide, reset }
+  return { tiles, slide, settle, replace, reset }
 }
 
-export function Twenty48Board({ tiles, label, move, className, boardRef, onKeyDown, describeTiles }: {
+export function Twenty48Board({ tiles, label, move, className, boardRef, onKeyDown, describeTiles, translate,
+  disabled = false }: {
   tiles: readonly Tile[]
   label: string
   move: (direction: Direction) => void
@@ -100,18 +117,19 @@ export function Twenty48Board({ tiles, label, move, className, boardRef, onKeyDo
   boardRef?: Ref<HTMLDivElement>
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void
   describeTiles?: boolean
+  translate?: RuntimeTranslate
+  disabled?: boolean
 }) {
-  const t = useT()
   const drag = useRef<{ id: number; x: number; y: number } | undefined>(undefined)
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (!event.isPrimary || event.button !== 0) return
+    if (disabled || !event.isPrimary || event.button !== 0) return
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
   function pointerUp(event: PointerEvent<HTMLDivElement>) {
     const start = drag.current
     drag.current = undefined
-    if (!start || start.id !== event.pointerId) return
+    if (disabled || !start || start.id !== event.pointerId) return
     const dx = event.clientX - start.x
     const dy = event.clientY - start.y
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return
@@ -119,8 +137,9 @@ export function Twenty48Board({ tiles, label, move, className, boardRef, onKeyDo
   }
 
   return <div ref={boardRef} className={className ? 'twenty48-board ' + className : 'twenty48-board'}
-    role="group" aria-label={label} style={{ '--twenty48-spawn-delay': `${spawnDelayMs}ms` } as CSSProperties}
-    tabIndex={0} onKeyDown={onKeyDown} onPointerDown={pointerDown} onPointerUp={pointerUp}
+    role="group" aria-label={label} aria-disabled={disabled || undefined}
+    style={{ '--twenty48-spawn-delay': `${spawnDelayMs}ms` } as CSSProperties}
+    tabIndex={disabled ? -1 : 0} onKeyDown={onKeyDown} onPointerDown={pointerDown} onPointerUp={pointerUp}
     onPointerCancel={() => { drag.current = undefined }} onLostPointerCapture={() => { drag.current = undefined }}>
     <div className="twenty48-empty" aria-hidden="true">
       {Array.from({ length: 16 }, (_, index) => <span key={index}/>)}
@@ -128,8 +147,8 @@ export function Twenty48Board({ tiles, label, move, className, boardRef, onKeyDo
     {[...tiles].sort((left, right) => left.id - right.id).map(tile => {
       const classes = 'twenty48-tile' + (tile.merged ? ' is-merged' : '') +
         (tile.spawned ? ' is-spawned' : '') + (tile.removing ? ' is-removing' : '')
-      const description = describeTiles && !tile.removing
-        ? t('Row {row}, column {column}, {value}', { row: tile.row + 1, column: tile.col + 1, value: tile.value })
+      const description = describeTiles && translate && !tile.removing
+        ? translate('Row {row}, column {column}, {value}', { row: tile.row + 1, column: tile.col + 1, value: tile.value })
         : undefined
       return <div key={tile.id} className={classes} data-value={tile.value}
         style={{ left: `${tile.col * 25}%`, top: `${tile.row * 25}%` }}>

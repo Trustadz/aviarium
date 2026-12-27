@@ -36,6 +36,8 @@ export interface GameLeaderboards {
 export interface ServerGame {
   id: string
   beta?: boolean
+  /** Manifest seed-sharing capability; exact-board replay and seed codes require it. */
+  seedSharing?: boolean
   packs: GamePacks
   /** Data-only facts for shared level and pack surfaces. */
   presentation?: {

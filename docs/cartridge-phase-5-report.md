@@ -1,8 +1,10 @@
 # Cartridge migration Phase 5 report
 
-Status: **implemented locally on branch `agent/cartridge-phase5`; awaiting
-product-owner preview, review and approval; not pushed or merged; Phase 6 not
-started.** The implementation was delivered on branch `agent/cartridge-phase5`,
+Status: **approved by the product owner and merged into `main` through PR
+#110.** The body below is the pre-approval implementation record; references to
+the branch awaiting approval describe that earlier state. Phase 6 was
+subsequently authorized and is being implemented locally. The implementation
+was delivered on branch `agent/cartridge-phase5`,
 based on `main` at `dd2bede` (after PR #109). Phases 1–4 are complete, approved
 and merged (Phase 4 through PR #108). The product owner authorized the Phase 5
 Nonograms migration on 2026-12-23 and, after being told that authorization did
@@ -713,7 +715,7 @@ shared in the handoff message and is not committed here. `/health/ready` returne
 listed Nonograms generation `676369299f84ab9a`, and the preview serves the final
 build16 web bundle (`index-D_fjYOID.js`). The frozen-open hint interaction also
 rebuilt the Sudoku package (`0e6f22b91a95d75a`); Sokoban is unchanged.** The preview auto-signs
-in a test user (test-mode, no production data). The implementation is not yet approved or merged. See the [verification record](cartridge-phase-5-verification.md#preview)
+in a test user (test-mode, no production data). The implementation is not yet approved or merged in this pre-approval record; Phase 5 was subsequently merged through PR #110. See the [verification record](cartridge-phase-5-verification.md#preview)
 for the route and manual probe record.
 
 Owner-facing acceptance checklist (concrete steps and expected results):

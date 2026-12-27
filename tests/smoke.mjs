@@ -347,10 +347,14 @@ async function continue2048AfterSync(browser, token) {
     await context.addCookies([{ name: 'aviarium', value: token, url: origin }])
     const page = await context.newPage()
     await page.goto(origin + '/games/2048')
-    await page.getByRole('button', { name: 'New game', exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Start puzzle', exact: true }).waitFor()
     const existing = new Set((await savedSessions(page)).map(item => item.id))
-    await page.getByRole('button', { name: 'New game', exact: true }).click()
-    const board = page.getByRole('group', { name: '2048 board', exact: true })
+    await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
+    const twenty48Handle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
+      { state: 'attached', timeout: 20000 })
+    const twenty48Frame = await twenty48Handle.contentFrame()
+    if (!twenty48Frame) throw new Error('The 2048 runtime frame is unavailable.')
+    const board = twenty48Frame.getByRole('group', { name: '2048 board', exact: true })
     await board.waitFor()
     const mine = async () => (await savedSessions(page)).filter(item =>
       item.data.game === '2048' && !item.archived && !existing.has(item.id))
@@ -492,7 +496,12 @@ async function practiceGameGuides(browser, token) {
     await touch.detach()
 
     await open('2048')
-    const tiles = page.getByRole('group', { name: '2048 practice board' })
+    const twenty48GuideHandle = await page.waitForSelector(
+      '.cartridge-guide-example[data-demo="goal"] iframe.cartridge-frame', { state: 'attached', timeout: 20000 })
+    const twenty48Guide = await twenty48GuideHandle.contentFrame()
+    if (!twenty48Guide) throw new Error('The 2048 guide frame is unavailable.')
+    await twenty48Guide.locator('.twenty48-guide-runtime').waitFor({ timeout: 20000 })
+    const tiles = twenty48Guide.getByRole('group', { name: '2048 practice board' })
     await tiles.evaluate(board => {
       board.addEventListener('transitionrun', event => {
         if (event.propertyName === 'left') board.dataset.slid = 'true'
@@ -502,11 +511,11 @@ async function practiceGameGuides(browser, token) {
         if (event.animationName === 'twenty48-pop') board.dataset.merged = 'true'
       })
     })
-    await page.getByRole('button', { name: 'Move left', exact: true }).tap()
-    await page.getByText('Tiles merged. You gained 4 points.', { exact: false }).waitFor()
+    await twenty48Guide.getByRole('button', { name: 'Move left', exact: true }).tap()
+    await twenty48Guide.getByText('Tiles merged. You gained 4 points.', { exact: false }).waitFor()
     await tiles.getByRole('img', { name: 'Row 1, column 1, 4', exact: true }).waitFor()
-    await page.locator('.guide-2048[data-slid=true][data-spawned=true][data-merged=true]').waitFor()
-    await page.getByRole('button', { name: 'Reset example' }).tap()
+    await twenty48Guide.locator('.guide-2048[data-slid=true][data-spawned=true][data-merged=true]').waitFor()
+    await twenty48Guide.getByRole('button', { name: 'Reset example' }).tap()
     assert.deepEqual(await tiles.getByRole('img').allTextContents(), ['2', '2'])
     await tiles.press('ArrowRight')
     await tiles.getByRole('img', { name: 'Row 1, column 4, 4', exact: true }).waitFor()

@@ -1,9 +1,10 @@
 # Cartridge migration Phase 5 verification
 
-Status: **Phase 5 (Nonograms) is implemented locally on branch
-`agent/cartridge-phase5` and is awaiting product-owner preview, review and
-approval; it is not pushed or merged, and Phase 6 has not started.** Phases 1–4
-are complete, approved and merged (Phase 4 through PR #108). The branch is based
+Status: **Phase 5 (Nonograms) was approved by the product owner and merged into
+`main` through PR #110.** The body below is the pre-approval verification record;
+references to the branch awaiting approval describe that earlier state. Phase 6
+was subsequently authorized. Phases 1–4 are complete, approved and merged
+(Phase 4 through PR #108). The branch is based
 on `main` at `dd2bede` (after PR #109). Results in this record are from the
 final runs on the branch head; the full browser-suite result and any remaining
 gaps are recorded below.

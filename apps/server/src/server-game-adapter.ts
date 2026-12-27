@@ -33,6 +33,7 @@ function defaultParseBoard(key: string): LeaderboardBoardKey | undefined {
  */
 export function serverGameFromDefinition(
   definition: GameDefinition<any, any, any, any>,
+  options: { seedSharing?: boolean } = {},
 ): ServerGame {
   function facts(value: PresentationFacts | undefined) {
     return value === undefined ? undefined : presentationFactsSchema.parse(value)
@@ -57,6 +58,7 @@ export function serverGameFromDefinition(
   return {
     id: definition.id,
     beta: definition.meta.beta,
+    ...(options.seedSharing === undefined ? {} : { seedSharing: options.seedSharing }),
     preferences: definition.preferences,
     ...(definition.presentation ? { presentation: {
       level: level => facts(definition.presentation?.level?.(level as never)),

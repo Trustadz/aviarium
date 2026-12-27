@@ -9,5 +9,20 @@
   "Use the controls": "De bediening gebruiken",
   "Use the arrow keys or W A S D, or swipe on the board. A new tile appears after every move that changes the board.": "Gebruik de pijltjestoetsen of W A S D, of veeg over het bord. Na elke zet die het bord verandert verschijnt een nieuwe tegel.",
   "Use Continue from the game menu to resume an unfinished run. Moves are permanent.": "Kies Verder spelen in het spelmenu om een onvoltooide ronde te hervatten. Elke zet is definitief.",
-  "Choose Play a seed to use a shared starting board. The same seed and the same moves produce the same new tiles.": "Kies Speel een seed om dezelfde beginopstelling als een andere speler te gebruiken. Met dezelfde startcode en zetten verschijnen dezelfde nieuwe tegels."
+  "Use Pause in the top bar to take a break. Resume continues the same run with the same board and score.": "Gebruik Pauze bovenin om even te stoppen. Hervatten gaat verder met dezelfde ronde, hetzelfde bord en dezelfde score.",
+  "Game over": "Spel afgelopen",
+  "You reached 2048!": "Je hebt 2048 bereikt!",
+  "2048 reached in {time}": "2048 bereikt in {time}",
+  "2048 board": "2048-bord",
+  "Highest tile": "Hoogste tegel",
+  "Reached": "Bereikt",
+  "2048 practice board": "2048-oefenbord",
+  "Move the tiles": "Verplaats de tegels",
+  "Try moving left to join the two 2 tiles.": "Schuif naar links om de twee tegels met een 2 samen te voegen.",
+  "Swipe on the board, use your keyboard, or choose an arrow.": "Veeg over het bord, gebruik je toetsenbord of kies een pijl.",
+  "The tiles cannot move that way. Try another direction.": "De tegels kunnen die kant niet op. Probeer een andere richting.",
+  "Tiles merged. You gained {score} points.": "Tegels samengevoegd. Je krijgt {score} punten.",
+  "The tiles moved and a new tile appeared.": "De tegels zijn verschoven en er is een nieuwe tegel verschenen.",
+  "Score {score} · highest tile {tile}": "Punten {score} · hoogste tegel {tile}",
+  "Score {score}. Highest tile {tile}. {moves} moves.": "Punten {score}. Hoogste tegel {tile}. {moves} zetten."
 }

@@ -75,7 +75,9 @@ test('mandatory capabilities and capability-dependent declarations cannot be omi
 
   // Internal level preparation is independent of user-facing Play Seed and Share.
   const internalPrepare = clone(entries.find(entry => entry.manifest.id === '2048')!)
-  internalPrepare.manifest.runtime.modes.push('seed-review')
+  assert.equal(internalPrepare.manifest.capabilities.optional.playSeed, false)
+  assert.equal(internalPrepare.manifest.capabilities.optional.seedSharing, false)
+  assert.ok(internalPrepare.manifest.runtime.modes.includes('seed-review'))
   assert.doesNotThrow(() => validateCartridgeManifest(internalPrepare.manifest, internalPrepare.locales))
 
   const missingAction = clone(entries[0])

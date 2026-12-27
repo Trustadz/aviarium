@@ -10,11 +10,11 @@ Read [the game contract](game-contract.md),
 [the result sheet](result-sheet.md), and
 [the architecture](architecture.md#application-and-game-registration) first.
 The contract is the interface; this document is the working agreement around
-it. Phases 1–4 are complete and merged (Phase 4, Sudoku, through PR #108).
-Phase 5 (Nonograms) is implemented locally on branch `agent/cartridge-phase5`
-and awaits product-owner preview, review and approval; it is not merged, and
-the cartridge migration continues through the three inherited games (2048, Zip
-and Minesweeper) in Phases 6–8. The approved gameplay path for every new game is
+it. Phases 1–5 are complete and merged (Phase 4, Sudoku, through PR #108 and
+Phase 5, Nonograms, through PR #110). Phase 6 (2048) is implemented locally on
+branch `agent/cartridge-phase6` and awaits product-owner preview, review and
+approval; it is not merged, and the cartridge migration continues through the
+two inherited games (Zip and Minesweeper) in Phases 7–8. The approved gameplay path for every new game is
 a self-contained runtime entry packaged by `scripts/build-cartridges.ts`, with
 static manifest artwork. Do not add the legacy browser `Player`/preview path, a
 `WebGame` adapter or a live preview.
@@ -96,9 +96,9 @@ obligations are in
 
 ### Temporary legacy support
 
-Sokoban, Sudoku and Nonograms have no browser game implementation. 2048, Zip and
+Sokoban, Sudoku, Nonograms and 2048 have no browser game implementation. Zip and
 Minesweeper still use the temporary legacy `WebGame`/`Player`, preview,
-guide-demo, seed and offline bridges until Phases 6–8. Those maps and bridges are migration
+guide-demo, seed and offline bridges until Phases 7–8. Those maps and bridges are migration
 scaffolding, not interfaces for a new game. Do not add a new game to
 `apps/web/src/cartridge-definitions.ts`, the legacy adapter map in
 `apps/web/src/registry.ts`, or `apps/web/game-assets.ts`, and do not copy the
@@ -133,7 +133,7 @@ server adapter map are not legacy; they remain required.
      definition or legacy adapter in
      `apps/web/src/cartridge-definitions.ts` or `apps/web/src/registry.ts`; the
      generated manifest registry composes a runtime game automatically. The
-     browser maps are temporary for the three inherited unmigrated games.
+     browser maps are temporary for the two inherited unmigrated games.
   The boundary test rejects new platform imports outside the declared adapters.
 - Supply square Library icons based on the game's banner art for both themes
   through `artwork.appIcon` and `artwork.darkAppIcon` in the manifest. Follow the
@@ -565,7 +565,7 @@ per-game challenge route.
 - The service worker installs a game when it is opened. For the cartridge path,
   declare the runtime entry and resources in the manifest and run
   `npm run cartridges:build`; the build emits a self-contained package and the
-  service worker caches its versioned generation. Only the three inherited legacy
+  service worker caches its versioned generation. Only the two inherited legacy
   games still use the `apps/web/game-assets.ts` list; a new runtime game must not
   add to it. The runtime document does not require the service worker to control
   it. When an inherited game migrates, the service worker migrates its old
@@ -665,5 +665,5 @@ everything around it, including the result sheet.** A score is just another
 result unit. A game over is just a completed attempt. A daily challenge is just
 another caller of the same generator. A new screen is not a reason to add a
 game-id branch, and a custom result screen is not supported. A new game never
-uses a legacy browser adapter; those remain only for the three inherited
-unmigrated games (2048, Zip and Minesweeper).
+uses a legacy browser adapter; those remain only for the two inherited
+unmigrated games (Zip and Minesweeper).
