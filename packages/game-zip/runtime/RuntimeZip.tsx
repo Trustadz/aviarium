@@ -455,7 +455,7 @@ export const RuntimeZip = forwardRef<RuntimeZipHandle, RuntimeZipProps>(function
           ...(showHints ? [{ label: t('Hints'), value: final.hints ?? 0 }] : []),
           { label: t('Undos'), value: final.undos },
         ],
-        celebrate: init.bestMs === undefined || final.elapsedMs < init.bestMs,
+        celebrate: init.personalBest === undefined || final.elapsedMs < init.personalBest,
         ranked: true,
         ...(canPlayAgain ? { newGame: true } : {}),
       })

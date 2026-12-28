@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { resolveAttemptGamePlayOptions, resolveGamePlayOptions, updateGameSetting } from './game-settings.js'
-import type { GamePlayOption } from './game-web.js'
+import { resolveAttemptGamePlayOptions, resolveGamePlayOptions, restrictGamePreferences, updateGameSetting } from './game-settings.js'
+import type { GamePlayOption } from './game.js'
 
 const options: readonly GamePlayOption[] = [
   { key: 'hints', label: 'Hint', default: true },
@@ -40,4 +40,13 @@ test('changing one game setting preserves other games and keys', () => {
   assert.deepEqual(updateGameSetting(current, 'sudoku', 'timer', false), {
     gameSettings: { sudoku: { hints: false, timer: false }, zip: { zipHints: false } },
   })
+})
+
+test('runtime preferences contain only the active game settings', () => {
+  const profile = {
+    locale: 'nl' as const, favoriteGames: ['sudoku'], hints: false, timer: true,
+    gameSettings: { sudoku: { hints: false } }, showBetaGames: true,
+  }
+  assert.deepEqual(restrictGamePreferences(profile, ['hints', 'timer']), { hints: false, timer: true })
+  assert.deepEqual(restrictGamePreferences(profile, undefined), {})
 })

@@ -18,7 +18,7 @@ function temporaryRoot(): string {
 
 test('build-time discovery finds every manifest in stable order', () => {
   const result = generateCartridges(root)
-  assert.deepEqual(result.entries.map(entry => entry.manifest.id), ['sudoku', 'nonograms', '2048', 'zip', 'minesweeper', 'sokoban'])
+  assert.deepEqual(result.entries.map(entry => entry.manifest.id), ['sudoku', 'nonograms', '2048', 'zip', 'minesweeper', 'sokoban', 'tap-three'])
   assert.match(result.source, /generatedCartridges/)
 })
 

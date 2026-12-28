@@ -189,6 +189,8 @@ export function createMinesweeperAttempt(level: MinesweeperLevel, playOptions?: 
     format: minesweeperSaveFormat,
     elapsedMs: 0,
     completed: false,
+    ended: false,
+    resumable: true,
     width: content.width,
     height: content.height,
     mineCount: content.mineCount,

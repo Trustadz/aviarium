@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -642,9 +643,21 @@ try {
     'Color Quick Play leaderboard')
   assert.equal(colorBoard.row.value, colorSave.elapsedMs, 'the Color board records the run time')
   assert.equal(colorBoard.row.seedCode, null, 'Nonogram leaderboard rows carry no seed chip')
-  assert.equal(colorBoard.board.board.color, true)
+  assert.equal(colorBoard.board.board.variation, 'color')
   assert.equal(colorBoard.board.board.size, 5)
   assert.equal(colorBoard.board.board.difficulty, 'Easy')
+  const legacyColor = (await db.query(`SELECT id FROM leaderboard_results
+    WHERE game_id='nonograms' AND board_key='quick:color:5:Easy' AND status='active'
+    ORDER BY recorded_at DESC LIMIT 1`)).rows[0]
+  assert.ok(legacyColor)
+  await db.query(`UPDATE leaderboard_results
+    SET board_meta='{"size":5,"difficulty":"Easy","color":1}'::jsonb WHERE id=$1`, [legacyColor.id])
+  await db.query(readFileSync('apps/server/migrations/043-leaderboard-variations.sql', 'utf8'))
+  const migratedColor = (await db.query('SELECT board_meta FROM leaderboard_results WHERE id=$1',
+    [legacyColor.id])).rows[0].board_meta
+  assert.equal(migratedColor.variation, 'color')
+  assert.equal(migratedColor.variationLabel, 'Color')
+  assert.equal(migratedColor.color, undefined)
   const colorLevelKeys = (await readLocalLevels()).map(item => item.key)
   await page.getByRole('button', { name: 'New game', exact: true }).click()
   frame = await runtimeFrame(frame)
@@ -1511,7 +1524,7 @@ try {
   await page.waitForTimeout(500)
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'Resume Nest Hollow', exact: true }).waitFor({ timeout: 15_000 })
-  assert.equal(await page.locator('#stop-1 .pack-mini-standings [data-you="true"]').count(), 1)
+  await page.locator('#stop-1 .pack-mini-standings [data-you="true"]').waitFor({ timeout: 10_000 })
   await page.setViewportSize({ width: 393, height: 852 })
 
   // -------------------------------------------------------------------------
@@ -1581,7 +1594,7 @@ try {
   const blueEggBoard = await waitForBoardRow('level:nonograms-color-1:1', row => row.level?.id === 'nonograms-color-1',
     'Blue Egg leaderboard')
   assert.equal(blueEggBoard.row.value, blueEggSave.elapsedMs)
-  assert.equal(blueEggBoard.board.board?.color, undefined, 'pack level boards use level metadata, not palette metadata')
+  assert.equal(blueEggBoard.board.board?.variation, undefined, 'pack level boards use level metadata, not palette metadata')
   await result.overlay.getByRole('button', { name: 'To pack', exact: true }).tap()
   await page.locator('#stop-1 .pack-mini-standings [data-you="true"]').waitFor({ timeout: 10_000 })
 

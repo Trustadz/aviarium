@@ -1,5 +1,5 @@
 import type { Message } from './messages.js'
-import { useT } from './i18n.js'
+import { knownMessage, useT } from './i18n.js'
 import { useEffect, useRef, type ComponentType, type MouseEvent } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import './game-guide.css'
@@ -15,8 +15,8 @@ export type GuideSection = {
   Example?: ComponentType<GuideExampleProps>
 }
 
-export function GameGuide({ game, menuUrl, sections, cardArt, wideArt, intro, theme, reader, leave }: {
-  game: string; menuUrl: string; sections: readonly GuideSection[]
+export function GameGuide({ game, gameId, menuUrl, sections, cardArt, wideArt, intro, theme, reader, leave }: {
+  game: string; gameId: string; menuUrl: string; sections: readonly GuideSection[]
   intro?: Message
   cardArt?: string; wideArt?: string
   theme: 'light' | 'dark'; reader: boolean
@@ -31,7 +31,7 @@ export function GameGuide({ game, menuUrl, sections, cardArt, wideArt, intro, th
     <a className="text-button back" href={menuUrl} onClick={leave}><ArrowLeft size={17}/> {t('Back')}</a>
     <header className="game-guide-header" data-artwork={!!artwork}>
       <h1 id="game-guide-title" ref={heading} tabIndex={-1}>{t('How to play {game}', { game })}</h1>
-      {intro && <p className="game-guide-intro">{t(intro)}</p>}
+      {intro && <p className="game-guide-intro">{knownMessage(t, intro, gameId)}</p>}
       {artwork && <div className="game-guide-art" data-wide={!!wideArt}>
         <img src={artwork} alt="" decoding="async"/>
       </div>}
@@ -39,8 +39,8 @@ export function GameGuide({ game, menuUrl, sections, cardArt, wideArt, intro, th
     {sections.map(({ title, paragraphs, Example }) => <section className="panel game-guide-section" key={title}
       data-example={Boolean(Example)}>
       <div className="game-guide-copy">
-        <h2>{t(title)}</h2>
-        {paragraphs.map(paragraph => <p key={paragraph}>{t(paragraph)}</p>)}
+        <h2>{knownMessage(t, title, gameId)}</h2>
+        {paragraphs.map(paragraph => <p key={paragraph}>{knownMessage(t, paragraph, gameId)}</p>)}
       </div>
       {Example && <div className="guide-example"><Example theme={theme} reader={reader}/></div>}
     </section>)}

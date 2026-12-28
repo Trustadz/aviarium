@@ -11,7 +11,7 @@ walks into it and the square beyond is free. Boxes are never pulled.
 - Original theme: **Galah Meadow**. A pink galah pushes eggs into woven nests.
   The board is a dense meadow frame around warm clay tiles; eggs, nests and the
   galah are the supplied Penpot artwork. Light and dark palettes live in
-  [`sokoban.css`](../../apps/web/src/sokoban.css), with the meadow frames in
+  [`sokoban.css`](../../packages/game-sokoban/runtime/sokoban.css), with the meadow frames in
   [`apps/web/src/art/sokoban/`](../../apps/web/src/art/sokoban/).
 - The presentation calls the game's boxes **eggs** and its targets **nests**;
   the shared rules and save data keep the renderer-neutral `boxes` and
@@ -72,9 +72,11 @@ walks into it and the square beyond is free. Boxes are never pulled.
   and targets in `aids`. The leaderboard ranks completed runs by active solve
   time (`ms`, lower is better). The shared Aviarium result sheet shows only the
   time during the celebration, then expands at the animation's handoff point to
-  show Moves and Undos plus the platform actions. Pushes stay in the result
-  data but are not shown on the sheet. There is no game-owned result panel or
-  save-status line.
+  show Moves and Undos plus the platform actions. The previous personal best
+  used for celebration is the viewer's active best on the primary leaderboard
+  board, resolved by the platform and cached for offline starts. Pushes stay in
+  the result data but are not shown on the sheet. There is no game-owned result
+  panel or save-status line.
 
 ## Generation
 

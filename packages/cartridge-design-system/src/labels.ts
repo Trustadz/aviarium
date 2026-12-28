@@ -8,7 +8,7 @@
 // gameplay controls use 'Undo'; the platform hint panel formats any stage count.
 export const standardPlatformLabelKeys = [
   'Back', 'Close', 'Copied', 'Loading…', 'Pause', 'Resume', 'Game paused', 'Resume game',
-  'Time', 'Score', 'Moves', 'Undos', 'Undo', 'Undo move', 'Reset', 'Move',
+  'Time', 'Score', 'Best', 'Moves', 'Undos', 'Undo', 'Undo move', 'Reset', 'Move',
   'Movement', 'Move up', 'Move down', 'Move left', 'Move right',
   'Daily challenge', 'Quick Play', 'Share', 'Share seed', 'Puzzle solved!', 'Practice controls',
   'Easy', 'Medium', 'Hard', 'Extreme', 'Genius',

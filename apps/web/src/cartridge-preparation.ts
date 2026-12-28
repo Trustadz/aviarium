@@ -25,7 +25,7 @@ export function levelPreparationPlan(request: LevelPreparationRequest): LevelPre
 }
 
 /** Validate the standard GameLevel envelope before the platform creates an attempt. */
-export function preparedLevel(value: unknown): GameLevel | undefined {
+export function preparedLevel(value: unknown, gameId?: string): GameLevel | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
   const level = value as Record<string, unknown>
   if (typeof level.id !== 'string' || !level.id.trim()) return undefined
@@ -34,6 +34,10 @@ export function preparedLevel(value: unknown): GameLevel | undefined {
   if (!Number.isInteger(level.ruleset) || (level.ruleset as number) < 1) return undefined
   if (!['Built-in', 'Generated', 'Creator', 'Challenge'].includes(level.source as string)) return undefined
   if (level.game !== undefined && typeof level.game !== 'string') return undefined
+  if (gameId !== undefined) {
+    if (level.game !== undefined && level.game !== gameId) return undefined
+    return { ...value, game: gameId } as GameLevel
+  }
   return value as GameLevel
 }
 

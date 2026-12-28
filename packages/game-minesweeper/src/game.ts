@@ -2,7 +2,6 @@ import { z } from 'zod'
 import {
   GameRuleError, gameContractVersion, type GameDefinition, type GenerationRating, type StoredLevel,
 } from '../../game-sdk/src/game.js'
-import type { PackDocument, PackRevision } from '../../game-sdk/src/packs.js'
 import { minesweeper } from './metadata.js'
 import {
   contentSchema, createMinesweeperAttempt, levelDifficulty, materializeMinesweeper,
@@ -22,23 +21,6 @@ import {
 
 const noRules = z.object({})
 
-/** Quick Play only: the contract still requires pack schemas. */
-function emptyPacks() {
-  return {
-    schemas: {
-      manifest: z.never() as unknown as z.ZodType<PackDocument>,
-      draft: z.never() as unknown as z.ZodType<PackDocument>,
-      published: z.never() as unknown as z.ZodType<PackDocument>,
-    },
-    builtIn: [] as const,
-    async verify(_input: unknown) {
-      throw new GameRuleError('pack_empty')
-    },
-    materialize(_pack: PackRevision): MinesweeperLevel[] {
-      return []
-    },
-  }
-}
 
 const difficultyGroup = {
   key: 'difficulty',
@@ -115,7 +97,6 @@ export const minesweeperGame: GameDefinition<MinesweeperLevel, MinesweeperSave,
   id: minesweeperId,
   meta: minesweeper,
   scoring: { label: 'Time', format: 'time', lowerIsBetter: true },
-  preferences: z.object({ favoriteMinesweeper: z.boolean() }),
   play: {
     save: {
       schema: minesweeperSaveSchema,
@@ -193,7 +174,6 @@ export const minesweeperGame: GameDefinition<MinesweeperLevel, MinesweeperSave,
         content.content)
     },
   },
-  packs: emptyPacks(),
   leaderboard: {
     quickBoards: minesweeperQuickBoards,
     board: minesweeperBoardKey,

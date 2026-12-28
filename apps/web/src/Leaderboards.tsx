@@ -11,12 +11,10 @@ import { formatLeaderboardValue } from '../../../packages/game-sdk/src/leaderboa
 import { api, errorMessage } from './api.js'
 import { Avatar } from './Avatar.js'
 import { LeaderboardChallenges } from './LeaderboardChallenges.js'
-import { hasLeaderboard } from './game-definitions.js'
-import type { WebGame } from './game-web.js'
+import type { Game } from './game.js'
 import { knownMessage, useT, type Translate } from './i18n.js'
 import type { Message } from './messages.js'
 import { findGame } from './registry.js'
-import { hasCartridgeRuntime } from './cartridge-runtime.js'
 import { presentationFactTextsFrom } from './presentation-facts.js'
 import type { LocalSession } from './storage.js'
 
@@ -49,8 +47,8 @@ async function copyText(text: string) {
   try { return document.execCommand('copy') } catch { return false } finally { area.remove() }
 }
 
-export function leaderboardBoardTitle(t: Translate, board: LeaderboardBoardInfo, game?: WebGame) {
-  const label = board.label ? knownMessage(t, board.label) : ''
+export function leaderboardBoardTitle(t: Translate, board: LeaderboardBoardInfo, game?: Game) {
+  const label = board.label ? knownMessage(t, board.label, game?.id) : ''
   let title: string
   if (board.kind === 'quick') {
     const gameTitle = game ? knownMessage(t, game.title) : board.game
@@ -58,10 +56,11 @@ export function leaderboardBoardTitle(t: Translate, board: LeaderboardBoardInfo,
     const boardTitle = board.size
       ? t('{difficulty} {size} × {size} {game}', { difficulty, size: board.size, game: gameTitle })
       : t('{difficulty} {game}', { difficulty, game: gameTitle })
-    title = board.color ? t('Color') + ' · ' + boardTitle : boardTitle
+    const variation = board.variationLabel ? knownMessage(t, board.variationLabel, game?.id) : ''
+    title = variation ? variation + ' · ' + boardTitle : boardTitle
   } else {
-    const level = board.levelTitle ? knownMessage(t, board.levelTitle) : t('Puzzle')
-    title = board.packTitle ? t('{pack} · {level}', { pack: knownMessage(t, board.packTitle), level }) : level
+    const level = board.levelTitle ? knownMessage(t, board.levelTitle, game?.id) : t('Puzzle')
+    title = board.packTitle ? t('{pack} · {level}', { pack: knownMessage(t, board.packTitle, game?.id), level }) : level
   }
   return label ? label + ' · ' + title : title
 }
@@ -102,7 +101,7 @@ function PlayerStat({ kind, result }: { kind: 'last' | 'best'; result: Leaderboa
 }
 
 export function LeaderboardPlayerPanel({ player, game, compact = false, link }: {
-  player: LeaderboardPlayerSummary; game?: WebGame; compact?: boolean; link: Link
+  player: LeaderboardPlayerSummary; game?: Game; compact?: boolean; link: Link
 }) {
   const t = useT()
   const tiles = [
@@ -136,13 +135,13 @@ function MiniTop({ rows }: { rows: readonly LeaderboardStanding[] }) {
   </li>)}</ol>
 }
 
-function GameCard({ entry, game, link }: { entry: CatalogEntry; game: WebGame; link: Link }) {
+function GameCard({ entry, game, link }: { entry: CatalogEntry; game: Game; link: Link }) {
   const t = useT()
   const href = game.url + '/leaderboards'
   const best = entry.player.bestRank
   return <a className="leaderboard-card panel leaderboard-game-card" href={href} onClick={event => link(event, href)}>
     <div className="leaderboard-card-head"><h2>{knownMessage(t, game.title)}</h2><Trophy size={21} aria-hidden="true"/></div>
-    <p>{t(game.description)}</p>
+    <p>{knownMessage(t, game.description, game.id)}</p>
     <div className="leaderboard-card-scope">
       <span className="eyebrow">{leaderboardBoardTitle(t, entry.board, game)}</span>
       <span className="badge">{t('{count, plural, one {# player} other {# players}}', { count: entry.total })}</span>
@@ -158,7 +157,7 @@ function GameCard({ entry, game, link }: { entry: CatalogEntry; game: WebGame; l
 }
 
 export function LeaderboardCatalog({ games, showBetaGames, sessions, accountId, online, link }: {
-  games: readonly WebGame[]; showBetaGames: boolean; sessions: readonly LocalSession[]; accountId?: string; online: boolean; link: Link
+  games: readonly Game[]; showBetaGames: boolean; sessions: readonly LocalSession[]; accountId?: string; online: boolean; link: Link
 }) {
   const t = useT()
   const [query, setQuery] = useState('')
@@ -187,7 +186,7 @@ export function LeaderboardCatalog({ games, showBetaGames, sessions, accountId, 
       error => { if (current) { setProblem(errorMessage(error)); setLoading(false) } })
     return () => { current = false }
   }, [accountId, online, showBetaGames])
-  const participating = games.filter(game => hasLeaderboard(game.id))
+  const participating = games.filter(game => game.leaderboards)
   const recent = new Set(sessions.map(session => session.data.game))
   const term = query.trim().toLowerCase()
   const ordered = [...participating].sort((a, b) =>
@@ -229,14 +228,15 @@ export function LeaderboardCatalog({ games, showBetaGames, sessions, accountId, 
   </section>
 }
 
-function QuickCard({ entry, game, link }: { entry: LeaderboardSummary; game: WebGame; link: Link }) {
+function QuickCard({ entry, game, link }: { entry: LeaderboardSummary; game: Game; link: Link }) {
   const t = useT()
   const href = boardPath(game.id, entry.board.key)
   const sizeTitle = entry.board.size
     ? t('{size} × {size}', { size: entry.board.size })
     : entry.board.difficulty ? t(entry.board.difficulty as Message) : leaderboardBoardTitle(t, entry.board, game)
-  const title = entry.board.label ? knownMessage(t, entry.board.label)
-    : entry.board.color ? t('Color') + ' · ' + sizeTitle : sizeTitle
+  const variation = entry.board.variationLabel ? knownMessage(t, entry.board.variationLabel, game.id) : ''
+  const title = entry.board.label ? knownMessage(t, entry.board.label, game.id)
+    : variation ? variation + ' · ' + sizeTitle : sizeTitle
   return <a className="leaderboard-card panel leaderboard-quick-card" href={href} onClick={event => link(event, href)}>
     <div className="leaderboard-card-head"><h3>{title}</h3>
       {entry.board.size && entry.board.difficulty &&
@@ -247,12 +247,12 @@ function QuickCard({ entry, game, link }: { entry: LeaderboardSummary; game: Web
   </a>
 }
 
-function BoardRow({ entry, game, link }: { entry: HubLevel; game: WebGame; link: Link }) {
+function BoardRow({ entry, game, link }: { entry: HubLevel; game: Game; link: Link }) {
   const t = useT()
   const href = boardPath(game.id, entry.board.key)
   return <a className="leaderboard-board-row" href={href} onClick={event => link(event, href)}>
     <span className="leaderboard-board-main">
-      <strong>{game.packs?.levelTitle(t, entry.level) ?? knownMessage(t, entry.level.title)}</strong>
+      <strong>{game.packs?.levelTitle(t, entry.level) ?? knownMessage(t, entry.level.title, game.id)}</strong>
       {game.packs && <span className="badge">{game.packs.detail(t, entry.level)}</span>}
     </span>
     <span className="leaderboard-board-meta">
@@ -277,12 +277,12 @@ function PackMiniTop({ rows }: { rows: readonly LeaderboardPackStanding[] }) {
   </li>)}</ol>
 }
 
-function PackCard({ pack, game, link }: { pack: LeaderboardPackSummary; game: WebGame; link: Link }) {
+function PackCard({ pack, game, link }: { pack: LeaderboardPackSummary; game: Game; link: Link }) {
   const t = useT()
   const href = packPath(game.id, pack.id, pack.revision)
   const you = pack.you
   return <a className="leaderboard-card panel leaderboard-pack-card" href={href} onClick={event => link(event, href)}>
-    <div className="leaderboard-card-head"><h3>{knownMessage(t, pack.title)}</h3><ChevronRight size={18}/></div>
+    <div className="leaderboard-card-head"><h3>{knownMessage(t, pack.title, game.id)}</h3><ChevronRight size={18}/></div>
     <p className="leaderboard-card-meta">{t('{count} levels', { count: pack.levels })} · {t('{count, plural, one {# player} other {# players}}', { count: pack.players })}</p>
     <PackMiniTop rows={pack.top}/>
     <div className="leaderboard-card-foot">
@@ -321,7 +321,7 @@ function PackStandings({ rows, players, levels, title }: {
 }
 
 export function GameLeaderboards({ game, accountId, online, link, back }: {
-  game: WebGame; accountId?: string; online: boolean; link: Link; back: () => void
+  game: Game; accountId?: string; online: boolean; link: Link; back: () => void
 }) {
   const t = useT()
   const [hub, setHub] = useState<HubData>()
@@ -375,7 +375,7 @@ function SeedChip({ code }: { code: string }) {
 }
 
 function StandingsTable({ rows, total, board, game, play, title, label = 'top' }: {
-  rows: readonly LeaderboardStanding[]; total: number; board: LeaderboardBoardInfo; game: WebGame
+  rows: readonly LeaderboardStanding[]; total: number; board: LeaderboardBoardInfo; game: Game
   play: (level: GameLevel) => void; title: string; label?: 'top' | 'all'
 }) {
   const t = useT()
@@ -394,14 +394,9 @@ function StandingsTable({ rows, total, board, game, play, title, label = 'top' }
         <thead><tr><th scope="col">{t('Rank')}</th><th scope="col">{t('Player')}</th>
           <th scope="col">{t(rows[0]?.unit === 'score' ? 'Score' : 'Time')}</th>{showBoard && <th scope="col">{t('Board')}</th>}</tr></thead>
         <tbody>{visible.map(row => {
-          const tags = game.leaderboards?.tags
-            ? game.leaderboards.tags(t, row)
-            : hasCartridgeRuntime(game.id)
-              ? presentationFactTextsFrom([row.presentation, row.level?.presentation], game.presentationFacts,
-                game.locales ?? {}, intl.locale, game.defaultLocale ?? 'en', t).map(label => ({
-                  label, tone: 'muted' as const, title: undefined,
-                }))
-              : []
+          const tags = presentationFactTextsFrom([row.presentation, row.level?.presentation],
+            game.presentationFacts, game.locales ?? {}, intl.locale, game.defaultLocale ?? 'en', t)
+            .map(label => ({ label, tone: 'muted' as const, title: undefined }))
           return <tr key={row.rank + ':' + row.name + ':' + row.recordedAt}
             data-you={row.you || undefined} data-tie={tiedRanks.has(row.rank) || undefined}>
             <td className="leaderboard-rank">
@@ -466,7 +461,7 @@ function PlayerBestStrip({ you, cooldown, total, play, playLabel }: {
 }
 
 export function LeaderboardBoardView({ game, boardKey, accountId, online, back, play, openGame }: {
-  game: WebGame; boardKey: string; accountId?: string; online: boolean; back: () => void
+  game: Game; boardKey: string; accountId?: string; online: boolean; back: () => void
   play: (level: GameLevel) => void; openGame: () => void
 }) {
   const t = useT()
@@ -524,10 +519,10 @@ export function LeaderboardBoardView({ game, boardKey, accountId, online, back, 
       <div className="leaderboard-board-heading">
         <div>
           <p className="eyebrow">{detail.board.kind === 'quick' ? t('Quick Play')
-            : detail.board.packTitle ? knownMessage(t, detail.board.packTitle) : t('Puzzles')}</p>
+            : detail.board.packTitle ? knownMessage(t, detail.board.packTitle, game.id) : t('Puzzles')}</p>
           <h1>{title}</h1>
           <div className="leaderboard-board-meta">
-            {detail.board.color && <span className="badge">{t('Color')}</span>}
+            {detail.board.variationLabel && <span className="badge">{knownMessage(t, detail.board.variationLabel, game.id)}</span>}
             {detail.board.difficulty
               ? <span className="badge">{t(detail.board.difficulty as Message)}</span>
               : detail.level && game.packs
@@ -567,7 +562,7 @@ export function LeaderboardBoardView({ game, boardKey, accountId, online, back, 
 }
 
 export function LeaderboardPackView({ game, packId, revision, accountId, online, back, link }: {
-  game: WebGame; packId: string; revision: number; accountId?: string; online: boolean; back: () => void; link: Link
+  game: Game; packId: string; revision: number; accountId?: string; online: boolean; back: () => void; link: Link
 }) {
   const t = useT()
   const [detail, setDetail] = useState<PackDetail>()
@@ -590,7 +585,7 @@ export function LeaderboardPackView({ game, packId, revision, accountId, online,
       window.setTimeout(() => setCopied(false), 1500)
     }
   }
-  const title = detail ? knownMessage(t, detail.title) : ''
+  const title = detail ? knownMessage(t, detail.title, game.id) : ''
   return <section className="catalog leaderboard-board leaderboard-pack-view">
     <div className="game-navigation"><button className="text-button back" onClick={back}>
       <ArrowLeft size={17}/> {t('Back')}</button>

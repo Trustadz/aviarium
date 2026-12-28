@@ -149,11 +149,13 @@ export const RuntimeMinesweeper = forwardRef<RuntimeMinesweeperHandle, RuntimeMi
   }
 
   function commit(next: MinesweeperSave) {
-    saveRef.current = next
-    elapsedBase.current = next.elapsedMs
-    setSave(next)
+    const ended = next.completed || next.lives === 0
+    const saveWithLifecycle: MinesweeperSave = { ...next, ended, resumable: !ended }
+    saveRef.current = saveWithLifecycle
+    elapsedBase.current = saveWithLifecycle.elapsedMs
+    setSave(saveWithLifecycle)
     setNow(Date.now())
-    if (next.completed || next.lives === 0) started.current = undefined
+    if (ended) started.current = undefined
     return queueCheckpoint()
   }
 

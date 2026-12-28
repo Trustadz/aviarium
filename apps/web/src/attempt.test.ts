@@ -7,6 +7,9 @@ type TestAttempt = GameAttempt & {
   board: { entries: number[]; notes: number[] }
   undo: unknown[]
   redo: unknown[]
+  /** Example game-owned fields; the platform compares them without interpreting them. */
+  lives?: number
+  aids?: unknown
 }
 
 function attempt(overrides: Partial<TestAttempt> = {}): TestAttempt {
@@ -23,11 +26,11 @@ test('time bookkeeping does not count as a move, but completion does', () => {
   assert.equal(isUntouched(attempt(), attempt({ completed: true, completedAt: 1 })), false)
 })
 
-test('a board, note, life, or completion change is a real move', () => {
+test('a board, note, life, aid, or completion change is a real move', () => {
   assert.equal(isUntouched(attempt(), attempt({ board: { entries: [1, ...Array(80).fill(0)], notes: Array(81).fill(0) } })), false)
   assert.equal(isUntouched(attempt(), attempt({ undo: [{}] })), false)
   assert.equal(isUntouched(attempt(), attempt({ lives: 2 })), false)
-  assert.equal(isUntouched(attempt(), attempt({ aids: { hints: true } })), true)
+  assert.equal(isUntouched(attempt(), attempt({ aids: { hints: true } })), false)
 })
 
 test('the same save compares equal regardless of key order', () => {

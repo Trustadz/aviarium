@@ -197,7 +197,7 @@ try {
 
   const me = await (await context.request.get(origin + '/api/me')).json()
   assert.deepEqual(me, { user: null, signIn: false, loginEnabled: false, testEnvironment: false })
-  const packs = await (await context.request.get(origin + '/api/packs')).json()
+  const packs = await (await context.request.get(origin + '/api/games/sudoku/packs')).json()
   const level = packs.find(pack => pack.id === 'budgies')?.data.chapters[0].puzzles[0]
   assert.ok(level)
   assert.equal((await context.request.get(origin + '/api/auth/login')).status(), 404)

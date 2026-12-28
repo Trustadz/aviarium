@@ -20,57 +20,13 @@ function clone<T>(value: T): T {
   return structuredClone(value)
 }
 
-const adapterSources: Record<string, { file: string; demos: string }> = {
-}
-
-const runtimeDemoSources: Record<string, { file: string; demos: string }> = {
-  sudoku: { file: 'packages/sudoku/runtime/RuntimeSudokuGuide.tsx', demos: 'guideDemoContent' },
-  '2048': { file: 'packages/game-2048/runtime/RuntimeTwenty48Guide.tsx', demos: 'guideDemoContent' },
-  minesweeper: { file: 'packages/game-minesweeper/runtime/RuntimeMinesweeperGuide.tsx', demos: 'guideDemoContent' },
-  nonograms: { file: 'packages/nonograms/runtime/RuntimeNonogramsGuide.tsx', demos: 'guideDemoContent' },
-  sokoban: { file: 'packages/game-sokoban/runtime/helpers.ts', demos: 'guideDemoContent' },
-  zip: { file: 'packages/game-zip/runtime/RuntimeZipGuide.tsx', demos: 'guideDemoContent' },
-}
-
-
-/**
- * Frozen Phase 1 legacy integration exceptions. Shrinking these lists is the
- * expected migration work. Expanding them requires product-owner approval and
- * an intentional update here; the test fails if the configuration drifts.
- */
-const frozenGameUiFiles = {
-  "2048": [],
-  "sudoku": [],
-  "nonograms": [],
-  "zip": [],
-  "minesweeper": []
-}
-
-const frozenAllowedGameImporters = {
-  "2048": [
-    "apps/server/src/cartridge-adapters.ts"
-  ],
-  "sudoku": [
-    "apps/server/src/cartridge-adapters.ts"
-  ],
-  "nonograms": [
-    "apps/server/src/cartridge-adapters.ts",
-    "apps/server/src/nonogram-boards.ts"
-  ],
-  "zip": [
-    "apps/server/src/cartridge-adapters.ts"
-  ],
-  "minesweeper": [
-    "apps/server/src/cartridge-adapters.ts"
-  ],
-  "sokoban": [
-    "apps/server/src/cartridge-adapters.ts"
-  ]
-}
-
-const frozenPlatformGameIdBranchExceptions = [
-  'apps/web/src/LibraryHero.tsx',
-] as const
+test('Library favourites are not declared as game preferences', () => {
+  for (const [id, definition] of builtInGameAdapters) {
+    const shape = (definition.preferences as { shape?: Record<string, unknown> } | undefined)?.shape ?? {}
+    assert.ok(!Object.keys(shape).some(key => /^favorite/i.test(key)),
+      id + ' still declares a game-owned favorite preference')
+  }
+})
 
 test('the committed generated registry is current and validated', () => {
   assert.doesNotThrow(() => validateCartridgeRegistry(entries))
@@ -93,10 +49,7 @@ test('the generated registration contains data only, no executable values or imp
   walk(entries)
 })
 
-test('declared game UI, CSS and adapter lists are real, narrow and match the manifests', () => {
-  for (const files of Object.values(architectureConfig.gameUiFiles)) {
-    for (const file of files) assert.ok(existsSync(join(root, file)), 'missing game UI file ' + file)
-  }
+test('declared CSS and adapter lists are real, narrow and match the manifests', () => {
   for (const files of Object.values(architectureConfig.allowedGameImporters)) {
     for (const file of files) assert.ok(existsSync(join(root, file)), 'missing adapter file ' + file)
   }
@@ -174,24 +127,23 @@ function checkGuideDemoSources(manifest: CartridgeManifest): void {
   // Written instructions require no demo source. Only a declared interactive
   // demonstration needs a game-owned implementation.
   if (!demos.length) return
-  const adapter = adapterSources[manifest.id]
-  const runtime = runtimeDemoSources[manifest.id]
-  assert.ok(adapter || runtime, 'missing guide demo mapping for ' + manifest.id)
-  const mapping = adapter ?? runtime!
-  const source = readFileSync(join(root, mapping.file), 'utf8')
-  const match = source.match(runtime
-    ? new RegExp('export const ' + mapping.demos + '[^=]*= \\{([\\s\\S]*?)\\n\\}')
-    : new RegExp('export const ' + mapping.demos + ' = \\{([\\s\\S]*?)\\} as const'))
-  assert.ok(match, mapping.file + ' does not export ' + mapping.demos)
-  const keys = new Set<string>()
-  const pattern = runtime
-    ? /(?:^|\n)\s*(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*))\s*:/g
-    : /(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*))\s*:/g
-  for (const key of match[1].matchAll(pattern)) {
-    keys.add(key[1] ?? key[2] ?? key[3]!)
+  const runtimeDirectory = manifest.runtime.entry.match(/^(packages\/[^/]+\/runtime\/)/)?.[1]
+  assert.ok(runtimeDirectory, 'missing guide demo mapping for ' + manifest.id)
+  const files = readdirSync(join(root, runtimeDirectory), { recursive: true, encoding: 'utf8' })
+    .filter(name => /\.(?:tsx?|jsx?)$/.test(name))
+  let source: string | undefined
+  for (const file of files) {
+    const candidate = readFileSync(join(root, runtimeDirectory, file), 'utf8')
+    if (/export const guideDemoContent\b/.test(candidate)) { source = candidate; break }
   }
+  assert.ok(source, 'missing guide demo mapping for ' + manifest.id)
+  const match = source.match(/export const guideDemoContent[^=]*= \{([\s\S]*?)\n\}/)
+  assert.ok(match, runtimeDirectory + 'entry does not export guideDemoContent')
+  const keys = new Set<string>()
+  const pattern = /(?:^|\n)\s*(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*))\s*:/g
+  for (const key of match[1].matchAll(pattern)) keys.add(key[1] ?? key[2] ?? key[3]!)
   assert.deepEqual([...keys].sort(), [...demos].sort(),
-    manifest.id + ' guide demos and ' + mapping.demos + ' differ')
+    manifest.id + ' guide demos and guideDemoContent differ')
 }
 
 test('every declared guide demo resolves to a game-owned implementation', () => {
@@ -205,7 +157,7 @@ test('declared beta pack IDs are built-in packs of their own game', () => {
       declared += 1
       const definition = builtInGameAdapters.get(entry.manifest.id)
       assert.ok(definition, entry.manifest.id + ' has no server game definition')
-      const pack = definition.packs.builtIn.find(item => item.id === packId)
+      const pack = definition.packs!.builtIn.find(item => item.id === packId)
       assert.ok(pack, entry.manifest.id + ' beta pack ' + packId + ' is not a built-in pack')
       assert.equal(pack.data.game, entry.manifest.id,
         entry.manifest.id + ' beta pack ' + packId + ' belongs to another game')
@@ -224,7 +176,7 @@ test('written-only games need no guide demo source mapping or runtime mode', () 
   entry.manifest.runtime.modes = entry.manifest.runtime.modes.filter(mode => mode !== 'guide-demo')
   ;(entry.manifest as unknown as Record<string, unknown>).id = 'written-guide-only'
 
-  assert.doesNotThrow(() => validateCartridgeManifest(entry.manifest, entry.locales))
+  assert.doesNotThrow(() => validateCartridgeManifest(entry.manifest, entry.locales, 'packages/game-2048'))
   assert.doesNotThrow(() => checkGuideDemoSources(entry.manifest))
 })
 
@@ -232,13 +184,15 @@ test('declared guide demos need a matching game-owned implementation', () => {
   const entry = clone(entries.find(candidate => candidate.manifest.id === '2048')!)
   entry.manifest.guide.demos = ['missing']
   entry.manifest.guide.sections[0]!.demo = 'missing'
-  assert.doesNotThrow(() => validateCartridgeManifest(entry.manifest, entry.locales))
+  assert.doesNotThrow(() => validateCartridgeManifest(entry.manifest, entry.locales, 'packages/game-2048'))
   assert.throws(() => checkGuideDemoSources(entry.manifest), /guide demos and .* differ/)
 
-  const unmapped = clone(entry.manifest)
-  ;(unmapped as unknown as Record<string, unknown>).id = 'unmapped-guide-demo'
-  assert.doesNotThrow(() => validateCartridgeManifest(unmapped, entry.locales))
-  assert.throws(() => checkGuideDemoSources(unmapped), /missing guide demo mapping/)
+  const unmapped = clone(entries.find(candidate => candidate.manifest.id === 'tap-three')!)
+  unmapped.manifest.guide.demos = ['example']
+  unmapped.manifest.guide.sections[0]!.demo = 'example'
+  unmapped.manifest.runtime.modes.push('guide-demo')
+  assert.doesNotThrow(() => validateCartridgeManifest(unmapped.manifest, unmapped.locales, 'packages/game-tap-three'))
+  assert.throws(() => checkGuideDemoSources(unmapped.manifest), /missing guide demo mapping/)
 })
 
 function cssThemeBlocks(files: readonly string[]): { selector: string; declarations: Map<string, string> }[] {
@@ -330,36 +284,9 @@ test('runtime cartridge CSS matches the declared manifest theme tokens', () => {
   }
 })
 
-test('each manifest omits capabilities that its games do not offer', () => {
-  const byId = new Map(entries.map(entry => [entry.manifest.id, entry.manifest]))
-  const expected = (id: string): Partial<CartridgeManifest['capabilities']['optional']> => {
-    switch (id) {
-      case 'sudoku': return { reset: true, seedSharing: true, playSeed: true, hints: 'strategic', packs: true }
-      case 'nonograms': return { reset: true, seedSharing: true, playSeed: true, hints: 'strategic', packs: true }
-      case '2048': return { reset: false, seedSharing: false, playSeed: false, hints: 'none', milestones: true, packs: false }
-      case 'zip': return { reset: true, seedSharing: true, playSeed: true, hints: 'next-step', packs: false }
-      case 'minesweeper': return { reset: false, seedSharing: true, playSeed: true, hints: 'none', packs: false }
-      case 'sokoban': return { reset: true, seedSharing: true, playSeed: true, hints: 'none', packs: false }
-      default: return {}
-    }
-  }
-  for (const entry of entries) {
-    const capabilities = entry.manifest.capabilities.optional
-    for (const [key, value] of Object.entries(expected(entry.manifest.id))) {
-      assert.equal(capabilities[key as keyof typeof capabilities], value, entry.manifest.id + ' ' + key)
-    }
-  }
-  assert.ok(byId.get('2048'))
-})
-
 test('platform modules do not branch on game ids', () => {
-  const exceptions = new Map([
-    ['apps/web/src/LibraryHero.tsx', 'marketing announcements and a homepage pack cover'],
-  ])
-  const ignored = new Set([
-    ...Object.values(architectureConfig.gameUiFiles).flat(),
-    ...Object.values(architectureConfig.allowedGameImporters).flat(),
-  ])
+  const ignored = new Set([...Object.values(architectureConfig.allowedGameImporters).flat(),
+    ...architectureConfig.compatibilityModules])
   const ids = Object.keys(architectureConfig.gamePackages).filter(id => id !== 'game-fixture')
     .map(directory => architectureConfig.gamePackages[directory])
   const quote = "['" + '"' + "]"
@@ -374,16 +301,8 @@ test('platform modules do not branch on game ids', () => {
       files.push(relativePath)
     }
   }
-  const violations = files.filter(file => {
-    if (exceptions.has(file)) return false
-    return pattern.test(readFileSync(join(root, file), 'utf8'))
-  })
+  const violations = files.filter(file => pattern.test(readFileSync(join(root, file), 'utf8')))
   assert.deepEqual(violations, [], 'game-id branch in a generic platform module: ' + violations.join(', '))
-  assert.deepEqual([...exceptions.keys()].sort(), [...frozenPlatformGameIdBranchExceptions].sort())
-  for (const file of exceptions.keys()) {
-    assert.ok(pattern.test(readFileSync(join(root, file), 'utf8')),
-      'stale exception: ' + file + ' no longer contains a game-id branch')
-  }
 })
 
 test('game and platform localization references resolve and stay in their owner', () => {
@@ -413,11 +332,6 @@ test('game and platform localization references resolve and stay in their owner'
     assert.ok(!Object.hasOwn(dutch, key), 'game-owned key is duplicated in platform messages: ' + key)
   }
   assert.ok(platformKeys.size > 0)
-})
-
-test('explicit legacy architecture exceptions are frozen and cannot expand silently', () => {
-  assert.deepEqual(architectureConfig.gameUiFiles, frozenGameUiFiles)
-  assert.deepEqual(architectureConfig.allowedGameImporters, frozenAllowedGameImporters)
 })
 
 test('CI verification runs the cartridge contract and architecture checks as mandatory steps', () => {

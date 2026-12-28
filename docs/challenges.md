@@ -124,8 +124,9 @@ selection; a stored rotation changes only when an admin adds a selection.
   rather than waiting for navigation. The after-game standings and **View
   leaderboard** therefore show the run without a refresh, and a completion
   near the reset is received as early as possible.
-- Running out of lives (when a future rules variant enables them) or an invalid
-  completion closes the attempt without a result.
+- An ended, non-completed attempt (for example a loss) or an invalid completion
+  closes the attempt without a result; the game declares `ended`/`resumable`
+  rather than the platform interpreting game fields such as lives.
 - Challenge levels are hidden from the catalog and the published-puzzles list. The client refuses to open a `source='Challenge'` level as normal
   practice; the server rejects it with `challenge_required`. A completed
   challenge still writes a normal game result on the matching Quick Play

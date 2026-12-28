@@ -3,7 +3,7 @@
 Status: stable. Zip left beta after the measured difficulty engine and hints
 shipped. Its shared metadata no longer marks the game beta, so it is always in
 the library and is available for production daily-challenge selection. Zip runs
-as an isolated packaged cartridge (Phase 7): its player, board, next-step hint
+as an isolated packaged cartridge: its player, board, next-step hint
 and guide demonstrations run in `packages/game-zip/runtime/`, and the platform
 owns Pause/Resume, Reset confirmation, Share, test-environment Auto Solve, the
 result sheet and offline package restore. This document records the product and
@@ -253,7 +253,12 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
   used: N** only when at least one hint was used. Historical rows without that
   fact keep their stored shape; hints never change rank.
 - Boards are grouped by measured tier: `quick:easy`, `quick:medium`,
-  `quick:hard`, `quick:extreme`, and `quick:genius`.
+  `quick:hard`, `quick:extreme`, and `quick:genius`. The previous personal best
+  used for celebration is the viewer's active best on the corresponding primary
+  board, resolved by the platform and cached for offline starts; a cooldown-
+  hidden repeat does not replace the supplied value until it becomes active, and
+  the game's own celebration still compares the attempt with the earlier active
+  value.
 - The exact starting puzzle (playable cells, checkpoints, and walls) is the
   30-day cooldown key. Repeating the same puzzle inside the window is saved as
   a cooldown result and hidden, the same as for other games.

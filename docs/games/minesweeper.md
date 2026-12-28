@@ -17,8 +17,8 @@ decisions for the game. Platform-wide rules are in
   slide. It has no packs or authoring surface.
 - Gameplay, level preparation and the guide demonstration run in the isolated
   runtime package at `packages/game-minesweeper/runtime/`. Aviarium supplies the
-  top bar, Pause/Resume, Share, result sheet, dialogs, menus and navigation; the
-  legacy browser player, guide, CSS and adapter are removed.
+  top bar, Pause/Resume, Share, result sheet, dialogs, menus and navigation.
+  The browser implementation is entirely the runtime package.
 - The game is in **beta**: the shared `beta` metadata flag is set. Beta games
   are opt-in, so accounts that have not enabled **Show beta games** do not see
   it on browse surfaces. Direct links still work.
@@ -198,12 +198,11 @@ Minesweeper opts into the same platform pool as Zip:
   finish state to match exactly. Invalid moves, a forged snapshot, a mine
   revealed without ending the run, or a win that does not clear every safe cell
   are rejected.
-- A completed attempt is a win. A loss uses the platform's established
-  finished-but-unranked signal: `lives: 0` with `completed: false`. This is the
-  same signal Sudoku uses when a lives rule runs out: the attempt is not
-  resumable, it never posts a leaderboard result, and a daily challenge closes
-  without a ranking. It needs no platform change and cannot leak a loss time
-  onto a fastest-time board.
+- A completed attempt is a win. A loss is an ended, non-completed attempt:
+  `ended: true`, `resumable: false` and `completed: false`. The platform uses
+  those generic fields, not game-owned lives, to close the attempt without
+  posting a leaderboard result; a daily challenge closes without a ranking. A
+  loss still cannot leak its time onto a fastest-time board.
 - Time is not part of server validation, as with the other time games. The
   server verifies the board and the finish state; the player's browser reports
   active elapsed time.
@@ -225,9 +224,10 @@ Minesweeper opts into the same platform pool as Zip:
   count, and shared leaderboard rows render it as `Flags: N`; historical rows
   without the fact keep their stored shape, and the former "No flags" leaderboard
   wording is replaced by the declared fact.
-- The personal best is derived from the player's completed attempts; the
-  shared "Your best" strip and leaderboard handle ranking, ties, moderation,
-  and avatars.
+- The platform supplies the viewer's active best on the primary leaderboard
+  board for runtime init and caches it for offline starts. The shared "Your
+  best" strip and leaderboard use the same source and handle ranking, ties,
+  moderation, and avatars.
 
 ## Daily challenges
 
@@ -348,9 +348,9 @@ when the board actually overflows.
   platform capability, not a game hack.
 - Old saves and seed codes keep their generator version. Generation changes
   require a new version and must not change the meaning of an existing seed.
-- The loss representation relies on the platform's existing `lives: 0`
-  behavior. If the platform later adds a first-class "unranked completion"
-  signal, migrate this game without changing saved boards.
+- Losses use the generic `ended`/`resumable` attempt fields. The game keeps its
+  own `lives: 0` state for its board semantics; the platform does not interpret
+  it.
 
 ## Verification scenarios
 

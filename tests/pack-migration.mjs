@@ -87,7 +87,7 @@ try {
 
   app = await makeApp()
   const headers = { cookie: 'aviarium=' + token, origin: process.env.PUBLIC_ORIGIN }
-  const packs = (await app.inject({ url: '/api/packs', headers })).json()
+  const packs = (await app.inject({ url: '/api/games/sudoku/packs', headers })).json()
   const recovered = packs.find(pack => pack.data.title === 'Recovered Sudoku puzzles')
   assert.deepEqual(packLevels(recovered).map(({ id, revision }) => [id, revision]), [[visibleId, 7]])
   assert.ok(!packs.some(pack => packLevels(pack).some(level => level.id === hiddenId)))
@@ -96,7 +96,7 @@ try {
   assert.ok(drafts.some(draft => !draft.visible && draft.draft.chapters[0].puzzles[0].levelId === hiddenId))
   const progress = (await app.inject({ url: '/api/progress', headers })).json()
   assert.deepEqual(progress.completions, [{ level: visibleId, revision: 7 }])
-  assert.deepEqual(progress.sessions[0].data, save)
+  assert.deepEqual(progress.sessions[0].data, { ...save, ended: true, resumable: false })
   const retried = await app.inject({ method: 'POST', url: '/api/progress', headers, payload: oldMutation })
   assert.equal(retried.statusCode, 200, retried.body)
   assert.equal(retried.json().revision, 1)

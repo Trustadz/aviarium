@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "nonograms",
   "title": {
     "source": "game",
@@ -20,7 +20,8 @@
     "appIcon": "apps/web/src/art/game-menu/app-icons/nonograms.svg",
     "darkAppIcon": "apps/web/src/art/game-menu/app-icons/nonograms-dark.svg",
     "continueArt": "apps/web/src/art/game-menu/continue-cards/nonograms.webp",
-    "challenge": "apps/web/src/art/challenges/nonograms.webp"
+    "challenge": "apps/web/src/art/challenges/nonograms.webp",
+    "wideArt": "apps/web/src/art/game-menu/feature/nonograms.webp"
   },
   "theme": {
     "className": "nonogram-theme",

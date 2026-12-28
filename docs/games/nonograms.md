@@ -1,22 +1,14 @@
 # Nonograms
 
 Status: shipped game with two variations, **Classic Nonograms** and **Color
-Nonograms**. Phase 5 migrated Nonograms to the isolated cartridge runtime; it
-was merged into `main` through PR #110 on 2026-12-26. Its strategic hint
-presentation moved to the platform-owned strategic hint panel (runtime
-contract/protocol v3, approved by the product owner on 2026-12-26 and merged
-through PR #113 on 2026-12-27); game hint policy, accounting, cooldowns and
-saved state are unchanged. This document records the
-product and technical decisions for the game. Platform-wide rules are in
+Nonograms**. Gameplay, board, clues, guide demo and CSS run in the isolated
+cartridge runtime under `packages/nonograms/runtime/`. Its strategic hint
+presentation uses the platform-owned strategic hint panel; game hint policy,
+accounting, cooldowns and saved state remain game-owned. This document records
+the product and technical decisions for the game. Platform-wide rules are in
 [rules for adding a game](../new-game-rules.md),
 [the cartridge contract](../cartridge-contract.md) and
-[the game contract](../game-contract.md). The platform hint panel change is
-recorded in
-[the platform hint panel decision record](../cartridge-contract-proposal-platform-hint-panel.md)
-and [the platform-owned strategic hint panel](../platform-hint-panel.md). The
-Phase 5 migration record is in the
-[Phase 5 report](../cartridge-phase-5-report.md) and
-[verification](../cartridge-phase-5-verification.md).
+[the game contract](../game-contract.md).
 
 ## Identity
 
@@ -27,8 +19,7 @@ Phase 5 migration record is in the
   **Show beta games** is enabled. The manifest declares this data only
   (`beta: true` on the Color choice and `betaPacks:
   ["nonograms-color-aviary"]`); Nonograms itself is not marked beta. Classic
-  remains available. See [the decision record](../cartridge-contract-proposal-beta-and-conditional-quick-play.md)
-  and [the migration report](../cartridge-phase-5-report.md).
+  remains available. See [the cartridge contract](../cartridge-contract.md#dependent-quick-play-generation-options-conditional-fields-and-beta-declarations).
 - The game runs in the isolated cartridge package under
   `packages/nonograms/runtime/`; the framework-free domain layer remains in
   `packages/nonograms/src/`. Game-owned copy, including built-in pack text,
@@ -266,11 +257,9 @@ Phase 5 migration record is in the
     Play, and pack rules still override them.
 - Reader/reduced-motion and 200% text behavior follow the platform panel rules
   (reader-mode panel tokens, non-motion feedback, internal scrolling and
-  reachable close/navigation at 200% text and short viewports). The legacy
-  card-based hint surface (which stayed open through forced-cell marks, forgot
-  dismissed hints and used a numeric cooldown bar) is removed; the in-runtime
-  shared panel introduced with Phase 5 was superseded by the platform-owned
-  panel merged through PR #113.
+  reachable close/navigation at 200% text and short viewports). Hint
+  presentation uses the shared game-placed trigger and the platform-owned
+  strategic hint panel.
 
 ### Guide
 
@@ -351,23 +340,21 @@ already held remain as before.
   pack level.
 - No new game id, route, table, or scheduler is introduced. The platform pack,
   save, leaderboard, and challenge contracts are unchanged.
-- The Phase 5 migration added only the two product-owner-approved optional
-  manifest extensions for beta declarations and conditional Quick Play fields
-  (limited to those extensions). Manifest schema version 2, package format 1,
-  Nonograms' save formats/ruleset and seed formats are unchanged. Runtime
-  contract version is now 3 (host supports contract/protocol versions [2, 3])
-  for the platform-owned strategic hint panel merged through PR #113; the
-  Nonograms package version is 3. Cached
-  contract-2 packages keep their embedded panel and protocol 2.
-- Nonograms' legacy browser player, guide, hint drawer, quick-play worker,
-  Color helper, stroke helper, CSS, messages and platform branches are removed.
-  The migration adds a platform service-worker step that moves an existing
-  legacy `aviarium-game-nonograms` download cache to the packaged runtime on the
-  next online check; the new package is stored first, saves live separately,
-  and the old cache is removed after success.
+- The optional manifest extensions for beta declarations and conditional Quick
+  Play fields are declarative only. Manifest schema version 3, package format 1,
+  Nonograms' save formats/ruleset and seed formats are current. Runtime contract
+  version is 3 (host supports contract/protocol versions [2, 3]); the Nonograms
+  package version is 3. Cached contract-2 packages keep their embedded panel
+  and protocol 2.
+- Nonograms has no browser player, guide, hint drawer, quick-play worker, Color
+  helper, stroke helper, CSS, messages or platform branch outside its runtime
+  package. The service worker moves an existing legacy
+  `aviarium-game-nonograms` download cache to the packaged runtime on the next
+  online check; the new package is stored first, saves live separately, and the
+  old cache is removed after success.
 - Color-blind pattern cues are intentionally out of scope for this release.
 - Nonogram results do not carry a leaderboard seed code; adding a generic seed
-  chip/exact-board path is not part of this migration.
+  chip/exact-board path is not part of the platform contract.
 
 ## Verification scenarios
 

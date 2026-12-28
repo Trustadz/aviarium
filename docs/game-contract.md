@@ -1,54 +1,25 @@
 # Game contract
 
-Status: **provisional during the cartridge migration.** The executable
-`GameDefinition` remains the shared semantic contract for gameplay, generation,
-save validation, packs and results for every game. Its data-only discovery
-surface is the cartridge manifest described in
-[the cartridge contract](cartridge-contract.md); the approved architecture is
-[the migration specification](cartridge-architecture.md). Phases 1–7 are
-complete and merged; Phase 4 (Sudoku) was merged through PR #108, Phase 5
-(Nonograms) through PR #110 on 2026-12-26, Phase 6 (2048) through PR #111 on
-2026-12-27 and Phase 7 (Zip) through PR #115 on 2026-12-27. The platform-owned
-strategic hint panel architecture (separate from the migration phases) was
-merged through PR #113. Phase 8 (Minesweeper) is implemented locally on branch
-`agent/cartridge-phase8` and awaits product-owner preview, review and approval.
-A new game must use the cartridge runtime. The browser implementation for
-Sokoban, Sudoku, Nonograms, 2048, Zip and Minesweeper is entirely in its runtime
-package. No game still uses a temporary `WebGame` browser adapter or executable
-presentation bridge; those unused legacy maps are scheduled for Phase 9 removal.
-Do not add a new game to those maps. The executable `GameDefinition` and server
-adapters are not legacy: they remain required server/shared contract inputs. The
-deprecated part is executable browser presentation and the transitional browser
-integration itself.
-The shared `GameDefinition`, the server game adapters, the game registry and a
-fake game fixture are implemented. The server builds its compatibility
-`serverGames` map from the registry and injects it into progress, leaderboards,
-packs, auth, app and migration. No platform module imports a global game map.
-The definitions drive packs, saves, leaderboards and generated levels at runtime.
-Daily challenges derive `challengeGames` from
-`GameRegistry.challengeCapable()`; the separate Sudoku/Nonograms challenge
-adapters are gone. Effective pack rules reach `leaderboard.result`; the
-game-specific server modules are deleted and the pack-content test uses the
-definition adapter. The server compatibility adapter still wraps the legacy
-`ServerGame` shape for transitional server composition; a new game supplies a
-`GameDefinition`, not a separate server adapter shape. On the web, board identity,
-initial save creation and pack level materialization are platform/definition-owned;
-runtime games use server-materialized pack levels and board keys cached with the
-pack. The `WebGame` adapter surface (player and presentation, pack labels,
-favorite/history/leaderboard-link overrides and guide-demo components) is unused
-by any game; runtime games use platform-composed metadata and the runtime host.
-Quick
-Play mutation extras from `GameDefinition.generation.describe` are a legacy
-compatibility hook, the level catalog uses the generic
-`/api/games/:game/catalog`, and challenge replay uses the generic Quick Play
-endpoint instead of per-game code. The game modules no longer own routes: the old
-Sudoku authoring routes and pack archive endpoints are removed, and generic
-`/api/games/:game/quick-play` and `/api/games/:game/levels/:id/:revision`
-endpoints use the definition.
+The executable `GameDefinition` is the shared semantic contract for gameplay,
+generation, save validation, packs and results for every game. Its data-only
+discovery surface is the cartridge manifest described in
+[the cartridge contract](cartridge-contract.md). Every game uses the packaged
+cartridge runtime; game code runs only inside the isolated runtime host.
+
+The platform builds its server games from the registry and injects that view
+into progress, leaderboards, packs, auth, app and migration. No platform module
+imports a global game map. The definitions drive packs, saves, leaderboards and
+generated levels at runtime. Daily challenges derive their eligible games from
+`GameRegistry.challengeCapable()`. Effective pack rules reach
+`leaderboard.result`. Generic `/api/games/:game/quick-play` and
+`/api/games/:game/levels/:id/:revision` endpoints use the definition.
+On the web, board identity, initial save creation and pack level materialization
+are platform-owned; runtime games use server-materialized pack levels and board
+keys cached with the pack. Game metadata and shared-surface presentation come
+from the manifest, and the runtime host composes the gameplay surface.
 
 Contract changes follow [the cartridge contract governance](cartridge-contract.md#contract-governance).
-Approval of a game migration or a new game does not authorize a contract
-change.
+Approval of a new game or a PR does not authorize a contract change.
 
 The target is simple: a new game supplies **gameplay and any built-in level
 packs**. The platform supplies everything around it.
@@ -56,9 +27,10 @@ packs**. The platform supplies everything around it.
 ## What a game provides
 
 `packages/game-sdk/src/game.ts` defines the contract. The minimum `GameDefinition`
-for every game is `contractVersion`, `id`, `meta`, `scoring`, `play` and `packs`;
-the other members are optional. A new game also requires a manifest and a
-self-contained runtime entry. A new game must not add a legacy browser adapter.
+for every game is `contractVersion`, `id`, `meta`, `scoring` and `play`; the
+other members, including `packs`, are optional. A new game also requires a
+manifest and a self-contained runtime entry. A new game must not add a browser
+adapter.
 A `GameDefinition` has:
 
 - `id` and `meta` — required; title, description, e-reader/input metadata.
@@ -69,17 +41,17 @@ A `GameDefinition` has:
 - `play` — required; the save codec:
   - `save.schema`, `save.create(level, context)`, `save.validate(attempt, level, context)`;
   - `rules.schema` and `rules.defaults` for the level's effective rules.
-- `packs` — required even when the game has no packs; built-in pack parsing and
-  level materialization:
+- `packs` — optional; omit it entirely when the game has no packs. A game that
+  offers packs supplies:
   - pack manifest/draft/published schemas;
   - `verify(pack, prior)` for built-in pack validation;
   - `materialize(pack)` to level rows;
-  - built-in packs, which may be empty. The user-facing `packs` capability is
-    optional and controls authored/built-in pack content and the menu action.
+  - built-in packs. The manifest `packs` capability and `packs` menu action must
+    agree with whether the game supplies this member.
 - `generation` (optional) — the Quick Play/challenge generator:
   - option schema, defaults and form fields;
   - pure `generate(seed, options)`;
-  - optional `materialize` for legacy generated-level ids;
+  - optional `materialize` for historical generated-level ids;
   - optional `verify`;
   - optional `rate` plus `ratingTiers` for a measured difficulty pool. The
     platform rates generated levels, fills the rated seed pool, serves seed
@@ -89,8 +61,9 @@ A `GameDefinition` has:
     generation option, so the pool's seed column can rate every tier;
   - optional `ratingTierKey` naming the challenge option group that selects
     the tier (default `tier`);
-  - optional `describe(level)` for legacy Quick Play mutation extras; this is a
-    compatibility hook, not needed by a new runtime game.
+  - optional `describe(level)` for Quick Play mutation extras; this is a
+    compatibility hook for historical generated levels, not needed by a new
+    runtime game.
 - `leaderboard` (optional) — result interpretation. Without it the game has no
   leaderboard boards or menu action, but its runtime still submits the result
   sheet's primary measurement. Supplying both `generation` and `leaderboard`
@@ -98,7 +71,10 @@ A `GameDefinition` has:
   - optional `cooldown: false` when every completed run should post instead of
     hiding a repeat of the same start inside the platform window. Omit it to
     keep the 30-day per-puzzle cooldown;
-  - optional Quick Play boards;
+  - optional Quick Play boards; board metadata may include a generic
+    `variation` classification token and a `variationLabel` message key. The
+    platform renders that label generically instead of interpreting dedicated
+    game-specific flags such as a color flag;
   - optional board key/parse overrides;
   - `result(level, attempt, rules)` returning `value`, `unit`, `aids`,
     `rulesVersion`, `puzzleContent` and an optional seed code;
@@ -107,7 +83,7 @@ A `GameDefinition` has:
     names its own board and uses the same value fields as `result`. The platform
     records each result once per save and board and still writes the primary
     result only when the attempt completes.
-- `preferences` (optional) — the game's preference schema.
+- `preferences` (optional) — the game's gameplay preference schema. Library favourites are platform-owned and must not be declared here.
 - `challenge` (optional) — daily defaults and future option groups. Supplying
   `generation` and a `leaderboard` is what makes the game eligible for the
   challenge scheduler.
@@ -121,9 +97,8 @@ content is rendered by Aviarium from manifest data, including offline, without
 starting the runtime. Interactive demonstrations are optional; a game that
 declares demos needs game-owned implementations and the `guide-demo` mode, while a
 game without demos needs no demo components, mappings, placeholders or
-`guide-demo` mode. No game still supplies a legacy `Player` or the transitional
-menu/seed/guide-demo bridges; those unused shells are scheduled for Phase 9
-removal, and a new game must not use them. The runtime submits data-only results
+`guide-demo` mode. A game supplies no browser player, menu, seed, guide-demo or
+offline bridge. The runtime submits data-only results
 to Aviarium's
 [result sheet](result-sheet.md); it does not render the sheet, success panels,
 metrics, actions or celebration.
@@ -131,10 +106,16 @@ metrics, actions or celebration.
 ## Attempts, active time and runtime boundary
 
 Every attempt is a `GameAttempt` and carries `game`, `level`, `levelRevision`,
-`ruleset`, `format`, `elapsedMs` and `completed`; `completedAt`, play options and
-`packRevision` are optional. `completed` means the run is finished (solved, won,
-lost, game over or manual finish), not necessarily "won"; each game's own fields
-say what kind.
+`ruleset`, `format`, `elapsedMs` and `completed`; `completedAt`, play options,
+`packRevision`, `ended` and `resumable` are optional. `completed` records a
+completion for completion history and leaderboard eligibility. The game also
+declares whether gameplay has ended with `ended` (defaults to `completed`) and
+whether the attempt can continue with `resumable` (defaults to `!ended`). A loss
+or other non-completion game-over sets `ended: true` and `resumable: false`
+without pretending it completed. The platform never interprets game-owned fields
+such as remaining lives to make that decision. The platform separately records
+the origin cartridge package version when the attempt's first checkpoint is
+stored; resuming it with a newer package does not change that origin.
 
 `elapsedMs` is **active gameplay time**, required for every game. It advances
 while gameplay is active and stops during platform pause, dialogs/visibility
@@ -144,7 +125,7 @@ the save shape, but does not infer or recompute it from wall-clock time. The
 timer may be hidden or absent as a
 presentation choice, and whether the primary score is elapsed time is a separate
 scoring choice; neither may stop or suppress recording `elapsedMs`. See the
-approved [Pause and resume rules](cartridge-architecture.md#311-pause-and-resume)
+Pause and resume rules in the [cartridge contract](cartridge-contract.md#standard-controls-and-runtime-modes)
 and the required `GameAttempt` fields in
 `packages/game-sdk/src/progress.ts`.
 
@@ -154,14 +135,45 @@ preferences/play options, locale/theme/resources, capabilities/controls, test
 and challenge flags, seed input), `command` for platform-owned actions
 (`pause`, `resume`, `suspend`, `reset`, `testComplete`, `requestShare`,
 `checkpoint`, `newGame`, `shutdown`), `settings` updates and checkpoint `ack`
-replies. The runtime sends `hello`, `ready`, `status`, `checkpoint`, `result`,
+replies. Runtime preferences are limited to the active cartridge's declared
+gameplay settings, captured play options and challenge rules; profile favorites
+and unrelated platform settings are not exposed. The runtime sends `hello`, `ready`, `status`, `checkpoint`, `result`,
 `milestone`, `share`, `prepared`, `controlRequest`, `newGame`, `error` and
-`closed` as applicable. The host persists the game-owned checkpoint and owns the
-result sheet; the runtime never gets platform DOM, storage, cookies or a
-general-purpose fetch, only its declared package resources and worker sources.
+`closed` as applicable. The host persists the game-owned checkpoint after validating its game, level,
+revision and ruleset identity, validates prepared/new-game level ownership, and
+owns the result sheet; the runtime never gets platform DOM, storage, cookies or
+a general-purpose fetch, only its declared package resources and worker sources.
+Back waits for the runtime's bounded final checkpoint and the platform's local
+persistence chain, but not for network synchronization. Meaningful progress must
+be local before navigation completes.
 The full message timing and purpose table is in the
 [cartridge contract](cartridge-contract.md#runtime-protocol-summary); the exact
 schemas are in `packages/cartridge-runtime/src/protocol.ts`.
+
+## Personal best
+
+A game does not calculate or persist a personal best. The platform reads the
+viewer's active best on the game's primary leaderboard board and supplies it as
+one optional `personalBest` number in runtime init. The game still decides its
+own celebration rules and comparison equality; the platform does not send a
+new-best boolean. The source is the same leaderboard best the result sheet uses,
+so it requires no additional game-side scoring model, save field or leaderboard
+declaration.
+
+The platform applies the game's declared comparison direction. A golf score can
+be lower-is-better and a survival time can be longer-is-better; the game declares
+that through its scoring/leaderboard rules and the platform ranks the board
+accordingly. A game with no leaderboard, local-play profiles, daily challenges
+and replays receive no personal-best input. Only active results count, and an
+offline value is limited to the last successfully fetched/cached result and is
+cleared when a beta game's release retires its progress. A subsequent result
+that the leaderboard hides (cooldown) or removes is not part of the supplied
+value; the game's own celebration comparison with the previous active value is
+not overridden by the platform.
+
+The legacy `bestMs` and `bestScore` init fields are deprecated compatibility
+aliases for packages built before `personalBest`; current games use
+`personalBest` only.
 
 ## Presentation ownership
 
@@ -262,10 +274,9 @@ Use one column in this order:
    generated play, make Packs the primary starting action for pack content. The same menu works with Quick Play,
    Play a seed and the generated Daily Challenge tile omitted.
 
-Use static manifest artwork for recognition on shared surfaces. Live
-saved-game preview components were removed in Phase 2; the platform does not
-start a game component to render a thumbnail. Keep the puzzle name, progress,
-and action in readable text beside the artwork.
+Use static manifest artwork for recognition on shared surfaces. The platform
+does not start a game component to render a thumbnail. Keep the puzzle name,
+progress, and action in readable text beside the artwork.
 
 ## Quick Play, Game settings and shared seeds
 
@@ -365,53 +376,46 @@ challenge board.
 5. Add the definition to the server adapter map in
    `apps/server/src/cartridge-adapters.ts`; the server registry, compatibility
    views and build-time game metadata derive from it and the generated
-   manifests. Do not add a browser adapter, a `WebGame` entry, a transitional
-   legacy registration, an offline asset entry or an import outside the
-   declared adapter. A new game does not use the legacy maps in
-   `apps/web/src/cartridge-definitions.ts`, `apps/web/src/registry.ts` or
-   `apps/web/game-assets.ts`. After all required files, assets and this server
-   adapter registration exist, run `npm run cartridges:generate`; do not
-   hand-edit the generated registration.
+   manifests. Do not add a browser adapter, an executable presentation registry,
+   an offline asset entry or an import outside the declared adapter. After all
+   required files, assets and this server adapter registration exist, run
+   `npm run cartridges:generate`; do not hand-edit the generated registration.
 6. Run the cartridge checks, architecture/game-contract tests, parity tests and
-   browser suite. The provisional data contract is in
+   browser suite. The data contract is in
    [cartridge-contract.md](cartridge-contract.md).
 
 No pack, leaderboard, resume, routing or challenge file should need a game-id
 branch. If one does, the contract is missing a hook.
 
-## Migration status and temporary compatibility
+## Current implementation and compatibility
 
-- Phases 1–7 are complete and merged; Phase 5 (Nonograms) was approved and
-  merged through PR #110 on 2026-12-26, Phase 6 (2048) through PR #111 and
-  Phase 7 (Zip) through PR #115 on 2026-12-27. The separate platform-owned
-  strategic hint panel architecture was merged through PR #113. Phase 8
-  (Minesweeper) is implemented locally on branch `agent/cartridge-phase8` and
-  awaits product-owner preview, review and approval. Sokoban, Sudoku, Nonograms,
-  2048, Zip and Minesweeper have no browser game implementation; their gameplay,
-  preparation, guides and demos are packaged runtimes. No game still uses the
-  transitional `WebGame` player/presentation or legacy
-  menu/seed/guide-demo/offline bridges; those unused legacy maps are scheduled
-  for Phase 9 removal. Do not add a new game to those legacy maps or copy those
-  mechanisms. 2048 has no user-facing seed sharing, Play Seed, seed codes or
-  exact-board replay; its deterministic seeds remain internal and server-validated.
-  Minesweeper keeps Share, Play Seed and seeded Quick Play, and has no Reset.
-- The server compatibility map is injected and definition-backed; the
-  transitional `ServerGame` wrapper remains server-side. A new game supplies a
-  `GameDefinition` through the server adapter map, not a separate server adapter
-  shape. Studio authoring, its draft/publish APIs, pack import/export and the
-  quarantined legacy Sudoku routes are removed. Existing authored revisions,
-  hidden packs and draft rows remain stored.
+- All shipped games use packaged runtimes: Sokoban, Sudoku, Nonograms, 2048,
+  Zip and Minesweeper. No game has a browser implementation outside its runtime
+  package.
+- 2048 has no user-facing seed sharing, Play Seed, seed codes or exact-board
+  replay; deterministic seeds remain internal and server-validated. Minesweeper
+  has Share, Play Seed and seeded Quick Play, and no Reset.
+- The server compatibility map is injected and definition-backed. A new game
+  supplies a `GameDefinition` through the server adapter map. Studio authoring,
+  its draft/publish APIs, pack import/export and the old Sudoku routes are
+  removed. Existing authored revisions, hidden packs and draft rows remain
+  stored.
 - Daily challenge inclusion is derived from `GameDefinition.generation` and
   `leaderboard`; there is no per-game challenge adapter.
-- The generic Quick Play/level endpoints are used by the web, tests and
-  old-client replacements. The legacy `/api/sudoku/quick-play`,
-  `/api/sudoku/level/*`, `/api` pack aliases and old Sudoku authoring routes are
-  removed.
-- Runtime games have no browser executable definition. Board identity, saves,
-  pack levels, catalog and Quick Play extras remain platform/definition-owned;
-  server pack responses include materialized levels and board keys so runtime
-  games do not need a browser definition. The legacy browser definition map is
-  empty, and its remaining shell is scheduled for Phase 9 removal.
-- The package-backed fixture remains the proof that a new game can be discovered
-  through its manifest and server definition without a platform game-id branch;
-  the source-scan test rejects new game-id branches in generic platform modules.
+- Generic Quick Play and level endpoints serve the web and tests. Server pack
+  responses include materialized levels and board keys so runtime games need no
+  browser definition.
+- `packages/game-fixture` proves that a new game can be added through its
+  manifest and server definition without a platform game-id branch.
+  `packages/game-tap-three` is the permanent test-environment-only reference
+  cartridge; adding it required only its own files and registration
+  (`testOnly: true` in its manifest). The source-scan test rejects new game-id
+  branches in generic platform modules.
+- Beta graduation wipes that game's saves, completions, Challenge attempts,
+  leaderboard rows (including Challenge standings) and sync receipts, and
+  records the stable release boundary. Published levels and other non-progress
+  history are preserved. The platform rejects later progress and results from
+  older cartridge versions or beta-era completions, even when they were
+  synchronized after graduation; retired offline sessions are dropped locally.
+  Graduation itself requires an explicit operator/migration call to
+  `graduate_game_to_stable`; no code or flag change invokes it automatically.

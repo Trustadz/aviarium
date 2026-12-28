@@ -184,7 +184,7 @@ export const RuntimeSokoban = forwardRef<RuntimeSokobanHandle, RuntimeSokobanPro
         { label: t('Moves'), value: final.history.length },
         { label: t('Undos'), value: final.undos },
       ],
-      celebrate: init.bestMs === undefined || final.elapsedMs < init.bestMs,
+      celebrate: init.personalBest === undefined || final.elapsedMs < init.personalBest,
       ranked: true,
       ...(init.allowNewGame && !init.challenge && !init.replay ? { newGame: true } : {}),
     })

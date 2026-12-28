@@ -11,7 +11,7 @@ test('a pack puzzle restriction overrides captured gameplay preferences', () => 
   const init = { pack } as never
   const level = { pack: { id: 'budgies', revision: 2, stop } } as never
   const preferences = { hints: true, autoNotes: true, mistakes: true, timer: true,
-    autoNoteDeletion: true, favorite: false }
+    autoNoteDeletion: true }
   assert.equal(packRulesFor(init, level)?.hints, false)
   assert.equal(aidsFor(init, preferences, level).hints, false)
   assert.equal(aidsFor(init, preferences, level).autoNotes, true)

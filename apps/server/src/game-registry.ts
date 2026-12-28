@@ -5,6 +5,7 @@ import { generatedCartridges } from '../../../packages/cartridge-sdk/src/generat
 import { validateCartridgeAdapters } from '../../../packages/cartridge-sdk/src/validation.js'
 import type { GeneratedCartridge } from '../../../packages/cartridge-sdk/src/manifest.js'
 import { builtInGameAdapters } from './cartridge-adapters.js'
+import { testEnvironment } from './config.js'
 
 /**
  * Build the platform's game registry from definitions. The platform modules
@@ -24,21 +25,27 @@ export function createGameRegistry(definitions: readonly GameDefinition<any, any
   }
 }
 
-/** Join generated manifests to their executable adapters. */
-export function definitionsFromManifests(entries: readonly GeneratedCartridge[]) {
-  return entries.map(entry => {
+/** Join generated manifests to their executable adapters for one environment. */
+export function definitionsFromManifests(entries: readonly GeneratedCartridge[],
+  options: { testEnvironment?: boolean } = {}) {
+  return entries.flatMap(entry => {
+    if (entry.manifest.testOnly && !options.testEnvironment) return []
     const definition = builtInGameAdapters.get(entry.manifest.id)
     if (!definition) throw new Error('cartridge_adapter_missing: ' + entry.manifest.id)
-    return definition
+    return [definition]
   })
 }
 
-/** The installed game definitions, discovered from the generated manifest registry. */
-export const builtInGameDefinitions = definitionsFromManifests(generatedCartridges)
+/** Every installed definition, including test-only reference games, for contract validation. */
+export const allGameDefinitions = definitionsFromManifests(generatedCartridges, { testEnvironment: true })
+
+/** The game definitions exposed by this deployment. */
+export const builtInGameDefinitions = definitionsFromManifests(generatedCartridges, { testEnvironment })
 export const gameRegistry = createGameRegistry(builtInGameDefinitions)
 
-validateCartridgeAdapters(generatedCartridges, new Map(builtInGameDefinitions.map(definition => [definition.id, {
+validateCartridgeAdapters(generatedCartridges, new Map(allGameDefinitions.map(definition => [definition.id, {
   id: definition.id, title: definition.meta.title, description: definition.meta.description,
   eReader: definition.meta.eReader, input: definition.meta.input, beta: definition.meta.beta,
+  packs: Boolean(definition.packs),
   contractVersion: definition.contractVersion,
 }])))

@@ -76,7 +76,7 @@ export function CartridgePreparer({ gameId, manifest, locales, theme, reader, pr
     const runtime = new CartridgeHost({
       gameId, instanceId: crypto.randomUUID(), attemptId: crypto.randomUUID(), mode: 'seed-review',
       manifest, locales, locale, platformLabels,
-      level: null, seedInput, preferences: runtimePreferences(preferences), playOptions,
+      level: null, seedInput, preferences: runtimePreferences({ ...preferences, ...playOptions }), playOptions,
       reader, reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
       themeMode: theme, testMode: false, allowNewGame: false, challenge: false, replay: false,
       nonce: cartridgeNonce(), container: element,
@@ -95,7 +95,7 @@ export function CartridgePreparer({ gameId, manifest, locales, theme, reader, pr
       onShare: () => undefined,
       onPrepared: value => {
         if (!active || handled.current) return
-        const level = preparedLevel(value)
+        const level = preparedLevel(value, gameId)
         if (!level) {
           report('prepared_level_invalid', 'prepared_level_invalid')
           host?.destroy()

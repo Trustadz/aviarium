@@ -1,6 +1,6 @@
 import { gameSettingsKey, type GameSettings } from '../../../packages/game-sdk/src/preferences.js'
 import type { PlayOptions } from '../../../packages/game-sdk/src/progress.js'
-import type { GamePlayOption } from './game-web.js'
+import type { GamePlayOption } from './game.js'
 import type { ProfilePreferences } from './storage.js'
 
 /** Resolve the personal gameplay settings for one game. New namespaced values win. */
@@ -35,4 +35,12 @@ export function resolveAttemptGamePlayOptions(
   gameId: string, options: readonly GamePlayOption[], preferences: ProfilePreferences, saved?: PlayOptions,
 ): PlayOptions {
   return { ...resolveGamePlayOptions(gameId, options, preferences), ...(saved ?? {}) }
+}
+
+/** Keep only game-owned preferences; never expose unrelated profile or platform settings. */
+export function restrictGamePreferences(
+  preferences: ProfilePreferences, preferenceKeys: readonly string[] | undefined,
+): ProfilePreferences {
+  return Object.fromEntries((preferenceKeys ?? []).filter(key => preferences[key] !== undefined)
+    .map(key => [key, preferences[key]]))
 }

@@ -20,7 +20,7 @@ function rejection(fn: () => unknown, pattern: RegExp) {
 
 test('the generated registry passes the contract and has no duplicate ids', () => {
   assert.doesNotThrow(() => validateCartridgeRegistry(entries))
-  assert.deepEqual(entries.map(entry => entry.manifest.id), ['sudoku', 'nonograms', '2048', 'zip', 'minesweeper', 'sokoban'])
+  assert.deepEqual(entries.map(entry => entry.manifest.id), ['sudoku', 'nonograms', '2048', 'zip', 'minesweeper', 'sokoban', 'tap-three'])
 })
 
 test('capability declarations match the approved target baseline', () => {
@@ -34,6 +34,7 @@ test('capability declarations match the approved target baseline', () => {
     zip: { guide: true, reset: true, seedSharing: true, playSeed: true, hints: 'next-step', milestones: false, packs: false, readerMode: true, leaderboards: true, dailyChallenges: true },
     minesweeper: { guide: true, reset: false, seedSharing: true, playSeed: true, hints: 'none', milestones: false, packs: false, readerMode: true, leaderboards: true, dailyChallenges: true },
     sokoban: { guide: true, reset: true, seedSharing: true, playSeed: true, hints: 'none', milestones: false, packs: false, readerMode: true, leaderboards: true, dailyChallenges: true },
+    'tap-three': { guide: true, reset: false, seedSharing: false, playSeed: false, hints: 'none', milestones: false, packs: false, readerMode: false, leaderboards: false, dailyChallenges: false },
   }
   for (const entry of entries) {
     const manifest = entry.manifest
@@ -54,6 +55,12 @@ test('duplicate identifiers and orders are rejected', () => {
   const duplicateOrder = clone(entries[1])
   duplicateOrder.manifest.order = entries[0].manifest.order
   rejection(() => validateCartridgeRegistry([entries[0], duplicateOrder]), /duplicate cartridge order/)
+  const duplicateTheme = clone(entries[1])
+  duplicateTheme.manifest.theme.className = entries[0].manifest.theme.className
+  rejection(() => validateCartridgeRegistry([entries[0], duplicateTheme]), /duplicate cartridge theme/)
+  const wrongPackage = clone(entries[0])
+  wrongPackage.packageDirectory = 'packages/game-zip'
+  rejection(() => validateCartridgeRegistry([wrongPackage]), /belongs to package/)
 })
 
 test('mandatory capabilities and capability-dependent declarations cannot be omitted or contradicted', () => {
@@ -87,12 +94,19 @@ test('mandatory capabilities and capability-dependent declarations cannot be omi
 
 test('platform hint panels advance the runtime contract without changing manifest or package formats', () => {
   for (const entry of entries) {
-    assert.equal(entry.manifest.schemaVersion, 2)
+    assert.equal(entry.manifest.schemaVersion, 3)
     assert.equal(entry.manifest.runtime.contractVersion, 3)
     assert.deepEqual(entry.manifest.runtime.supportedContractVersions, [3])
     assert.equal(entry.manifest.runtime.packageFormatVersion, 1)
     assert.ok(entry.manifest.runtime.packageVersion >= 1)
   }
+})
+
+test('Quick Play requires the runtime preparation mode', () => {
+  const entry = clone(entries.find(candidate => candidate.manifest.id === 'tap-three')!)
+  entry.manifest.runtime.modes = entry.manifest.runtime.modes.filter(mode => mode !== 'seed-review')
+  rejection(() => validateCartridgeManifest(entry.manifest, entry.locales, 'packages/game-tap-three'),
+    /quick-play requires the seed-review runtime mode/)
 })
 
 test('How to Play content and its menu action are mandatory', () => {
@@ -247,6 +261,44 @@ test('beta content and conditional fields are optional, generic and validated', 
   ;(badBeta.manifest.options.quickPlay.fields.find(field => field.key === 'variation')!
     .choices.find(choice => choice.value === 'color') as { beta?: unknown }).beta = 'yes'
   rejection(() => validateCartridgeManifest(badBeta.manifest, badBeta.locales), /beta|Invalid input|manifest/)
+})
+
+test('manifest file references cannot escape their own cartridge package', () => {
+  const tapThree = entries.find(entry => entry.manifest.id === 'tap-three')!
+  const foreignEntry = clone(tapThree)
+  foreignEntry.manifest.runtime.entry = 'packages/sudoku/runtime/entry.tsx'
+  rejection(() => validateCartridgeManifest(foreignEntry.manifest, foreignEntry.locales), /foreign_package_path|package/)
+
+  const foreignStyle = clone(tapThree)
+  foreignStyle.manifest.runtime.styles[0] = 'packages/sudoku/runtime/sudoku.css'
+  rejection(() => validateCartridgeManifest(foreignStyle.manifest, foreignStyle.locales), /foreign_package_path|package/)
+
+  const foreignWorker = clone(tapThree)
+  foreignWorker.manifest.runtime.workers = [{ name: 'worker', path: 'packages/sudoku/runtime/worker.ts' }]
+  rejection(() => validateCartridgeManifest(foreignWorker.manifest, foreignWorker.locales), /foreign_package_path|package/)
+
+  const foreignResource = clone(tapThree)
+  foreignResource.manifest.runtime.resources = [{
+    key: 'asset', path: 'packages/sudoku/runtime/asset.svg',
+  }]
+  rejection(() => validateCartridgeManifest(foreignResource.manifest, foreignResource.locales), /foreign_package_path|package/)
+
+  const traversal = clone(tapThree)
+  traversal.manifest.runtime.entry = 'packages/game-tap-three/../../sudoku/runtime/entry.tsx'
+  rejection(() => validateCartridgeManifest(traversal.manifest, traversal.locales), /path_traversal|traverse/)
+
+  const foreignArt = clone(tapThree)
+  foreignArt.manifest.artwork.cardArt = 'packages/game-zip/art/card.svg'
+  rejection(() => validateCartridgeManifest(foreignArt.manifest, foreignArt.locales, 'packages/game-tap-three'),
+    /foreign_package_path|package/)
+})
+
+test('test-only games declare the optional availability flag', () => {
+  const tapThree = entries.find(entry => entry.manifest.id === 'tap-three')!
+  assert.equal(tapThree.manifest.testOnly, true)
+  const invalid = clone(tapThree)
+  ;(invalid.manifest as unknown as Record<string, unknown>).testOnly = 'yes'
+  rejection(() => validateCartridgeManifest(invalid.manifest, invalid.locales), /testOnly|Invalid input|manifest/)
 })
 
 test('theme tokens reject markup, URLs and arbitrary CSS', () => {

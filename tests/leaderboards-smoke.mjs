@@ -252,12 +252,13 @@ const zipSeed = 'leaderboard-zip-' + randomUUID()
 const zipLevel = await request('/api/games/zip/quick-play', { method: 'POST', headers: playerHeaders,
   body: { seed: zipSeed, version: zipGeneratorVersion } })
 const zipPuzzle = generateZipPuzzle(zipSeed)
-await request('/api/progress', { method: 'POST', headers: playerHeaders, body: {
+const preGraduationBody = {
   sessionId: randomUUID(), mutationId: randomUUID(), baseRevision: 0, archived: false,
   data: { ...createZipAttempt(zipLevel), path: zipPuzzle.solution, elapsedMs: 45_000,
     completed: true, completedAt: Date.now() },
   quickPlay: { seed: zipSeed, version: zipGeneratorVersion },
-} })
+}
+await request('/api/progress', { method: 'POST', headers: playerHeaders, body: preGraduationBody })
 assert.ok((await db.query("SELECT 1 FROM leaderboard_results WHERE game_id='zip'")).rowCount > 0)
 await db.query(readFileSync('apps/server/migrations/035-reset-zip-leaderboards-on-stable.sql', 'utf8'))
 assert.equal((await db.query("SELECT count(*)::int AS count FROM leaderboard_results WHERE game_id='zip'"))
@@ -265,6 +266,49 @@ assert.equal((await db.query("SELECT count(*)::int AS count FROM leaderboard_res
 assert.equal((await db.query(`SELECT count(*)::int AS count FROM completions WHERE owner_id=$1 AND level_id=$2`,
   [player.id, zipLevel.id])).rows[0].count, 1, 'the Zip completion is kept')
 console.log('Zip stable leaderboard reset migration passed')
+// Graduation wipes all of this game's progress (including Challenge attempts)
+// and records the stable release boundary. Offline beta progress cannot restore
+// its saves, completions or leaderboard rows after the wipe.
+await db.query("SELECT graduate_game_to_stable('zip', 3)")
+assert.equal((await db.query("SELECT count(*)::int AS count FROM saves WHERE data->>'game'='zip'"))
+  .rows[0].count, 0, 'the graduation wipe removes the game saves')
+assert.equal((await db.query(`SELECT count(*)::int AS count FROM completions c
+  JOIN published_levels l ON l.id=c.level_id AND l.revision=c.level_revision WHERE l.game_id='zip'`))
+  .rows[0].count, 0, 'the graduation wipe removes the game completions')
+await request('/api/progress', { method: 'POST', headers: playerHeaders, expected: 410, body: preGraduationBody })
+assert.equal((await db.query('SELECT count(*)::int AS count FROM saves WHERE data->>\'game\'=$1 AND data->>\'level\'=$2',
+  ['zip', zipLevel.id])).rows[0].count, 0, 'a replayed offline beta mutation cannot restore its save')
+console.log('Graduation cannot restore saves from replayed sync receipts')
+async function zipCompletion(seed, cartridgeVersion, completedAt, expected = 200) {
+  const level = await request('/api/games/zip/quick-play', { method: 'POST', headers: playerHeaders,
+    body: { seed, version: zipGeneratorVersion } })
+  const puzzle = generateZipPuzzle(seed)
+  const response = await request('/api/progress', { method: 'POST', headers: playerHeaders, expected, body: {
+    sessionId: randomUUID(), mutationId: randomUUID(), baseRevision: 0, archived: false,
+    cartridgeVersion,
+    data: { ...createZipAttempt(level), path: puzzle.solution, elapsedMs: 45_000,
+      completed: true, completedAt },
+    quickPlay: { seed, version: zipGeneratorVersion },
+  } })
+  if (expected === 200) assert.ok(response)
+  return level
+}
+const betaCartridgeLevel = await zipCompletion('leaderboard-zip-beta-' + randomUUID(), 2, Date.now(), 410)
+assert.equal((await db.query("SELECT count(*)::int AS count FROM saves WHERE data->>'game'=$1 AND data->>'level'=$2",
+  ['zip', betaCartridgeLevel.id])).rows[0].count, 0, 'an older beta cartridge cannot restore a save')
+assert.equal((await db.query('SELECT count(*)::int AS count FROM leaderboard_results WHERE game_id=$1 AND level_id=$2',
+  ['zip', betaCartridgeLevel.id])).rows[0].count, 0, 'an older beta cartridge cannot post after graduation')
+const betaCompletionLevel = await zipCompletion('leaderboard-zip-old-' + randomUUID(), 3, Date.now() - 60_000, 410)
+assert.equal((await db.query("SELECT count(*)::int AS count FROM saves WHERE data->>'game'=$1 AND data->>'level'=$2",
+  ['zip', betaCompletionLevel.id])).rows[0].count, 0, 'a beta-era completion cannot restore a save')
+assert.equal((await db.query('SELECT count(*)::int AS count FROM leaderboard_results WHERE game_id=$1 AND level_id=$2',
+  ['zip', betaCompletionLevel.id])).rows[0].count, 0, 'a beta-era completion cannot post after graduation')
+const stableLevel = await zipCompletion('leaderboard-zip-stable-' + randomUUID(), 3, Date.now())
+assert.equal((await db.query('SELECT count(*)::int AS count FROM leaderboard_results WHERE game_id=$1 AND level_id=$2',
+  ['zip', stableLevel.id])).rows[0].count, 1, 'a stable-era completion posts normally')
+assert.equal((await db.query(`SELECT count(*)::int AS count FROM completions WHERE owner_id=$1 AND level_id=$2`,
+  [player.id, stableLevel.id])).rows[0].count, 1, 'a stable-era completion is kept')
+console.log('Beta graduation progress/leaderboard guard passed')
 
 // 2048 posts the time to its first 2048 while the run is still open. The score
 // board keeps waiting for the completed run.
@@ -438,6 +482,36 @@ try {
     'the context shows the run with its immediate neighbours')
   assert.equal(comparison.around[1].you, true)
   console.log('result-context comparison passed')
+
+  const legacySaveIds = [randomUUID(), randomUUID()]
+  await db.query(`INSERT INTO saves(id,owner_id,data,archived) VALUES
+    ($1,$3,$4::jsonb,false),($2,$3,$5::jsonb,false)`,
+  [legacySaveIds[0], legacySaveIds[1], player.id,
+    JSON.stringify({ game: 'migration-fixture', level: 'old', levelRevision: 1, ruleset: 1, format: 1,
+      elapsedMs: 0, completed: false, lives: 0 }),
+    JSON.stringify({ game: 'migration-fixture', level: 'old', levelRevision: 1, ruleset: 1, format: 1,
+      elapsedMs: 0, completed: true })])
+  await db.query(readFileSync('apps/server/migrations/042-attempt-termination.sql', 'utf8'))
+  const migratedSaves = (await db.query(`SELECT data FROM saves WHERE id=ANY($1::uuid[])`, [legacySaveIds])).rows
+  assert.equal(migratedSaves.find(row => row.data.completed === false)?.data.ended, true,
+    'the attempt migration marks historical losses ended')
+  assert.equal(migratedSaves.find(row => row.data.completed === false)?.data.resumable, false,
+    'the attempt migration marks historical losses non-resumable')
+  assert.equal(migratedSaves.find(row => row.data.completed === true)?.data.ended, true,
+    'the attempt migration marks historical completions ended')
+
+  const favoriteUser = randomUUID()
+  await db.query("INSERT INTO users(id,issuer,subject,name,role) VALUES($1,'migration-fixture',$2,'Favorite migration','user')",
+    [favoriteUser, randomUUID()])
+  await db.query(`INSERT INTO preferences(owner_id,revision,data) VALUES($1,1,$2::jsonb)`,
+    [favoriteUser, JSON.stringify({ favorite: true, favoriteZip: true, hints: false })])
+  await db.query(readFileSync('apps/server/migrations/044-platform-favorites.sql', 'utf8'))
+  const migratedPreferences = (await db.query('SELECT data FROM preferences WHERE owner_id=$1',
+    [favoriteUser])).rows[0].data
+  assert.deepEqual(migratedPreferences.favoriteGames, ['sudoku', 'zip'])
+  assert.equal(Object.hasOwn(migratedPreferences, 'favorite'), false)
+  assert.equal(Object.hasOwn(migratedPreferences, 'favoriteZip'), false)
+  console.log('attempt/favorite migrations passed')
 } finally {
   if (browser) await browser.close()
   await db.end()

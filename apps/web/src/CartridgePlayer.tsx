@@ -10,21 +10,22 @@ import type { PresentationFacts } from '../../../packages/game-sdk/src/presentat
 import type {
   RuntimeControlAvailability, RuntimeHint, RuntimeHintAction, RuntimeSharePayload,
 } from '../../../packages/cartridge-runtime/src/index.js'
-import { useT } from './i18n.js'
+import { knownMessage, useT } from './i18n.js'
 import { usePlatformLabels } from './platform-labels.js'
-import type { WebGame } from './game-web.js'
+import type { Game } from './game.js'
 import type { LocalSession, ProfilePreferences } from './storage.js'
 import { CartridgeHost, cartridgeNonce } from './cartridge-host.js'
 import { PlatformHintPanel } from './PlatformHintPanel.js'
 import { PlatformModal } from './PlatformModal.js'
 import { runtimePreferences as selectRuntimePreferences } from './cartridge-preparation.js'
+import { restrictGamePreferences } from './game-settings.js'
 import '../../../packages/cartridge-design-system/src/design-system.css'
 import './cartridge-player.css'
 import './platform-hint.css'
 import './platform-modal.css'
 
 export interface CartridgePlayerProps {
-  game: WebGame
+  game: Game
   manifest: CartridgeManifest
   locales: CartridgeLocaleResources
   session: LocalSession
@@ -37,14 +38,13 @@ export interface CartridgePlayerProps {
   challenge?: boolean
   challengeRules?: Record<string, string | number | boolean | null>
   replay?: { label: string; backLabel?: string }
-  bestMs?: number
-  bestScore?: number
+  personalBest?: number
   initialState?: GameAttempt
   review?: boolean
   reportResult: (result: GameResultSubmission) => void
   celebrateMilestone?: (label?: string) => Promise<void>
-  persist: (data: GameAttempt, presentation?: PresentationFacts) => Promise<void>
-  leave: () => void
+  persist: (data: GameAttempt, presentation?: PresentationFacts, cartridgeVersion?: number) => Promise<void>
+  leave: () => void | Promise<void>
   newGame: (level: GameLevel, playOptions?: PlayOptions) => Promise<void> | void
 }
 
@@ -52,7 +52,7 @@ type RuntimeStatus = { controls: RuntimeControlAvailability; completed: boolean 
 
 export function CartridgePlayer(props: CartridgePlayerProps) {
   const { game, manifest, locales, session, level, pack, preferences, reader, theme, testMode, challenge, challengeRules,
-    replay, bestMs, bestScore, initialState, review, reportResult, celebrateMilestone, persist, leave, newGame } = props
+    replay, personalBest, initialState, review, reportResult, celebrateMilestone, persist, leave, newGame } = props
   const t = useT()
   const { locale } = useIntl()
   const mode = review ? 'review' : 'gameplay'
@@ -88,6 +88,7 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
   const pausedRef = useRef(paused)
   const completedRef = useRef(status?.completed ?? false)
   const readyRef = useRef(ready)
+  const packageVersionRef = useRef<number | undefined>(undefined)
   const overlayRef = useRef(overlay)
   const overlayPausedRef = useRef(overlayPaused)
   const shuttingDownRef = useRef(shuttingDown)
@@ -99,16 +100,19 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
   shuttingDownRef.current = shuttingDown
 
   const platformLabels = usePlatformLabels()
+  const runtimePreferenceKeys = useMemo(() => [
+    ...(game.preferenceKeys ?? []), ...(game.playOptions ?? []).map(option => option.key),
+  ], [game.preferenceKeys, game.playOptions])
   const runtimePreferences = useMemo(() => selectRuntimePreferences({
-    ...preferences,
+    ...restrictGamePreferences(preferences, runtimePreferenceKeys),
     ...(challengeRules ?? {}),
-  }), [preferences, challengeRules])
+  }), [runtimePreferenceKeys, preferences, challengeRules])
   const reducedMotion = typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
   const actionsRef = useRef<{
     controlRequest: (action: 'back' | 'reset' | 'pause' | 'resume' | 'share' | 'newGame') => void
-    leave: () => void
+    leave: () => void | Promise<void>
   } | undefined>(undefined)
 
   function pauseGame() {
@@ -190,21 +194,20 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
     setOverlayPaused(false)
   }
 
-  function leavePlayer() {
+  async function leavePlayer() {
     if (shuttingDownRef.current) return
     shuttingDownRef.current = true
     setShuttingDown(true)
-    // Leave immediately. Asking the runtime to checkpoint is best-effort; a
-    // slow or stuck runtime must never trap the player behind the Back
-    // button. Per-move checkpoints are already owned by the platform.
     if (hostRef.current) {
       if (mode === 'gameplay' && readyRef.current && !completedRef.current) {
-        void hostRef.current.shutdown(250)
+        // Give the runtime a bounded chance to flush its final checkpoint. The
+        // platform waits for the resulting local write before navigating.
+        await hostRef.current.shutdown(1000)
       } else {
         hostRef.current.sendCommand('shutdown')
       }
     }
-    leave()
+    await leave()
   }
 
   function controlRequest(action: 'back' | 'reset' | 'pause' | 'resume' | 'share' | 'newGame') {
@@ -241,18 +244,20 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
       preferences: runtimePreferences, playOptions: session.data.playOptions ?? {},
       reader, reducedMotion, themeMode: theme, testMode: Boolean(testMode),
       allowNewGame: mode === 'gameplay' && !challenge && !replay,
-      challenge: Boolean(challenge), replay: Boolean(replay), bestMs, bestScore,
+      challenge: Boolean(challenge), replay: Boolean(replay), personalBest,
       nonce: cartridgeNonce(), container,
       onReady: readyMessage => {
         if (cancelled) return
-        setCapabilities(readyMessage.capabilities)
+        packageVersionRef.current = readyMessage.packageVersion
+        setCapabilities(manifest.capabilities.optional)
         setReady(true)
         setLoading(false)
       },
       onStatus: next => { if (!cancelled) setStatus(next) },
       onHint: nextHint => { if (!cancelled) setHint(nextHint) },
       onCheckpoint: async checkpoint => {
-        await callbacksRef.current.persist(checkpoint.data as GameAttempt, checkpoint.presentation)
+        await callbacksRef.current.persist(checkpoint.data as GameAttempt, checkpoint.presentation,
+          packageVersionRef.current)
       },
       onResult: result => {
         if (cancelled) return
@@ -262,7 +267,7 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
           ...(result.metrics ? { metrics: result.metrics } : {}),
           celebrate: result.celebrate,
           ranked: result.ranked,
-          ...(result.newGame && mode === 'gameplay'
+          ...(result.newGame && mode === 'gameplay' && !challenge && !replay
             ? { newGame: () => hostRef.current?.requestNewGame() ?? Promise.resolve() } : {}),
         })
       },
@@ -417,7 +422,7 @@ export function CartridgePlayer(props: CartridgePlayerProps) {
   const showPause = mode === 'gameplay'
 
   return <section ref={playerRef} className={'cartridge-player' + (reader ? ' reader' : '')} style={style} data-theme={theme}
-    data-hint-open={hintPanelVisible || undefined} aria-label={game.title}>
+    data-hint-open={hintPanelVisible || undefined} aria-label={knownMessage(t, game.title, game.id)}>
     <div ref={topbarRef} className="cartridge-topbar cds"
       inert={overlay !== undefined || hintPanelVisible || undefined}
       aria-hidden={hintPanelVisible || undefined}>

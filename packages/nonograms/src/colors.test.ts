@@ -109,10 +109,10 @@ test('color puzzles parse, and invalid pictures or duplicate palette entries fai
 })
 
 test('the built-in color pack verifies and materializes six playable levels', async () => {
-  const builtIn = nonogramsGame.packs.builtIn.find(pack => pack.id === 'nonograms-color-aviary')
+  const builtIn = nonogramsGame.packs!.builtIn.find(pack => pack.id === 'nonograms-color-aviary')
   assert.ok(builtIn)
-  const verified = await nonogramsGame.packs.verify(builtIn.data, [])
-  const levels = nonogramsGame.packs.materialize({ ...builtIn, builtIn: true, data: verified })
+  const verified = await nonogramsGame.packs!.verify(builtIn.data, [])
+  const levels = nonogramsGame.packs!.materialize({ ...builtIn, builtIn: true, data: verified })
   assert.equal(levels.length, 6)
   for (const level of levels) {
     assert.ok(isColorPuzzle(level.content), level.id)

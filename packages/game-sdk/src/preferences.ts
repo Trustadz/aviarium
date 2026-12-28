@@ -8,6 +8,11 @@ import { z } from 'zod'
  */
 export const showBetaGamesKey = 'showBetaGames' as const
 export const gameSettingsKey = 'gameSettings' as const
+export const favoriteGamesKey = 'favoriteGames' as const
+
+/** Platform-owned Library favourites, stored as game ids. */
+export const favoriteGamesSchema = z.array(z.string().min(1).max(64)).max(200)
+  .refine(ids => new Set(ids).size === ids.length, 'favourite game ids must be unique')
 
 /** Per-game personal gameplay settings, namespaced by game id and option key. */
 export const gameSettingsSchema = z.record(
@@ -19,6 +24,7 @@ export type GameSettings = z.infer<typeof gameSettingsSchema>
 export const platformPreferences = z.object({
   [showBetaGamesKey]: z.boolean(),
   [gameSettingsKey]: gameSettingsSchema.optional(),
+  [favoriteGamesKey]: favoriteGamesSchema.optional(),
 })
 
 /**

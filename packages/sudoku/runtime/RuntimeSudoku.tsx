@@ -220,10 +220,12 @@ export const RuntimeSudoku = forwardRef<RuntimeSudokuHandle, RuntimeSudokuProps>
 
   function commit(next: SudokuSave) {
     const withAids: SudokuSave = { ...next, aids: aidsFor(init, preferences, level) }
-    saveRef.current = withAids
-    setSave(withAids)
-    setClockMs(withAids.elapsedMs)
-    if (withAids.completed || withAids.lives === 0) started.current = undefined
+    const ended = withAids.completed || withAids.lives === 0
+    const saveWithLifecycle: SudokuSave = { ...withAids, ended, resumable: !ended }
+    saveRef.current = saveWithLifecycle
+    setSave(saveWithLifecycle)
+    setClockMs(saveWithLifecycle.elapsedMs)
+    if (ended) started.current = undefined
     return queueCheckpoint()
   }
 

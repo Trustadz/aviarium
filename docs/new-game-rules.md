@@ -7,40 +7,35 @@ a new scheduler, a resume route, or a game-id branch in a shared module is a
 platform change in disguise; stop and design the missing hook instead.
 
 Read [the game contract](game-contract.md),
+[the cartridge contract](cartridge-contract.md),
 [the result sheet](result-sheet.md), and
 [the architecture](architecture.md#application-and-game-registration) first.
 The contract is the interface; this document is the working agreement around
-it. Phases 1–7 are complete and merged (Phase 4, Sudoku, through PR #108;
-Phase 5, Nonograms, through PR #110 on 2026-12-26; Phase 6, 2048, through PR
-#111 on 2026-12-27; Phase 7, Zip, through PR #115 on 2026-12-27). Separately,
-the product owner approved the platform-owned strategic hint panel and runtime
-contract v3 on 2026-12-26; that change is merged into `main` through PR #113.
-Phase 8 (Minesweeper) was authorized on 2026-12-27 and is implemented locally on
-branch `agent/cartridge-phase8`; it awaits product-owner preview, review and
-approval. The approved gameplay path
-for every new game is
-a self-contained runtime entry packaged by `scripts/build-cartridges.ts`, with
-static manifest artwork. Do not add the legacy browser `Player`/preview path, a
-`WebGame` adapter or a live preview.
+it. The approved gameplay path is a self-contained runtime entry packaged by
+`scripts/build-cartridges.ts`, with static manifest artwork. Do not add a
+browser `Player`/preview path or an executable browser presentation registry.
+**Tap Three** ([`packages/game-tap-three`](../packages/game-tap-three/README.md))
+is the minimal mandatory-only reference game and a good starting point for a
+new cartridge.
 
 ## Minimum requirements and optional capabilities
 
 Every new game must supply:
 
-- a `GameDefinition` with the required `contractVersion`, `id`, `meta`, `scoring`,
-  `play` and `packs` members. `generation`, `leaderboard`, `preferences`,
-  `challenge` and `presentation` are optional. Pack schemas, `verify`,
-  `materialize` and (possibly empty) built-in packs are required even when the
-  game has no packs;
-- a manifest with all required fields: `schemaVersion`, `id`, `order`, `title`,
-  `description`, `input`, `artwork`, `theme`, `capabilities` (all mandatory and
-  optional declarations, with the guide flag set to true), `standardControls`,
-  at least one `menuActions` entry including `how-to-play`, `options`,
-  required `guide` content, `localization` and `runtime` metadata. Supply the
-  artwork, concrete theme tokens and game-owned locale resources beside it.
-  `beta`, `betaPacks` and `presentationFacts` are optional; Quick Play choices
-  and fields may declare the approved optional `beta` and `requires`
-  declarations described below;
+- a `GameDefinition` with the required `contractVersion`, `id`, `meta`, `scoring`
+  and `play` members. `packs`, `generation`, `leaderboard`, `preferences`,
+  `challenge` and `presentation` are optional. A game that offers packs supplies
+  pack schemas, `verify`, `materialize` and built-in packs; a game without packs
+  omits `packs` entirely;
+- a manifest with all required fields: `schemaVersion` (currently 3), `id`,
+  `order`, `title`, `description`, `input`, `artwork`, `theme`, `capabilities`
+  (all mandatory and optional declarations, with the guide flag set to true),
+  `standardControls`, at least one `menuActions` entry including
+  `how-to-play`, `options`, required `guide` content, `localization` and
+  `runtime` metadata. Supply the artwork, concrete theme tokens and game-owned
+  locale resources beside it. `beta`, `testOnly`, `betaPacks` and
+  `presentationFacts` are optional; Quick Play choices and fields may declare
+  the optional `beta` and `requires` declarations described below;
 - structured, localized How to Play content and a `how-to-play` menu action;
   the written content must render offline without starting the runtime. Add
   `guide-demo` and demo components/mappings only when interactive demonstrations
@@ -92,8 +87,9 @@ obligations are in
   leaderboard result. `guide-demo` and demo implementations/mappings are required
   only when interactive demonstrations are declared.
 - A game may be Quick Play-only or pack-only. The `packs` capability is
-  optional; when declared, provide verified pack content and the Packs menu. The
-  pack schemas and interfaces are required even when no packs are offered.
+  optional; when declared, provide verified pack content and the Packs menu. A
+  game without packs omits both the capability and `GameDefinition.packs`; do
+  not add empty pack stubs.
 - How to Play content and the `how-to-play` action are mandatory; the `guide`
   flag must be true. Interactive demonstrations are optional and do not by
   themselves add a gameplay dependency. Reader/e-reader support is optional and
@@ -102,18 +98,6 @@ obligations are in
   still recorded; see the game contract.
 - Do not add hints, packs, leaderboards, seed controls or settings merely to make
   every game look alike.
-
-### Temporary legacy support
-
-Sokoban, Sudoku, Nonograms, 2048, Zip and Minesweeper have no browser game
-implementation. No game uses the temporary legacy `WebGame`/`Player`, preview,
-guide-demo, seed or offline bridges; those unused maps and bridges are migration
-scaffolding scheduled for Phase 9 removal, not interfaces for a new game. Do not
-add a new game to
-`apps/web/src/cartridge-definitions.ts`, the legacy adapter map in
-`apps/web/src/registry.ts`, or `apps/web/game-assets.ts`, and do not copy the
-legacy executable presentation pattern. The executable `GameDefinition` and the
-server adapter map are not legacy; they remain required.
 
 ## 1. Identity and registration
 
@@ -126,7 +110,7 @@ server adapter map are not legacy; they remain required.
 - The game package lives under `packages/<name>` with a private
   `@aviarium/<name>` package name. Shared game code must not import React,
   Fastify, or `pg`.
-- Register the runtime game in these places (see the provisional
+- Register the runtime game in these places (see the
   [cartridge contract](cartridge-contract.md)):
   1. `packages/<name>/src/game.ts` exports the `GameDefinition`.
   2. `packages/<name>/cartridge.manifest.json` declares the data-only manifest,
@@ -140,10 +124,8 @@ server adapter map are not legacy; they remain required.
   5. After all required files, assets and server adapter registration exist, run
      `npm run cartridges:generate` to refresh the generated registration. Do not
      hand-edit `packages/cartridge-sdk/src/generated.ts`. Do not add a browser
-     definition or legacy adapter in
-     `apps/web/src/cartridge-definitions.ts` or `apps/web/src/registry.ts`; the
-     generated manifest registry composes a runtime game automatically. The
-     browser maps are unused and scheduled for Phase 9 removal.
+     definition or executable presentation registry; the generated manifest
+     registry composes every runtime game automatically.
   The boundary test rejects new platform imports outside the declared adapters.
 - Supply square Library icons based on the game's banner art for both themes
   through `artwork.appIcon` and `artwork.darkAppIcon` in the manifest. Follow the
@@ -152,7 +134,7 @@ server adapter map are not legacy; they remain required.
 - Supply square Continue-card artwork through the manifest's `artwork.continueArt`.
   The shared Continue row renders it for saved-game cards; do not supply a live
   board preview for those cards. The platform derives the Continue label from the
-  level and difficulty; do not add legacy `WebGame` label properties.
+  level and difficulty; do not add per-game label properties.
 - Mark a game that is still being tested with `beta: true` in its manifest and
   the matching `GameDefinition.meta`. The Library adds a Beta badge to the card
   art, four-column icon, and game menu. Beta games stay hidden until an account
@@ -160,34 +142,35 @@ server adapter map are not legacy; they remain required.
   preference on. The flag is per game, so several games can be in beta at once
   without a shared list. Remove the flag when the game is ready.
 - Beta content inside a stable game is declared data only, not by marking the
-  whole game beta (approved 2026-12-23, limited to beta declarations and
-  conditional Quick Play fields; see
-  [the decision record](cartridge-contract-proposal-beta-and-conditional-quick-play.md)).
-  Put `"beta": true` on the affected Quick Play choice and list built-in beta
-  pack IDs in the manifest's `betaPacks`; both follow the existing **Show beta
-  games** preference and test-environment default. Nonograms is the example:
-  the game stays stable while its Color variation and Painted Aviary pack are
-  beta. When the preference is off, the platform hides these choices and packs,
-  resolves stale choices to valid non-beta ones and does not persist hidden
-  choices. The declaration does not change existing saves, shared seed codes,
-  historical results or leaderboard visibility, and must not be replaced by a
-  game-id branch or a separate release-status flag. Do not change a game's
-  beta/stable status as part of a migration.
-- Declare a unique boolean favorite key in the game's preferences schema. The
-  generated game metadata discovers exactly one favorite-prefixed key and uses it
-  for the shared Library and game menu; do not add a legacy `WebGame.favorite`
-  property. The Library's favorites-first toggle orders favorites first without
-  hiding other games; the game supplies only the favorite key.
+  whole game beta. Put `"beta": true` on the affected Quick Play choice and
+  list built-in beta pack IDs in the manifest's `betaPacks`; both follow the
+  existing **Show beta games** preference and test-environment default.
+  Nonograms is the example: the game stays stable while its Color variation and
+  Painted Aviary pack are beta. When the preference is off, the platform hides
+  these choices and packs, resolves stale choices to valid non-beta ones and
+  does not persist hidden choices. The declaration does not change existing
+  saves, shared seed codes, historical results or leaderboard visibility, and
+  must not be replaced by a game-id branch or a separate release-status flag.
+  Do not change a game's beta/stable status as part of ordinary work.
+- Use `"testOnly": true` only for a permanent test-environment reference game.
+  The platform hides it from production catalogs, APIs and routes; do not add a
+  game-id filter or a second environment flag.
+- Library favourites are entirely platform-owned through the `favoriteGames`
+  preference. Do not add favourite keys to the game's preference schema or
+  runtime preferences. The runtime receives only the game's declared gameplay
+  preferences, captured play options and challenge rules. The Library's
+  favourites-first toggle orders favourites first without hiding other games.
 - Put the self-contained runtime entry at
   `packages/<game>/runtime/entry.tsx` (and workers under the same package) and
-  declare it in the manifest runtime metadata. `npm run cartridges:build` emits
-  the package; the production service worker caches its generation. The legacy
-  `apps/web/game-assets.ts` entry is unused; a new runtime game does not use it
-  or add to it.
-  Nonograms (Phase 5) is a worked example of a runtime game with a declared
-  Blob worker, guide demo, packs, Game settings, Play Seed, shared strategic
-  hints and data-only beta content; its manifest and
-  `packages/nonograms/runtime/` are the reference implementation.
+  declare it in the manifest runtime metadata. The package directory must be
+  the game id or `game-<game-id>`, and manifest file paths must stay inside that
+  package (platform-owned artwork/resources aside). `npm run cartridges:build` emits
+  the package; the production service worker caches its generation. There is no
+  platform offline asset list to edit.
+  Tap Three is the minimal worked reference for a new game. Nonograms is a
+  fuller example with a declared Blob worker, guide demo, packs, Game settings,
+  Play Seed, shared strategic hints and data-only beta content; its manifest
+  and `packages/nonograms/runtime/` demonstrate those optional features.
 - No platform module may name the game id. If a shared route or service needs a
   game-specific branch, add a contract hook or a flag instead.
 
@@ -203,10 +186,10 @@ The game supplies:
 - optional generation (option schema, defaults, fields, pure `generate`, optional `rate`/`ratingTiers` for a measured difficulty pool, plus optional `seedForTier`/`ratingTierKey` for option-dependent boards);
 - optional leaderboard interpretation;
 - optional challenge defaults and option groups;
-- pack schemas, even when the game has no packs;
+- optional pack schemas and pack behavior only when the game offers packs;
 - a self-contained runtime entry (gameplay surface) that imports shared
   game-agnostic packages, permitted framework libraries and its own code, but
-  not platform modules or the legacy game UI, plus the manifest's presentation copy
+  not platform modules, plus the manifest's presentation copy
   and optional level/pack presentation-fact hooks. Every game supplies structured
   [How to Play content](interactive-game-guides.md); interactive examples are
   optional. The player-facing
@@ -244,9 +227,10 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
 - The gameplay page root uses the shared `cds-gameplay-page` shell and renders
   the shared `GameplayHeader` inside the cartridge. The game name is the primary
   heading. The subtitle carries the mode, difficulty, pack/level and applicable
-  board metadata, joined compactly. A timer and optional score appear only when
-  the game has them; timer and score stay in the runtime, not in a per-tick
-  protocol message. See the [design-system guidelines](../packages/cartridge-design-system/README.md).
+  board metadata, joined compactly. A timer, optional score and optional
+  previous best appear only when the game has them; these live values stay in
+  the runtime, not in a per-tick protocol message. See the
+  [design-system guidelines](../packages/cartridge-design-system/README.md).
 - Use the shared button variants: `cds-button--primary` for primary gameplay
   inputs, `cds-button` for secondary actions, and `cds-button` with
   `aria-pressed` for toggles. Do not replace shared border, radius, typography,
@@ -338,13 +322,11 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   hint (not per revealed stage) and an eight-second cooldown on each newly
   revealed stage; do not assume the platform panel dictates one count per stage.
   Zip keeps its own next-step hint presentation and seven-second pause-aware
-  cooldown after its Phase 7 migration; it does not use the strategic panel. Do
-  not build a universal hint engine.
+  cooldown; it does not use the strategic panel. Do not build a universal hint
+  engine.
 
   The full protocol, ownership and compatibility rules are in
-  [the platform hint panel decision record](cartridge-contract-proposal-platform-hint-panel.md),
-  with implementation notes in
-  [the platform-owned strategic hint panel](platform-hint-panel.md) and
+  [the cartridge contract](cartridge-contract.md#runtime-protocol-summary) and
   trigger-only component usage in the
   [design-system guidelines](../packages/cartridge-design-system/README.md).
 - Completed games keep gameplay controls rendered in place and inactive. Disable
@@ -370,8 +352,7 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
 - Declare dependent Quick Play options and beta content in the manifest with the
   approved optional, declarative extensions: per-choice `requires` (approved
   2026-12-22), field-level `requires` for conditional visibility, and per-choice
-  `beta` plus manifest `betaPacks` (approved 2026-12-23, limited exclusively to
-  those two extensions). It is declarative only—no expressions, no separate
+  `beta` plus manifest `betaPacks`. It is declarative only—no expressions, no separate
   condition system and no rules engine. Every referenced field/value must be
   valid, dependencies must be acyclic, every choice must be offerable and the
   defaults must be satisfiable with beta on and off. Referenced fields must be
@@ -382,11 +363,8 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   choice or default, persists only visible choices, hides beta choices and beta
   packs while **Show beta games** is off, and does not change the game's
   beta/stable status or existing saves, seed codes, historical results or
-  leaderboard visibility. Runtime/server validation remains authoritative. The
-  decision records are
-  [the Quick Play dependency record](cartridge-contract-proposal-quick-play-dependencies.md)
-  and
-  [the beta and conditional Quick Play record](cartridge-contract-proposal-beta-and-conditional-quick-play.md).
+  leaderboard visibility. Runtime/server validation remains authoritative. See
+  [the cartridge contract](cartridge-contract.md#dependent-quick-play-generation-options-conditional-fields-and-beta-declarations).
   Nonograms' Color variation and Painted Aviary pack are beta content, and its
   Grid size field is offered only for Color.
 - Isolated guide examples must size to content. The platform host auto-sizes the
@@ -402,15 +380,16 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
 ## 3. Save and run semantics
 
 - Every attempt is identified by `game`, `level`, `levelRevision`, `ruleset`,
-  and `format`. The save also carries `elapsedMs`, `completed`, and optional
-  `completedAt`.
-- `completed` means **the run is finished**, not necessarily "won" or "solved".
-  A game over, a loss, a puzzle solution, or a manual finish all set
-  `completed: true`; the game's own fields (for example `score`, `won`,
-  `reachedGoalAt`) say what kind of finish it was. This is why a game-over
-  screen is a result screen, not a special platform state.
-- A completed attempt is not resumable. Every unfinished attempt is resumable
-  and stays in the Continue row until the player deletes it.
+  and `format`. The save also carries `elapsedMs`, `completed`, optional
+  `completedAt`, and optional generic lifecycle fields `ended` and `resumable`.
+- `completed` records a completion for completion history and leaderboard
+  eligibility. `ended` says the game has ended the run, including a loss or
+  other non-completion game over. `resumable` says whether the attempt can
+  continue. The platform defaults `ended` to `completed` and `resumable` to
+  `!ended`, and never interprets game-owned fields such as remaining lives.
+- A terminal result sets `ended: true`; a non-completion game over also sets
+  `resumable: false` and keeps `completed: false`. Attempts that are not ended
+  remain in the Continue row until the player deletes them.
 - `elapsedMs` records active gameplay time for every attempt. It advances only
   while gameplay is active; Pause/Resume, platform dialog/visibility suspension
   and completion stop it, and resuming continues from the same time. The game may
@@ -419,9 +398,9 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   the platform stores and reports it and validates the save shape.
 - Reset means "clear the player's input while keeping the attempt". New game
   means "create a new attempt". Do not overload one for the other.
-- A game-over result must be a completed attempt. Do not leave a finished board
-  as a resumable save.
-- Validate the completed state on the server, not only in the browser. If a
+- A game-over result must be ended. Do not leave a finished board as a resumable
+  save; set the generic lifecycle fields accordingly.
+- Validate the terminal state on the server, not only in the browser. If a
   score can be forged, include enough information (a move log, a solution, or a
   replayable seed) for `validate` to verify it.
 
@@ -478,8 +457,10 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   message key when two boards share the same settings, as 2048's Score and Time
   to 2048 boards do.
 - Ranked results are account-scoped. Do not build a guest or device-only
-  leaderboard. Personal bests are derived from the player's own attempts or from
-  the leaderboard's `you` summary; they are not a second ranking system.
+  leaderboard. The platform supplies the viewer's active best on the primary
+  leaderboard board as the optional `personalBest` runtime input. This is the
+  same source as the result sheet, not a second ranking system or storage path.
+  Local-play profiles, daily challenges and replays receive no input.
 - Continue to use the platform moderation flow: an admin removes a result with
   a reason, the player acknowledges a once-only notice, and the completion and
   cooldown stay.
@@ -551,10 +532,10 @@ per-game challenge route.
 
 ## 8. Packs are optional
 
-- A game may be Quick Play-only or pack-only. It must still supply pack schemas
-  (`GameDefinition.packs` is required for validation), but `packs.builtIn`
-  may be empty and the manifest `packs` capability/menu action may be absent. A
-  new runtime game does not declare a legacy `WebGame` or `WebGame.packs`.
+- A game may be Quick Play-only or pack-only. Omit `GameDefinition.packs`
+  entirely when the game has no packs; if it offers packs, supply schemas and
+  verification and declare the manifest `packs` capability/menu action. A new
+  runtime game does not declare separate browser pack presentation.
 - Packs are shipped with the app as built-in snapshots. There is no authoring
   UI or API; do not add one. Supply schema-compatible pack data, verify every
   snapshot, and give every level a stable id and revision. Do not reuse the
@@ -573,8 +554,9 @@ per-game challenge route.
   platform-owned surfaces (the gameplay top bar, pause presentation and dialogs).
   It may not reference custom properties that exist only in game CSS. The game
   runtime CSS supplies its own internal custom properties, including a
-  reader-mode fallback, inside the isolated runtime document. The theme class may
-  not contain selectors for platform-owned elements; see
+  reader-mode fallback, inside the isolated runtime document. The theme class
+  must be unique across the registry and may not contain selectors for
+  platform-owned elements; see
   [presentation ownership](game-contract.md#presentation-ownership).
 - Game CSS may style only elements the game renders. It may use platform
   ancestors or state attributes as context (for example `.app.reader`), but it
@@ -616,13 +598,12 @@ per-game challenge route.
 - The service worker installs a game when it is opened. For the cartridge path,
   declare the runtime entry and resources in the manifest and run
   `npm run cartridges:build`; the build emits a self-contained package and the
-  service worker caches its versioned generation. No game uses the
-  `apps/web/game-assets.ts` legacy list; a new runtime game must not add to it.
-  The runtime document does not require the service worker to control it. When a
-  legacy download from a migrated game exists, the service worker migrates its
-  old cache to the packaged generation on an online check; the new package is
-  stored first and the old cache removed only after success, with saves kept
-  separately. A migrated game does not add legacy cleanup code to its runtime.
+  service worker caches its versioned generation. The runtime document does not
+  require the service worker to control it. When an older download cache for a
+  game exists, the service worker migrates it to the packaged generation on an
+  online check; the new package is stored first and the old cache removed only
+  after success, with saves kept separately. A game does not add its own
+  offline cleanup code to its runtime.
 - Offline play uses the same save schema and the same generator. Do not add a
   second offline-only state model.
 - A completion may sync later. The server verifies it with the same rules. If a
@@ -637,8 +618,8 @@ per-game challenge route.
 
 - unit tests for the game's save/rules contract and legal state transitions,
   server rejection of invalid/forged saves, elapsed active time stop/resume
-  semantics, and the required pack schema/`verify`/`materialize` interface
-  (including an empty built-in pack list);
+  semantics, generic ended/resumable behavior, and the pack schema/`verify`/
+  `materialize` interface only when the game offers packs;
 - a registry/contract test proving the server adapter, generated manifest and
   web registry see the game, and that challenge eligibility is exactly the
   `generation` + `leaderboard` capability combination;
@@ -673,12 +654,13 @@ in [verification](testing.md).
   board, seed reproduction, server rejection and worker/offline preparation;
   Quick Play and seed-review handoff; rated seed-pool list/draw/report when
   `rate` is declared.
-- **Leaderboards** — result interpretation, board grouping, cooldown, posting,
-  annotations and the result-sheet comparison; new best and leaderboard links.
+- **Leaderboards** — result interpretation, board grouping, direction, cooldown,
+  posting, annotations and the result-sheet comparison; new best, leaderboard
+  links and the primary-board previous-best input with offline cache behavior.
 - **Daily Challenges** — requires leaderboards plus generation; admin option
   groups, challenge slots/attempts, active-time results and replay.
-- **Packs** — pack schema/verification, built-in snapshots, pack catalog/trail,
-  progression and offline playback.
+- **Packs** — only for games that declare packs: pack schema/verification,
+  built-in snapshots, pack catalog/trail, progression and offline playback.
 - **Interactive guide demos** — demo components, runtime demo mappings, the
   `guide-demo` mode, reset/feedback and isolation. Written guide content and the
   menu action are mandatory checks for every game, not capability-dependent.
@@ -717,8 +699,7 @@ in [verification](testing.md).
 If you remember one rule, remember this: **the game supplies a pure, versioned
 description of play and its isolated runtime content; the platform supplies
 everything around it, including the result sheet.** A score is just another
-result unit. A game over is just a completed attempt. A daily challenge is just
+result unit. A game over is an ended attempt; a win or manual finish may also be completed. A daily challenge is just
 another caller of the same generator. A new screen is not a reason to add a
-game-id branch, and a custom result screen is not supported. A new game never
-uses a legacy browser adapter; the legacy browser adapter path is unused by any
-game and is scheduled for Phase 9 removal.
+game-id branch, and a custom result screen is not supported. Every game uses
+the packaged cartridge runtime.

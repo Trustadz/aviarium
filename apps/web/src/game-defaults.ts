@@ -10,7 +10,7 @@ import type { Message } from './messages.js'
 /** Platform defaults for a game whose browser implementation is a cartridge runtime. */
 export function defaultLevelTitle(t: Translate, level: GameLevel) {
   if (level.source === 'Challenge') return t('Daily challenge')
-  return knownMessage(t, level.title)
+  return knownMessage(t, level.title, level.game)
 }
 
 export function defaultResultDetail(scoring: GameScoring, t: Translate, _level: GameLevel | undefined,
@@ -26,12 +26,7 @@ export function defaultConnectMessage(): Message {
 export function defaultContinueLabel(t: Translate, level: GameLevel) {
   const difficulty = (level as GameLevel & { difficulty?: string | null }).difficulty
   if (level.source !== 'Generated' || !difficulty || level.title === difficulty) return undefined
-  return knownMessage(t, level.title) + '\n' + knownMessage(t, difficulty)
-}
-
-/** Favourite preference key convention for a game without a legacy browser adapter. */
-export function defaultFavoriteKey(gameId: string) {
-  return 'favorite' + gameId.split(/[-_]/).map(part => part ? part[0]!.toUpperCase() + part.slice(1) : part).join('')
+  return knownMessage(t, level.title, level.game) + '\n' + knownMessage(t, difficulty)
 }
 
 /**
@@ -53,41 +48,23 @@ export function runtimePackPresentation(): PackPresentation {
   const levelDifficulty = (level: GameLevel) => (level as GameLevel & { difficulty?: string | null }).difficulty ?? undefined
   return {
     menuLabel: 'Packs',
-    title: (t, pack) => pack.builtIn ? knownMessage(t, pack.data.title) : pack.data.title,
-    description: (t, pack) => pack.builtIn ? knownMessage(t, pack.data.description) : pack.data.description,
-    chapterTitle: (t, pack, chapter) => pack.builtIn ? knownMessage(t, chapter.title) : chapter.title,
-    chapterDescription: (t, pack, chapter) => pack.builtIn ? knownMessage(t, chapter.description) : chapter.description,
-    levelTitle: (t, level) => knownMessage(t, level.title),
+    title: (t, pack) => pack.builtIn ? knownMessage(t, pack.data.title, pack.data.game) : pack.data.title,
+    description: (t, pack) => pack.builtIn ? knownMessage(t, pack.data.description, pack.data.game) : pack.data.description,
+    chapterTitle: (t, pack, chapter) => pack.builtIn ? knownMessage(t, chapter.title, pack.data.game) : chapter.title,
+    chapterDescription: (t, pack, chapter) => pack.builtIn ? knownMessage(t, chapter.description, pack.data.game) : chapter.description,
+    levelTitle: (t, level) => knownMessage(t, level.title, level.game),
     detail: () => undefined,
     details: () => undefined,
     chapterDetails: (t, _pack, chapter) => difficultyRange(t,
       chapter.puzzles.map(puzzle => (puzzle as { difficulty?: unknown }).difficulty)),
     ruleLabels: (t, _pack, chapter) => {
       const rules = ruleKeys(chapter.rules)
-      return [
-        t(rules.inOrder ? 'In order' : 'Pick & choose'),
-        rules.hints === false && t('No hints'),
-        rules.autoNotes === false && t('No Auto notes'),
-        typeof rules.lives === 'number' && t('{count, plural, one {# life} other {# lives}}', { count: rules.lives }),
-        rules.timeTrial === true && t('Always show timer'),
-        rules.diagonal === true && t('Diagonal Sudoku'),
-        rules.hideClueConflicts === true && t('Clue conflicts hidden'),
-      ].filter((label): label is string => typeof label === 'string')
+      return [t(rules.inOrder ? 'In order' : 'Pick & choose')]
     },
     challenge(t, _pack, chapter, stop) {
       const defaults = ruleKeys(chapter.rules)
       const rules = ruleKeys(effectiveChapterRules(chapter as PackChapter<PackEntry>, stop))
-      return [
-        rules.inOrder !== defaults.inOrder && t(rules.inOrder ? 'In order' : 'Pick & choose'),
-        rules.hints !== defaults.hints && t(rules.hints === false ? 'No hints' : 'Hints available'),
-        rules.autoNotes !== defaults.autoNotes && t(rules.autoNotes === false ? 'No Auto notes' : 'Auto notes available'),
-        rules.timeTrial !== defaults.timeTrial && t(rules.timeTrial ? 'Always show timer' : 'Use timer preference'),
-        rules.diagonal !== defaults.diagonal && t(rules.diagonal ? 'Diagonal Sudoku' : 'Classic Sudoku'),
-        rules.hideClueConflicts !== defaults.hideClueConflicts &&
-          t(rules.hideClueConflicts ? 'Clue conflicts hidden' : 'Clue conflicts highlighted'),
-        rules.lives !== defaults.lives && (typeof rules.lives === 'number'
-          ? t('{count, plural, one {# life} other {# lives}}', { count: rules.lives }) : t('Unlimited lives')),
-      ].filter(Boolean).join(' · ')
+      return rules.inOrder !== defaults.inOrder ? t(rules.inOrder ? 'In order' : 'Pick & choose') : ''
     },
   }
 }

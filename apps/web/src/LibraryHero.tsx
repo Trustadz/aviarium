@@ -1,45 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type Ref } from 'react'
 import { ArrowRight, X } from 'lucide-react'
-import { packCover, type PackRevision } from '../../../packages/game-sdk/src/packs.js'
 import challengeArt from './art/daily-challenges.webp'
-import type { WebGame } from './game-web.js'
-import { useT } from './i18n.js'
+import type { Game } from './game.js'
+import { knownMessage, useT } from './i18n.js'
 import type { Message } from './messages.js'
-import { findGame } from './registry.js'
 
 interface FeaturedSlide {
   id: string
-  game: string
+  game?: string
   title?: Message
   label: Message
   description: Message
 }
 
-// New announcements go first. IDs identify announcements, independently of the game.
-const featuredSlides: readonly FeaturedSlide[] = [
-  {
-    // A new announcement ID re-shows Zip's hero after promotion even when the
-    // beta announcement was dismissed on this device.
-    id: 'zip-launch', game: 'zip', label: 'New in Aviarium',
-    description: 'Connect the numbers in order and fill every square.',
-  },
-  {
-    id: 'minesweeper-launch', game: 'minesweeper', label: 'New in Aviarium',
-    description: 'Read the clues. Flag the mines. Clear the board.',
-  },
-  {
-    id: 'daily-challenges-launch', game: 'challenges', title: 'Daily challenges', label: 'New in Aviarium',
-    description: 'A fresh set of puzzles to solve before the next reset.',
-  },
-  {
-    id: 'nonograms-launch', game: 'nonograms', label: 'New game',
-    description: 'Use row and column clues to reveal a picture. Start with the Sulphur-crested Cockatoos pack.',
-  },
-  {
-    id: 'sokoban-redesign', game: 'sokoban', label: 'New in Aviarium',
-    description: 'Plan your pushes.\nMove every box onto a target.',
-  },
-]
+const dailyChallengeSlide: FeaturedSlide = {
+  id: 'daily-challenges-launch', title: 'Daily challenges', label: 'New in Aviarium',
+  description: 'A fresh set of puzzles to solve before the next reset.',
+}
 
 const dismissalKey = 'aviarium:dismissed-featured-slides'
 
@@ -77,12 +54,22 @@ type DragState = {
   horizontal: boolean
 }
 
+/** Featured slides are derived from manifest artwork, never a game-id list. */
+function featuredSlides(games: readonly Game[], showBeta: boolean, challenges: boolean): readonly FeaturedSlide[] {
+  const gameSlides: FeaturedSlide[] = games
+    .filter(game => (game.hero || game.wideArt) && (showBeta || !game.beta))
+    .map(game => ({
+      id: 'game-' + game.id, game: game.id, label: 'New in Aviarium', description: game.description,
+    }))
+  return challenges ? [dailyChallengeSlide, ...gameSlides] : gameSlides
+}
+
 interface HeroProps {
-  packs: readonly PackRevision[]
+  games: readonly Game[]
   reader: boolean
   /** Beta games are advertised only while the account shows beta games. */
   showBeta: boolean
-  open: (game: WebGame) => void
+  open: (game: Game) => void
   openChallenges?: () => void
 }
 
@@ -91,9 +78,8 @@ export function LibraryHero(props: HeroProps) {
   const [nextSlide, setNextSlide] = useState<string>()
   const dismissalPending = useRef(false)
   const dismissButton = useRef<HTMLButtonElement>(null)
-  const slides = featuredSlides.filter(slide =>
-    (props.showBeta || !findGame(slide.game)?.beta) &&
-    (slide.game !== 'challenges' || props.openChallenges) && !dismissed.includes(slide.id))
+  const slides = featuredSlides(props.games, props.showBeta, Boolean(props.openChallenges))
+    .filter(slide => !dismissed.includes(slide.id))
 
   useLayoutEffect(() => {
     if (!dismissalPending.current) return
@@ -118,7 +104,7 @@ export function LibraryHero(props: HeroProps) {
     dismiss={dismiss} dismissButton={dismissButton}/>
 }
 
-function FeaturedCarousel({ packs, reader, open, openChallenges, slides, initialIndex, dismiss, dismissButton }: HeroProps & {
+function FeaturedCarousel({ games, reader, open, openChallenges, slides, initialIndex, dismiss, dismissButton }: HeroProps & {
   slides: readonly FeaturedSlide[]
   initialIndex: number
   dismiss: (index: number) => void
@@ -137,15 +123,8 @@ function FeaturedCarousel({ packs, reader, open, openChallenges, slides, initial
   const canRotate = hasMultipleSlides && motionAllowed && !reader
   const rotating = canRotate && !hovering && !focused && !dragging
   const transitioning = canRotate && outgoing !== null
-  // The pack list is title-sorted, so the colour pack can come first. The
-  // featured hero is the classic cockatoo campaign, not the colour pack.
-  const cockatooPack = packs.find(pack => pack.builtIn && pack.data.game === 'nonograms' &&
-    pack.data.title === 'Sulphur-crested Cockatoos') ??
-    packs.find(pack => pack.builtIn && pack.data.game === 'nonograms')
-  const cockatooCover = (cockatooPack && packCover(cockatooPack)) ?? '/cockatoos-portrait.webp'
-
   function slideTitle(slide: FeaturedSlide) {
-    return slide.title ? t(slide.title) : findGame(slide.game)!.title
+    return slide.title ? t(slide.title) : knownMessage(t, games.find(game => game.id === slide.game)!.title)
   }
 
   function move(step: number) {
@@ -257,10 +236,10 @@ function FeaturedCarousel({ packs, reader, open, openChallenges, slides, initial
 
   function renderSlide(position: number, active: boolean, leaving = false) {
     const slide = slides[position]
-    const game = slide.game === 'challenges' ? undefined : findGame(slide.game)!
-    const cover = game?.wideArt ?? (slide.game === 'nonograms' ? cockatooCover : undefined)
+    const game = slide.game ? games.find(candidate => candidate.id === slide.game) : undefined
+    const cover = game?.wideArt
 
-    return <div key={slide.id} className={'hero-slide hero-' + slide.game} inert={!active}
+    return <div key={slide.id} className={'hero-slide' + (game ? ' hero-game' : ' hero-challenges')} inert={!active}
       aria-hidden={!active || undefined} data-active={active || undefined} data-leaving={leaving || undefined}
       onAnimationEnd={event => {
         if (active && event.target === event.currentTarget) {
@@ -270,18 +249,18 @@ function FeaturedCarousel({ packs, reader, open, openChallenges, slides, initial
       <div className="hero-content">
         <p className="hero-kicker"><span/>{' '}{t(slide.label)}</p>
         <h1>{slideTitle(slide)}</h1>
-        <p>{t(slide.description)}</p>
+        <p>{knownMessage(t, slide.description, game?.id)}</p>
         <div className="hero-actions">
           <button className="primary hero-action" onClick={game ? () => open(game) : openChallenges}>
-            {game ? t('Explore {game}', { game: game.title }) : t('View challenges')}{' '}<ArrowRight size={17}/>
+            {game ? t('Explore {game}', { game: knownMessage(t, game.title) }) : t('View challenges')}{' '}<ArrowRight size={17}/>
           </button>
         </div>
       </div>
-      {game?.hero ? <div className="hero-minesweeper-art" aria-hidden="true">
-        <img className="hero-minesweeper-light" src={game.hero.light} alt="" draggable={false}/>
-        <img className="hero-minesweeper-dark" src={game.hero.dark} alt="" draggable={false}/>
-        {game.hero.mobileLight && <img className="hero-minesweeper-mobile-light" src={game.hero.mobileLight} alt="" draggable={false}/>}
-        {game.hero.mobileDark && <img className="hero-minesweeper-mobile-dark" src={game.hero.mobileDark} alt="" draggable={false}/>}
+      {game?.hero ? <div className="hero-dual-art" aria-hidden="true">
+        <img className="hero-dual-light" src={game.hero.light} alt="" draggable={false}/>
+        <img className="hero-dual-dark" src={game.hero.dark} alt="" draggable={false}/>
+        {game.hero.mobileLight && <img className="hero-dual-mobile-light" src={game.hero.mobileLight} alt="" draggable={false}/>}
+        {game.hero.mobileDark && <img className="hero-dual-mobile-dark" src={game.hero.mobileDark} alt="" draggable={false}/>}
       </div>
         : !game ? <img className="hero-challenge-art" src={challengeArt} alt="" draggable={false}/>
         : cover ? <div className="hero-cover" aria-hidden="true">
@@ -302,7 +281,7 @@ function FeaturedCarousel({ packs, reader, open, openChallenges, slides, initial
     </div>
   }
 
-  return <section className={'hero hero-' + slides[index].game} aria-label={t('Featured')}
+  return <section className={'hero' + (slides[index].game ? ' hero-game' : ' hero-challenges')} aria-label={t('Featured')}
     tabIndex={0} data-dragging={dragging || undefined}
     onPointerEnter={event => { if (event.pointerType === 'mouse') setHovering(true) }}
     onPointerLeave={() => setHovering(false)}

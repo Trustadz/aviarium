@@ -23,6 +23,8 @@ export interface GameplayHeaderProps {
   timeMs?: number
   /** Current score. Omit it when this game does not show a score. */
   score?: number
+  /** Previous best score. `null` reserves the stat and shows an em dash. */
+  bestScore?: number | null
   labels: Readonly<Record<string, string>>
   locale?: string
   titleId?: string
@@ -38,10 +40,11 @@ export interface GameplayHeaderProps {
  * component owns hierarchy, formatting, iconography and spacing.
  */
 export function GameplayHeader({
-  title, subtitle, timeMs, score, labels, locale, titleId, className,
+  title, subtitle, timeMs, score, bestScore, labels, locale, titleId, className,
 }: GameplayHeaderProps) {
   const time = timeMs === undefined ? undefined : formatGameplayTime(timeMs)
-  const hasStats = time !== undefined || score !== undefined
+  const best = bestScore === undefined ? undefined : bestScore === null ? '—' : formatGameplayScore(bestScore, locale)
+  const hasStats = time !== undefined || score !== undefined || best !== undefined
   return <header className={'cds-gameplay-header' + (className ? ' ' + className : '')}>
     <div className="cds-gameplay-header-copy">
       <h1 id={titleId}>{title}</h1>
@@ -54,6 +57,9 @@ export function GameplayHeader({
       </span>}
       {score !== undefined && <span className="cds-gameplay-header-score">
         {formatPlatformLabel(labels, 'Score')}: {formatGameplayScore(score, locale)}
+      </span>}
+      {best !== undefined && <span className="cds-gameplay-header-best">
+        {platformLabel(labels, 'Best')}: {best}
       </span>}
     </div>}
   </header>

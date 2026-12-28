@@ -92,7 +92,8 @@ export function prepareInitialSave(init: RuntimeInit, level: MinesweeperLevel): 
   if (parsed.game !== minesweeperId || parsed.level !== level.id ||
       parsed.levelRevision !== level.revision || parsed.ruleset !== level.ruleset)
     throw new Error('save_level_mismatch')
-  return parsed
+  const ended = parsed.completed || parsed.lives === 0
+  return { ...parsed, ended, resumable: !ended }
 }
 
 export function newGameLevel(_init: RuntimeInit, level: MinesweeperLevel): MinesweeperLevel {

@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 3,
+  "id": "tap-three",
+  "title": {
+    "source": "game",
+    "key": "Tap Three"
+  },
+  "description": {
+    "source": "game",
+    "key": "Tap the button three times to complete the game."
+  },
+  "testOnly": true,
+  "input": [
+    "keyboard",
+    "pointer",
+    "touch"
+  ],
+  "artwork": {
+    "cardArt": "packages/game-tap-three/art/card.svg",
+    "appIcon": "packages/game-tap-three/art/app-icon.svg",
+    "darkAppIcon": "packages/game-tap-three/art/app-icon-dark.svg",
+    "continueArt": "packages/game-tap-three/art/continue.svg"
+  },
+  "theme": {
+    "className": "tap-three-theme",
+    "palette": {
+      "light": {
+        "surface": "#eef4ff",
+        "text": "#1e2a44",
+        "muted": "#53627f",
+        "accent": "#3d6de0",
+        "accentStrong": "#2a4fae",
+        "buttonText": "#ffffff",
+        "tint": "#dbe6fb",
+        "border": "#b5c5e6",
+        "errorBackground": "#fbe3e3",
+        "errorText": "#8a2630",
+        "feedback": "#2a4fae"
+      },
+      "dark": {
+        "surface": "#171f31",
+        "text": "#f2f6ff",
+        "muted": "#bfcae5",
+        "accent": "#8fb4ff",
+        "accentStrong": "#b9d1ff",
+        "buttonText": "#12203f",
+        "tint": "#2a3654",
+        "border": "#46577d",
+        "errorBackground": "#4a2530",
+        "errorText": "#ffd0d6",
+        "feedback": "#b9d1ff"
+      }
+    }
+  },
+  "capabilities": {
+    "mandatory": {
+      "pauseResume": true,
+      "testCompletion": true,
+      "saveRestore": true,
+      "completionReporting": true,
+      "theme": true,
+      "sharedControls": true
+    },
+    "optional": {
+      "reset": false,
+      "seedSharing": false,
+      "playSeed": false,
+      "hints": "none",
+      "milestones": false,
+      "packs": false,
+      "guide": true,
+      "readerMode": false,
+      "leaderboards": false,
+      "dailyChallenges": false
+    }
+  },
+  "standardControls": {
+    "back": true,
+    "autoSolve": true,
+    "reset": false,
+    "share": false,
+    "pauseResume": true
+  },
+  "menuActions": [
+    {
+      "id": "quick-play",
+      "label": {
+        "source": "platform",
+        "key": "Quick Play"
+      }
+    },
+    {
+      "id": "how-to-play",
+      "label": {
+        "source": "platform",
+        "key": "How to play"
+      }
+    }
+  ],
+  "options": {
+    "quickPlay": {
+      "fields": [],
+      "defaults": {}
+    },
+    "playOptions": []
+  },
+  "localization": {
+    "default": "en",
+    "locales": {
+      "en": "locales/en.json",
+      "nl": "locales/nl.json"
+    }
+  },
+  "runtime": {
+    "contractVersion": 3,
+    "supportedContractVersions": [
+      3
+    ],
+    "packageFormatVersion": 1,
+    "packageVersion": 1,
+    "modes": [
+      "gameplay",
+      "review",
+      "seed-review"
+    ],
+    "entry": "packages/game-tap-three/runtime/entry.tsx",
+    "workers": [],
+    "styles": [
+      "packages/game-tap-three/runtime/tap-three.css",
+      "packages/game-tap-three/runtime/runtime.css"
+    ],
+    "resources": []
+  },
+  "guide": {
+    "sections": [
+      {
+        "title": {
+          "source": "game",
+          "key": "The goal"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Tap the button three times. The game is complete on the third tap."
+          }
+        ]
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Use the controls"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Select Tap to make a tap. Pause in the top bar hides the game and stops the run. Resume continues the same run."
+          }
+        ]
+      }
+    ]
+  },
+  "order": 6
+}

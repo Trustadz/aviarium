@@ -3,12 +3,11 @@ import type { ReactNode } from 'react'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import { chapterProgress, packCover, packLevelCount, packProgress, packTheme,
   type PackChapter, type PackRevision } from '../../../packages/game-sdk/src/packs.js'
-import type { SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
+import { attemptResumable, type SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
 import type { PresentationFacts } from '../../../packages/game-sdk/src/presentation.js'
 import { knownMessage, type Translate, useT } from './i18n.js'
-import { packLevels } from './game-definitions.js'
 import type { Message } from './messages.js'
-import { puzzleBoardKey, useBoardWindows } from './ResultStandingsPanel.js'
+import { useBoardWindows } from './ResultStandingsPanel.js'
 import { displayTime } from './format-time.js'
 import { PackTrail, type PackTrailStop } from './PackTrail.js'
 import { packCompletionEvents } from './storage.js'
@@ -26,6 +25,11 @@ export interface PackPresentation {
   chapterDetails?(t: Translate, pack: PackRevision, chapter: PackChapter): string | undefined
   ruleLabels(t: Translate, pack: PackRevision, chapter: PackChapter): string[]
   challenge(t: Translate, pack: PackRevision, chapter: PackChapter, stop: number): string
+}
+
+/** Levels materialized by the platform for this exact pack revision, cached with the pack. */
+export function packLevels(pack: PackRevision): readonly GameLevel[] {
+  return (pack as PackRevision & { levels?: readonly GameLevel[] }).levels ?? []
 }
 
 export const packPath = (pack: Pick<PackRevision, 'id' | 'revision' | 'data'>) =>
@@ -194,10 +198,9 @@ export function PackRoadmap({ game, presentation, pack, chapterId, completed, se
   const t = useT()
   const chapter = pack.data.chapters.find(item => item.id === chapterId) ?? pack.data.chapters[0]
   const chapterIndex = chapter ? Math.max(0, pack.data.chapters.findIndex(item => item.id === chapter.id)) : 0
-  const levels = chapter ? packLevels(game, pack).filter(level => level.pack?.chapter === chapter.id) : []
+  const levels = chapter ? packLevels(pack).filter(level => level.pack?.chapter === chapter.id) : []
   const cachedBoardKeys = (pack as PackRevision & { boardKeys?: Readonly<Record<string, string>> }).boardKeys
-  const boardKeys = levels.map(level =>
-    cachedBoardKeys?.[level.id + ':' + level.revision] ?? puzzleBoardKey(game, level))
+  const boardKeys = levels.map(level => cachedBoardKeys?.[level.id + ':' + level.revision] ?? '')
   const { windows } = useBoardWindows(game, boardKeys.filter(Boolean).join(','), accountId,
     online, playedLevelId ? syncResult : undefined)
   const starter = pack.builtIn && pack.revision > 1 ? pack.history?.find(path => path.revision === 1) : undefined
@@ -210,7 +213,7 @@ export function PackRoadmap({ game, presentation, pack, chapterId, completed, se
     const locked = !playable[index]
     const matching = sessions.filter(item => item.data.game === pack.data.game &&
       item.data.level === level.id && item.data.levelRevision === level.revision)
-    const saved = matching.some(item => !item.archived && !item.data.completed && item.data.lives !== 0)
+    const saved = matching.some(item => !item.archived && attemptResumable(item.data))
     const action = t(saved ? 'Resume' : solved[index] ? 'Replay' : 'Play')
     const title = presentation.levelTitle(t, level)
     const detail = [presentation.detail(t, level), ...(facts?.(level.presentation) ?? [])]
@@ -227,7 +230,7 @@ export function PackRoadmap({ game, presentation, pack, chapterId, completed, se
       ? t('Starter time {time}', { time: displayTime(savedStarterTime) }) : undefined
     return { id: level.id, title, state: locked ? 'locked' : solved[index] ? 'solved' : next === index ? 'next' : 'available',
       play: () => play(level), detail, actionLabel: action, actionName: t('{action} {title}', { action, title }),
-      introduction: introduction && pack.builtIn ? knownMessage(t, introduction) : introduction,
+      introduction: introduction && pack.builtIn ? knownMessage(t, introduction, pack.data.game) : introduction,
       challenge: chapter ? presentation.challenge(t, pack, chapter, index + 1) : '',
       statusLabel: locked
         ? previous ? t('Solve {title} to unlock', { title: presentation.levelTitle(t, previous) })

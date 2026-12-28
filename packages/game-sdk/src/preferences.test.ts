@@ -26,8 +26,11 @@ test('the platform preference schema accepts a boolean beta switch and per-game 
   assert.deepEqual(platformPreferences.parse({
     showBetaGames: false, gameSettings: { sudoku: { hints: false, timer: true } },
   }), { showBetaGames: false, gameSettings: { sudoku: { hints: false, timer: true } } })
+  assert.deepEqual(platformPreferences.parse({ showBetaGames: false, favoriteGames: ['sudoku', 'zip'] }),
+    { showBetaGames: false, favoriteGames: ['sudoku', 'zip'] })
   assert.throws(() => platformPreferences.parse({ showBetaGames: 'yes' }))
   assert.throws(() => platformPreferences.parse({ showBetaGames: false, gameSettings: { sudoku: { hints: 'no' } } }))
+  assert.throws(() => platformPreferences.parse({ showBetaGames: false, favoriteGames: ['sudoku', 'sudoku'] }))
   assert.throws(() => platformPreferences.parse({}))
 })
 

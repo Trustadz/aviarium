@@ -160,12 +160,12 @@ export function resetSudokuInput(save: SudokuSave, givens: readonly number[]): S
 }
 
 export const preferenceSchema = z.object({
-  favorite: z.boolean(), mistakes: z.boolean(), timer: z.boolean(), hints: z.boolean(),
+  mistakes: z.boolean(), timer: z.boolean(), hints: z.boolean(),
   autoNotes: z.boolean(), autoNoteDeletion: z.boolean(),
 })
 export type Preferences = z.infer<typeof preferenceSchema>
 export const defaults: Preferences = {
-  favorite: false, mistakes: true, timer: true, hints: true, autoNotes: true, autoNoteDeletion: true,
+  mistakes: true, timer: true, hints: true, autoNotes: true, autoNoteDeletion: true,
 }
 
 export const mutationSchema = z.object({

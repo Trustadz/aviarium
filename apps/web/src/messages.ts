@@ -267,7 +267,6 @@ export const dutch = {
   "Solve the previous stop to unlock": "Los eerst de vorige puzzel op",
   "Solved": "Opgelost",
   "Something went wrong.": "Er is iets misgegaan.",
-  "Start a new attempt to reset lives.": "Begin een nieuwe poging om je levens te herstellen.",
   "Switch account": "Van account wisselen",
   "Sync delayed.": "Synchronisatie vertraagd.",
   "Some progress is saved only on this device because a puzzle version is unavailable.": "Een deel van je voortgang staat alleen op dit apparaat omdat een puzzelversie niet beschikbaar is.",
@@ -635,6 +634,7 @@ export const dutch = {
   "The game could not prepare this puzzle.": "Het spel kon deze puzzel niet voorbereiden.",
   "The game could not save your progress.": "Het spel kon je voortgang niet opslaan.",
   "The game could not complete that action.": "Het spel kon die actie niet voltooien.",
+  "This game’s beta progress was reset for its stable release.": "De bètavoortgang van dit spel is gewist voor de stabiele release.",
 } as const satisfies Record<typeof apiMessages[keyof typeof apiMessages], string> & Record<string, string>
 
 export type Message = keyof typeof dutch | GameMessageKey

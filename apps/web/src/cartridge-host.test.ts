@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import test from 'node:test'
-import { loadVerifiedPackage } from './cartridge-host.js'
+import { loadVerifiedPackage, runtimeCheckpointValid, runtimeMessageAllowedBeforeReady, runtimePersonalBestFields, runtimeStatusControls } from './cartridge-host.js'
 
 class FakeCache {
   entries = new Map<string, Response>()
@@ -110,4 +110,40 @@ test('host refuses an incompatible or entirely missing package', async () => {
     globalThis.caches = originalCaches
     globalThis.fetch = originalFetch
   }
+})
+
+test('previous personal best is sent with compatibility aliases', () => {
+  assert.deepEqual(runtimePersonalBestFields(undefined), {})
+  assert.deepEqual(runtimePersonalBestFields(0), { personalBest: 0, bestMs: 0, bestScore: 0 })
+  assert.deepEqual(runtimePersonalBestFields(1200), { personalBest: 1200, bestMs: 1200, bestScore: 1200 })
+})
+
+test('host gates state changes until readiness and normalizes controls', () => {
+  for (const type of ['ready', 'prepared', 'status', 'hint', 'error', 'closed'])
+    assert.equal(runtimeMessageAllowedBeforeReady(type), true, type)
+  for (const type of ['checkpoint', 'result', 'milestone', 'share', 'newGame', 'controlRequest'])
+    assert.equal(runtimeMessageAllowedBeforeReady(type), false, type)
+  const allowed = { back: true as const, autoSolve: true as const, reset: true, share: false, pauseResume: true as const }
+  const controls = { back: true, autoSolve: true, reset: true, share: true, pauseResume: true }
+  assert.deepEqual(runtimeStatusControls(controls, allowed, false),
+    { back: true, autoSolve: false, reset: true, share: false, pauseResume: true })
+  assert.deepEqual(runtimeStatusControls(controls, allowed, true),
+    { back: true, autoSolve: true, reset: true, share: false, pauseResume: true })
+})
+
+test('checkpoints must match the current game, level, revision and ruleset', () => {
+  const level = { id: 'level-1', revision: 1, ruleset: 1 }
+  const data = {
+    game: 'zip', level: 'level-1', levelRevision: 1, ruleset: 1, format: 1,
+    elapsedMs: 1000, completed: false,
+  }
+  assert.equal(runtimeCheckpointValid(data, false, undefined, 'zip', level, []), true)
+  assert.equal(runtimeCheckpointValid(data, true, undefined, 'zip', level, []), false)
+  assert.equal(runtimeCheckpointValid({ ...data, game: 'sokoban' }, false, undefined, 'zip', level, []), false)
+  assert.equal(runtimeCheckpointValid({ ...data, level: 'level-2' }, false, undefined, 'zip', level, []), false)
+  assert.equal(runtimeCheckpointValid({ ...data, levelRevision: 2 }, false, undefined, 'zip', level, []), false)
+  assert.equal(runtimeCheckpointValid({ ...data, ruleset: 2 }, false, undefined, 'zip', level, []), false)
+  const presentation = { facts: [{ key: 'moves' }] }
+  assert.equal(runtimeCheckpointValid(data, false, presentation, 'zip', level, []), false)
+  assert.equal(runtimeCheckpointValid(data, false, presentation, 'zip', level, ['moves']), true)
 })

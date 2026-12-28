@@ -4,13 +4,15 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createIntl, createIntlCache, IntlProvider, useIntl } from 'react-intl'
 import { isLocale, languageNames, locales, type Locale } from '../../../packages/game-sdk/src/locales.js'
 import { dutch, type Message } from './messages.js'
+import { gameLocaleMessages, gameMessageId } from './game-localization.js'
 
 const localeKey = 'aviarium:locale'
 const enabledKey = 'aviarium:enabled-locales'
-const gameEnglish: Record<string, string> = Object.assign({}, ...generatedCartridges.map(entry => entry.locales.en))
-const gameDutch: Record<string, string> = Object.assign({}, ...generatedCartridges.map(entry => entry.locales.nl))
-const allMessageIds = new Set([...Object.keys(dutch), ...Object.keys(gameEnglish)])
-const english = Object.assign(Object.fromEntries([...allMessageIds].map(message => [message, message])), gameEnglish)
+const gameEnglish = gameLocaleMessages(generatedCartridges, 'en')
+const gameDutch = gameLocaleMessages(generatedCartridges, 'nl')
+const platformIds = Object.keys(dutch)
+const allMessageIds = new Set([...platformIds, ...Object.keys(gameEnglish)])
+const english = Object.assign(Object.fromEntries(platformIds.map(message => [message, message])), gameEnglish)
 const messages = { en: english, nl: { ...dutch, ...gameDutch } }
 const cache = createIntlCache()
 const languageContext = createContext<{ enabled: readonly Locale[]; setLocale: (locale: Locale) => void }>({
@@ -77,7 +79,11 @@ export function formatMessage(message: Message, values: Record<string, string> =
   return createIntl({ locale: language, messages: messages[language] }, cache).formatMessage({ id: message }, values)
 }
 
-export function knownMessage(t: Translate, message: string) {
+export function knownMessage(t: Translate, message: string, gameId?: string) {
+  if (gameId) {
+    const scoped = gameMessageId(gameId, message)
+    if (allMessageIds.has(scoped)) return t(scoped as Message)
+  }
   return allMessageIds.has(message) ? t(message as Message) : message
 }
 

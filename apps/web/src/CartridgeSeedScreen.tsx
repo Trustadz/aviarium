@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { CartridgeLocaleResources, CartridgeManifest } from '../../../packages/cartridge-sdk/src/manifest.js'
 import { seedCodePrefix } from '../../../packages/game-sdk/src/seed-code.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
-import type { WebGame } from './game-web.js'
+import type { Game } from './game.js'
 import type { ProfilePreferences } from './storage.js'
 import { CartridgePreparer } from './CartridgePreparer.js'
-import { resolveGamePlayOptions } from './game-settings.js'
+import { resolveGamePlayOptions, restrictGamePreferences } from './game-settings.js'
 import { reportSeedPlayed } from './seed-pool.js'
 import { knownMessage, useT } from './i18n.js'
 import type { Message } from './messages.js'
@@ -24,7 +24,7 @@ function runtimeSeedMessage(message: string): Message | undefined {
 }
 
 export interface CartridgeSeedScreenProps {
-  game: WebGame
+  game: Game
   manifest: CartridgeManifest
   locales: CartridgeLocaleResources
   initialCode?: string
@@ -119,10 +119,10 @@ export function CartridgeSeedScreen({ game, manifest, locales, initialCode, pref
       }}>{t('Try again')}</button>}
     </>}
     {prepared && <div className="seed-result" role="status">
-      <strong>{game.title}</strong>
-      <span>{knownMessage(t, prepared.title)}</span>
+      <strong>{knownMessage(t, game.title, game.id)}</strong>
+      <span>{knownMessage(t, prepared.title, game.id)}</span>
       {prepared.difficulty && prepared.difficulty !== prepared.title &&
-        <span>{knownMessage(t, prepared.difficulty)}</span>}
+        <span>{knownMessage(t, prepared.difficulty, game.id)}</span>}
     </div>}
     {startError && <p className="error" role="alert">{knownMessage(t, startError)}</p>}
     {showStart && <button type="button" className="primary seed-start" disabled={!prepared || busy} onClick={() => { void start() }}>
@@ -130,7 +130,7 @@ export function CartridgeSeedScreen({ game, manifest, locales, initialCode, pref
       {busy ? t('Starting…') : preparing ? t('Preparing puzzle…') : t('Start puzzle')}
     </button>}
     {preparing && <CartridgePreparer gameId={game.id} manifest={manifest} locales={locales}
-      theme={theme} reader={reader} preferences={preferences} playOptions={playOptions}
+      theme={theme} reader={reader} preferences={restrictGamePreferences(preferences, game.preferenceKeys)} playOptions={playOptions}
       seedInput={{ code: query }} onPrepared={level => {
         if (requestRef.current !== requestId) return
         setPrepared(level as PreparedLevel)

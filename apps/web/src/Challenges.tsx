@@ -150,7 +150,7 @@ function detailText(t: ReturnType<typeof useT>, slot: ChallengeSlotView) {
 
 function scoringLabel(t: ReturnType<typeof useT>, gameId: string, fallbackUnit?: LeaderboardStanding['unit']) {
   const scoring = findGame(gameId)?.scoring
-  if (scoring) return knownMessage(t, scoring.label)
+  if (scoring) return knownMessage(t, scoring.label, gameId)
   return t(fallbackUnit === 'score' ? 'Score' : 'Time')
 }
 

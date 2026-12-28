@@ -3,12 +3,10 @@ import {
   GameRuleError, gameContractVersion, type GameDefinition, type GenerationRating, type GeneratedContent,
   type StoredLevel,
 } from '../../game-sdk/src/game.js'
-import type { PackDocument, PackRevision } from '../../game-sdk/src/packs.js'
-import { upgradePackDocument } from '../../game-sdk/src/packs.js'
 import { zip } from './metadata.js'
 import {
   createZipAttempt, quickDescriptor, quickZip, validateZipAttempt, zipDefaultRules, zipId, zipLevelFromContent,
-  zipPackLevel, zipPacks, zipRulesSchema, zipSaveSchema, type ZipEntry, type ZipLevel, type ZipRules, type ZipSave,
+  zipRulesSchema, zipSaveSchema, type ZipLevel, type ZipRules, type ZipSave,
 } from './contracts.js'
 import {
   parseZipContent, zipGeneratorVersion, zipPathIssue, zipRulesVersion, zipTiers, type ZipContent,
@@ -28,49 +26,6 @@ interface ZipGeneratedContent extends GeneratedContent {
   solution?: number[]
 }
 
-function emptyPacks() {
-  return {
-    schemas: {
-      manifest: zipPacks.manifest as unknown as z.ZodType<PackDocument>,
-      draft: zipPacks.draft as unknown as z.ZodType<PackDocument>,
-      published: zipPacks.published as unknown as z.ZodType<PackDocument>,
-    },
-    builtIn: [] as const,
-    async verify(input: unknown, _prior: readonly StoredLevel[] = []) {
-      const draft = zipPacks.draft.parse(upgradePackDocument(input)) as PackDocument
-      if (!draft.chapters.some(chapter => chapter.puzzles.length)) throw new GameRuleError('pack_empty')
-      for (const chapter of draft.chapters) {
-        for (const entry of chapter.puzzles as ZipEntry[]) {
-          const content = parseZipContent(entry.content)
-          const solved = zipCountSolutions(content, 2, 1_500_000, Date.now() + 30_000)
-          if (solved.solutions.length !== 1 || !solved.complete)
-            throw new GameRuleError('pack_puzzle_unverified', { title: entry.title })
-        }
-      }
-      return zipPacks.published.parse({
-        ...draft, chapters: draft.chapters.filter(chapter => chapter.puzzles.length),
-      }) as PackDocument
-    },
-    materialize(pack: PackRevision) {
-      const levels: ZipLevel[] = []
-      for (const chapter of pack.data.chapters) {
-        for (const entry of chapter.puzzles as ZipEntry[]) {
-          levels.push({
-            game: zipId,
-            id: entry.levelId ?? ('pack:' + pack.id + ':' + levels.length + 1),
-            revision: entry.levelRevision ?? pack.revision,
-            ruleset: entry.ruleset,
-            title: entry.title,
-            source: pack.builtIn ? 'Built-in' : 'Creator',
-            content: entry.content,
-            pack: { id: pack.id, revision: pack.revision, stop: levels.length + 1, chapter: chapter.id },
-          })
-        }
-      }
-      return levels
-    },
-  }
-}
 
 const tierGroup = {
   key: 'tier',
@@ -95,7 +50,7 @@ export const zipGame: GameDefinition<ZipLevel, ZipSave, ZipRules, Record<string,
   id: zipId,
   meta: zip,
   scoring: { label: 'Time', format: 'time', lowerIsBetter: true },
-  preferences: z.object({ favoriteZip: z.boolean(), zipHints: z.boolean(), zipTimer: z.boolean() }),
+  preferences: z.object({ zipHints: z.boolean(), zipTimer: z.boolean() }),
   play: {
     save: {
       schema: zipSaveSchema,
@@ -171,7 +126,6 @@ export const zipGame: GameDefinition<ZipLevel, ZipSave, ZipRules, Record<string,
     bootstrapSeeds: Object.entries(zipCuratedSeeds).flatMap(([tier, seeds]) =>
       seeds.map(seed => ({ tier, seed }))),
   },
-  packs: emptyPacks(),
   leaderboard: {
     quickBoards: zipQuickBoards,
     board: zipBoardKey,
@@ -195,5 +149,3 @@ export const zipGame: GameDefinition<ZipLevel, ZipSave, ZipRules, Record<string,
     optionGroups: [tierGroup, ...challengeSettingGroups],
   },
 }
-
-export { zipPackLevel }

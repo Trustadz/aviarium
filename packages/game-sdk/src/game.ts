@@ -286,7 +286,8 @@ export interface GameDefinition<
   play: GamePlay<Level, Attempt, Rules>
   /** Optional: a game with no generator can still ship packs and saves. */
   generation?: GameGeneration<Options, Level>
-  packs: GamePacks<Level, Rules>
+  /** Optional: pack authoring, built-in packs and pack levels. */
+  packs?: GamePacks<Level, Rules>
   /** Optional data-only facts for level and pack surfaces. */
   presentation?: GamePresentation<Level>
   /** Optional: default elapsedMs, lower-is-better, level boards. */
@@ -353,13 +354,15 @@ export function validateGameRegistry(games: readonly RegisteredGame[]): void {
     if (!definition.scoring?.label || !['time', 'number'].includes(definition.scoring.format) ||
         typeof definition.scoring.lowerIsBetter !== 'boolean')
       throw new Error('game_contract_invalid: ' + definition.id + ' has no primary scoring model')
-    if (!definition.packs?.schemas)
-      throw new Error('game_contract_invalid: ' + definition.id + ' has no pack schemas')
-    for (const builtIn of definition.packs.builtIn) {
-      if (!builtIn.id || !Number.isInteger(builtIn.revision) || builtIn.revision < 1)
-        throw new Error('game_contract_invalid: ' + definition.id + ' has an invalid built-in pack')
-      if (builtIn.data.game !== definition.id)
-        throw new Error('game_contract_invalid: built-in pack game mismatch for ' + definition.id)
+    if (definition.packs) {
+      if (!definition.packs.schemas)
+        throw new Error('game_contract_invalid: ' + definition.id + ' has no pack schemas')
+      for (const builtIn of definition.packs.builtIn) {
+        if (!builtIn.id || !Number.isInteger(builtIn.revision) || builtIn.revision < 1)
+          throw new Error('game_contract_invalid: ' + definition.id + ' has an invalid built-in pack')
+        if (builtIn.data.game !== definition.id)
+          throw new Error('game_contract_invalid: built-in pack game mismatch for ' + definition.id)
+      }
     }
   }
 }

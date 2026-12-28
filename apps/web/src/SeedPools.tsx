@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Clock3, Database, Play } from 'lucide-react'
 import { api, errorMessage, json } from './api.js'
 import { findGame } from './registry.js'
-import { useT } from './i18n.js'
+import { knownMessage, useT } from './i18n.js'
 
 interface PoolRow {
   game: string
@@ -64,8 +64,8 @@ export function SeedPools({ accountId, formatDate }: { accountId: string; format
     {rows.map(row => {
       const game = findGame(row.game)
       const draft = drafts[row.game] ?? { schedule: row.schedule, target: row.target, storeContent: row.storeContent }
-      return <section className="user-permissions" key={row.game} aria-label={game?.title ?? row.game}>
-        <div className="section-heading"><h3>{game?.title ?? row.game}</h3>
+      return <section className="user-permissions" key={row.game} aria-label={game ? knownMessage(t, game.title) : row.game}>
+        <div className="section-heading"><h3>{game ? knownMessage(t, game.title) : row.game}</h3>
           <label className="quick-play-option-switch"><span>{t('Scheduled fill')}</span>
             <input type="checkbox" role="switch" checked={row.enabled} disabled={busy}
               onChange={event => run(async () => {
