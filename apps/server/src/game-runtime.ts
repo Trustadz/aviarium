@@ -38,7 +38,7 @@ export interface ServerGame {
   beta?: boolean
   /** Manifest seed-sharing capability; exact-board replay and seed codes require it. */
   seedSharing?: boolean
-  packs: GamePacks
+  packs?: GamePacks
   /** Data-only facts for shared level and pack surfaces. */
   presentation?: {
     level?(level: LevelRecord): PresentationFacts | undefined

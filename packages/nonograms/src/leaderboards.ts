@@ -20,7 +20,7 @@ function tierBoard(difficulty: DifficultyLabel): LeaderboardBoardKey {
 const quickBoard = (size: number, difficulty: string, color: boolean): LeaderboardBoardKey => ({
   key: 'quick:' + (color ? 'color:' : '') + size + ':' + difficulty,
   kind: 'quick',
-  meta: color ? { size, difficulty, color: 1 } : { size, difficulty },
+  meta: color ? { size, difficulty, variation: 'color', variationLabel: 'Color' } : { size, difficulty },
 })
 
 export const nonogramQuickBoards = [
@@ -77,7 +77,7 @@ export function parseNonogramBoard(key: string): LeaderboardBoardKey | undefined
     const size = randomSizes.find(value => String(value) === parts[2])
     const difficulty = randomDifficulties.find(value => value === parts[3])
     if (!size || !difficulty) return undefined
-    return { key, kind: 'quick', meta: { size, difficulty, color: 1 } }
+    return { key, kind: 'quick', meta: { size, difficulty, variation: 'color', variationLabel: 'Color' } }
   }
   if (!key.startsWith('level:')) return undefined
   const rest = key.slice('level:'.length)

@@ -3,7 +3,6 @@ import { cpSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileS
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
-import { offlineGames } from './game-assets.js'
 
 const { version: appVersion } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
 
@@ -77,25 +76,6 @@ export default defineConfig({
         const chunk = bundle[name]
         return chunk.type === 'chunk' && chunk.isEntry
       }))
-      const gameAssets = Object.fromEntries(offlineGames.filter(({ id }) => !Object.hasOwn(packages, id))
-        .map(({ id, entries, workers }) => {
-          const roots = entries.map(entry => {
-            const name = names.find(name => {
-              const chunk = bundle[name]
-              return chunk.type === 'chunk' &&
-                (chunk.facadeModuleId?.endsWith(entry) || Object.keys(chunk.modules).some(module => module.endsWith(entry)))
-            })
-            if (!name) throw new Error('Missing offline entry for ' + id + ': ' + entry)
-            return name
-          })
-          const files = assets(roots)
-          for (const entry of workers) {
-            const worker = names.find(name => name.startsWith('assets/' + entry + '-') && name.endsWith('.js'))
-            if (!worker) throw new Error('Missing offline worker for ' + id + ': ' + entry)
-            files.add(worker)
-          }
-          return [id, [...files].filter(name => !shell.has(name)).map(name => '/' + name)]
-        }))
       const metadata = { version: 1, packages: Object.values(packages) }
       this.emitFile({
         type: 'asset', fileName: 'cartridge-packages.json',
@@ -114,7 +94,6 @@ export default defineConfig({
       const version = hash.digest('hex').slice(0, 12)
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: source
         .replace('__VERSION__', version)
-        .replace('__GAME_ASSETS__', JSON.stringify(gameAssets))
         .replace('__CARTRIDGE_PACKAGES__', JSON.stringify(packages))
         .replace('__SHELL_ASSETS__', JSON.stringify([...shell, ...artwork, 'cartridge-packages.json'].map(name =>
           name.startsWith('/') ? name : '/' + name))) })

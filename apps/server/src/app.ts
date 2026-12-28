@@ -22,7 +22,7 @@ import { registerPacks } from './packs.js'
 import { registerProgress } from './progress.js'
 import { migrate } from './migrate.js'
 import { configureSeedPoolRegistry, drawChallengeSeed } from './seed-pools.js'
-import { runLegacyNonogramBoardMigration } from './nonogram-boards.js'
+import { runLegacyNonogramBoardMigration } from './compat/nonogram-boards-v1.js'
 import { registerSeedPoolRoutes } from './seed-pool-routes.js'
 import type { GameRegistry } from '../../../packages/game-sdk/src/game.js'
 
@@ -108,12 +108,9 @@ export async function makeApp(registry: GameRegistry = gameRegistry) {
   registerAuth(app)
   registerGameRoutes(app, registry)
   registerSeedPoolRoutes(app, registry)
-  const legacyPackGame = serverGames.keys().next().value
   for (const game of serverGames.values()) {
     game.routes?.(app)
     registerPacks(app, game, '/api/games/' + game.id)
-    // Main keeps the pre-platform Sudoku pack alias alive for existing clients.
-    if (game.id === legacyPackGame) registerPacks(app, game, '/api')
   }
   registerProgress(app, serverGames, challengeGames)
   registerLeaderboards(app, serverGames)

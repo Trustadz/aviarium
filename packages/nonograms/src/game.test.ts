@@ -67,11 +67,11 @@ test('a completed save that does not match the clues is rejected', () => {
 })
 
 test('built-in Nonogram packs materialize and verify through the contract', async () => {
-  const builtIn = nonogramsGame.packs.builtIn[0]!
+  const builtIn = nonogramsGame.packs!.builtIn[0]!
   const pack = { id: builtIn.id, revision: builtIn.revision, builtIn: true, data: builtIn.data }
-  const levels = nonogramsGame.packs.materialize(pack)
+  const levels = nonogramsGame.packs!.materialize(pack)
   assert.equal(levels.length, builtIn.data.chapters.reduce((total, chapter) => total + chapter.puzzles.length, 0))
-  const verified = await nonogramsGame.packs.verify(builtIn.data, [])
+  const verified = await nonogramsGame.packs!.verify(builtIn.data, [])
   assert.equal(verified.chapters.reduce((total, chapter) => total + chapter.puzzles.length, 0),
     builtIn.data.chapters.reduce((total, chapter) => total + chapter.puzzles.length, 0))
   assert.ok(randomSizes.includes(5) && randomDifficulties.includes('Easy'))

@@ -85,6 +85,7 @@ try {
   await page.locator('.game-list .game-app-tile-title', { hasText: 'Minesweeper' }).waitFor()
   assert.ok((await titles.allTextContents()).includes('Minesweeper'), 'test mode shows the beta Minesweeper tile by default')
   assert.ok((await titles.allTextContents()).includes('Zip'), 'the promoted Zip tile is always visible')
+  assert.ok((await titles.allTextContents()).includes('Tap Three'), 'test mode shows the test-only reference game')
 
   const betaSwitch = page.getByRole('switch', { name: 'Show beta games' })
   const openAccountSettings = async () => {
@@ -163,7 +164,71 @@ try {
   await page.getByRole('heading', { name: 'Board cleared!' }).waitFor()
   await page.goto(origin + '/games/minesweeper/leaderboards/board/quick%3Aeasy', { waitUntil: 'networkidle' })
   await page.locator('.leaderboard-tag').filter({ hasText: 'Flags: 0' }).first().waitFor({ timeout: 20000 })
-  console.log('Passed test-mode beta defaults, opt-out, persistence, leaderboard visibility, Play Seed, Auto Solve and the Flags fact.')
+  // Tap Three is the permanent test-environment-only reference cartridge.
+  // It uses only the mandatory runtime requirements, including real button
+  // disabling, saves, Pause/Resume and test completion.
+  await page.goto(origin + '/games/tap-three', { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
+  const tapHandle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
+    { state: 'attached', timeout: 20000 })
+  const tapFrame = await tapHandle.contentFrame()
+  if (!tapFrame) throw new Error('The Tap Three runtime frame is unavailable.')
+  await tapFrame.locator('.tap-three-play').waitFor({ timeout: 20000 })
+  assert.match(await tapFrame.locator('.cds-gameplay-header').innerText(), /Tap Three/)
+  const tapButton = tapFrame.locator('.tap-three-button')
+  await tapButton.click()
+  await tapButton.click()
+  await tapButton.click()
+  await page.locator('.result-sheet-overlay').waitFor()
+  await page.getByRole('button', { name: 'Back to menu', exact: true }).click()
+  await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
+  const autoHandle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
+    { state: 'attached', timeout: 20000 })
+  const autoFrame = await autoHandle.contentFrame()
+  if (!autoFrame) throw new Error('The Tap Three runtime frame is unavailable for Auto Solve.')
+  await autoFrame.locator('.tap-three-play').waitFor({ timeout: 20000 })
+  await page.getByRole('button', { name: 'Auto solve', exact: true }).click()
+  await page.locator('.result-sheet-overlay').waitFor()
+
+  // Back navigation waits for local persistence even when the write is slow.
+  await page.getByRole('button', { name: 'Back to menu', exact: true }).click()
+  await page.getByRole('button', { name: 'Start puzzle', exact: true }).waitFor({ timeout: 5000 })
+  await page.evaluate(() => {
+    localStorage.setItem('aviarium:test-environment', 'true')
+    localStorage.setItem('aviarium:test-save-delay-ms', '500')
+  })
+  await page.getByRole('button', { name: 'Start puzzle', exact: true }).click()
+  const slowHandle = await page.waitForSelector('.cartridge-stage iframe.cartridge-frame',
+    { state: 'attached', timeout: 20_000 })
+  const slowFrame = await slowHandle.contentFrame()
+  if (!slowFrame) throw new Error('The Tap Three runtime frame is unavailable for the delayed-save check.')
+  await slowFrame.locator('.tap-three-play').waitFor({ timeout: 20_000 })
+  await slowFrame.locator('.tap-three-button').click()
+  const backStarted = Date.now()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.locator('#game-menu-title').waitFor({ timeout: 5000 })
+  const navigationDelay = Date.now() - backStarted
+  assert.ok(navigationDelay >= 400, 'Back waits for delayed local persistence before navigating')
+  await page.evaluate(() => localStorage.removeItem('aviarium:test-save-delay-ms'))
+  const delayedSave = await page.evaluate(async () => {
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('aviarium')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      const rows = await new Promise((resolve, reject) => {
+        const request = database.transaction('sessions', 'readonly').objectStore('sessions').getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      return rows.find(row => row.data?.game === 'tap-three' && row.data?.taps === 1)?.data
+    } finally {
+      database.close()
+    }
+  })
+  assert.ok(delayedSave, 'the delayed local save was written before navigation')
+  console.log('Passed test-mode beta defaults, opt-out, persistence, leaderboard visibility, Play Seed, Auto Solve, the Flags fact, Tap Three and delayed local save before Back.')
 } finally {
   await browser?.close()
   if (app.exitCode === null && app.signalCode === null) {

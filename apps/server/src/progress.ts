@@ -3,19 +3,28 @@ import type { PoolClient } from 'pg'
 import { z } from 'zod'
 import { locales } from '../../../packages/game-sdk/src/locales.js'
 import { platformPreferences } from '../../../packages/game-sdk/src/preferences.js'
-import { mutationHeader, type AttemptMutation, type SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
+import { attemptEnded, mutationHeader, type AttemptMutation, type SavedAttempt } from '../../../packages/game-sdk/src/progress.js'
 import { chapterProgress, effectiveChapterRules, packProgress, packProgressPath, type PackCompletion, type PackDocument, type PackRevision, type ProgressionRules } from '../../../packages/game-sdk/src/packs.js'
 import type { LevelRecord, ServerGame } from './game-runtime.js'
 import { accountRoleSchema, digest, HttpError, requireUser, userFields, type User } from './auth.js'
 import { pool, transaction } from './config.js'
 import { recordChallengeResult, recordExtraLeaderboardResults, recordLeaderboardResult } from './leaderboards.js'
+import { readLeaderboardRelease, stableLeaderboardEligible } from './leaderboard-releases.js'
 import type { ChallengeResultContext } from './leaderboards.js'
 import { requestNow } from './challenges/now.js'
 import type { OccurrenceRow, SlotRow } from './challenges/store.js'
 import type { ChallengeGameRuntime } from './challenges/types.js'
 import { packHistory } from './pack-progress.js'
 
-const fields = 'id,revision,data,parent_id AS "parentId",archived,presentation,floor(extract(epoch FROM updated_at) * 1000)::double precision AS "updatedAt"'
+const fields = 'id,revision,data,parent_id AS "parentId",archived,presentation,cartridge_version AS "cartridgeVersion",floor(extract(epoch FROM updated_at) * 1000)::double precision AS "updatedAt"'
+
+/** A beta game's results are allowed; a graduated game accepts only stable-era results. */
+async function releaseAllowsProgress(db: PoolClient, game: ServerGame,
+  mutation: AttemptMutation): Promise<boolean> {
+  if (game.beta) return true
+  const release = await readLeaderboardRelease(db, game.id)
+  return stableLeaderboardEligible(release, mutation)
+}
 const preferenceFields = (games: ReadonlyMap<string, ServerGame>) =>
   Object.assign({}, ...[...games.values()].map(game => game.preferences?.shape ?? {})) as Record<string, z.ZodType>
 const continueOrder = 'updated_at DESC NULLS LAST, revision DESC, id DESC'
@@ -50,14 +59,17 @@ async function writeChallengeSave(db: PoolClient, user: User, mutation: AttemptM
     [mutation.sessionId, user.id])
   if (existing) {
     const { rows: [saved] } = await db.query<SavedAttempt>(`UPDATE saves SET data=$1,revision=revision+1,
-      archived=$2,updated_at=GREATEST(updated_at,$3),presentation=COALESCE($4,presentation)
+      archived=$2,updated_at=GREATEST(updated_at,$3),presentation=COALESCE($4,presentation),
+      cartridge_version=COALESCE(cartridge_version,$7)
       WHERE id=$5 AND owner_id=$6 RETURNING ${fields}`,
-    [mutation.data, mutation.archived, updatedAt, mutation.presentation ?? null, mutation.sessionId, user.id])
+    [mutation.data, mutation.archived, updatedAt, mutation.presentation ?? null, mutation.sessionId, user.id,
+      mutation.cartridgeVersion ?? null])
     if (saved) return withoutEmptyPresentation(saved)
   }
-  const { rows: [saved] } = await db.query<SavedAttempt>(`INSERT INTO saves(id,owner_id,data,parent_id,archived,updated_at,presentation)
-    VALUES($1,$2,$3,NULL,$4,$5,$6) RETURNING ${fields}`,
-  [mutation.sessionId, user.id, mutation.data, mutation.archived, updatedAt, mutation.presentation ?? null])
+  const { rows: [saved] } = await db.query<SavedAttempt>(`INSERT INTO saves(id,owner_id,data,parent_id,archived,updated_at,presentation,cartridge_version)
+    VALUES($1,$2,$3,NULL,$4,$5,$6,$7) RETURNING ${fields}`,
+  [mutation.sessionId, user.id, mutation.data, mutation.archived, updatedAt, mutation.presentation ?? null,
+    mutation.cartridgeVersion ?? null])
   return withoutEmptyPresentation(saved!)
 }
 
@@ -86,6 +98,7 @@ async function handleChallengeMutation(db: PoolClient, user: User, game: ServerG
   if (level.source !== 'Challenge') throw new HttpError(409, 'challenge_attempt_mismatch')
 
   const saved = await writeChallengeSave(db, user, mutation, now)
+  const allowLeaderboard = await releaseAllowsProgress(db, game, mutation)
   const ended = now >= new Date(occurrence.ends_at).getTime()
   const finish = async (status: 'started' | 'completed' | 'closed', ranked: boolean,
     invalid?: boolean): Promise<ChallengeMutationResult> => {
@@ -104,7 +117,7 @@ async function handleChallengeMutation(db: PoolClient, user: User, game: ServerG
     await closeChallengeAttempt(db, attempt, now)
     return finish('closed', false)
   }
-  if (!mutation.data.completed && mutation.data.lives === 0) {
+  if (!mutation.data.completed && attemptEnded(mutation.data)) {
     await closeChallengeAttempt(db, attempt, now)
     return finish('closed', false)
   }
@@ -120,7 +133,7 @@ async function handleChallengeMutation(db: PoolClient, user: User, game: ServerG
       } catch {
         valid = false
       }
-      if (valid)
+      if (valid && allowLeaderboard)
         await recordExtraLeaderboardResults(db, user, game, level, mutation, saved, undefined,
           slot.rules as ProgressionRules)
     }
@@ -143,8 +156,9 @@ async function handleChallengeMutation(db: PoolClient, user: User, game: ServerG
     return finish('closed', false)
   }
 
-  await recordExtraLeaderboardResults(db, user, game, level, mutation, saved, undefined,
-    slot.rules as ProgressionRules)
+  if (allowLeaderboard)
+    await recordExtraLeaderboardResults(db, user, game, level, mutation, saved, undefined,
+      slot.rules as ProgressionRules)
   const adapter = challengeGames.find(item => item.id === slot.game_id)
   if (!adapter) throw new HttpError(409, 'challenge_game_unsupported')
   // The game's active elapsed time is the only time that counts. The server
@@ -155,7 +169,8 @@ async function handleChallengeMutation(db: PoolClient, user: User, game: ServerG
     slotId: slot.id, attemptId: attempt.id, occurrenceId: occurrence.id, periodKey: occurrence.period_key,
     timeZone: occurrence.timezone, game: slot.game_id, options: slot.options, rules: slot.rules,
   }
-  await recordChallengeResult(db, user, game, level, saved, context, record, new Date(now))
+  if (allowLeaderboard)
+    await recordChallengeResult(db, user, game, level, saved, context, record, new Date(now))
   await db.query(`UPDATE challenge_attempts SET status='completed', completed_at=$2 WHERE id=$1`,
     [attempt.id, new Date(now)])
   await db.query(`INSERT INTO completions(owner_id,level_id,level_revision,presentation) VALUES($1,$2,$3,$4)
@@ -207,6 +222,8 @@ export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<
         if (receipt.fingerprint !== fingerprint) throw new HttpError(409, 'mutation_conflict')
         return receipt.result as SavedAttempt
       }
+      if (!await releaseAllowsProgress(db, game, mutation))
+        throw new HttpError(410, 'game_release_retired')
       const { rows: [published] } = await db.query<LevelRecord>(
         `SELECT id,revision,ruleset,title,grid,content,difficulty,source,pack,seed,generator_version AS "generatorVersion"
           FROM published_levels WHERE id=$1 AND revision=$2 AND game_id=$3`, [mutation.data.level, mutation.data.levelRevision, game.id])
@@ -267,15 +284,11 @@ export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<
         return handleChallengeMutation(db, user, game, level, mutation, requestNow(request), challengeGames)
       if (level.source === 'Challenge') throw new HttpError(422, 'challenge_required')
       game.validateAttempt(mutation.data, level, packRules)
-      const lives = mutation.data.lives
       const existing = (await db.query<SavedAttempt>(`SELECT ${fields} FROM saves WHERE id=$1 AND owner_id=$2`,
         [mutation.sessionId, user.id])).rows[0]
       if (existing && (existing.data.game !== mutation.data.game || existing.data.level !== mutation.data.level || existing.data.levelRevision !== mutation.data.levelRevision ||
           (existing.data.packRevision ?? level.pack?.revision) !== (mutation.data.packRevision ?? level.pack?.revision)))
         throw new HttpError(422, 'attempt_level_mismatch')
-      if (existing?.revision === mutation.baseRevision && existing.data.lives !== undefined &&
-          lives !== undefined && lives > existing.data.lives)
-        throw new HttpError(422, 'attempt_reset_required')
       let saved: SavedAttempt
       const now = Date.now()
       const updatedAt = new Date(Math.min(mutation.updatedAt ?? now, now))
@@ -287,24 +300,29 @@ export function registerProgress(app: FastifyInstance, serverGames: ReadonlyMap<
           WHERE id=$1 AND owner_id=$2 RETURNING ${fields}`, [mutation.sessionId, user.id])).rows[0]
       } else if (existing?.revision === mutation.baseRevision && (!existing.data.completed || mutation.data.completed)) {
         saved = (await db.query<SavedAttempt>(`UPDATE saves SET data=$1,revision=revision+1,
-          updated_at=GREATEST(updated_at,$2),presentation=COALESCE($3,presentation)
+          updated_at=GREATEST(updated_at,$2),presentation=COALESCE($3,presentation),
+          cartridge_version=COALESCE(cartridge_version,$6)
           WHERE id=$4 AND owner_id=$5 RETURNING ${fields}`,
-        [mutation.data, updatedAt, mutation.presentation ?? null, mutation.sessionId, user.id])).rows[0]
+        [mutation.data, updatedAt, mutation.presentation ?? null, mutation.sessionId, user.id,
+          mutation.cartridgeVersion ?? null])).rows[0]
       } else {
-        saved = (await db.query<SavedAttempt>(`INSERT INTO saves(id,owner_id,data,parent_id,archived,updated_at,presentation)
-          VALUES(COALESCE($1::uuid,gen_random_uuid()),$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO NOTHING RETURNING ${fields}`,
+        saved = (await db.query<SavedAttempt>(`INSERT INTO saves(id,owner_id,data,parent_id,archived,updated_at,presentation,cartridge_version)
+          VALUES(COALESCE($1::uuid,gen_random_uuid()),$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(id) DO NOTHING RETURNING ${fields}`,
         [existing ? null : mutation.sessionId, user.id, mutation.data, existing?.id, mutation.archived, updatedAt,
-          mutation.presentation ?? null])).rows[0]
+          mutation.presentation ?? null, mutation.cartridgeVersion ?? null])).rows[0]
         if (!saved) throw new HttpError(409, 'session_id_conflict')
       }
       saved = withoutEmptyPresentation(saved)
-      await recordExtraLeaderboardResults(db, user, game, level, mutation, saved, activePack, packRules)
+      const allowLeaderboard = await releaseAllowsProgress(db, game, mutation)
+      if (allowLeaderboard)
+        await recordExtraLeaderboardResults(db, user, game, level, mutation, saved, activePack, packRules)
       if (mutation.data.completed) {
         await db.query(`INSERT INTO completions(owner_id,level_id,level_revision,presentation)
           VALUES($1,$2,$3,$4) ON CONFLICT (owner_id,level_id,level_revision) DO UPDATE
           SET presentation=COALESCE(completions.presentation, EXCLUDED.presentation)`,
         [user.id, mutation.data.level, mutation.data.levelRevision, mutation.presentation ?? null])
-        await recordLeaderboardResult(db, user, game, level, mutation, saved, activePack, packRules)
+        if (allowLeaderboard)
+          await recordLeaderboardResult(db, user, game, level, mutation, saved, activePack, packRules)
       }
       await db.query('INSERT INTO sync_receipts(owner_id,id,fingerprint,result) VALUES($1,$2,$3,$4)',
         [user.id, mutation.mutationId, fingerprint, saved])

@@ -20,7 +20,7 @@ test('Classic results use measured tier boards and Color keeps its own boards', 
     { key: 'level:nonograms-egg:2', kind: 'level', meta: {}, levelId: 'nonograms-egg', levelRevision: 2 })
   assert.deepEqual(nonogramBoardKey({ id: 'nonograms-quick-color', revision: 1, source: 'Generated',
     difficulty: 'Medium', content: colorPuzzle, generatorVersion: 1 }), { key: 'quick:color:5:Medium', kind: 'quick',
-    meta: { size: 5, difficulty: 'Medium', color: 1 } })
+    meta: { size: 5, difficulty: 'Medium', variation: 'color', variationLabel: 'Color' } })
   assert.equal(nonogramQuickBoards.length, 14)
 })
 
@@ -29,7 +29,7 @@ test('retired size boards are not accepted, while tier and Color keys are', () =
   assert.equal(parseNonogramBoard('quick:5:Easy'), undefined)
   assert.deepEqual(parseNonogramBoard('quick:genius'), { key: 'quick:genius', kind: 'quick', meta: { difficulty: 'Genius' } })
   assert.deepEqual(parseNonogramBoard('quick:color:15:Hard'), { key: 'quick:color:15:Hard', kind: 'quick',
-    meta: { size: 15, difficulty: 'Hard', color: 1 } })
+    meta: { size: 15, difficulty: 'Hard', variation: 'color', variationLabel: 'Color' } })
   assert.equal(parseNonogramBoard('quick:color:15:Extreme'), undefined)
   assert.equal(parseNonogramBoard('level:nonograms-egg:0'), undefined)
 })

@@ -148,11 +148,11 @@ test('a changed given is rejected with a typed rule error', async () => {
 })
 
 test('built-in packs materialize and re-verify through the game contract', async () => {
-  const builtIn = sudokuGame.packs.builtIn[0]!
+  const builtIn = sudokuGame.packs!.builtIn[0]!
   const pack = { id: builtIn.id, revision: builtIn.revision, builtIn: true, data: builtIn.data }
-  const levels = sudokuGame.packs.materialize(pack)
+  const levels = sudokuGame.packs!.materialize(pack)
   assert.equal(levels.length, builtIn.data.chapters.reduce((total, chapter) => total + chapter.puzzles.length, 0))
-  const verified = await sudokuGame.packs.verify(builtIn.data, [])
+  const verified = await sudokuGame.packs!.verify(builtIn.data, [])
   assert.equal(verified.chapters.reduce((total, chapter) => total + chapter.puzzles.length, 0),
     builtIn.data.chapters.reduce((total, chapter) => total + chapter.puzzles.length, 0))
 })

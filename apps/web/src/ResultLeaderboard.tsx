@@ -3,6 +3,7 @@ import { formatLeaderboardValue, type LeaderboardResultContext, type Leaderboard
 import { api } from './api.js'
 import { Avatar } from './Avatar.js'
 import { useT } from './i18n.js'
+import { cacheLeaderboardBest } from './storage.js'
 import { dailyLeaderboardGroups } from './result-leaderboard.js'
 
 interface ResultLeaderboardProps {
@@ -47,6 +48,7 @@ export function ResultLeaderboard({ game, board, value, unit, direction, challen
       const query = new URLSearchParams({ board, value: String(value), unit, direction })
       const data = await api<LeaderboardResultContext>('/leaderboards/games/' + encodeURIComponent(game) +
         '/result-context?' + query, undefined, accountId)
+      if (!challengeType) void cacheLeaderboardBest(accountId, game, board, data.best?.value).catch(() => undefined)
       if (current) setState({ identity, data })
     }
     void load().catch(() => { if (current) setFailed(identity) })

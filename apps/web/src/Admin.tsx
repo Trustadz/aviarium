@@ -5,7 +5,7 @@ import { knownMessage, useT } from './i18n.js'
 import { useEffect, useState } from 'react'
 import { Archive, Clock3, Save, Trophy } from 'lucide-react'
 import { api, errorMessage, json, type Account } from './api.js'
-import { findGame, games } from './registry.js'
+import { availableGames, findGame } from './registry.js'
 import { formatLeaderboardValue, type LeaderboardBoardInfo, type LeaderboardValueUnit } from '../../../packages/game-sdk/src/leaderboards.js'
 import { leaderboardBoardTitle } from './Leaderboards.js'
 import { ChallengeSettings } from './ChallengeSettings.js'
@@ -19,7 +19,7 @@ interface LeaderboardResult { id: string; playerName: string; game: string; valu
   completedAt: string; recordedAt: string; status: string; board: LeaderboardBoardInfo }
 interface LeaderboardRemoval { id: string; playerName: string; adminName: string; reason: string
   removedAt: string; acknowledgedAt: string | null; value: number; unit: LeaderboardValueUnit; board: LeaderboardBoardInfo }
-export default function Admin({ account }: {account: Account}) {
+export default function Admin({ account, testEnvironment }: {account: Account; testEnvironment: boolean}) {
   const t = useT()
   const { formatDate: format } = useIntl()
   const formatDate = (value?: string) => value ? format(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }) : '—'
@@ -142,7 +142,7 @@ export default function Admin({ account }: {account: Account}) {
             onChange={event => setLeaderboardQuery(event.target.value)}/></label>
           <label>{t('Game')}<BrandSelect value={leaderboardGame} onChange={event => setLeaderboardGame(event.target.value)}>
             <option value="">{t('All games')}</option>
-            {games.map(game => <option key={game.id} value={game.id}>{game.title}</option>)}
+            {availableGames(testEnvironment).map(game => <option key={game.id} value={game.id}>{knownMessage(t, game.title, game.id)}</option>)}
           </BrandSelect></label>
           <div className="tabs" role="group" aria-label={t('Status')}>
             {[['', t('All')], ['active', t('Active')], ['cooldown', t('Cooldown')], ['removed', t('Removed')]].map(([value, label]) =>

@@ -1,8 +1,8 @@
 # Game menu and Library design
 
 This reference supplements the [game menu UX contract](game-contract.md#game-menu-ux-contract).
-The editable Penpot reference is **Main → Game menu**. The page shows all three
-game menus in light and dark, the horizontal Continue row, seed review,
+The editable Penpot reference is **Main → Game menu**. The page shows the
+game menu designs in light and dark, the horizontal Continue row, seed review,
 Sudoku's pack catalog and Budgies trail, and a pack-primary game concept.
 **Main → Library game cards** shows the artwork panels in the Game library grid.
 
@@ -40,13 +40,13 @@ daily challenge card keeps **Daily challenge** as its visible title and exposes
 the game name to assistive technology. The chevron controls move one card at a
 time with an ease-out animation, switching instantly when reduced motion is
 requested. Aviarium owns the card layout, sizing and delete controls; games
-supply the square artwork as `WebGame.continueArt`.
+supply the square artwork as `artwork.continueArt` in the manifest.
 
 ## Game settings and menu action icons
 
 The Game menu uses the shared platform-owned icon mapping for its declared
 actions (Play a seed, Packs, Leaderboards, History, How to play). Equivalent
-actions use the same icon and wording across migrated games. The Quick Play
+actions use the same icon and wording across games. The Quick Play
 card heading uses the shared Quick Play icon. Icons are action signifiers, not
 decoration; do not add an icon to a menu row because it looks empty.
 
@@ -69,7 +69,7 @@ positioning or z-index overrides.
 
 ## Before handing over a preview
 
-- In the Game library grid, check all three game cards in light and dark at
+- In the Game library grid, check all game cards in light and dark at
   320 px, 390 px, and desktop widths. Verify that the art fits, the link has an
   accessible name, and the card body reflows with larger text. Check favorites,
   offline availability, and the existing e-reader behavior.
@@ -77,7 +77,7 @@ positioning or z-index overrides.
   available, then the most recent save. With multiple saves, scroll the row
   with touch and keyboard. Check that a new challenge starts and an in-progress
   challenge resumes its own attempt. Click the full Back hit area, including
-  where the mascot/title overlaps it, in both migrated games.
+  where the mascot/title overlaps it, in each game menu.
 - Check generated play, the raw-code Play Seed intake (automatic preparation,
   puzzle information and Start only after success), exact-board replay, and the
   Game settings capture for new attempts. Confirm that existing attempts keep
@@ -111,8 +111,9 @@ Sudoku uses sage green, Nonograms slate blue, 2048 warm amber, Zip deep teal, an
 Minesweeper Ember lavender and plum.
 
 Save the square artwork at `apps/web/src/art/game-menu/app-icons/<game-id>.svg`
-or `.png` and register it as `WebGame.appIcon`. Save the matching dark variant as
-`<game-id>-dark.svg` or `-dark.png` and register it as `WebGame.darkAppIcon`. Keep the mascot and
+or `.png` and register it as `artwork.appIcon` in the manifest. Save the
+matching dark variant as `<game-id>-dark.svg` or `-dark.png` and register it as
+`artwork.darkAppIcon`. Keep the mascot and
 composition consistent. Use a deeper shade of the game's palette for the
 background and retain enough contrast to distinguish the board and tiles.
 The Library selects the variant using the active app theme.
@@ -136,8 +137,10 @@ remain available.
 
 ## Featured slides
 
-Add a new featured slide at the front of `featuredSlides` in
-`apps/web/src/LibraryHero.tsx` with a unique, stable announcement ID. New IDs
-show by default even if the player dismissed an older announcement about the
-same game. Keep IDs stable for copy edits. Dismissals are saved in the current
-browser and the space is reclaimed when all eligible slides are dismissed.
+The featured carousel is platform chrome derived from manifest data; it does not
+contain a game-id list. A game with `wideArt` or `hero` artwork appears in the
+carousel, using its manifest title and description. The Daily challenges slide
+appears when challenges are enabled and the player has an eligible action. Slide
+IDs are stable per game and announcement, so a dismissal persists for that game
+and the space is reclaimed when all eligible slides are dismissed. To feature a
+game, supply manifest artwork; do not edit platform code or add a game id.

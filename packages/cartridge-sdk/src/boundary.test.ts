@@ -9,7 +9,6 @@ import type { BoundaryConfig } from './boundary.js'
 const config: BoundaryConfig = {
   gamePackages: { 'game-a': 'a', 'game-b': 'b' },
   gameRuntimePackages: { a: 'packages/game-a/runtime/' },
-  gameUiFiles: { a: ['apps/web/src/a-ui.ts'] },
   allowedGameImporters: { a: ['apps/web/src/registration.ts'], b: ['apps/web/src/registration.ts'] },
   gameCss: { a: ['apps/web/src/a.css'] },
   forbiddenGameRuntimeImports: ['react', 'react-dom', 'fastify', 'pg'],
@@ -42,7 +41,6 @@ test('a compliant graph passes, including a declared adapter bridge', () => {
     'apps/web/src/registration.ts': "import { a } from '../../../packages/game-a/src/index.js'\nexport const registered = a\n",
     'apps/web/src/shared.ts': "import { registered } from './registration.js'\nexport const shared = registered\n",
     'apps/web/src/a.css': '.a { color: red; }\n',
-    'apps/web/src/a-ui.ts': "import './a.css'\nimport { a } from '../../../packages/game-a/src/index.js'\nexport const ui = a\n",
   })
   assert.deepEqual(violations, [])
 })
@@ -128,7 +126,7 @@ test('imports of generated dist output are not source boundary violations', () =
 })
 
 
-test('game runtime UI may use React and its own game logic but not platform or legacy UI', () => {
+test('game runtime UI may use React and its own game logic but not platform code', () => {
   const root = fixture({
     'packages/game-a/src/index.ts': 'export const a = 1\n',
     'packages/game-a/src/helper.ts': 'export const helper = 1\n',
@@ -136,12 +134,10 @@ test('game runtime UI may use React and its own game logic but not platform or l
       "import React from 'react'",
       "import { a } from '../src/index.js'",
       "import { helper } from '../src/helper.js'",
-      "import { legacy } from '../../../apps/web/src/a-ui.ts'",
       "import { shared } from '../../../apps/web/src/platform.ts'",
-      "export const runtime = [React, a, helper, legacy, shared]",
+      "export const runtime = [React, a, helper, shared]",
     ].join('\n') + '\n',
     'packages/game-b/src/index.ts': 'export const b = 1\n',
-    'apps/web/src/a-ui.ts': 'export const legacy = 1\n',
     'apps/web/src/platform.ts': 'export const shared = 1\n',
   })
   try {
@@ -149,25 +145,62 @@ test('game runtime UI may use React and its own game logic but not platform or l
     assert.ok(!violations.some(item => item.rule === 'game_framework_import' && item.file.includes('/runtime/')))
     assert.ok(violations.some(item => item.rule === 'game_to_platform' &&
       item.file === 'packages/game-a/runtime/entry.tsx'))
-    assert.ok(violations.some(item => item.rule === 'game_runtime_to_legacy_ui' &&
-      item.file === 'packages/game-a/runtime/entry.tsx'))
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
 })
 
-test('game logic cannot import its own runtime or legacy browser UI, directly or indirectly', () => {
+test('game logic cannot import its own browser runtime, directly or indirectly', () => {
   const direct = check({
     'packages/game-a/src/index.ts': "import { runtime } from '../runtime/entry.js'\nexport const a = runtime\n",
     'packages/game-a/runtime/entry.tsx': 'export const runtime = 1\n',
   })
-  assert.ok(direct.some(item => item.rule === 'game_package_to_ui' &&
+  assert.ok(direct.some(item => item.rule === 'game_package_to_runtime' &&
     item.file === 'packages/game-a/src/index.ts'))
 
-  const legacy = check({
-    'packages/game-a/src/index.ts': "import { ui } from '../../../apps/web/src/a-ui.ts'\nexport const a = ui\n",
-    'apps/web/src/a-ui.ts': 'export const ui = 1\n',
+})
+
+test('workspace package specifiers resolve to their owning game package', () => {
+  const packages = {
+    'packages/game-a/package.json': JSON.stringify({ name: '@aviarium/game-a', exports: './src/index.ts' }),
+    'packages/game-a/src/index.ts': "import { b } from '@aviarium/game-b'\nimport { shared } from '@aviarium/cartridge-sdk'\nexport const a = [b, shared]\n",
+    'packages/game-b/package.json': JSON.stringify({ name: '@aviarium/game-b', exports: './src/index.ts' }),
+    'packages/game-b/src/index.ts': 'export const b = 1\n',
+    'apps/web/src/shared.ts': "import { a } from '@aviarium/game-a'\nexport const shared = a\n",
+    'packages/cartridge-sdk/package.json': JSON.stringify({ name: '@aviarium/cartridge-sdk', exports: './src/index.ts' }),
+    'packages/cartridge-sdk/src/index.ts': "export { shared } from '../../../apps/web/src/shared.ts'\n",
+  }
+  const gameToGame = check(packages)
+  assert.ok(gameToGame.some(item => item.rule === 'game_to_game' &&
+    item.file === 'packages/game-a/src/index.ts'))
+  assert.ok(gameToGame.some(item => item.rule === 'platform_to_game' &&
+    item.file === 'apps/web/src/shared.ts'))
+  assert.ok(gameToGame.some(item => item.rule === 'shared_package_to_platform' &&
+    item.file === 'packages/cartridge-sdk/src/index.ts'))
+  assert.ok(gameToGame.some(item => item.rule === 'game_to_platform' &&
+    item.file === 'packages/game-a/src/index.ts' && item.specifier === '(indirect)'))
+})
+
+test('require, dynamic imports and configured aliases are part of the dependency graph', () => {
+  const direct = check({
+    'packages/game-a/package.json': JSON.stringify({ name: '@aviarium/game-a', exports: './src/index.ts' }),
+    'packages/game-a/src/index.ts': "const b = require('../../game-b/src/index.js')\nexport const a = b\n",
+    'packages/game-b/src/index.ts': 'export const b = 1\n',
   })
-  assert.ok(legacy.some(item => item.rule === 'game_package_to_ui' &&
+  assert.ok(direct.some(item => item.rule === 'game_to_game' &&
+    item.file === 'packages/game-a/src/index.ts'))
+
+  const dynamic = check({
+    'packages/game-a/src/index.ts': "export const load = (name) => import(name)\n",
+  })
+  assert.ok(dynamic.some(item => item.rule === 'nonliteral_import' &&
+    item.file === 'packages/game-a/src/index.ts'))
+
+  const aliased = check({
+    'tsconfig.json': JSON.stringify({ compilerOptions: { baseUrl: '.', paths: { '~b/*': ['packages/game-b/src/*'] } } }),
+    'packages/game-a/src/index.ts': "import { b } from '~b/index.js'\nexport const a = b\n",
+    'packages/game-b/src/index.ts': 'export const b = 1\n',
+  })
+  assert.ok(aliased.some(item => item.rule === 'game_to_game' &&
     item.file === 'packages/game-a/src/index.ts'))
 })

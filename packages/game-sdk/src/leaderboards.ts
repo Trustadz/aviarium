@@ -49,8 +49,10 @@ export interface LeaderboardBoardInfo {
   size?: number
   /** Message key for the measured value when one game has several boards here. */
   label?: string
-  /** A Color Nonogram Quick Play board; its key is separate from Classic. */
-  color?: boolean
+  /** Game-declared classification for a board variant; opaque to the platform. */
+  variation?: string
+  /** Localized label for the game-declared variation. */
+  variationLabel?: string
   levelTitle?: string
   packTitle?: string
   levelId?: string

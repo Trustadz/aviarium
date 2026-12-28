@@ -420,7 +420,7 @@ try {
     const backStarted = Date.now()
     await page.getByRole('button', { name: 'Back', exact: true }).click()
     await page.locator('.quick-play-start').waitFor({ timeout: 2000 })
-    assert.ok(Date.now() - backStarted < 2000, 'Back returns without waiting for the runtime shutdown')
+    assert.ok(Date.now() - backStarted < 2000, 'Back saves locally and returns promptly')
   }
   await page.locator('.quick-play-start').click()
   await page.locator('.app-destinations a[href="/"]').first().click()

@@ -12,6 +12,10 @@ export const attemptOutcome = {
   elapsedMs: z.number().int().min(0).max(365 * 86400_000),
   completed: z.boolean(),
   completedAt: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+  /** The game has ended this run (win, loss, manual finish or other terminal state). */
+  ended: z.boolean().optional(),
+  /** The game allows this attempt to continue; defaults to !attemptEnded(attempt). */
+  resumable: z.boolean().optional(),
 }
 
 export const packRevisionField = z.number().int().positive().optional()
@@ -24,7 +28,7 @@ export const attemptPlayOptions = { playOptions: playOptionsSchema.optional() }
 
 export const attemptHeader = z.object({ game: z.string().min(1).max(64), ...attemptIdentity, ...attemptOutcome,
   ...attemptPlayOptions, packRevision: packRevisionField })
-export type GameAttempt = z.infer<typeof attemptHeader> & { lives?: number; aids?: unknown }
+export type GameAttempt = z.infer<typeof attemptHeader>
 
 export interface SavedAttempt<Attempt extends GameAttempt = GameAttempt> {
   id: string
@@ -35,6 +39,11 @@ export interface SavedAttempt<Attempt extends GameAttempt = GameAttempt> {
   updatedAt?: number | null
   /** Optional data-only facts for platform surfaces; never authoritative gameplay state. */
   presentation?: PresentationFacts | null
+  /**
+   * Platform-owned origin metadata: the cartridge package version that first
+   * created this save. It is not game data and is not shown to the runtime.
+   */
+  cartridgeVersion?: number
   /** Present when this save belongs to a daily-challenge claim. */
   challenge?: {
     attemptId: string
@@ -64,11 +73,25 @@ export const challengeMutationField = {
 }
 export const mutationHeader = z.object({ ...mutationIdentity, data: attemptHeader, ...mutationStatus, ...challengeMutationField,
   /** Data-only facts for shared surfaces, kept separate from game-owned save data. */
-  presentation: presentationFactsSchema.optional() })
+  presentation: presentationFactsSchema.optional(),
+  /** Platform-owned origin cartridge version; never part of the game save. */
+  cartridgeVersion: z.number().int().positive().optional() })
 export type AttemptMutation<Attempt extends GameAttempt = GameAttempt> =
   Omit<z.infer<typeof mutationHeader>, 'data'> & { data: Attempt }
 
 export const levelKey = (level: string, revision: number) => level + ':' + revision
+/**
+ * Generic attempt lifecycle. Games may end a run without marking it completed
+ * (for example a loss); the platform never infers that from game-owned fields.
+ */
+export function attemptEnded(attempt: Pick<GameAttempt, 'completed' | 'ended'>) {
+  return attempt.ended ?? attempt.completed
+}
+
+export function attemptResumable(attempt: Pick<GameAttempt, 'completed' | 'ended' | 'resumable'>) {
+  return attempt.resumable ?? !attemptEnded(attempt)
+}
+
 export function isResumable(attempt: Pick<SavedAttempt, 'data' | 'archived'>) {
-  return !attempt.archived && !attempt.data.completed && attempt.data.lives !== 0
+  return !attempt.archived && attemptResumable(attempt.data)
 }

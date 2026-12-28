@@ -31,7 +31,9 @@ root the `cds-gameplay-page` class (plus `cds` for shared box sizing):
   metadata. Keep it compact and join parts with ` · `.
 - Show the timer and an optional score only when the game has them. The header
   does not reserve a stats column for absent information. Scores sit under the
-  timer in smaller type.
+  timer in smaller type. A game may also pass `bestScore` to show its previous
+  best under the score; pass `null` to reserve the Best stat for a game whose
+  best is not available yet and render an em dash.
 - Keep live timer and score values inside the runtime. Do not add a per-tick
   runtime protocol message just to render the header.
 - The page shell supplies safe inner spacing from the cartridge viewport and
@@ -111,9 +113,8 @@ hint state stay game-owned. A runtime using strategic hints must publish a
 protocol-v3 `hint` snapshot (including `playAreaTop`) and handle `hintAction`
 intents; the platform renders the panel over its top bar and the runtime header,
 never covering the board or controls. See
-[the platform hint panel decision record](../../docs/cartridge-contract-proposal-platform-hint-panel.md),
-[the platform-owned strategic hint panel](../../docs/platform-hint-panel.md) and
-[the cartridge contract](../../docs/cartridge-contract.md#standard-controls-and-runtime-modes).
+[the cartridge contract](../../docs/cartridge-contract.md#standard-controls-and-runtime-modes)
+and [the game contract](../../docs/game-contract.md#presentation-ownership).
 
 Keep the existing interaction and game-policy rules:
 
@@ -159,7 +160,7 @@ Keep the existing interaction and game-policy rules:
 
 ## Conformance
 
-- `src/header.test.ts` covers shared timer/score formatting and vocabulary plus
+- `src/header.test.ts` covers shared timer/score/best formatting and vocabulary plus
   the strategic hint trigger: open/active state, closed-panel cooldown fill,
   generic stage label, shake feedback, and the absence of a panel export or
   panel CSS. The platform panel's markup and presentation are covered by

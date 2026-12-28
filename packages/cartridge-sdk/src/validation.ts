@@ -37,7 +37,8 @@ function localizedTexts(value: unknown, path: string, found: { path: string; tex
  * comes from the schema; these checks enforce cross-field consistency and
  * remove the possibility of a raw message key or an undeclared capability.
  */
-export function validateCartridgeManifest(input: unknown, locales: CartridgeLocaleResources): CartridgeManifest {
+export function validateCartridgeManifest(input: unknown, locales: CartridgeLocaleResources,
+  packageDirectory?: string): CartridgeManifest {
   const parsed = cartridgeManifestSchema.safeParse(input)
   if (!parsed.success) {
     const issue = parsed.error.issues[0]
@@ -83,6 +84,45 @@ export function validateCartridgeManifest(input: unknown, locales: CartridgeLoca
     fail('runtime_mode_capability_mismatch', prefix + 'playSeed requires the seed-review runtime mode')
   if (guideDemos !== modes.has('guide-demo'))
     fail('runtime_mode_capability_mismatch', prefix + 'guide-demo runtime mode must match guide demo examples')
+  if (!manifest.runtime.entry.startsWith('packages/'))
+    fail('runtime_entry', prefix + 'runtime entry must be a self-contained package entry under packages/')
+
+  const ownedDirectory = packageDirectory
+    ? packageDirectory.replace(/^packages\//, '').replace(/\/+$/, '')
+    : undefined
+  const ownedDirectories = ownedDirectory
+    ? [ownedDirectory]
+    : [manifest.id, 'game-' + manifest.id]
+  const traversal = (path: string) => path.split('/').some(segment => segment === '..')
+  function ownPackagePath(path: string, label: string, allowPlatform = false): void {
+    if (traversal(path)) fail('path_traversal', prefix + label + ' may not traverse directories')
+    if (allowPlatform && path.startsWith('apps/web/')) return
+    if (!path.startsWith('packages/')) {
+      fail('foreign_package_path', prefix + label + ' must be inside the cartridge package')
+    }
+    const directory = path.slice('packages/'.length).split('/')[0]
+    if (!ownedDirectories.includes(directory)) {
+      fail('foreign_package_path', prefix + label + ' belongs to package ' + directory +
+        ', not ' + (ownedDirectory ?? manifest.id))
+    }
+  }
+  for (const [slot, path] of Object.entries(manifest.artwork)) {
+    if (!path) continue
+    if (traversal(path)) fail('path_traversal', prefix + 'artwork.' + slot + ' may not traverse directories')
+    if (path.startsWith('packages/')) ownPackagePath(path, 'artwork.' + slot)
+    else if (!path.startsWith('apps/web/')) {
+      fail('foreign_package_path', prefix + 'artwork.' + slot + ' must be a game or platform artwork path')
+    }
+  }
+  ownPackagePath(manifest.runtime.entry, 'runtime.entry')
+  for (const [index, style] of manifest.runtime.styles.entries()) ownPackagePath(style, 'runtime.styles[' + index + ']')
+  for (const worker of manifest.runtime.workers) ownPackagePath(worker.path, 'runtime.workers.' + worker.name)
+  for (const resource of manifest.runtime.resources) ownPackagePath(resource.path, 'runtime.resources.' + resource.key, true)
+  for (const [locale, file] of Object.entries(manifest.localization.locales)) {
+    if (traversal(file) || file.startsWith('/')) {
+      fail('path_traversal', prefix + 'localization.locales.' + locale + ' must stay inside the cartridge package')
+    }
+  }
   if (guideDemos && !modes.has('guide-demo'))
     fail('runtime_mode_capability_mismatch', prefix + 'guide demos require the guide-demo runtime mode')
   for (const mode of manifest.runtime.modes) {
@@ -105,6 +145,8 @@ export function validateCartridgeManifest(input: unknown, locales: CartridgeLoca
     actionIds.add(action.id)
     if (action.id === 'play-seed' && !optional.playSeed)
       fail('menu_action_capability', prefix + 'play-seed action requires the playSeed capability')
+    if (action.id === 'quick-play' && !modes.has('seed-review'))
+      fail('runtime_mode_capability_mismatch', prefix + 'quick-play requires the seed-review runtime mode')
     if (action.id === 'packs' && !optional.packs)
       fail('menu_action_capability', prefix + 'packs action requires the packs capability')
     if (action.id === 'leaderboards' && !optional.leaderboards)
@@ -240,9 +282,10 @@ export function validateCartridgeRegistry(
   const hostPackage = options.packageFormatVersion ?? cartridgePackageFormatVersion
   const ids = new Set<string>()
   const orders = new Set<number>()
+  const themeClasses = new Set<string>()
   for (const entry of entries) {
     const { manifest } = entry
-    validateCartridgeManifest(manifest, entry.locales)
+    validateCartridgeManifest(manifest, entry.locales, entry.packageDirectory)
     if (manifest.schemaVersion !== hostManifest)
       fail('incompatible_manifest_version', manifest.id + ': manifest version ' + manifest.schemaVersion + ' is not supported')
     if (!hostRuntime.includes(manifest.runtime.contractVersion))
@@ -255,8 +298,11 @@ export function validateCartridgeRegistry(
       fail('duplicate_cartridge', 'duplicate cartridge id ' + manifest.id)
     if (orders.has(manifest.order))
       fail('duplicate_cartridge_order', 'duplicate cartridge order ' + manifest.order)
+    if (themeClasses.has(manifest.theme.className))
+      fail('duplicate_cartridge_theme', 'duplicate cartridge theme class ' + manifest.theme.className)
     ids.add(manifest.id)
     orders.add(manifest.order)
+    themeClasses.add(manifest.theme.className)
   }
 }
 
@@ -273,6 +319,7 @@ export interface CartridgeAdapterMetadata {
   eReader: boolean
   input: readonly ('keyboard' | 'pointer' | 'touch')[]
   beta?: boolean
+  packs: boolean
   contractVersion: number
 }
 
@@ -301,5 +348,7 @@ export function validateCartridgeAdapters(
       fail('adapter_metadata', manifest.id + ': adapter input modes differ from the manifest')
     if (Boolean(adapter.beta) !== Boolean(manifest.beta))
       fail('adapter_metadata', manifest.id + ': adapter beta status differs from the manifest')
+    if (adapter.packs !== manifest.capabilities.optional.packs)
+      fail('adapter_metadata', manifest.id + ': adapter pack support differs from the manifest packs capability')
   }
 }

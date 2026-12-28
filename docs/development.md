@@ -130,6 +130,35 @@ Ask the user to approve the local changes for GitHub. Wait for an explicit
 approval before pushing or opening or updating a PR. If the user asks for
 changes, verify the revised version and request approval again.
 
+## Beta graduation
+
+Graduating a game from beta to stable is a release operation, not a contract
+change:
+
+1. Remove `beta` from the game's manifest and its `GameDefinition.meta`.
+2. Raise the manifest `runtime.packageVersion` above every beta package version.
+   This makes cached beta cartridges older than the stable release.
+3. Add a new SQL migration that calls
+   `SELECT graduate_game_to_stable('<game-id>', <stable-package-version>);`.
+   This explicit operator/migration call is the only graduation trigger; no
+   application code or admin toggle invokes it. The function deletes every
+   save, completion, Challenge attempt, leaderboard row (including Challenge
+   standings and moderation rows that cascade from them) and sync receipt for
+   that game, and records the stable release boundary. Published levels, seed
+   plays and other non-progress history are kept. A connected client that sees
+   the retired-cartridge response also clears its cached previous-best values
+   for that game.
+4. Run the cartridge checks, tests and the leaderboard smoke. A save's origin
+   cartridge version is captured from the running package on its first
+   checkpoint and is never overwritten when a newer package resumes it. The
+   release guard rejects progress and results from an older cartridge version or
+   a beta-era completion even when they synchronize after graduation; the client
+   drops the retired local sessions and completions for that game.
+
+The service-worker/package update path remains unchanged: compatible cached
+cartridges may still launch for history, while stable leaderboards accept only
+results from the stable release or later.
+
 ## Publish an approved draft
 
 After approval, stage explicit paths, commit the reviewed change, and push the

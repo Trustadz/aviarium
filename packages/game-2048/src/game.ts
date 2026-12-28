@@ -2,11 +2,9 @@ import { z } from 'zod'
 import {
   GameRuleError, gameContractVersion, type GameDefinition, type StoredLevel,
 } from '../../game-sdk/src/game.js'
-import type { PackDocument, PackRevision } from '../../game-sdk/src/packs.js'
-import { upgradePackDocument } from '../../game-sdk/src/packs.js'
 import {
   createTwenty48Attempt, quickDescriptor, quickPlayVersion, quickTwenty48, twenty48Id,
-  twenty48Packs, twenty48RulesVersion, twenty48SaveSchema, validateTwenty48Attempt,
+  twenty48RulesVersion, twenty48SaveSchema, validateTwenty48Attempt,
   type Twenty48Entry, type Twenty48Level, type Twenty48Save,
 } from './contracts.js'
 import { maxTile } from './rules.js'
@@ -18,47 +16,12 @@ import {
 
 const noRules = z.object({})
 
-/** No authored levels in the MVP; the contract still requires pack schemas. */
-function emptyPacks() {
-  return {
-    schemas: {
-      manifest: twenty48Packs.manifest as unknown as z.ZodType<PackDocument>,
-      draft: twenty48Packs.draft as unknown as z.ZodType<PackDocument>,
-      published: twenty48Packs.published as unknown as z.ZodType<PackDocument>,
-    },
-    builtIn: [] as const,
-    async verify(input: unknown, _prior: readonly StoredLevel[] = []) {
-      const draft = twenty48Packs.draft.parse(upgradePackDocument(input)) as PackDocument
-      if (!draft.chapters.some(chapter => chapter.puzzles.length)) throw new GameRuleError('pack_empty')
-      return twenty48Packs.published.parse({ ...draft, chapters: draft.chapters.filter(chapter => chapter.puzzles.length) }) as PackDocument
-    },
-    materialize(pack: PackRevision) {
-      const levels: Twenty48Level[] = []
-      for (const chapter of pack.data.chapters) {
-        for (const entry of chapter.puzzles as Twenty48Entry[]) {
-          levels.push({
-            game: twenty48Id,
-            id: entry.levelId ?? ('pack:' + pack.id + ':' + levels.length + 1),
-            revision: entry.levelRevision ?? pack.revision,
-            ruleset: entry.ruleset,
-            title: entry.title,
-            source: pack.builtIn ? 'Built-in' : 'Creator',
-            content: entry.content,
-            pack: { id: pack.id, revision: pack.revision, stop: levels.length + 1, chapter: chapter.id },
-          })
-        }
-      }
-      return levels
-    },
-  }
-}
 
 export const twenty48Game: GameDefinition<Twenty48Level, Twenty48Save, Record<string, never>, Record<string, never>> = {
   contractVersion: gameContractVersion,
   id: twenty48Id,
   meta: twenty48,
   scoring: { label: 'Score', format: 'number', lowerIsBetter: false },
-  preferences: z.object({ favorite2048: z.boolean() }),
   play: {
     save: {
       schema: twenty48SaveSchema,
@@ -99,7 +62,6 @@ export const twenty48Game: GameDefinition<Twenty48Level, Twenty48Save, Record<st
         throw new GameRuleError('twenty48_level_invalid')
     },
   },
-  packs: emptyPacks(),
   leaderboard: {
     // A score depends on the moves, so a replay of the same seed is a new run,
     // not a repeat of a solved puzzle. Every completed run posts immediately.

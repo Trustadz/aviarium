@@ -125,6 +125,9 @@ export const runtimeInitSchema = z.strictObject({
   }).optional(),
   challenge: z.boolean(),
   replay: z.boolean(),
+  /** The viewer's previous best on the primary leaderboard board. */
+  personalBest: z.number().finite().optional(),
+  /** Deprecated compatibility aliases for packages built before personalBest. */
   bestMs: z.number().finite().optional(),
   bestScore: z.number().finite().optional(),
 })

@@ -3,19 +3,19 @@ import type { CartridgeLocaleResources, CartridgeManifest, CartridgeOptionValue 
 import { availableQuickPlayChoices, resolveQuickPlayValues, type QuickPlayValues } from '../../../packages/cartridge-sdk/src/quick-play-options.js'
 import { betaGamesEnabled } from '../../../packages/game-sdk/src/preferences.js'
 import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
-import type { WebGame } from './game-web.js'
+import type { Game } from './game.js'
 import type { ProfilePreferences } from './storage.js'
 import { CartridgePreparer } from './CartridgePreparer.js'
 import type { PreparationSeedInput } from './cartridge-preparation.js'
 import { GameMenuActionIcon } from './GameMenu.js'
-import { resolveGamePlayOptions } from './game-settings.js'
-import { useT } from './i18n.js'
+import { resolveGamePlayOptions, restrictGamePreferences } from './game-settings.js'
+import { knownMessage, useT } from './i18n.js'
 import { pickPoolSeed, reportSeedPlayed, warmPool } from './seed-pool.js'
 import { QuickPlayCard, type QuickPlayChoice } from './QuickPlay.js'
 import './quick-play.css'
 
 export interface GameQuickPlayProps {
-  game: WebGame
+  game: Game
   manifest: CartridgeManifest
   locales: CartridgeLocaleResources
   profile: string
@@ -30,7 +30,7 @@ function savedKey(gameId: string, field: string, profile: string) {
   return 'aviarium:' + gameId + '-' + field + ':' + profile
 }
 
-/** Platform-owned Quick Play form for a cartridge that has no legacy menu adapter. */
+/** Platform-owned Quick Play form for a cartridge runtime. */
 export function GameQuickPlay({ game, manifest, locales, profile, canPlay, preferences,
   launch, theme, reader }: GameQuickPlayProps) {
   const t = useT()
@@ -156,10 +156,10 @@ export function GameQuickPlay({ game, manifest, locales, profile, canPlay, prefe
   const playOptions = resolveGamePlayOptions(game.id, game.playOptions ?? [], preferences)
   const primary: QuickPlayChoice[] = visibleFields.map(field => ({
     key: field.key,
-    label: t(field.label),
+    label: knownMessage(t, field.label, game.id),
     value: values[field.key] ?? '',
     choices: field.choices.flatMap((choice, index) => available.get(field.key)?.has(index)
-      ? [{ value: String(choice.value), label: t(choice.label) }] : []),
+      ? [{ value: String(choice.value), label: knownMessage(t, choice.label, game.id) }] : []),
     disabled: busy,
     onChange: value => changeField(field.key, value),
   }))
@@ -218,7 +218,8 @@ export function GameQuickPlay({ game, manifest, locales, profile, canPlay, prefe
       onSubmit={() => { void start() }}/>
     {busy && preparation && <CartridgePreparer key={preparation.key}
       gameId={game.id} manifest={manifest} locales={locales} theme={theme} reader={reader}
-      preferences={preferences} playOptions={playOptions} seedInput={preparation.seedInput} onPrepared={prepared}
+      preferences={restrictGamePreferences(preferences, game.preferenceKeys)} playOptions={playOptions}
+      seedInput={preparation.seedInput} onPrepared={prepared}
       onError={failed} onCancel={() => { setPreparation(undefined); setBusy(false) }}/>}
   </>
 }

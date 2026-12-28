@@ -10,7 +10,7 @@ for (const [definition, chapterSizes] of [
   [nonogramsGame, [14, 18, 16, 22, 20, 18]],
 ] as const) {
   test(definition.id + ' campaign verifies every puzzle and keeps starter progress', async () => {
-    const { packs } = serverGameFromDefinition(definition)
+    const packs = serverGameFromDefinition(definition).packs!
     const [starter, campaign] = packs.builtIn
     const previous = { ...starter, data: await packs.verify(starter.data, []), builtIn: true }
     const history = [packProgressPath(previous)]

@@ -5,7 +5,7 @@ import { betaGamesEnabled, showBetaGamesKey, visibleGames } from '../../../packa
 import { liveQuery } from 'dexie'
 import type { Locale } from '../../../packages/game-sdk/src/locales.js'
 import { I18n, LanguageSelector, knownMessage, useT } from './i18n.js'
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { useIntl } from 'react-intl'
 import { createRoot } from 'react-dom/client'
 import { ArrowLeft, BookOpen, CalendarDays, LogIn, LogOut, Trophy, Users, WifiOff } from 'lucide-react'
@@ -23,15 +23,13 @@ import { GameCatalog } from './GameCatalog.js'
 import { GameHistory } from './GameHistory.js'
 import { GameLeaderboards, LeaderboardBoardView, LeaderboardCatalog, LeaderboardNotice, LeaderboardPackView } from './Leaderboards.js'
 import { ChallengesPage, ChallengeBoard, formatChallengeDate, type ChallengeDayView, type ChallengeSlotView, type ChallengeReplayView } from './Challenges.js'
-import type { WebGame } from './game-web.js'
+import type { Game } from './game.js'
 import { GameHeading, GameMenu, GameMenuActionIcon, GameMenuLinks, type GameMenuItem } from './GameMenu.js'
 import { GameGuide } from './GameGuide.js'
-import { SeedScreen, SeedShare } from './SeedScreen.js'
 import { CartridgeSeedScreen } from './CartridgeSeedScreen.js'
 import { GameSettings } from './GameSettings.js'
 import { GameQuickPlay } from './GameQuickPlay.js'
-import { resolveAttemptGamePlayOptions, resolveGamePlayOptions } from './game-settings.js'
-import { seedCode } from './seed.js'
+import { resolveAttemptGamePlayOptions, resolveGamePlayOptions, restrictGamePreferences } from './game-settings.js'
 import { CelebrationPreview } from './CelebrationPreview.js'
 import type { CelebrationVariant } from './celebrations.js'
 import { ResultSheet, type ResultSheetPhase } from './ResultSheet.js'
@@ -39,32 +37,28 @@ import { ResultLeaderboard } from './ResultLeaderboard.js'
 import { MilestoneCelebration } from './MilestoneCelebration.js'
 import { CartridgePlayer } from './CartridgePlayer.js'
 import { presentationFactTexts } from './presentation-facts.js'
-import { cartridgeLocales, cartridgeManifest, hasCartridgeRuntime } from './cartridge-runtime.js'
+import { cartridgeLocales, cartridgeManifest } from './cartridge-runtime.js'
 import { registerOffline, useGameDownloads } from './offline.js'
+import { resolvePersonalBest } from './personal-best.js'
 import { setSeedPoolAccount } from './seed-pool.js'
 import { randomId } from './random.js'
-import { findGame, games } from './registry.js'
+import { availableGames, games } from './registry.js'
 import { useSession } from './session.js'
-import { PackCatalog, PackChapters, PackRoadmap, PacksPrimary, chapterPath, packApi, packPath } from './GamePacks.js'
-import { gameDefinition, packLevels } from './game-definitions.js'
+import { PackCatalog, PackChapters, PackRoadmap, PacksPrimary, chapterPath, packApi, packLevels, packPath } from './GamePacks.js'
 import { canGoBack, navigationLayer, pushLayer, replaceLayer, seedHistory, type ScreenRef } from './navigation.js'
 import { cacheLevels, db, deleteSavedGame, isResumable, levelKey, listSessions, packCompletionEvents, localProfile, saveLocal,
   sync, syncPreferences, updatePreferences, writeAttempt, type LocalSession, type MutationExtras, type ProfilePreferences } from './storage.js'
 import { isUntouched } from './attempt.js'
+import { isFavoriteGame, toggleFavoriteGame } from './favorites.js'
 import './styles.css'
 import './generated-game-themes.css'
 
-const mutationExtras: MutationExtras = (game, level) => {
-  const legacy = findGame(game)?.mutationExtras?.(level)
-  if (legacy) return legacy
-  if (level && hasCartridgeRuntime(game) && level.source === 'Generated') return { level }
-  return undefined
-}
+const mutationExtras: MutationExtras = (_game, level) =>
+  level && level.source === 'Generated' ? { level } : undefined
 const Admin = lazy(() => import('./Admin.js'))
 
 type ColorScheme = 'light' | 'dark'
 type PackLoadStatus = 'loading' | 'ready' | 'failed'
-const packGames = games.filter(game => game.packs)
 type ThemePreference = 'auto' | ColorScheme
 
 const themeKey = 'aviarium:theme'
@@ -200,6 +194,9 @@ interface LibraryProps {
 function Library({ account, online, activate, testEnvironment, refreshSession, signOut, languageError, theme, preference, onThemeChange }: LibraryProps) {
   const t = useT()
   const intl = useIntl()
+  const catalogGames = useMemo(() => availableGames(testEnvironment), [testEnvironment])
+  const packGames = useMemo(() => catalogGames.filter(game => game.packs), [catalogGames])
+  const findGame = useCallback((id: string) => catalogGames.find(game => game.id === id), [catalogGames])
   const accountId = account?.id
   setSeedPoolAccount(accountId)
   const profile = accountId ?? localProfile
@@ -220,10 +217,12 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const packVisible = (pack: PackRevision) => showBetaGames || !findGame(pack.data.game)?.betaPacks?.includes(pack.id)
   const [reader, setReader] = useState(() => localStorage.getItem('aviarium:reader') === 'on')
   const [manageInstalls, setManageInstalls] = useState(() => localStorage.getItem('aviarium:manage-installs') === 'on')
-  const [active, setActive] = useState<{ session: LocalSession; level: GameLevel; game: WebGame; head: LocalSession; pack?: PackRevision
+  const [active, setActive] = useState<{ session: LocalSession; level: GameLevel; game: Game; head: LocalSession; pack?: PackRevision
     parent: string; from?: ScreenRef; roadmapScrollY?: number; persisted: boolean; playerPath?: string
     replay?: { label: string; backLabel?: string }
     review?: boolean
+    personalBest?: number
+    boardKey?: string
     challenge?: { occurrenceId: string; slotId: string; game: string; attemptId: string; endsAt: string
       rules?: Record<string, string | number | boolean | null> } }>()
   const [challengeSummary, setChallengeSummary] = useState<{ enabled: boolean; open: number }>()
@@ -234,7 +233,6 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const [dialog, showDialog] = useState<'display' | 'game' | 'account'>()
   const [celebrationPreview, setCelebrationPreview] = useState<CelebrationVariant>()
   const [resultSheet, setResultSheet] = useState<{ sessionId: string; result: GameResultSubmission }>()
-  const [serverBoardKey, setServerBoardKey] = useState<{ sessionId: string; key: string }>()
   const [milestone, setMilestone] = useState<{ label?: string; resolve: () => void }>()
   const activeRef = useRef(active)
   activeRef.current = active
@@ -245,7 +243,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const [notice, setNotice] = useState('')
   const [networkNotice, setNetworkNotice] = useState('')
   const [removalNotices, setRemovalNotices] = useState<LeaderboardRemovalNotice[]>([])
-  const openGame = games.find(game => path === game.url || path.startsWith(game.url + '/'))
+  const openGame = catalogGames.find(game => path === game.url || path.startsWith(game.url + '/'))
   const packFacts = (facts: PresentationFacts | null | undefined) => openGame
     ? presentationFactTexts(facts, openGame.presentationFacts, openGame.locales ?? {}, intl.locale,
       openGame.defaultLocale ?? 'en', t)
@@ -253,7 +251,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   // The library and a game's top-level menu show Continue; subpages do not.
   const continueMenu = path === '/' || Boolean(openGame && path === openGame.url)
   const { installed, remove, recordActivity } = useGameDownloads(openGame?.id, online)
-  const canPlay = (game: WebGame) => online || installed.includes(game.id)
+  const canPlay = (game: Game) => online || installed.includes(game.id)
   const saves = useRef<Promise<void>>(Promise.resolve())
   const refreshPacks = useCallback(async (signal?: AbortSignal) => {
     if (online) setPackStatuses(Object.fromEntries(packGames.map(game => [game.id, 'loading'])))
@@ -291,8 +289,8 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         localStorage.setItem(packIndexKey, JSON.stringify(records.map(record => record.key)))
       }).catch(() => undefined)
     }
-  }, [accountId, online, packIndexKey])
-  const findPack = useCallback(async (game: WebGame, id: string, revision: number, review = false) => {
+  }, [accountId, online, packIndexKey, packGames])
+  const findPack = useCallback(async (game: Game, id: string, revision: number, review = false) => {
     const key = levelKey(id, revision)
     const stored = await db.packs.get(key).catch(() => undefined)
     const cached = stored ? upgradePackRevision(stored.pack) : undefined
@@ -453,10 +451,15 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault(); back(fallback)
   }
-  function record(attempt: NonNullable<typeof active>, data: GameAttempt, presentation?: PresentationFacts) {
+  function record(attempt: NonNullable<typeof active>, data: GameAttempt, presentation?: PresentationFacts,
+    cartridgeVersion?: number) {
     // Time checkpoints and other bookkeeping do not create a saved game. A
     // level opened by mistake stays absent from Continue and the roadmap.
     if (isUntouched(attempt.session.data, data)) return Promise.resolve()
+    // Origin version belongs to the attempt, not the package that produced the
+    // latest checkpoint. New local attempts learn it from the running package.
+    if (attempt.head.versionPending && cartridgeVersion !== undefined)
+      attempt.head = { ...attempt.head, cartridgeVersion, versionPending: false }
     recordActivity(attempt.game.id)
     const result = saves.current.catch(() => undefined).then(async () => {
       if (!attempt.persisted) {
@@ -476,7 +479,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     saves.current = result
     return result
   }
-  async function open(game: WebGame, level: GameLevel, existing?: LocalSession, suppliedPack?: PackRevision,
+  async function open(game: Game, level: GameLevel, existing?: LocalSession, suppliedPack?: PackRevision,
     options: { replace?: boolean; parent?: string; roadmapScrollY?: number; replay?: { label: string; backLabel?: string };
       playOptions?: PlayOptions } = {}) {
     const openToken = navigationToken.current
@@ -492,16 +495,19 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     if (!existing && pack && location && chapterId &&
         !packProgress(pack, completionEvents, chapterId).playable[location.chapterStop - 1])
       throw new Error('Solve the previous stop in this chapter first.')
-    const capturedPlayOptions = !existing && hasCartridgeRuntime(game.id)
+    const capturedPlayOptions = !existing
       ? resolveGamePlayOptions(game.id, game.playOptions ?? [], prefs ?? {})
       : options.playOptions
-    const freshData = hasCartridgeRuntime(game.id)
-      ? placeholderAttempt(game.id, level, Object.keys(capturedPlayOptions ?? {}).length ? capturedPlayOptions : undefined)
-      : await legacyAttempt(game, level, pack, options.playOptions)
+    const freshData = placeholderAttempt(game.id, level,
+      Object.keys(capturedPlayOptions ?? {}).length ? capturedPlayOptions : undefined)
     const session = existing ?? { id: randomId(), revision: 0, data: freshData,
-      archived: false, profile, updated: Date.now(), dirty: true }
+      versionPending: true, archived: false, profile, updated: Date.now(), dirty: true }
     if (openToken !== navigationToken.current) return false
     const parent = options.parent ?? (pack && chapterId ? chapterPath(pack, chapterId) : pack ? packPath(pack) : game.url)
+    const previousBest = options.replay ? { onlineResolved: false } : await resolvePersonalBest(game, level, {
+      profile, accountId, online, visible: showBetaGames || !game.beta,
+    })
+    if (openToken !== navigationToken.current) return false
     // A new attempt is only written on the first real move. This keeps a
     // mis-click from becoming a resumable game that Back can land on later.
     if (options.replace) {
@@ -511,14 +517,15 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     }
     const from = options.replace ? navigationLayer(history.state)?.from : { path }
     setNotice(''); setActive({ game, session, level, head: session, pack, parent, from, roadmapScrollY: options.roadmapScrollY, persisted: Boolean(existing),
-      playerPath: game.url, replay: options.replay })
+      playerPath: game.url, replay: options.replay, personalBest: previousBest.personalBest,
+      boardKey: previousBest.onlineResolved ? previousBest.boardKey : undefined })
     setPath(game.url)
     void cacheLevels([level]).catch(() => undefined)
     window.scrollTo(0, 0)
     return true
   }
 
-  async function openChallengeSession(session: LocalSession, level: GameLevel, game: WebGame,
+  async function openChallengeSession(session: LocalSession, level: GameLevel, game: Game,
     options: { review?: boolean; persisted?: boolean } = {}) {
     const claim = session.challenge
     const occurrenceId = claim?.occurrenceId
@@ -578,20 +585,18 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       rules: response.slot.rules as Record<string, string | number | boolean | null>,
     }
     const existing = await db.sessions.get(response.sessionId)
-    const freshRuntime = hasCartridgeRuntime(game.id) && !existing && !response.save
+    const freshRuntime = !existing && !response.save
     const session: LocalSession = existing
       ? { ...existing, challenge }
       : response.save
         ? { id: response.sessionId, revision: response.save.revision, data: response.save.data as GameAttempt,
             archived: response.save.archived, profile, updated: response.save.updatedAt ?? Date.now(), dirty: false, challenge }
         : { id: response.sessionId, revision: 0,
-            data: hasCartridgeRuntime(game.id)
-              ? placeholderAttempt(game.id, level, (() => {
-                const settings = resolveGamePlayOptions(game.id, game.playOptions ?? [], prefs ?? {})
-                return Object.keys(settings).length ? settings : undefined
-              })())
-              : await legacyAttempt(game, level),
-            archived: false, profile, updated: Date.now(), dirty: true, challenge }
+            data: placeholderAttempt(game.id, level, (() => {
+              const settings = resolveGamePlayOptions(game.id, game.playOptions ?? [], prefs ?? {})
+              return Object.keys(settings).length ? settings : undefined
+            })()),
+            versionPending: true, archived: false, profile, updated: Date.now(), dirty: true, challenge }
     if (!freshRuntime) await saveLocal(session)
     await openChallengeSession(session, level, game, { persisted: !freshRuntime })
   }
@@ -662,7 +667,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     }
     if (stored.level.pack && (!stored.level.pack.legacyStandalone || session.data.packRevision !== undefined)) {
       const pack = await findPack(game, stored.level.pack.id, session.data.packRevision ?? stored.level.pack.revision)
-      const level = packLevels(game.id, pack).find(item => item.id === session.data.level && item.revision === session.data.levelRevision)
+      const level = packLevels(pack).find(item => item.id === session.data.level && item.revision === session.data.levelRevision)
       if (level) { await open(game, level, session, pack, { roadmapScrollY }); return }
     }
     await open(game, stored.level, session, undefined, { roadmapScrollY })
@@ -701,11 +706,9 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       if (account && !active && online) await sync(profile, mutationExtras)
     })
   }
-  function gameFavorite(game: WebGame) {
-    const key = game.favorite
-    if (!key) return undefined
-    const active = Boolean(prefs?.[key])
-    return { active, toggle: () => changePrefs({ [key]: !active }) }
+  function gameFavorite(game: Game) {
+    const active = isFavoriteGame(prefs, game.id)
+    return { active, toggle: () => changePrefs(toggleFavoriteGame(prefs, game.id)) }
   }
   function changeTestRole(role: TestRole) {
     if (!account?.testRole || !online || changingRole) return
@@ -725,13 +728,13 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   // listSessions orders saves by their latest update, so the row stays newest first.
   const continueCards = sessions.flatMap(session => {
     if (!isResumable(session) || session.challenge) return []
-    const game = games.find(game => game.id === session.data.game)
+    const game = catalogGames.find(game => game.id === session.data.game)
     if (!game || (reader && !game.eReader)) return []
     const level = savedLevels.get(levelKey(session.data.level, session.data.levelRevision))
     return [{
       id: session.id,
       game: game.id,
-      title: game.title,
+      title: knownMessage(t, game.title),
       details: level ? (game.continueLabel?.(t, level) ?? game.levelTitle(t, level)) : '',
       art: game.continueArt ?? game.cardArt,
       canResume: Boolean(level) && canPlay(game),
@@ -759,13 +762,13 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       slots.find(slot => slot.player.status === 'available')
   }
   function dailyCard(slot: ChallengeSlotView): ContinueGame | undefined {
-    const game = games.find(item => item.id === slot.game)
+    const game = catalogGames.find(item => item.id === slot.game)
     const status = slot.player.status
     if (!game || !challengeDay?.occurrence || (status !== 'started' && status !== 'available')) return undefined
     return {
       id: 'daily:' + slot.id,
       game: slot.game,
-      title: game.title,
+      title: knownMessage(t, game.title),
       details: [status === 'started' ? t('In progress') : undefined, dailyRemaining].filter(Boolean).join(' · '),
       canResume: online,
       removable: false,
@@ -829,7 +832,6 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   }
   const activeRemoval = removalNotices[0]
   const playing = playingNow
-  const LegacyPlayer = playing?.game.Player
   const playingSessionId = playing?.session.id
   const reportResult = useCallback((result: GameResultSubmission) => {
     if (!playingSessionId) return
@@ -845,36 +847,31 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     resultPhaseRef.current = undefined
   }, [playingSessionId])
   const result = playing && resultSheet?.sessionId === playing.session.id ? resultSheet.result : undefined
-  const legacyBoardKey = playing && !playing.challenge ? (() => {
-    const definition = gameDefinition(playing.game.id)
-    if (!definition?.leaderboard) return undefined
-    const board = definition.leaderboard.board?.(playing.level as never) ?? {
-      key: 'level:' + playing.level.id + ':' + playing.level.revision,
-    }
-    return board.key
-  })() : undefined
-  const serverBoard = serverBoardKey && serverBoardKey.sessionId === playing?.session.id ? serverBoardKey.key : undefined
-  const playingBoardKey = playing?.challenge ? 'challenge:' + playing.challenge.slotId : serverBoard ?? legacyBoardKey
+  const serverBoard = playing?.boardKey
+  const playingBoardKey = playing?.challenge ? 'challenge:' + playing.challenge.slotId : serverBoard
   const playingLeaderboardPath = playing?.challenge
     ? '/challenges/' + playing.challenge.occurrenceId + '/' + playing.challenge.game
-    : playing && (showBetaGames || !playing.game.beta)
-      ? (serverBoard ? '/games/' + playing.game.id + '/leaderboards/board/' + encodeURIComponent(serverBoard)
-        : playing.game.leaderboards?.boardHref?.(playing.level))
+    : playing && playing.game.leaderboards && (showBetaGames || !playing.game.beta) && serverBoard
+      ? '/games/' + playing.game.id + '/leaderboards/board/' + encodeURIComponent(serverBoard)
       : undefined
   const scoring = playing?.game.scoring
   useEffect(() => {
-    if (!playing || playing.challenge || playing.replay || !playing.game.leaderboards ||
-        playing.game.leaderboards.boardHref || !online) return
+    if (!playing || playing.challenge || playing.replay || playing.boardKey || !playing.game.leaderboards ||
+        !online || !accountId || !(showBetaGames || !playing.game.beta)) return
     const sessionId = playing.session.id
     const level = playing.level
     let active = true
-    void api<{ boardKey?: string }>('/games/' + encodeURIComponent(playing.game.id) + '/leaderboard-key',
-      json('POST', { level }), accountId).then(response => {
-      if (active && typeof response.boardKey === 'string' && response.boardKey)
-        setServerBoardKey({ sessionId, key: response.boardKey })
+    void resolvePersonalBest(playing.game, level, {
+      profile, accountId, online, visible: showBetaGames || !playing.game.beta,
+    }).then(resolution => {
+      if (active && resolution.onlineResolved && resolution.boardKey) {
+        setActive(current => current?.session.id === sessionId && !current.boardKey
+          ? { ...current, boardKey: resolution.boardKey } : current)
+      }
     }).catch(() => undefined)
     return () => { active = false }
-  }, [playingSessionId, playing?.game.id, playing?.level, online, accountId])
+  }, [playingSessionId, playing?.challenge, playing?.replay, playing?.boardKey, playing?.level,
+    playing?.game.id, playing?.game.leaderboards, playing?.game.beta, online, accountId, profile, showBetaGames])
   const inPackRoutes = Boolean(openGame?.packs && path.startsWith(openGame.url + '/packs/'))
   // Gameplay is the only immersive game mode. Pack browsing and selection use
   // the app shell so their navigation matches the game menu, history, guide,
@@ -885,13 +882,12 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   const playLocation = playPack && playing?.level.pack ? packStopAt(playPack, playing.level.pack.stop) : undefined
   const playTheme = playLocation?.chapter.theme ?? (playPack ? packTheme(playPack) : undefined)
   const themeGame = openGame ?? playing?.game
-  const runtimeGame = Boolean(themeGame && hasCartridgeRuntime(themeGame.id))
-  const surface = immersive ? (runtimeGame ? 'runtime' : 'game') : 'library'
+  const runtimeGame = Boolean(themeGame)
+  const surface = immersive ? 'runtime' : 'library'
   const navLibrary = inLibrary || Boolean(inGame && !inGameLeaderboards && !inChallenges)
   const navChallenges = inChallenges
   const navLeaderboards = inLeaderboards || inGameLeaderboards
   const app = useRef<HTMLDivElement>(null)
-  const gameSurface = useRef<HTMLElement>(null)
   const viewedChapter = viewedPack && viewedChapterId
     ? viewedPack.data.chapters.find(chapter => chapter.id === viewedChapterId)
     : undefined
@@ -905,36 +901,23 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     ? (title: string) => <GameHeading title={title}/>
     : undefined
   useLayoutEffect(() => {
-    if (runtimeGame) setBrowserTheme(app.current, '--game-page')
-    else setBrowserTheme(immersive ? gameSurface.current : app.current, immersive ? '--game-page' : '--surface')
+    setBrowserTheme(app.current, runtimeGame ? '--game-page' : '--surface')
   }, [reader, surface, theme, themeGame?.id, playTheme, runtimeGame])
-  function leaveGame(attempt: NonNullable<typeof playing>) {
-    // Navigate immediately. The pending save chain and the local refresh keep
-    // running after the game surface unmounts, so Back never waits on a
-    // runtime shutdown handshake or an IndexedDB flush.
-    void saves.current.catch(() => undefined).then(() => refreshLocal()).catch(() => undefined)
+  async function leaveGame(attempt: NonNullable<typeof playing>) {
+    // Navigation waits for the local save chain (never network sync). This
+    // includes the final checkpoint awaited by the player shell.
+    await saves.current.catch(() => undefined)
+    try { await refreshLocal() } catch { /* The local page can still leave. */ }
     if (resultPhaseRef.current === 'folded') go(attempt.game.url)
     else back(attempt.parent)
   }
-  const playingCartridge = playing ? hasCartridgeRuntime(playing.game.id) : false
-  const playingManifest = playing && playingCartridge ? cartridgeManifest(playing.game.id) : undefined
-  const playingLocales = playing && playingCartridge ? cartridgeLocales(playing.game.id) : undefined
+  const playingManifest = playing ? cartridgeManifest(playing.game.id) : undefined
+  const playingLocales = playing ? cartridgeLocales(playing.game.id) : undefined
   const playingPreferences = playing
-    ? { ...prefs, ...(hasCartridgeRuntime(playing.game.id)
-      ? resolveAttemptGamePlayOptions(playing.game.id, playing.game.playOptions ?? [], prefs ?? {},
-        playing.session.data.playOptions)
-      : (playing.session.data.playOptions ?? {})) }
+    ? { ...restrictGamePreferences(prefs ?? {}, playing.game.preferenceKeys),
+      ...resolveAttemptGamePlayOptions(playing.game.id, playing.game.playOptions ?? [], prefs ?? {},
+        playing.session.data.playOptions) }
     : {}
-  const bestMs = playing ? Math.min(...sessions.filter(item => item.id !== playing.session.id &&
-    item.data.game === playing.game.id && item.data.level === playing.level.id &&
-    item.data.levelRevision === playing.level.revision && item.data.completed).map(item => item.data.elapsedMs)) : Number.POSITIVE_INFINITY
-  const playedSeedCode = playing && !hasCartridgeRuntime(playing.game.id) ? seedCode(playing.game, playing.level,
-    { ...prefs, ...playing.session.data.playOptions }) : undefined
-  const bestScore = playing ? sessions.reduce((best, item) => {
-    if (item.id === playing.session.id || item.data.game !== playing.game.id || !item.data.completed) return best
-    const score = (item.data as { score?: unknown }).score
-    return typeof score === 'number' && Number.isFinite(score) ? Math.max(best, score) : best
-  }, 0) : 0
 
   return <div ref={app} className={'app' + (reader ? ' reader' : '') + (inShell ? ' app-shell' : '')} data-theme={theme} data-surface={surface}>
     {inShell && <>
@@ -973,7 +956,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         </div>
       </div>
     </>}
-    <main ref={gameSurface} className={(immersive ? 'game-frame' : inGame ? 'main-frame game-content' : 'frame main-frame') +
+    <main className={(immersive ? 'game-frame' : inGame ? 'main-frame game-content' : 'frame main-frame') +
       (themeGame ? ' game-theme ' + themeGame.theme : '') +
       (playPack ? ` pack-palette pack-${playTheme}` : '')}>
       {notice && <div className="notice" role="alert">{knownMessage(t, notice)}<button onClick={() => setNotice('')}>{t("Dismiss")}</button></div>}
@@ -982,14 +965,15 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       {!localReady ? <p role="status">{t("Loading…")}</p> : <Suspense fallback={<p role="status">{t("Loading…")}</p>}>
       {inLibrary ? <>
         {continueRow()}
-        <LibraryHero packs={packs} reader={reader} showBeta={showBetaGames} open={game => go(game.url)}
+        <LibraryHero games={catalogGames} reader={reader} showBeta={showBetaGames}
+          open={game => go(game.url)}
           openChallenges={featureChallenges ? () => go('/challenges') : undefined}/>
         <GameCatalog
-          games={visibleGames(games, showBetaGames)
+          games={visibleGames(catalogGames, showBetaGames)
             .filter(game => !reader || game.eReader).map(game => {
             const favorite = gameFavorite(game)
             return {
-              ...game, description: t(game.description), href: game.url,
+              ...game, title: knownMessage(t, game.title), description: knownMessage(t, game.description), href: game.url,
               theme: game.theme,
               appIcon: theme === 'dark' ? game.darkAppIcon ?? game.appIcon : game.appIcon,
               cardArt: theme === 'dark' ? game.darkCardArt ?? game.cardArt : game.cardArt,
@@ -998,7 +982,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
             }
           })} query={query} setQuery={setQuery} link={link}/>
       </>
-      : inLeaderboards ? <LeaderboardCatalog games={visibleGames(games, showBetaGames)} showBetaGames={showBetaGames}
+      : inLeaderboards ? <LeaderboardCatalog games={visibleGames(catalogGames, showBetaGames)} showBetaGames={showBetaGames}
         sessions={sessions} accountId={account?.id} online={online} link={link}/>
       : playing && playingManifest && playingLocales ? <CartridgePlayer key={playing.session.id + (playing.review ? ':review' : '')}
         game={playing.game} manifest={playingManifest} locales={playingLocales}
@@ -1006,13 +990,13 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         preferences={playingPreferences} reader={reader} theme={theme}
         testMode={Boolean(account?.testRole)} challenge={Boolean(playing.challenge)}
         challengeRules={playing.challenge?.rules} replay={playing.replay}
-        bestMs={playing.challenge ? undefined : Number.isFinite(bestMs) ? bestMs : undefined}
-        bestScore={playing.challenge ? undefined : bestScore || undefined}
+        personalBest={playing.challenge || playing.replay ? undefined : playing.personalBest}
         initialState={playing.review || playing.persisted ? playing.session.data : undefined}
         review={playing.review}
         reportResult={playing.review ? () => undefined : reportResult}
         celebrateMilestone={playing.review ? undefined : celebrateMilestone}
-        persist={playing.review ? () => Promise.resolve() : (data, presentation) => record(playing, data, presentation)}
+        persist={playing.review ? () => Promise.resolve() : (data, presentation, packageVersion) =>
+          record(playing, data, presentation, packageVersion)}
         leave={() => leaveGame(playing)}
         newGame={async (level, options) => {
           await saves.current.catch(() => undefined)
@@ -1020,33 +1004,6 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
             await open(playing.game, level, undefined, playing.pack, { playOptions: options })
           }
         }}/>
-      : playing && LegacyPlayer ? <LegacyPlayer key={playing.session.id} session={playing.session} level={playing.level} pack={playing.pack}
-        preferences={playingPreferences} reader={reader} seedShare={playedSeedCode ? <SeedShare code={playedSeedCode}/> : undefined}
-        bestMs={playing.challenge ? undefined : Number.isFinite(bestMs) ? bestMs : undefined}
-        bestScore={playing.challenge ? undefined : bestScore || undefined}
-        testMode={Boolean(account?.testRole)} reportResult={playing.review ? () => undefined : reportResult} celebrateMilestone={playing.review ? undefined : celebrateMilestone} persist={playing.review ? () => Promise.resolve() : data => record(playing, data)}
-        launch={playing.challenge || playing.replay ? undefined : async level => {
-          await saves.current.catch(() => undefined)
-          try { await refreshLocal() } finally {
-            await open(playing.game, level, undefined, playing.pack, { playOptions: playing.session.data.playOptions })
-          }
-        }}
-        sync={syncSavedProgress}
-        challenge={playing.challenge ? { occurrenceId: playing.challenge.occurrenceId, slotId: playing.challenge.slotId,
-          game: playing.challenge.game, attemptId: playing.challenge.attemptId, endsAt: playing.challenge.endsAt,
-          rules: playing.challenge.rules } : undefined}
-        replay={playing.replay}
-        leaderboard={playingLeaderboardPath ? { open: () => viewLeaderboard(playingLeaderboardPath) } : undefined}
-        leave={() => leaveGame(playing)}
-        finish={playing.challenge || playing.replay ? undefined : () => perform(async () => {
-          await saves.current.catch(() => undefined)
-          try { await refreshLocal() }
-          finally { await finishGame(playing) }
-        })}
-        reset={playing.challenge ? () => undefined : () => perform(async () => {
-          await deleteAttempt(playing.head.id)
-          await open(playing.game, playing.level, undefined, playing.pack, { replace: true, roadmapScrollY: playing.roadmapScrollY })
-        })}/>
       : inChallenges && challengeBoard ? <ChallengeBoard occurrenceId={challengeOccurrence!} gameId={challengeGame!}
         accountId={account?.id} online={online} back={() => back('/challenges/' + challengeOccurrence)}/>
       : inChallenges ? <ChallengesPage occurrenceId={challengeOccurrence} accountId={account?.id} online={online}
@@ -1056,19 +1013,13 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         openDay={occurrenceId => go('/challenges/' + occurrenceId)}
         openToday={() => go('/challenges')}
         openBoard={(occurrenceId, game) => go('/challenges/' + occurrenceId + '/' + game)}/>
-      : openGame && path === openGame.url + '/seed' &&
-          (openGame.seed || (hasCartridgeRuntime(openGame.id) && openGame.playSeed))
-        ? (hasCartridgeRuntime(openGame.id)
-          ? <CartridgeSeedScreen key={openGame.id + ':' + (seedCodeParam ?? '')}
-            game={openGame} manifest={cartridgeManifest(openGame.id)!} locales={cartridgeLocales(openGame.id)}
-            initialCode={seedCodeParam} preferences={prefs ?? {}} theme={theme} reader={reader}
-            launch={level => open(openGame, level, undefined, undefined)}
-            back={() => back(openGame.url)}/>
-          : <SeedScreen key={openGame.id + ':' + (seedCodeParam ?? '')} game={openGame} initialCode={seedCodeParam}
-            launch={async (level, options) => { await open(openGame, level, undefined, undefined,
-              { playOptions: options?.playOptions }) }}
-            back={() => back(openGame.url)}/>)
-      : openGame && path === openGame.url + '/settings' && hasCartridgeRuntime(openGame.id) &&
+      : openGame && path === openGame.url + '/seed' && openGame.playSeed
+        ? <CartridgeSeedScreen key={openGame.id + ':' + (seedCodeParam ?? '')}
+          game={openGame} manifest={cartridgeManifest(openGame.id)!} locales={cartridgeLocales(openGame.id)}
+          initialCode={seedCodeParam} preferences={prefs ?? {}} theme={theme} reader={reader}
+          launch={level => open(openGame, level, undefined, undefined)}
+          back={() => back(openGame.url)}/>
+      : openGame && path === openGame.url + '/settings' &&
           (openGame.playOptions?.length ?? 0) > 0
         ? <GameSettings game={openGame} preferences={prefs ?? {}} updatePreferences={changePrefs}
           back={() => back(openGame.url)}/>
@@ -1085,12 +1036,12 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       : openGame?.leaderboards && leaderboardPack ? <LeaderboardPackView game={openGame} packId={leaderboardPack.id}
         revision={leaderboardPack.revision} accountId={account?.id} online={online}
         back={() => back(openGame.url + '/leaderboards')} link={link}/>
-      : openGame?.guide && path === openGame.url + '/how-to' ? <GameGuide game={openGame.title} menuUrl={openGame.url}
+      : openGame?.guide && path === openGame.url + '/how-to' ? <GameGuide game={knownMessage(t, openGame.title)} gameId={openGame.id} menuUrl={openGame.url}
         sections={openGame.guide} cardArt={openGame.cardArt} wideArt={openGame.wideArt} intro={openGame.guideIntro}
         theme={theme} reader={reader} leave={event => backLink(event, openGame.url)}/>
       : openGame?.history && path === openGame.url + '/history' ? <GameHistory game={openGame} sessions={sessions} levels={savedLevels} packs={packs}
         leave={() => back(openGame.url)} replay={level => perform(() => open(openGame, level))} canPlay={canPlay(openGame)}/>
-      : openGame?.packs && path === openGame.url + '/packs' ? <PackCatalog gameTitle={openGame.title}
+      : openGame?.packs && path === openGame.url + '/packs' ? <PackCatalog gameTitle={knownMessage(t, openGame.title)}
         presentation={openGame.packs} packs={packs.filter(pack => pack.data.game === openGame.id && packVisible(pack))}
         completed={completed} sessions={sessions} status={packStatuses[openGame.id] ?? 'loading'}
         retry={() => setPackRetry(attempt => attempt + 1)} leave={() => back(openGame.url)} facts={packFacts}
@@ -1122,72 +1073,49 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
             <p role={packProblem ? 'alert' : 'status'}>{(packProblem && knownMessage(t, packProblem)) || t('Loading pack…')}</p></section>
       : openGame && path === openGame.url ? (() => {
         const menuItems: GameMenuItem[] = []
-        if (openGame.menu) {
-          if (openGame.seed) menuItems.push({ key: 'seed', label: t('Play a seed'),
-            icon: <GameMenuActionIcon action="play-seed"/>, href: openGame.url + '/seed',
-            open: event => link(event, openGame.url + '/seed') })
-          if (openGame.packs) menuItems.push({ key: 'packs', label: t('Packs'),
-            icon: <GameMenuActionIcon action="packs"/>, href: openGame.url + '/packs',
-            open: event => link(event, openGame.url + '/packs') })
-          if (openGame.leaderboards && (showBetaGames || !openGame.beta)) menuItems.push({ key: 'leaderboards', label: t('Leaderboards'),
-            icon: <GameMenuActionIcon action="leaderboards"/>, href: openGame.url + '/leaderboards',
-            open: event => link(event, openGame.url + '/leaderboards') })
-          if (openGame.history) menuItems.push({ key: 'history', label: t('History'),
-            icon: <GameMenuActionIcon action="history"/>, href: openGame.url + '/history',
-            open: event => link(event, openGame.url + '/history') })
-          if (openGame.guide) menuItems.push({ key: 'guide', label: t('How to play'),
-            icon: <GameMenuActionIcon action="how-to-play"/>, href: openGame.url + '/how-to',
-            open: event => link(event, openGame.url + '/how-to') })
-        } else {
-          for (const action of openGame.menuActions ?? []) {
-            if (action.id === 'play-seed') {
-              if (!openGame.playSeed) continue
-              menuItems.push({ key: 'seed', label: t(action.label), icon: <GameMenuActionIcon action="play-seed"/>,
-                href: openGame.url + '/seed', open: event => link(event, openGame.url + '/seed') })
-            } else if (action.id === 'packs') {
-              if (!openGame.packs) continue
-              menuItems.push({ key: 'packs', label: t(action.label), icon: <GameMenuActionIcon action="packs"/>,
-                href: openGame.url + '/packs', open: event => link(event, openGame.url + '/packs') })
-            } else if (action.id === 'leaderboards') {
-              if (!openGame.leaderboards || (!showBetaGames && openGame.beta)) continue
-              menuItems.push({ key: 'leaderboards', label: t(action.label), icon: <GameMenuActionIcon action="leaderboards"/>,
-                href: openGame.url + '/leaderboards', open: event => link(event, openGame.url + '/leaderboards') })
-            } else if (action.id === 'history') {
-              if (!openGame.history) continue
-              menuItems.push({ key: 'history', label: t(action.label), icon: <GameMenuActionIcon action="history"/>,
-                href: openGame.url + '/history', open: event => link(event, openGame.url + '/history') })
-            } else if (action.id === 'how-to-play') {
-              if (!openGame.guide) continue
-              menuItems.push({ key: 'guide', label: t(action.label), icon: <GameMenuActionIcon action="how-to-play"/>,
-                href: openGame.url + '/how-to', open: event => link(event, openGame.url + '/how-to') })
-            }
-          }
-          if (hasCartridgeRuntime(openGame.id) && (openGame.playOptions?.length ?? 0) > 0) {
-            menuItems.push({ key: 'settings', label: t('Game settings'), icon: <GameMenuActionIcon action="settings"/>,
-              href: openGame.url + '/settings', open: event => link(event, openGame.url + '/settings') })
+        for (const action of openGame.menuActions ?? []) {
+          if (action.id === 'play-seed') {
+            if (!openGame.playSeed) continue
+            menuItems.push({ key: 'seed', label: knownMessage(t, action.label, openGame.id), icon: <GameMenuActionIcon action="play-seed"/>,
+              href: openGame.url + '/seed', open: event => link(event, openGame.url + '/seed') })
+          } else if (action.id === 'packs') {
+            if (!openGame.packs) continue
+            menuItems.push({ key: 'packs', label: knownMessage(t, action.label, openGame.id), icon: <GameMenuActionIcon action="packs"/>,
+              href: openGame.url + '/packs', open: event => link(event, openGame.url + '/packs') })
+          } else if (action.id === 'leaderboards') {
+            if (!openGame.leaderboards || (!showBetaGames && openGame.beta)) continue
+            menuItems.push({ key: 'leaderboards', label: knownMessage(t, action.label, openGame.id), icon: <GameMenuActionIcon action="leaderboards"/>,
+              href: openGame.url + '/leaderboards', open: event => link(event, openGame.url + '/leaderboards') })
+          } else if (action.id === 'history') {
+            if (!openGame.history) continue
+            menuItems.push({ key: 'history', label: knownMessage(t, action.label, openGame.id), icon: <GameMenuActionIcon action="history"/>,
+              href: openGame.url + '/history', open: event => link(event, openGame.url + '/history') })
+          } else if (action.id === 'how-to-play') {
+            if (!openGame.guide) continue
+            menuItems.push({ key: 'guide', label: knownMessage(t, action.label, openGame.id), icon: <GameMenuActionIcon action="how-to-play"/>,
+              href: openGame.url + '/how-to', open: event => link(event, openGame.url + '/how-to') })
           }
         }
-        const menuManifest = !openGame.menu ? cartridgeManifest(openGame.id) : undefined
-        const quickPlay = !openGame.menu && openGame.menuActions?.some(action => action.id === 'quick-play')
+        if ((openGame.playOptions?.length ?? 0) > 0) {
+          menuItems.push({ key: 'settings', label: t('Game settings'), icon: <GameMenuActionIcon action="settings"/>,
+            href: openGame.url + '/settings', open: event => link(event, openGame.url + '/settings') })
+        }
+        const menuManifest = cartridgeManifest(openGame.id)
+        const quickPlay = openGame.menuActions?.some(action => action.id === 'quick-play')
         const menuPreferences = { ...prefs, [showBetaGamesKey]: showBetaGames }
-        return <GameMenu title={openGame.title} gameId={openGame.id} mascot={openGame.mascot} beta={openGame.beta}
+        return <GameMenu title={knownMessage(t, openGame.title)} gameId={openGame.id} mascot={openGame.mascot} beta={openGame.beta}
           favorite={gameFavorite(openGame)} leave={() => back('/')}>
           {continueRow(openGame.id)}
           {!canPlay(openGame) && <p className="notice">{t(openGame.connectMessage, { game: knownMessage(t, openGame.title) })}</p>}
-          {openGame.menu?.({ canPlay: canPlay(openGame), online, profile,
-            preferences: menuPreferences, updatePreferences: changePrefs,
-            params: new URLSearchParams(location.search),
-            launch: async (level, launchOptions) => { await open(openGame, level, undefined, undefined,
-              { playOptions: launchOptions?.playOptions }) }, perform })}
           {quickPlay && menuManifest && <GameQuickPlay game={openGame} manifest={menuManifest}
             locales={cartridgeLocales(openGame.id)} profile={profile} canPlay={canPlay(openGame)}
             preferences={menuPreferences}
             launch={level => open(openGame, level, undefined, undefined)} theme={theme} reader={reader}/>}
-          {!openGame.menu && !quickPlay && openGame.packs && <PacksPrimary gameTitle={openGame.title}
+          {!quickPlay && openGame.packs && <PacksPrimary gameTitle={knownMessage(t, openGame.title)}
             packs={packs.filter(pack => pack.data.game === openGame.id && packVisible(pack))}
             status={packStatuses[openGame.id] ?? 'loading'} retry={() => setPackRetry(attempt => attempt + 1)}
             open={() => go(openGame.url + '/packs')}/>}
-          <GameMenuLinks items={menuItems} label={t('{game} menu', { game: openGame.title })}/>
+          <GameMenuLinks items={menuItems} label={t('{game} menu', { game: knownMessage(t, openGame.title) })}/>
         </GameMenu>
       })()
       : inAbout ? <section className="panel about-page" aria-labelledby="about-heading">
@@ -1197,7 +1125,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
         <p>{t('2048 is based on the original game by Gabriele Cirulli, released under the MIT license.')} <a href="https://github.com/gabrielecirulli/2048">{t('Original 2048')}</a></p>
         <a className="secondary" href="https://github.com/Trustadz/aviarium">{t("Aviarium on GitHub")}</a>
       </section>
-      : inAdmin && online && account?.role === 'admin' ? <Admin key={account.id} account={account}/>
+      : inAdmin && online && account?.role === 'admin' ? <Admin key={account.id} account={account} testEnvironment={testEnvironment}/>
       : <section className="panel"><h1>{t("Access required")}</h1><p>{t("Sign in with an authorized account.")}</p><button className="secondary" onClick={() => go('/')}>{t("Return to library")}</button></section>}
       </Suspense>}
     </main>
@@ -1316,11 +1244,6 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
   </div>
 }
 
-
-async function legacyAttempt(game: WebGame, level: GameLevel, pack?: PackRevision, playOptions?: PlayOptions) {
-  if (!game.createAttempt) throw new Error('This game is not available in this version.')
-  return game.createAttempt(level, pack, playOptions)
-}
 
 function placeholderAttempt(gameId: string, level: GameLevel, playOptions?: PlayOptions): GameAttempt {
   return {

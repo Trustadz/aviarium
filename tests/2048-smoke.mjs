@@ -28,6 +28,7 @@ const playerToken = randomUUID()
 const goalToken = randomUUID()
 const adminToken = randomUUID()
 const challengeToken = randomUUID()
+const personalBestToken = randomUUID()
 const playerHeaders = { Cookie: 'aviarium-test=' + playerToken }
 const goalHeaders = { Cookie: 'aviarium-test=' + goalToken }
 const adminHeaders = { Cookie: 'aviarium-test=' + adminToken }
@@ -96,6 +97,7 @@ try {
     ['2048 Goal', '2048 Goal', 'user', goalToken],
     ['2048 Admin', '2048 Admin', 'admin', adminToken],
     ['2048 Challenger', '2048 Challenger', 'user', challengeToken],
+    ['2048 Personal Best', '2048 Personal Best', 'user', personalBestToken],
   ]) {
     for (let attempt = 0; ; attempt += 1) {
       try {
@@ -246,6 +248,8 @@ try {
   assert.equal(await frame.locator('.cds-gameplay-header h1').innerText(), '2048')
   assert.equal(await frame.locator('.cds-gameplay-header-subtitle').innerText(), 'Quick Play · Classic')
   assert.match(await frame.locator('.cds-gameplay-header').innerText(), /Score: 0/)
+  assert.equal(await frame.locator('.cds-gameplay-header-best').innerText(), 'Best: —',
+    '2048 reserves the previous-best stat before a completed run')
   assert.equal(await frame.evaluate(() => getComputedStyle(document.body).backgroundColor),
     'rgb(243, 231, 200)', 'the 2048 runtime keeps the current-release light background')
   assert.equal(await page.locator('main').evaluate(element => getComputedStyle(element).backgroundColor),
@@ -318,6 +322,7 @@ try {
   await page.getByRole('button', { name: 'Auto solve', exact: true }).click()
   await page.locator('.result-sheet-overlay').waitFor({ timeout: 20_000 })
   await page.getByRole('heading', { name: 'Game over', exact: true }).waitFor({ timeout: 20_000 })
+  await page.locator('.result-leaderboard').waitFor({ timeout: 20_000 })
   assert.equal(await board.getAttribute('aria-disabled'), 'true')
   const completed = await until(() => localSaveFor(quickLevelId, true), 'the completed 2048 save')
   assert.equal(completed.data.completed, true)
@@ -334,6 +339,8 @@ try {
   const newBoard = await boardOf(newFrame)
   const newSave = await firstNewSave(newBoard, ['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp'],
     'the new 2048 save')
+  assert.equal(Number((await newFrame.locator('.cds-gameplay-header-best').innerText()).replace(/[^0-9]/g, '')),
+    completed.data.score, 'the new 2048 run shows the previous completed best score')
   assert.ok(newSave.data.level !== quickLevelId)
   assert.equal(newSave.data.completed, false)
   await page.goto(origin + '/games/2048/history', { waitUntil: 'domcontentloaded' })
@@ -480,21 +487,23 @@ try {
   console.log('2048 smoke: leaderboard seed removal passed')
   // 2048 remains a Daily Challenge game: start and complete one through the
   // generic challenge endpoints and verify both challenge and score results.
+  const challengeNow = new Date().toISOString().slice(0, 10) + 'T12:00:00.000Z'
+  const challengeClock = { 'X-Aviarium-Test-Now': challengeNow }
   await request('/api/admin/challenges/settings', { method: 'PATCH', headers: adminHeaders, body: {
     enabled: true, gameLimit: 1, gameSelections: [{ game: '2048', options: {} }],
   } })
-  await request('/api/admin/challenges/generate', { method: 'POST', headers: adminHeaders, body: {} })
-  const day = await request('/api/challenges', { headers: challengeHeaders })
+  await request('/api/admin/challenges/generate', { method: 'POST', headers: { ...adminHeaders, ...challengeClock }, body: {} })
+  const day = await request('/api/challenges', { headers: { ...challengeHeaders, ...challengeClock } })
   const slot = day.slots.find(item => item.game === '2048')
   assert.ok(slot, 'test mode offers a 2048 daily challenge')
   const start = await request('/api/challenges/slots/' + slot.id + '/start', {
-    method: 'POST', headers: challengeHeaders, body: {},
+    method: 'POST', headers: { ...challengeHeaders, ...challengeClock }, body: {},
   })
   const challengeLevel = start.slot.level
   const challengeAttempt = createTwenty48Attempt(challengeLevel)
   const challengeCompletion = autoSolveTwenty48(challengeLevel, challengeAttempt)
   assert.ok(challengeCompletion, 'the 2048 challenge board completes under Auto Solve')
-  const challengeDone = await request('/api/progress', { method: 'POST', headers: challengeHeaders, body: {
+  const challengeDone = await request('/api/progress', { method: 'POST', headers: { ...challengeHeaders, ...challengeClock }, body: {
     sessionId: start.sessionId, mutationId: randomUUID(), baseRevision: 0, archived: false,
     updatedAt: Date.now(),
     data: { ...challengeAttempt, board: challengeCompletion.board, score: challengeCompletion.score,
@@ -504,7 +513,7 @@ try {
   } })
   assert.equal(challengeDone.challenge.status, 'completed')
   const challengeBoard = await request('/api/challenges/' + day.occurrence.id + '/slots/2048/board',
-    { headers: challengeHeaders })
+    { headers: { ...challengeHeaders, ...challengeClock } })
   assert.ok(challengeBoard.total >= 1)
   const challengeGeneral = await request(boardUrl('quick:classic') + '/records?offset=0&limit=50',
     { headers: challengeHeaders })
@@ -514,6 +523,103 @@ try {
   assert.equal(challengeRow.level, undefined)
 
   console.log('2048 smoke: Daily Challenge passed')
+
+  // The runtime receives the viewer's active best on the primary score board.
+  // A first completion celebrates; a deliberately raised server best prevents
+  // celebration on the next run, both online and after an offline resume.
+  const bestContext = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 393, height: 852 },
+    isMobile: true, hasTouch: true, colorScheme: 'light', reducedMotion: 'no-preference' })
+  await bestContext.addCookies([{ name: 'aviarium-test', value: personalBestToken, url: origin }])
+  const bestPage = await bestContext.newPage()
+  bestPage.on('pageerror', error => errors.push('personal best: ' + error.message))
+  await bestPage.goto(origin + '/games/2048', { waitUntil: 'domcontentloaded' })
+  await bestPage.getByRole('heading', { name: '2048', level: 1 }).waitFor()
+  await bestPage.getByRole('button', { name: 'Start puzzle', exact: true }).click()
+  let bestFrame = await runtimeFrame(bestPage)
+  await bestPage.getByRole('button', { name: 'Auto solve', exact: true }).click()
+  await bestPage.locator('.result-sheet-overlay').waitFor({ timeout: 20_000 })
+  assert.ok(await bestPage.locator('.result-sheet-overlay').getAttribute('data-variant'),
+    'a first 2048 completion celebrates without a previous leaderboard best')
+
+  const { rows: [{ id: personalBestUser }] } = await db.query(
+    "SELECT id FROM users WHERE subject='2048 Personal Best'")
+  const bestResult = await until(async () => {
+    const { rows: [row] } = await db.query(`SELECT id, score_value FROM leaderboard_results
+      WHERE owner_id=$1 AND game_id='2048' AND board_key='quick:classic' AND status='active'
+      ORDER BY recorded_at DESC LIMIT 1`, [personalBestUser])
+    return row
+  }, 'the first personal-best leaderboard result')
+  const readBoardCache = () => bestPage.evaluate(async () => {
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('aviarium')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      return await new Promise((resolve, reject) => {
+        const read = database.transaction('leaderboardCache').objectStore('leaderboardCache').getAll()
+        read.onsuccess = () => resolve(read.result.filter(row => row.kind === 'board' && row.boardKey === 'quick:classic')
+          .map(row => row.value))
+        read.onerror = () => reject(read.error)
+      })
+    } finally { database.close() }
+  })
+  await until(async () => (await readBoardCache()).includes(Number(bestResult.score_value)),
+    'the result sheet to refresh the cached board best')
+  await db.query('UPDATE leaderboard_results SET score_value=$2 WHERE id=$1', [bestResult.id, 1_000_000_000])
+
+  await bestPage.getByRole('button', { name: 'New game', exact: true }).click()
+  await bestPage.locator('.result-sheet-overlay').waitFor({ state: 'detached', timeout: 20_000 })
+  bestFrame = await runtimeFrame(bestPage)
+  assert.equal((await bestFrame.locator('.cds-gameplay-header-best').innerText()).replace(/[^0-9]/g, ''),
+    '1000000000', 'the gameplay header shows the active leaderboard Best score')
+  await bestPage.getByRole('button', { name: 'Auto solve', exact: true }).click()
+  await bestPage.locator('.result-sheet-overlay').waitFor({ timeout: 20_000 })
+  assert.equal(await bestPage.locator('.result-sheet-overlay').getAttribute('data-variant'), null,
+    '2048 compares against the active leaderboard best, not a locally derived best')
+
+  // Start one more run online, make a move, then resume it after going offline.
+  await bestPage.getByRole('button', { name: 'New game', exact: true }).click()
+  await bestPage.locator('.result-sheet-overlay').waitFor({ state: 'detached', timeout: 20_000 })
+  bestFrame = await runtimeFrame(bestPage)
+  const bestBoard = await boardOf(bestFrame)
+  for (const key of ['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp']) {
+    await bestBoard.focus()
+    await bestBoard.press(key)
+    await delay(200)
+  }
+  await bestPage.getByRole('button', { name: 'Back', exact: true }).click()
+  await bestPage.waitForURL(origin + '/games/2048', { timeout: 20_000 })
+  await until(async () => bestPage.evaluate(() => Boolean(navigator.serviceWorker?.controller)),
+    'service worker control for personal-best offline resume', 20_000)
+  await until(async () => bestPage.evaluate(async () => {
+    const keys = await caches.keys()
+    return keys.some(key => key.startsWith('aviarium-game-2048-'))
+  }), 'the 2048 package for personal-best offline resume', 20_000)
+  await until(async () => bestPage.evaluate(async () => {
+    const keys = await caches.keys()
+    for (const name of keys.filter(key => /^aviarium-[a-f0-9]{12}$/.test(key))) {
+      const cache = await caches.open(name)
+      if (await cache.match('/index.html')) return true
+    }
+    return false
+  }), 'the app shell for personal-best offline resume', 20_000)
+  await bestContext.setOffline(true)
+  await bestPage.goto(origin + '/games/2048', { waitUntil: 'domcontentloaded' })
+  await bestPage.getByRole('heading', { name: '2048', level: 1 }).waitFor({ timeout: 20_000 })
+  await bestPage.getByRole('button', { name: 'Resume', exact: true }).click()
+  const offlineBestFrame = await runtimeFrame(bestPage)
+  await boardOf(offlineBestFrame)
+  assert.equal((await offlineBestFrame.locator('.cds-gameplay-header-best').innerText()).replace(/[^0-9]/g, ''),
+    '1000000000', 'the offline resume shows the cached Best score')
+  await bestPage.getByRole('button', { name: 'Auto solve', exact: true }).click()
+  await bestPage.locator('.result-sheet-overlay').waitFor({ timeout: 20_000 })
+  assert.equal(await bestPage.locator('.result-sheet-overlay').getAttribute('data-variant'), null,
+    'an offline resume uses the cached previous personal best')
+  await bestContext.setOffline(false)
+  await bestContext.close()
+  console.log('2048 smoke: personal best passed')
+
   // Offline playback of the packaged 2048 runtime and a restored save.
   await page.goto(origin + '/games/2048', { waitUntil: 'domcontentloaded' })
   await page.getByRole('heading', { name: '2048', level: 1 }).waitFor()

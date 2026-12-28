@@ -5,9 +5,8 @@ import test from 'node:test'
 
 const root = process.cwd()
 
-// Platform modules must not branch on a game id. Registration, the game
-// modules, and the marketing hero are the explicit allowlist; this list is
-// intentionally shrinking.
+// Platform modules must not branch on a game id. Registration and game
+// modules are the only places that name a game implementation.
 const platformFiles = [
   'apps/server/src/app.ts',
   'apps/server/src/auth.ts',
@@ -31,14 +30,12 @@ const platformFiles = [
   'apps/web/src/Challenges.tsx',
   'apps/web/src/ChallengeSettings.tsx',
   'apps/web/src/GameHistory.tsx',
-  'apps/web/src/game-definitions.ts',
-  'apps/web/src/game-web.ts',
 ]
 
 test('platform modules do not branch on a game id or name', () => {
   for (const file of platformFiles) {
     const source = readFileSync(join(root, file), 'utf8')
     assert.doesNotMatch(source, /['"](?:sudoku|nonograms)['"]/,
-      `${file} contains a game-id string literal; keep it in registration, a game module or the legacy quarantine.`)
+      `${file} contains a game-id string literal; keep it in registration or a game module.`)
   }
 })

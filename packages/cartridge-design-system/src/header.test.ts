@@ -21,7 +21,7 @@ test('the shared gameplay header formats scores for the runtime locale', () => {
 })
 
 test('the shared header renders optional timer and score without reserving absent stats', () => {
-  const labels = { Time: 'Time', Score: 'Score' }
+  const labels = { Time: 'Time', Score: 'Score', Best: 'Best' }
   const withStats = renderToStaticMarkup(createElement(GameplayHeader, {
     title: '2048', subtitle: 'Quick Play', timeMs: 201_000, score: 4096, labels, locale: 'en-US',
   }))
@@ -29,6 +29,16 @@ test('the shared header renders optional timer and score without reserving absen
   assert.match(withStats, />3:21</)
   assert.match(withStats, /Score: 4,096/)
   assert.ok(withStats.indexOf('cds-gameplay-header-time') < withStats.indexOf('cds-gameplay-header-score'))
+  assert.doesNotMatch(withStats, /cds-gameplay-header-best/)
+  const withBest = renderToStaticMarkup(createElement(GameplayHeader, {
+    title: '2048', subtitle: 'Quick Play', score: 4096, bestScore: 2048, labels, locale: 'en-US',
+  }))
+  assert.match(withBest, /Best: 2,048/)
+  assert.ok(withBest.indexOf('cds-gameplay-header-score') < withBest.indexOf('cds-gameplay-header-best'))
+  const noBest = renderToStaticMarkup(createElement(GameplayHeader, {
+    title: '2048', subtitle: 'Quick Play', score: 4096, bestScore: null, labels, locale: 'en-US',
+  }))
+  assert.match(noBest, /Best: —/)
   const withoutStats = renderToStaticMarkup(createElement(GameplayHeader, { title: 'Game', labels }))
   assert.doesNotMatch(withoutStats, /cds-gameplay-header-stats/)
 })
@@ -61,6 +71,7 @@ test('the shared hint trigger stays semantic without a visible cooldown number',
 test('shared labels provide the header vocabulary and keep the compatibility label', () => {
   const labels: readonly string[] = standardPlatformLabelKeys
   assert.ok(labels.includes('Score'))
+  assert.ok(labels.includes('Best'))
   assert.ok(labels.includes('Time'))
   assert.ok(labels.includes('Undo'))
   assert.ok(labels.includes('Undo move'))

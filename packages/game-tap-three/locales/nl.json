@@ -1,0 +1,10 @@
+{
+  "Tap Three": "Drie Tikken",
+  "Tap the button three times to complete the game.": "Tik drie keer op de knop om het spel af te ronden.",
+  "The goal": "Het doel",
+  "Tap the button three times. The game is complete on the third tap.": "Tik drie keer op de knop. Bij de derde tik is het spel afgerond.",
+  "Use the controls": "De bediening",
+  "Select Tap to make a tap. Pause in the top bar hides the game and stops the run. Resume continues the same run.": "Kies Tik om te tikken. Pauze bovenin verbergt het spel en stopt de ronde. Hervatten gaat verder met dezelfde ronde.",
+  "Tap": "Tik",
+  "Tap, {remaining} taps left": "Tik, nog {remaining} tikken"
+}

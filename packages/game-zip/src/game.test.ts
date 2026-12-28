@@ -45,8 +45,8 @@ test('the Zip definition exposes a proof-generating rated game', () => {
 })
 
 test('Zip exposes hints and timer preferences and challenge combinations', () => {
-  assert.equal(zipGame.preferences!.safeParse({ favoriteZip: false, zipHints: false, zipTimer: false }).success, true)
-  assert.equal(zipGame.preferences!.safeParse({ favoriteZip: false }).success, false)
+  assert.equal(zipGame.preferences!.safeParse({ zipHints: false, zipTimer: false }).success, true)
+  assert.equal(zipGame.preferences!.safeParse({ zipHints: false }).success, false)
   const groups = zipGame.challenge?.optionGroups ?? []
   assert.deepEqual(groups.map(group => group.key), ['tier', 'zipHints', 'zipTimer'])
   const tier = groups.find(group => group.key === 'tier')!

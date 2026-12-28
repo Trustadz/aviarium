@@ -210,7 +210,8 @@ export function prepareInitialSave(init: RuntimeInit, level: PublishedLevel) {
   if (init.mode === 'gameplay') save = resumeHintCooldown(save, Date.now())
   if (init.mode === 'gameplay' || init.mode === 'review')
     save = { ...save, aids: aidsFor(init, preferences, level) }
-  return save
+  const ended = save.completed || save.lives === 0
+  return { ...save, ended, resumable: !ended }
 }
 
 export async function newGameLevel(init: RuntimeInit, level: PublishedLevel) {

@@ -1,0 +1,34 @@
+/* Tap Three · blue reference theme. The runtime owns the game surface; the
+   platform owns gameplay chrome outside the isolated document. */
+.tap-three-theme {
+  --surface: #eef4ff;
+  --text: #1e2a44;
+  --muted: #53627f;
+  --accent: #3d6de0;
+  --accent-strong: #2a4fae;
+  --button-text: #ffffff;
+  --tint: #dbe6fb;
+  --border: #b5c5e6;
+  --error-background: #fbe3e3;
+  --error-text: #8a2630;
+  --feedback: #2a4fae;
+  --game-page: #eef4ff;
+  color-scheme: light;
+}
+
+.app[data-theme=dark] .tap-three-theme,
+.app[data-theme=dark].tap-three-theme {
+  --surface: #171f31;
+  --text: #f2f6ff;
+  --muted: #bfcae5;
+  --accent: #8fb4ff;
+  --accent-strong: #b9d1ff;
+  --button-text: #12203f;
+  --tint: #2a3654;
+  --border: #46577d;
+  --error-background: #4a2530;
+  --error-text: #ffd0d6;
+  --feedback: #b9d1ff;
+  --game-page: #171f31;
+  color-scheme: dark;
+}

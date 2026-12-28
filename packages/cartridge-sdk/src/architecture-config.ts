@@ -1,61 +1,49 @@
 import type { BoundaryConfig } from './boundary.js'
+import { generatedCartridges } from './generated.js'
+
+const serverAdapter = 'apps/server/src/cartridge-adapters.ts'
+
+/** Data-compatibility importers that are not ordinary game registration. */
+const compatibilityImporters: Readonly<Record<string, readonly string[]>> = {
+  nonograms: ['apps/server/src/compat/nonogram-boards-v1.ts'],
+}
+
+/** Non-manifest test packages are classified as game logic too. */
+const testPackageDirectories: Readonly<Record<string, string>> = {
+  'game-fixture': 'fixture',
+}
 
 /**
- * Explicit, shrinking legacy boundary list for Phase 1.
+ * Architecture boundaries derived from the discovered manifests.
  *
- * Game packages are already separated. These browser modules are game
- * implementation that still lives under apps/web because player migration is a
- * later phase; they are treated as game code, not platform code. Only the
- * registration adapters below may bridge platform code to a game. Adding a new
- * bridge requires editing this list, which is exactly what the boundary check
- * exists to prevent.
+ * Game packages, runtime directories, owned styles and server adapter
+ * permissions follow the generated manifest registry. The server adapter map
+ * is the one explicit game registration; compatibility importers are named
+ * exceptions for retained data migrations.
  */
-export const architectureConfig: BoundaryConfig = {
-  gamePackages: {
-    sudoku: 'sudoku',
-    nonograms: 'nonograms',
-    'game-2048': '2048',
-    'game-zip': 'zip',
-    'game-minesweeper': 'minesweeper',
-    'game-sokoban': 'sokoban',
-    'game-fixture': 'fixture',
-  },
-  gameRuntimePackages: {
-    sudoku: 'packages/sudoku/runtime/',
-    nonograms: 'packages/nonograms/runtime/',
-    '2048': 'packages/game-2048/runtime/',
-    minesweeper: 'packages/game-minesweeper/runtime/',
-    sokoban: 'packages/game-sokoban/runtime/',
-    zip: 'packages/game-zip/runtime/',
-  },
-  gameUiFiles: {
-    sudoku: [],
-    nonograms: [],
-    '2048': [],
-    zip: [],
-    minesweeper: [],
-  },
-  allowedGameImporters: {
-    sudoku: ['apps/server/src/cartridge-adapters.ts'],
-    nonograms: [
-      'apps/server/src/cartridge-adapters.ts', 'apps/server/src/nonogram-boards.ts',
-    ],
-    '2048': [
-      'apps/server/src/cartridge-adapters.ts',
-    ],
-    zip: ['apps/server/src/cartridge-adapters.ts'],
-    minesweeper: [
-      'apps/server/src/cartridge-adapters.ts',
-    ],
-    sokoban: ['apps/server/src/cartridge-adapters.ts'],
-  },
-  gameCss: {
-    sudoku: ['packages/sudoku/runtime/sudoku.css', 'packages/sudoku/runtime/runtime.css'],
-    nonograms: ['packages/nonograms/runtime/nonograms.css', 'packages/nonograms/runtime/runtime.css'],
-    '2048': ['packages/game-2048/runtime/twenty48.css', 'packages/game-2048/runtime/runtime.css'],
-    zip: ['packages/game-zip/runtime/zip.css', 'packages/game-zip/runtime/runtime.css'],
-    minesweeper: ['packages/game-minesweeper/runtime/minesweeper.css', 'packages/game-minesweeper/runtime/runtime.css'],
-    sokoban: ['packages/game-sokoban/runtime/sokoban.css', 'packages/game-sokoban/runtime/runtime.css'],
-  },
+const gamePackages: Record<string, string> = { ...testPackageDirectories }
+const gameRuntimePackages: Record<string, string> = {}
+const gameCss: Record<string, readonly string[]> = {}
+
+for (const entry of generatedCartridges) {
+  const { manifest } = entry
+  const directory = manifest.runtime.entry.split('/')[1]
+  if (!directory) continue
+  gamePackages[directory] = manifest.id
+  const runtime = manifest.runtime.entry.match(/^(.*\/runtime\/)/)?.[1]
+  if (runtime) gameRuntimePackages[manifest.id] = runtime
+  gameCss[manifest.id] = manifest.runtime.styles
+}
+
+export const architectureConfig: BoundaryConfig & { compatibilityModules: readonly string[] } = {
+  gamePackages,
+  gameRuntimePackages,
+  allowedGameImporters: Object.fromEntries(
+    [...new Set([...Object.values(gamePackages), ...Object.keys(gameCss)])]
+      .map(id => [id, [serverAdapter, ...(compatibilityImporters[id] ?? [])]]),
+  ),
+  gameCss,
   forbiddenGameRuntimeImports: ['react', 'react-dom', 'fastify', 'pg'],
+  /** Named data-compatibility code allowed to name historical game ids. */
+  compatibilityModules: ['apps/web/src/compat/favorites-v1.ts'],
 }

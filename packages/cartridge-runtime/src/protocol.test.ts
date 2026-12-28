@@ -129,6 +129,9 @@ test('result, share and host messages reject invalid payloads', () => {
     locales: {}, platformLabels: {}, resources: {}, workers: {}, challenge: false, replay: false,
   }
   assert.equal(runtimeInitSchema.safeParse(init).success, true)
+  assert.equal(runtimeInitSchema.safeParse({ ...init, personalBest: 0 }).success, true)
+  assert.equal(runtimeInitSchema.safeParse({ ...init, personalBest: Number.NaN }).success, false)
+  assert.equal(runtimeInitSchema.safeParse({ ...init, bestMs: 1, bestScore: 2 }).success, true)
   assert.equal(runtimeInitSchema.safeParse({ ...init, themeMode: 'sepia' }).success, false)
   assert.equal(runtimeMessageSchema.safeParse(status(0)).success, true)
 })

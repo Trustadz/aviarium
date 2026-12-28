@@ -9,7 +9,6 @@ export const generatedGameMetadata = {
       "format": "number",
       "lowerIsBetter": false
     },
-    "favoriteKey": "favorite2048",
     "generation": {
       "version": 1,
       "pool": false
@@ -21,7 +20,13 @@ export const generatedGameMetadata = {
       "format": "time",
       "lowerIsBetter": true
     },
-    "favoriteKey": "favorite",
+    "preferenceKeys": [
+      "mistakes",
+      "timer",
+      "hints",
+      "autoNotes",
+      "autoNoteDeletion"
+    ],
     "generation": {
       "version": 2,
       "pool": false
@@ -33,7 +38,10 @@ export const generatedGameMetadata = {
       "format": "time",
       "lowerIsBetter": true
     },
-    "favoriteKey": "favoriteNonograms",
+    "preferenceKeys": [
+      "nonogramTimer",
+      "nonogramHints"
+    ],
     "generation": {
       "version": 2,
       "pool": false
@@ -45,7 +53,10 @@ export const generatedGameMetadata = {
       "format": "time",
       "lowerIsBetter": true
     },
-    "favoriteKey": "favoriteZip",
+    "preferenceKeys": [
+      "zipHints",
+      "zipTimer"
+    ],
     "generation": {
       "version": 8,
       "pool": true,
@@ -64,7 +75,6 @@ export const generatedGameMetadata = {
       "format": "time",
       "lowerIsBetter": true
     },
-    "favoriteKey": "favoriteMinesweeper",
     "generation": {
       "version": 3,
       "pool": true,
@@ -83,7 +93,17 @@ export const generatedGameMetadata = {
       "format": "time",
       "lowerIsBetter": true
     },
-    "favoriteKey": "favoriteSokoban",
+    "generation": {
+      "version": 1,
+      "pool": false
+    }
+  },
+  "tap-three": {
+    "scoring": {
+      "label": "Time",
+      "format": "time",
+      "lowerIsBetter": true
+    },
     "generation": {
       "version": 1,
       "pool": false

@@ -97,6 +97,19 @@ async function buildModule(entry: string, define: Record<string, string>, format
     throw new Error('Cartridge entry is not self-contained: ' + entry)
   if (Array.isArray(chunk.dynamicImports) && chunk.dynamicImports.length)
     throw new Error('Cartridge entry contains a dynamic import: ' + entry)
+  const modules = chunk.modules as Record<string, unknown> | undefined
+  if (modules) {
+    const ownPackage = entry.split('/').slice(0, 2).join('/') + '/'
+    const sharedPackages = ['packages/cartridge-design-system/', 'packages/cartridge-runtime/',
+      'packages/cartridge-sdk/', 'packages/game-sdk/']
+    for (const id of Object.keys(modules)) {
+      const file = normalize(relative(root, id))
+      if (!file.startsWith('packages/') || file.startsWith(ownPackage)) continue
+      if (sharedPackages.some(prefix => file.startsWith(prefix))) continue
+      if (file.startsWith('packages/')) throw new Error('Cartridge bundle contains a foreign package input: ' +
+        file + ' in ' + entry)
+    }
+  }
   const code = String(chunk.code ?? '')
   scriptSafety(code, entry)
   return { code, fileName: String(chunk.fileName ?? fileName) }
@@ -228,9 +241,6 @@ async function main() {
   const packages = []
   for (const entry of entries) {
     const manifest = entry.manifest
-    // Phase 2 packages only self-contained cartridge entries. Legacy browser
-    // adapters remain un-packaged until their game migration phase.
-    if (!manifest.runtime.entry.startsWith('packages/')) continue
     packages.push(await buildPackage(manifest))
   }
   writeFileSync(join(outputRoot, 'cartridges.json'), JSON.stringify({ version: 1, packages }, null, 2) + '\n')

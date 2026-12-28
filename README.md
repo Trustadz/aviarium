@@ -54,14 +54,18 @@ From a terminal with the GitHub CLI, use `gh workflow run container.yml --ref ma
 
 ## Architecture
 
-- `apps/web` holds the launcher, library, admin screens, IndexedDB, and PWA.
-- `apps/server` holds the Fastify API, PostgreSQL migrations, OIDC, seed pool worker, and backup runner.
-- `packages/game-sdk` provides renderer-neutral game and result types.
+- `apps/web` holds the launcher, library, isolated cartridge host, IndexedDB, and PWA.
+- `apps/server` holds the Fastify API, cartridge adapters, PostgreSQL migrations, OIDC, seed pool worker, and backup runner.
+- `packages/game-sdk` provides renderer-neutral game, pack, attempt, leaderboard, and presentation contracts.
+- `packages/cartridge-sdk` provides manifest validation, generated registration, theme generation, and dependency-boundary enforcement.
+- `packages/cartridge-runtime` provides the versioned isolated runtime protocol, client, and package helpers.
+- `packages/cartridge-design-system` provides shared game-facing controls and layout primitives.
 - `packages/sudoku` holds the deterministic rules, versioned save contract, generator, grader, and solver.
 - `packages/nonograms` holds the Nonograms rules, content and save contracts, solver, and generator.
 - `packages/game-2048` holds the seeded 2048 rules and save/replay contract.
 - `packages/game-zip` holds Zip's measured-tier rules, solver, generator, and seed-pool hooks.
 - `packages/game-minesweeper` holds the seeded Minesweeper board generator, first-click opening, save/replay contract, and leaderboard result.
 - `packages/game-sokoban` holds Sokoban's push rules, deterministic tier generator, and save replay.
+- `packages/game-tap-three` is the permanent test-environment-only reference cartridge.
 
 See [game registration and data contracts](docs/architecture.md).

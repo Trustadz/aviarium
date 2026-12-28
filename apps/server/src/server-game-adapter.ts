@@ -26,11 +26,7 @@ function defaultParseBoard(key: string): LeaderboardBoardKey | undefined {
   return { key, kind: 'level', meta: {}, levelId, levelRevision }
 }
 
-/**
- * Transitional bridge from the new GameDefinition to the existing ServerGame
- * shape. It lets the registry become the source of truth before the remaining
- * platform modules drop the legacy interface.
- */
+/** Server-side view of one GameDefinition for pack, save, progress and leaderboard modules. */
 export function serverGameFromDefinition(
   definition: GameDefinition<any, any, any, any>,
   options: { seedSharing?: boolean } = {},
@@ -38,6 +34,7 @@ export function serverGameFromDefinition(
   function facts(value: PresentationFacts | undefined) {
     return value === undefined ? undefined : presentationFactsSchema.parse(value)
   }
+  const packs = definition.packs
   const boardKey = (level: LevelRecord) =>
     definition.leaderboard?.board?.(level as GameLevel) ?? defaultBoard(level)
   const extraResults = definition.leaderboard?.extraResults
@@ -47,6 +44,7 @@ export function serverGameFromDefinition(
     ...mutationStatus,
     ...challengeMutationField,
     presentation: presentationFactsSchema.optional(),
+    cartridgeVersion: z.number().int().positive().optional(),
     // This descriptor is only a fallback for a missing level. A stale
     // generator version cannot invalidate a save against a published board.
     ...(definition.generation?.quickPlay ? { quickPlay: definition.generation.quickPlay.optional().catch(undefined) } : {}),
@@ -64,21 +62,21 @@ export function serverGameFromDefinition(
       level: level => facts(definition.presentation?.level?.(level as never)),
       pack: pack => facts(definition.presentation?.pack?.(pack as never)),
     } } : {}),
-    packs: {
-      readManifest: input => definition.packs.schemas.manifest.parse(input),
-      readDraft: input => definition.packs.schemas.draft.parse(input),
-      async verify(input, prior) {
+    ...(packs ? { packs: {
+      readManifest: (input: unknown) => packs.schemas.manifest.parse(input),
+      readDraft: (input: unknown) => packs.schemas.draft.parse(input),
+      async verify(input: PackDocument, prior: readonly LevelRecord[]) {
         try {
-          return await definition.packs.verify(input, prior as readonly StoredLevel[])
+          return await packs.verify(input, prior as readonly StoredLevel[])
         } catch (error) {
           if (error instanceof GameRuleError)
             throw new HttpError(422, error.code as never, error.values as never)
           throw error
         }
       },
-      levels: pack => definition.packs.materialize(pack),
-      builtIn: definition.packs.builtIn,
-    },
+      levels: (pack: PackRevision) => packs.materialize(pack),
+      builtIn: packs.builtIn,
+    } } : {}),
     leaderboards: definition.leaderboard && {
       cooldown: definition.leaderboard.cooldown ?? true,
       quickBoards: (definition.leaderboard.quickBoards ?? [])

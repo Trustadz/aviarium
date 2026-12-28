@@ -30,12 +30,13 @@ export async function createGeneratedLevel(
   const level: GameLevel = generation.materialize
     ? await generation.materialize(seed, options as never, content)
     : {
-        id: generatedId(definition, seed), revision: 1, ruleset: content.ruleset, title: content.title,
+        game: definition.id, id: generatedId(definition, seed), revision: 1, ruleset: content.ruleset, title: content.title,
         source: 'Generated', seed, generatorVersion: content.generatorVersion,
         ...(content.grid ? { grid: content.grid } : {}),
         ...(content.content !== undefined ? { content: content.content } : {}),
         ...(content.difficulty ? { difficulty: content.difficulty } : {}),
       } as GameLevel
+  if (!level.game) level.game = definition.id
   const presentation = definition.presentation?.level?.(level as never)
   const parsedPresentation = presentation === undefined ? undefined : presentationFactsSchema.parse(presentation)
   if (parsedPresentation !== undefined) level.presentation = parsedPresentation

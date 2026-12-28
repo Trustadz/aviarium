@@ -17,9 +17,9 @@ async function player(request: FastifyRequest) {
 }
 
 function levelsWithFacts(game: ServerGame, pack: PackRevision) {
-  return game.packs.levels(pack).map(level => {
+  return (game.packs?.levels(pack) ?? []).map(level => {
     const facts = game.presentation?.level?.(level)
-    return facts === undefined ? level : { ...level, presentation: facts }
+    return { ...level, game: level.game ?? game.id, ...(facts === undefined ? {} : { presentation: facts }) }
   })
 }
 
@@ -36,7 +36,7 @@ async function publishRevision(db: PoolClient, game: ServerGame, pack: PackRevis
   const packFacts = game.presentation?.pack?.(pack)
   await db.query('INSERT INTO pack_revisions(pack_id,revision,data,presentation) VALUES($1,$2,$3,$4)',
     [pack.id, pack.revision, pack.data, packFacts === undefined ? null : JSON.stringify(packFacts)])
-  for (const level of game.packs.levels(pack)) {
+  for (const level of game.packs?.levels(pack) ?? []) {
     const levelFacts = game.presentation?.level?.(level)
     await db.query(`INSERT INTO published_levels(id,revision,ruleset,title,grid,difficulty,source,author_id,
       seed,generator_version,validation,catalog_visible,pack,game_id,content,presentation)
@@ -55,7 +55,9 @@ async function bundledCover(file: string) {
 }
 
 export async function seedPacks(db: PoolClient, game: ServerGame) {
-  for (const { id, revision, coverFile, chapterCoverFiles, data: source } of game.packs.builtIn) {
+  const packs = game.packs
+  if (!packs) return
+  for (const { id, revision, coverFile, chapterCoverFiles, data: source } of packs.builtIn) {
     const owner = (await db.query<{ game_id: string; owner_id: string | null }>('SELECT game_id,owner_id FROM packs WHERE id=$1', [id])).rows[0]
     if (owner && (owner.game_id !== game.id || owner.owner_id)) throw new Error('Conflicting built-in pack ID: ' + id)
 
@@ -86,7 +88,7 @@ export async function seedPacks(db: PoolClient, game: ServerGame) {
         const updated = withArtwork(existing.data)
         if (updated.cover !== existing.data.cover ||
             updated.chapters.some((chapter, index) => chapter.cover !== existing.data.chapters[index].cover)) {
-          readPackDraft(game.packs, updated)
+          readPackDraft(packs, updated)
           await db.query('UPDATE pack_revisions SET data=$3 WHERE pack_id=$1 AND revision=$2', [id, revision, updated])
           await db.query('UPDATE packs SET draft=$3 WHERE id=$1 AND owner_id IS NULL AND published_revision=$2',
             [id, revision, updated])
@@ -101,7 +103,7 @@ export async function seedPacks(db: PoolClient, game: ServerGame) {
             WHERE pack_id=$1 AND revision=$2`, [id, revision, JSON.stringify(packFacts)])
         }
       }
-      for (const level of game.packs.levels({ id, revision, builtIn: true, data })) {
+      for (const level of packs.levels({ id, revision, builtIn: true, data })) {
         const levelFacts = game.presentation?.level?.(level)
         if (levelFacts === undefined) continue
         await db.query(`UPDATE published_levels SET presentation=COALESCE(presentation,$4)
@@ -109,7 +111,7 @@ export async function seedPacks(db: PoolClient, game: ServerGame) {
       }
       continue
     }
-    const data = await game.packs.verify(readPackDraft(game.packs, withArtwork(source)), [])
+    const data = await packs.verify(readPackDraft(packs, withArtwork(source)), [])
     await db.query(`INSERT INTO packs(id,draft,published_revision,game_id) VALUES($1,$2,$3,$4)
       ON CONFLICT (id) DO UPDATE SET draft=excluded.draft,published_revision=excluded.published_revision
       WHERE packs.owner_id IS NULL AND packs.published_revision < excluded.published_revision`, [id, data, revision, game.id])
@@ -118,6 +120,7 @@ export async function seedPacks(db: PoolClient, game: ServerGame) {
 }
 
 export function registerPacks(app: FastifyInstance, game: ServerGame, prefix: string) {
+  if (!game.packs) return
   const path = (route: string) => prefix + route
   app.get(path('/packs'), async request => {
     await player(request)

@@ -9,6 +9,8 @@ import {
   type RuntimeHint, type RuntimeHintAction, type RuntimeInit, type RuntimeMessage, type RuntimeProtocolVersion,
   type RuntimeResult, type RuntimeSharePayload,
 } from '../../../packages/cartridge-runtime/src/index.js'
+import { attemptHeader } from '../../../packages/game-sdk/src/progress.js'
+import { preparedLevel } from './cartridge-preparation.js'
 import { openGameDownload } from './offline.js'
 import { downloadDevPackage } from './dev-package.js'
 
@@ -18,7 +20,7 @@ export interface LoadedCartridgePackage {
 }
 
 export interface CartridgeHostCallbacks {
-  onReady(ready: { capabilities: NonNullable<RuntimeInit['capabilities']>; controls: RuntimeInit['controls'] }): void
+  onReady(ready: { capabilities: NonNullable<RuntimeInit['capabilities']>; controls: RuntimeInit['controls']; packageVersion: number }): void
   onStatus(status: { controls: RuntimeControlAvailability; completed: boolean }): void
   onCheckpoint(checkpoint: { data: unknown; presentation?: PresentationFacts; completed: boolean }): Promise<void>
   /** Validated hint panel state/content and playable-area geometry from the runtime. */
@@ -54,13 +56,57 @@ export interface CartridgeHostOptions extends CartridgeHostCallbacks {
   allowNewGame: boolean
   challenge: boolean
   replay: boolean
-  bestMs?: number
-  bestScore?: number
+  /** The applicable previous best from the game's primary leaderboard board. */
+  personalBest?: number
   nonce: string
   container: HTMLElement
   demoId?: string
   seedInput?: RuntimeInit['seedInput']
   packageLoader?: (gameId: string) => Promise<LoadedCartridgePackage>
+}
+
+
+/** The generic value plus the temporary aliases read by cached older packages. */
+export function runtimePersonalBestFields(personalBest: number | undefined):
+  Partial<Pick<RuntimeInit, 'personalBest' | 'bestMs' | 'bestScore'>> {
+  return personalBest === undefined ? {} : { personalBest, bestMs: personalBest, bestScore: personalBest }
+}
+
+/** Read-only messages may arrive before readiness; state changes must wait. */
+export function runtimeMessageAllowedBeforeReady(type: string) {
+  return type === 'ready' || type === 'prepared' || type === 'status' || type === 'hint' ||
+    type === 'error' || type === 'closed'
+}
+
+/** Normalize runtime controls against the manifest and test-mode permissions. */
+export function runtimeStatusControls(
+  controls: RuntimeControlAvailability,
+  allowed: CartridgeManifest['standardControls'],
+  testMode: boolean,
+): RuntimeControlAvailability {
+  return {
+    back: controls.back && allowed.back,
+    autoSolve: controls.autoSolve && allowed.autoSolve && testMode,
+    reset: controls.reset && allowed.reset,
+    share: controls.share && allowed.share,
+    pauseResume: controls.pauseResume && allowed.pauseResume,
+  }
+}
+
+/** Validate a game checkpoint's platform-owned identity and presentation facts. */
+export function runtimeCheckpointValid(
+  data: unknown,
+  completed: boolean,
+  presentation: { facts: readonly { key: string }[] } | undefined,
+  gameId: string,
+  level: { id?: unknown; revision?: unknown; ruleset?: unknown } | undefined,
+  declaredFacts: readonly string[],
+): boolean {
+  const header = attemptHeader.safeParse(data)
+  if (!header.success || !level || header.data.game !== gameId ||
+      header.data.level !== level.id || header.data.levelRevision !== level.revision ||
+      header.data.ruleset !== level.ruleset || header.data.completed !== completed) return false
+  return !presentation || presentation.facts.every(fact => declaredFacts.includes(fact.key))
 }
 
 function base64(bytes: ArrayBuffer | Uint8Array) {
@@ -259,6 +305,7 @@ export class CartridgeHost {
   private destroyed = false
   private helloReceived = false
   private readyVerified = false
+  private closedReceived = false
   private pendingPrepared: { level: unknown } | undefined
   private handshake: PendingHandshake | undefined
   private pendingNewGame: PendingNewGame | undefined
@@ -299,6 +346,7 @@ export class CartridgeHost {
       const timer = setTimeout(() => {
         if (this.handshake === handshake) this.handshake = undefined
         reject(new Error('runtime_handshake_timeout'))
+        this.fail('runtime_handshake_timeout', 'The cartridge runtime did not complete its handshake.')
       }, 15_000)
       const handshake: PendingHandshake = { resolve, reject, timer }
       this.handshake = handshake
@@ -382,15 +430,14 @@ export class CartridgeHost {
       ...(this.options.demoId ? { demoId: this.options.demoId } : {}),
       ...(this.options.seedInput ? { seedInput: this.options.seedInput } : {}),
       challenge: this.options.challenge, replay: this.options.replay,
-      ...(this.options.bestMs === undefined ? {} : { bestMs: this.options.bestMs }),
-      ...(this.options.bestScore === undefined ? {} : { bestScore: this.options.bestScore }),
+      ...runtimePersonalBestFields(this.options.personalBest),
     })
     ;(event.source as WindowProxy).postMessage(init, '*', [channel.port2])
     return Promise.resolve()
   }
 
   private onPortMessage(event: MessageEvent) {
-    if (this.destroyed || !this.guard) return
+    if (this.destroyed || !this.guard || this.closedReceived) return
     const acceptance = this.guard.accept(event.data)
     if (!acceptance.ok) {
       const data = event.data as { type?: unknown; requestId?: unknown }
@@ -400,31 +447,51 @@ export class CartridgeHost {
       return
     }
     const message = acceptance.message
+    if (!this.readyVerified && !runtimeMessageAllowedBeforeReady(message.type)) {
+      if (message.type === 'checkpoint')
+        this.ack(message.requestId, false, 'runtime_not_ready')
+      return
+    }
     switch (message.type) {
       case 'ready': this.onReady(message); break
-      case 'status': this.options.onStatus({ controls: message.controls, completed: message.completed }); break
+      case 'status': this.options.onStatus({
+        controls: this.statusControls(message.controls), completed: message.completed,
+      }); break
       case 'checkpoint': void this.handleCheckpoint(message); break
       case 'hint': this.options.onHint?.(message); break
       case 'result': this.options.onResult(message.result); break
       case 'milestone': void this.handleMilestone(message.label); break
       case 'share': this.options.onShare(message.payload); break
-      case 'prepared':
-        if (this.readyVerified) this.options.onPrepared(message.level)
-        else if (!this.pendingPrepared) this.pendingPrepared = { level: message.level }
+      case 'prepared': {
+        const level = preparedLevel(message.level, this.options.gameId)
+        if (!level) {
+          this.options.onError({ code: 'prepared_level_invalid', message: 'The prepared level is invalid.', fatal: false })
+        } else if (this.readyVerified) this.options.onPrepared(level)
+        else if (!this.pendingPrepared) this.pendingPrepared = { level }
         break
+      }
       case 'controlRequest': this.options.onControlRequest(message.action); break
       case 'newGame': void this.handleNewGame(message.level, message.playOptions); break
       case 'error':
         this.options.onError({ code: message.code, message: message.message, fatal: message.code === 'init_failed' })
         break
       case 'closed':
+        this.closedReceived = true
         for (const resolve of this.closedWaiters.splice(0)) resolve()
         if (!this.destroyed) this.options.onClosed()
         break
     }
   }
 
+  private statusControls(controls: RuntimeControlAvailability): RuntimeControlAvailability {
+    return runtimeStatusControls(controls, this.options.manifest.standardControls, this.options.testMode)
+  }
+
   private onReady(ready: Extract<RuntimeMessage, { type: 'ready' }>) {
+    if (this.readyVerified) {
+      this.fail('runtime_ready_duplicate', 'The cartridge runtime reported readiness twice.')
+      return
+    }
     if (!this.packageInfo || ready.packageId !== this.packageInfo.id ||
         ready.packageVersion !== this.packageInfo.packageVersion ||
         ready.contractVersion !== this.packageInfo.contractVersion ||
@@ -440,7 +507,8 @@ export class CartridgeHost {
       handshake.resolve()
     }
     this.readyVerified = true
-    this.options.onReady({ capabilities: ready.capabilities.optional, controls: ready.controls })
+    this.options.onReady({ capabilities: this.options.manifest.capabilities.optional, controls: ready.controls,
+      packageVersion: ready.packageVersion })
     const pendingPrepared = this.pendingPrepared
     this.pendingPrepared = undefined
     if (pendingPrepared) this.options.onPrepared(pendingPrepared.level)
@@ -448,6 +516,12 @@ export class CartridgeHost {
 
   private async handleCheckpoint(message: Extract<RuntimeMessage, { type: 'checkpoint' }>) {
     if (!message.data || typeof message.data !== 'object') {
+      this.ack(message.requestId, false, 'invalid_checkpoint')
+      return
+    }
+    if (!runtimeCheckpointValid(message.data, message.completed, message.presentation, this.options.gameId,
+      this.options.level as { id?: unknown; revision?: unknown; ruleset?: unknown } | undefined,
+      (this.options.manifest.presentationFacts ?? []).map(fact => fact.key))) {
       this.ack(message.requestId, false, 'invalid_checkpoint')
       return
     }
@@ -477,12 +551,18 @@ export class CartridgeHost {
   private async handleNewGame(level: unknown, playOptions?: Record<string, unknown>) {
     const pending = this.pendingNewGame
     this.pendingNewGame = undefined
-    if (pending) {
-      clearTimeout(pending.timer)
-      pending.resolve(level, playOptions)
+    if (!pending) return
+    clearTimeout(pending.timer)
+    const parsed = preparedLevel(level, this.options.gameId)
+    if (!this.options.allowNewGame || !parsed) {
+      pending.reject(new Error('new_game_not_allowed'))
+      this.options.onError({ code: 'new_game_not_allowed', message: 'The cartridge could not start a new game.',
+        fatal: false })
+      return
     }
+    pending.resolve(parsed, playOptions)
     try {
-      await this.options.onNewGame(level, playOptions)
+      await this.options.onNewGame(parsed, playOptions)
     } catch (error) {
       this.options.onError({ code: 'new_game_failed', message: error instanceof Error ? error.message : 'new_game_failed',
         fatal: false })
@@ -510,7 +590,7 @@ export class CartridgeHost {
   }
 
   sendCommand(action: RuntimeCommandAction) {
-    if (this.destroyed || !this.port) return false
+    if (this.destroyed || !this.port || this.closedReceived) return false
     if (action === 'testComplete' && !this.options.testMode) return false
     if (!commandAllowedInMode(action, this.mode)) return false
     const message = runtimeCommandSchema.parse({ type: 'command', id: crypto.randomUUID(), action })
@@ -533,7 +613,8 @@ export class CartridgeHost {
 
   requestNewGame() {
     if (this.destroyed || !this.port) return Promise.reject(new Error('runtime_unavailable'))
-    if (this.mode !== 'gameplay' || !this.guard) return Promise.reject(new Error('new_game_not_allowed'))
+    if (this.mode !== 'gameplay' || !this.options.allowNewGame || !this.guard)
+      return Promise.reject(new Error('new_game_not_allowed'))
     return new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
         if (this.pendingNewGame?.timer === timer) this.pendingNewGame = undefined
@@ -559,7 +640,7 @@ export class CartridgeHost {
 
   setSettings(settings: { preferences: RuntimeInit['preferences']; reader: boolean; reducedMotion: boolean;
     locale: string; themeMode: 'light' | 'dark' }) {
-    if (this.destroyed || !this.port) return
+    if (this.destroyed || !this.port || this.closedReceived) return
     const message = runtimeHostMessageSchema.parse({ type: 'settings', settings })
     this.port.postMessage(message)
   }

@@ -23,6 +23,9 @@ test('prepared levels must carry the standard level envelope', () => {
   assert.equal(preparedLevel({ ...level, id: '' }), undefined)
   assert.equal(preparedLevel({ ...level, revision: 0 }), undefined)
   assert.equal(preparedLevel({ ...level, source: 'Unknown' }), undefined)
+  assert.deepEqual(preparedLevel(level, 'sokoban'), { ...level, game: 'sokoban' })
+  assert.equal(preparedLevel({ ...level, game: 'zip' }, 'sokoban'), undefined)
+  assert.equal(preparedLevel({ ...level, game: 2 }, 'sokoban'), undefined)
 })
 
 test('runtime preferences omit unset values and platform-only per-game settings', () => {

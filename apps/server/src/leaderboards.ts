@@ -63,7 +63,8 @@ function boardInfo(game: ServerGame, board: LeaderboardBoardKey, level?: LevelRe
     difficulty: typeof meta.difficulty === 'string' ? meta.difficulty : undefined,
     size: typeof meta.size === 'number' ? meta.size : undefined,
     label: typeof meta.label === 'string' ? meta.label : undefined,
-    color: meta.color === 1 ? true : undefined,
+    variation: typeof meta.variation === 'string' ? meta.variation : undefined,
+    variationLabel: typeof meta.variationLabel === 'string' ? meta.variationLabel : undefined,
     levelId: board.levelId, levelRevision: board.levelRevision,
     levelTitle: level?.title, packTitle,
   }
@@ -249,7 +250,7 @@ interface PackRow {
 
 async function packSummary(db: Pool | PoolClient, game: ServerGame, pack: PackRevision,
   viewer: string): Promise<LeaderboardPackSummary> {
-  const levels = game.packs!.levels(pack)
+  const levels = game.packs?.levels(pack) ?? []
   const keys = levels.map(level => game.leaderboards!.boardKey(level).key)
   const { rows } = await db.query<PackRow>(`WITH best AS (
       SELECT DISTINCT ON (board_key, owner_id) board_key, owner_id, score_value, completed_at, recorded_at, id, rank_value
@@ -299,6 +300,7 @@ async function packTitleFor(db: Pool | PoolClient, level?: LevelRecord) {
 }
 
 async function visiblePacks(db: Pool | PoolClient, game: ServerGame) {
+  if (!game.packs) return []
   return (await db.query<PackRevision>(`SELECT p.id,r.revision,p.owner_id IS NULL AS "builtIn",r.data
     FROM packs p JOIN pack_revisions r ON r.pack_id=p.id AND r.revision=p.published_revision
     WHERE p.game_id=$1 AND p.visible AND p.deleted_at IS NULL
@@ -637,8 +639,8 @@ export function registerLeaderboards(app: FastifyInstance, serverGames: Readonly
     const { id, revision } = request.params as { id: string; revision: string }
     const packs = await visiblePacks(pool, game)
     const pack = packs.find(item => item.id === id && item.revision === Number(revision))
-    if (!pack) throw new HttpError(404, 'leaderboard_pack_not_found')
-    const levels = game.packs!.levels(pack)
+    if (!pack || !game.packs) throw new HttpError(404, 'leaderboard_pack_not_found')
+    const levels = game.packs.levels(pack)
     const keys = levels.map(level => game.leaderboards!.boardKey(level).key)
     const summaries = await boardSummaries(pool, game, keys, user.id, 1)
     const levelItems = levels.map(level => {

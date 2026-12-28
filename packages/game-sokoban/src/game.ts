@@ -2,12 +2,10 @@ import { z } from 'zod'
 import {
   GameRuleError, gameContractVersion, type GameDefinition, type GeneratedContent, type StoredLevel,
 } from '../../game-sdk/src/game.js'
-import type { PackDocument, PackRevision } from '../../game-sdk/src/packs.js'
-import { upgradePackDocument } from '../../game-sdk/src/packs.js'
 import { sokoban } from './metadata.js'
 import {
   createSokobanAttempt, quickDescriptor, quickSokoban, sokobanId, sokobanLevelFromContent,
-  sokobanPackLevel, sokobanPacks, sokobanRulesVersion, sokobanSaveSchema, sokobanTiers,
+  sokobanRulesVersion, sokobanSaveSchema, sokobanTiers,
   validateSokobanAttempt, type SokobanEntry, type SokobanLevel, type SokobanSave,
 } from './contracts.js'
 import {
@@ -47,43 +45,6 @@ function verifyContent(content: unknown, proof?: readonly SokobanDirection[]) {
   if (solved.status !== 'solved') throw new GameRuleError('sokoban_level_unsolved')
 }
 
-/** No authored levels in beta; the contract still requires pack schemas. */
-function emptyPacks() {
-  return {
-    schemas: {
-      manifest: sokobanPacks.manifest as unknown as z.ZodType<PackDocument>,
-      draft: sokobanPacks.draft as unknown as z.ZodType<PackDocument>,
-      published: sokobanPacks.published as unknown as z.ZodType<PackDocument>,
-    },
-    builtIn: [] as const,
-    async verify(input: unknown, _prior: readonly StoredLevel[] = []) {
-      const draft = sokobanPacks.draft.parse(upgradePackDocument(input)) as PackDocument
-      if (!draft.chapters.some(chapter => chapter.puzzles.length)) throw new GameRuleError('pack_empty')
-      for (const chapter of draft.chapters) {
-        for (const raw of chapter.puzzles as SokobanEntry[]) {
-          const content = parseSokobanContent(raw.content)
-          const board = sokobanBoard(content)
-          if (sokobanIsSolved(board, { player: board.player, boxes: board.boxes }))
-            throw new GameRuleError('sokoban_level_solved', { title: raw.title })
-          if (solveSokoban(board, { maxNodes: 250_000 }).status !== 'solved')
-            throw new GameRuleError('sokoban_level_unsolved', { title: raw.title })
-        }
-      }
-      return sokobanPacks.published.parse({
-        ...draft, chapters: draft.chapters.filter(chapter => chapter.puzzles.length),
-      }) as PackDocument
-    },
-    materialize(pack: PackRevision) {
-      const levels: SokobanLevel[] = []
-      for (const chapter of pack.data.chapters) {
-        for (const entry of chapter.puzzles as SokobanEntry[]) {
-          levels.push(sokobanPackLevel(entry, pack, levels.length + 1))
-        }
-      }
-      return levels
-    },
-  }
-}
 
 const difficultyGroup = {
   key: 'difficulty',
@@ -100,7 +61,6 @@ export const sokobanGame: GameDefinition<SokobanLevel, SokobanSave, Record<strin
   id: sokobanId,
   meta: sokoban,
   scoring: { label: 'Time', format: 'time', lowerIsBetter: true },
-  preferences: z.object({ favoriteSokoban: z.boolean() }),
   play: {
     save: {
       schema: sokobanSaveSchema,
@@ -159,7 +119,6 @@ export const sokobanGame: GameDefinition<SokobanLevel, SokobanSave, Record<strin
       }
     },
   },
-  packs: emptyPacks(),
   leaderboard: {
     quickBoards: sokobanQuickBoards,
     board: sokobanBoardKey,

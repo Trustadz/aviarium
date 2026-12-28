@@ -1,15 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import type { GameLevel } from '../../../packages/game-sdk/src/index.js'
 import { formatLeaderboardValue, type LeaderboardStanding } from '../../../packages/game-sdk/src/leaderboards.js'
 import { api } from './api.js'
 import { Avatar } from './Avatar.js'
-import { gameBoardHref } from './game-definitions.js'
 import { useT } from './i18n.js'
-
-export function puzzleBoardKey(game: string, level: GameLevel) {
-  const key = gameBoardHref(game, level)?.split('/board/')[1]
-  return key ? decodeURIComponent(key) : undefined
-}
 
 type Windows = Readonly<Record<string, LeaderboardStanding[]>>
 

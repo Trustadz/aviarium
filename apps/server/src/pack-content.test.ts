@@ -9,7 +9,7 @@ import { serverGameFromDefinition } from './server-game-adapter.js'
 import { definePackSchemas, packLevelFields, progressionRules, type PackDocument } from '../../../packages/game-sdk/src/packs.js'
 
 const sudoku = serverGameFromDefinition(sudokuGame)
-const readPackDraft = (data: unknown) => readDraft(sudoku.packs, data)
+const readPackDraft = (data: unknown) => readDraft(sudoku.packs!, data)
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADElEQVR42mNg+M8AAAICAQB7CYGFJAAAAABJRU5ErkJggg=='
 const base = builtInPacks[0].data
 

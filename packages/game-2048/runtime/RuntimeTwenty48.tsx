@@ -132,7 +132,7 @@ export const RuntimeTwenty48 = forwardRef<RuntimeTwenty48Handle, RuntimeTwenty48
           { label: t('Highest tile'), value: maxTile(final.board) },
           { label: t('Moves'), value: final.moves.length },
         ],
-        celebrate: final.score > (init.bestScore ?? 0),
+        celebrate: final.score > (init.personalBest ?? 0),
         ranked: true,
         ...(canPlayAgain ? { newGame: true } : {}),
       })
@@ -413,7 +413,8 @@ export const RuntimeTwenty48 = forwardRef<RuntimeTwenty48Handle, RuntimeTwenty48
   return <section className="cds cds-gameplay-page play-page twenty48-play" aria-labelledby="twenty48-title"
     data-finished={finished || undefined}>
     <GameplayHeader titleId="twenty48-title" title={t('2048')} subtitle={subtitle}
-      score={save.score} labels={init.platformLabels} locale={init.locale}/>
+      score={save.score} bestScore={init.personalBest ?? null}
+      labels={init.platformLabels} locale={init.locale}/>
     <div className="twenty48-board-wrap">
       <Twenty48Board boardRef={boardRef} tiles={tiles} label={t('2048 board')}
         move={move} onKeyDown={keyboard} translate={t} disabled={disabled}/>

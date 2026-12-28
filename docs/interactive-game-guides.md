@@ -37,12 +37,10 @@ These rules apply to interactive demonstrations when a game provides them.
   are mandatory. Interactive demonstrations remain optional.
 - A game that declares interactive demonstrations declares their ids in the
   manifest's `guide.demos`, adds game-owned example components alongside its
-  runtime entry and exports them through its runtime demo map. No game remains
-  on the legacy browser adapter path; its unused guide-demo shell is scheduled
-  for Phase 9 removal. The repository test checks that declared demo references
-  and runtime/adapter exports match. A new game must not add a legacy guide
-  adapter. A game without demos adds no demo components, mappings or
-  placeholders and does not declare the `guide-demo` runtime mode.
+  runtime entry and exports them through its runtime demo map. The repository
+  test checks that declared demo references and runtime exports match. A game
+  without demos adds no demo components, mappings or placeholders and does not
+  declare the `guide-demo` runtime mode.
 - Add game-owned English and Dutch guide copy to the package's locale resources.
   Use `{ source: 'game', key }` references in the manifest; platform standard
   labels stay in the platform messages. The platform merges game resources into
@@ -50,18 +48,15 @@ These rules apply to interactive demonstrations when a game provides them.
 - Aviarium renders the sections in order and exposes **How to play** from the
   game menu at `/games/<id>/how-to`. The written instruction page renders from
   static manifest/locale data and works offline without launching the runtime.
-  Reuse the guide layout and feedback styles; runtime-migrated examples use the
-  current design-system button variants and standard labels; the
-  [legacy guide styles](../apps/web/src/game-guide.css) are unused by any game
-  and are scheduled for Phase 9 removal. The game supplies its board-specific
-  styling.
+  Reuse the guide layout and feedback styles; examples use the current
+  design-system button variants and standard labels. The game supplies its
+  board-specific styling.
 - The shared guide header shows the game's Library card art by default. A game
   can provide `wideArt` for a wider composition in the guide and any Featured
   slide. Keep the subject readable in the compact mobile crop.
-- Runtime-migrated guide demo components, when provided, execute in the isolated
-  demo runtime; the unused legacy adapter demo shell is scheduled for Phase 9
-  removal. Guide demos must not create attempts, saves, completions, leaderboard
-  entries or Challenge claims.
+- Guide demo components, when provided, execute in the isolated demo runtime.
+  Guide demos must not create attempts, saves, completions, leaderboard entries
+  or Challenge claims.
 
 ## Match supported inputs and presentation modes
 

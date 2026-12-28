@@ -6,7 +6,7 @@ import { presentationFactKeyPattern } from '../../game-sdk/src/presentation.js'
  * discover, present and package one game. It never contains components,
  * callbacks, imports, game logic or executable presentation.
  */
-export const cartridgeManifestVersion = 2
+export const cartridgeManifestVersion = 3
 /**
  * Runtime contract version 3 adds the platform-owned strategic hint panel
  * protocol. Hosts that support it also accept cached contract version 2
@@ -232,7 +232,7 @@ export const runtimeSchema = z.strictObject({
   packageFormatVersion: z.number().int().positive(),
   packageVersion: z.number().int().positive(),
   modes: z.array(runtimeModeSchema).min(2),
-  /** Module entry for the runtime build. Phase 2 packages it self-contained. */
+  /** Module entry for the runtime build; the platform packages it self-contained. */
   entry: sourcePath,
   workers: z.array(z.strictObject({
     name: z.string().regex(/^[a-z0-9-]+$/),
@@ -262,6 +262,8 @@ export const cartridgeManifestSchema = z.strictObject({
   title: localizedTextSchema,
   description: localizedTextSchema,
   beta: z.boolean().optional(),
+  /** Offer this cartridge only on deployments running TEST_ENVIRONMENT. */
+  testOnly: z.boolean().optional(),
   /**
    * Optional beta-content declaration for built-in packs of a stable game:
    * the listed pack IDs are offered only while Show beta games is on. The
@@ -287,6 +289,8 @@ export type CartridgeManifest = z.infer<typeof cartridgeManifestSchema>
 export type CartridgeLocaleResources = Record<string, Record<string, string>>
 
 export interface GeneratedCartridge {
+  /** Repository-relative package directory that owns this manifest. */
+  packageDirectory?: string
   manifest: CartridgeManifest
   locales: CartridgeLocaleResources
 }
