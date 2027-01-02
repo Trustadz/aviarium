@@ -36,12 +36,11 @@ root the `cds-gameplay-page` class (plus `cds` for shared box sizing):
   best is not available yet and render an em dash.
 - Keep live timer and score values inside the runtime. Do not add a per-tick
   runtime protocol message just to render the header.
-- The page shell supplies safe inner spacing from the cartridge viewport and
-  consistent spacing between the header and game layout. The host player frame
-  owns the device bottom safe-area inset; the gameplay page supplies only an 8px
-  inner bottom gap and must not add `env(safe-area-inset-bottom)` or another
-  bottom inset, which would double-pad. Games retain their board rendering,
-  control arrangement and appropriate sizing.
+- The platform player frame owns all outer spacing and the device safe-area
+  insets. The gameplay page shell adds no outer padding; it supplies only the
+  gap between the header and game layout. Do not add page-level padding or another
+  `env(safe-area-inset-bottom)`, and do not re-add the old double inset. Games
+  retain their board rendering, control arrangement and appropriate sizing.
 - The strategic hint panel is platform-owned and is not rendered by this
   package; see [Strategic hints](#strategic-hints).
 

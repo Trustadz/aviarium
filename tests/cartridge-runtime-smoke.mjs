@@ -121,6 +121,8 @@ async function startSokoban(page, origin, options, seed) {
     '0px', 'the top bar has no frame border')
   assert.equal(await page.locator('.cartridge-stage').evaluate(element => getComputedStyle(element).borderTopWidth),
     '0px', 'the game screen has no frame border')
+  assert.equal(await page.locator('.cartridge-stage').evaluate(element => getComputedStyle(element).borderTopLeftRadius),
+    '0px', 'the game screen has square corners')
   assert.equal(await page.locator('.cartridge-stage').evaluate(element => getComputedStyle(element).backgroundColor),
     'rgba(0, 0, 0, 0)', 'the game stage has no background')
   assert.equal(await frame.evaluate(() => getComputedStyle(document.body).backgroundColor),

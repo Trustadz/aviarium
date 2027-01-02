@@ -403,7 +403,7 @@ export const generatedCartridges = [
           3
         ],
         "packageFormatVersion": 1,
-        "packageVersion": 3,
+        "packageVersion": 4,
         "modes": [
           "gameplay",
           "review",
@@ -1281,7 +1281,7 @@ export const generatedCartridges = [
           3
         ],
         "packageFormatVersion": 1,
-        "packageVersion": 3,
+        "packageVersion": 4,
         "modes": [
           "gameplay",
           "review",
@@ -1947,7 +1947,7 @@ export const generatedCartridges = [
           3
         ],
         "packageFormatVersion": 1,
-        "packageVersion": 3,
+        "packageVersion": 4,
         "modes": [
           "gameplay",
           "review",
@@ -2307,7 +2307,7 @@ export const generatedCartridges = [
           3
         ],
         "packageFormatVersion": 1,
-        "packageVersion": 2,
+        "packageVersion": 3,
         "modes": [
           "gameplay",
           "review",
@@ -2733,7 +2733,7 @@ export const generatedCartridges = [
           3
         ],
         "packageFormatVersion": 1,
-        "packageVersion": 2,
+        "packageVersion": 3,
         "modes": [
           "gameplay",
           "review",
@@ -3142,7 +3142,7 @@ export const generatedCartridges = [
           3
         ],
         "packageFormatVersion": 1,
-        "packageVersion": 3,
+        "packageVersion": 4,
         "modes": [
           "gameplay",
           "review",
@@ -3418,7 +3418,7 @@ export const generatedCartridges = [
           3
         ],
         "packageFormatVersion": 1,
-        "packageVersion": 1,
+        "packageVersion": 2,
         "modes": [
           "gameplay",
           "review",
