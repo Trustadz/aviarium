@@ -28,7 +28,7 @@
   flex: 1 1 auto;
   min-height: 0;
   border: 0;
-  border-radius: 18px;
+  border-radius: 0;
   overflow: hidden;
   background: transparent;
 }
@@ -76,9 +76,7 @@
 .game-frame:has(> .cartridge-player) {
   display: flex; flex-direction: column; height: 100dvh; min-height: 0;
   padding-top: max(6px, env(safe-area-inset-top));
-  /* The host owns the device safe-area inset; the runtime supplies only its
-     compact inner bottom gap. The old 16px host + 14px runtime double gap is
-     removed, so the board and controls sit as low as the safe area permits. */
+  /* The host owns all outer game spacing and the device safe-area inset. */
   padding-bottom: max(0px, env(safe-area-inset-bottom));
 }
 .game-frame > .cartridge-player { flex: 1; min-height: 0; width: 100%; max-width: 1120px; margin-inline: auto; }

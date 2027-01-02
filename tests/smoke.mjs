@@ -341,6 +341,10 @@ async function gameFitsInFrame(frame, label, boardSelector) {
       boardBottom: board?.bottom ?? Infinity,
       boardWidth: board?.width ?? 0,
       boardHeight: board?.height ?? 0,
+      pagePadding: [...document.querySelectorAll('.cds-gameplay-page')].flatMap(page => {
+        const style = getComputedStyle(page)
+        return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft]
+      }),
     }
   }, boardSelector)
   assert.ok(bounds.scrollWidth <= bounds.viewportWidth, label + ': the game should fit without horizontal scrolling.')
@@ -348,6 +352,8 @@ async function gameFitsInFrame(frame, label, boardSelector) {
   assert.ok(bounds.controlsBottom <= bounds.viewportHeight, label + ': every control should stay inside the viewport.')
   assert.ok(bounds.boardBottom <= bounds.viewportHeight, label + ': the board should stay inside the viewport.')
   assert.ok(bounds.boardWidth > 60 && bounds.boardHeight > 60, label + ': the board should remain usable.')
+  assert.deepEqual(bounds.pagePadding, ['0px', '0px', '0px', '0px'],
+    label + ': the runtime gameplay shell must not add outer padding.')
 }
 
 async function assertGameAlignment(frame, label, boardSelector, expected) {

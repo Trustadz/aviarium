@@ -268,10 +268,10 @@ challenge scheduler, a seed pool table, or a pre-generation scheduler. Expose
   (matching Sudoku and Nonograms) so the playable area above the board is as
   large as possible for the platform-owned hint panel overlay. On wider desktop
   side-by-side layouts the board and controls float vertically centred, with the
-  hint panel above them. The
-  platform player CSS owns the device bottom safe-area inset; the shared
-  `cds-gameplay-page` shell supplies only an 8px inner bottom gap and no `env()`
-  value. Do not double-pad the bottom or add a runtime safe-area inset.
+  hint panel above them. The platform player CSS owns all outer game spacing and
+  the device safe-area insets; the shared `cds-gameplay-page` shell supplies no
+  outer padding and no `env()` value. Do not add runtime page padding or a
+  runtime safe-area inset.
 - Strategic hints use the game-placed shared trigger and the platform-owned
   strategic hint panel (runtime contract/protocol v3). Aviarium renders,
   positions, sizes and styles the panel as a non-modal overlay over the platform

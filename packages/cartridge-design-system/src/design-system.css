@@ -42,9 +42,10 @@
 
 
 /* Standard runtime gameplay page and header. Games own the board and control
-   layout; this shell owns the safe inner spacing, hierarchy and timer/score
-   treatment. Live values stay inside the runtime, so no platform message is
-   needed for every tick. */
+   layout; this shell owns hierarchy, the gap between header and play area, and
+   timer/score treatment. The host player frame owns all outer spacing and safe
+   areas. Live values stay inside the runtime, so no platform message is needed
+   for every tick. */
 .cds-gameplay-page {
   box-sizing: border-box;
   display: flex;
@@ -54,7 +55,7 @@
   min-width: 0;
   height: 100%;
   min-height: 0;
-  padding: 6px 14px 8px;
+  padding: 0;
 }
 .cds-gameplay-header {
   display: flex;
@@ -111,7 +112,7 @@
   white-space: nowrap;
 }
 @media (max-width: 530px) {
-  .cds-gameplay-page { gap: 10px; padding: 4px 12px 8px; }
+  .cds-gameplay-page { gap: 10px; }
 }
 @media (max-width: 380px) {
   .cds-gameplay-header h1 { font-size: 1.65rem; }

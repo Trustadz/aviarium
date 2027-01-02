@@ -139,12 +139,7 @@
   outline: none;
   container-type: inline-size;
 }
-.zip-board:focus-visible { outline: none; }
-.zip-board:focus-visible .zip-board-tiles {
-  filter: drop-shadow(0 0 2px var(--accent-strong))
-    drop-shadow(0 0 9px color-mix(in srgb, var(--accent-strong) 55%, transparent))
-    drop-shadow(0 18px 26px color-mix(in srgb, var(--zip-wall) 24%, transparent));
-}
+.zip-board:focus-visible { outline: 2px solid var(--zip-board-edge); outline-offset: -3px; }
 
 .zip-board-tiles {
   position: absolute;

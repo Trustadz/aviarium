@@ -1,0 +1,1 @@
+Gameplay boards now use the full runtime space. The shared gameplay shell adds no outer padding, the cartridge stage has square corners, and 2048 and Zip use quiet theme-coloured keyboard focus instead of bright dark-mode borders or tile glows. All built game package versions are bumped with the runtime change.

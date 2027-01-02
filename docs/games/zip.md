@@ -284,7 +284,8 @@ beta Minesweeper game now reuses it with tier-encoded seeds:
 
 ## UX and accessibility
 
-- The board is a keyboard-focusable group with a shape-following focus glow.
+- The board is a keyboard-focusable group with a simple outline for keyboard
+  focus; it does not glow around every tile.
   Arrow keys extend; Backspace/Delete steps back; R requests the platform Reset
   confirmation. Pause/Resume and Reset use the platform-owned gameplay shell and
   controls; the runtime keeps its board, line, walls and checkpoints stationary.
