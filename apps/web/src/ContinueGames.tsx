@@ -34,9 +34,7 @@ function reducedMotion() {
 }
 
 function actionLabel(t: ReturnType<typeof useT>, game: ContinueGame) {
-  if (!game.daily) return t('Resume')
-  if (game.dailyStatus === 'started') return t('Resume challenge')
-  return t('Start challenge')
+  return game.daily ? t('View challenges') : t('Resume')
 }
 
 export function ContinueGames({ games, resume, remove }: Props) {

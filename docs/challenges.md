@@ -316,7 +316,7 @@ challenge profiles; tab keyboard/roving-focus polish; offline sync retry.
   row.
 - Manual browser: nav/badge, today/day/closed/replay, start/resume, input-only reset,
   full leaderboard, after-game panel, Continue daily card with the daily mascot
-  and both Start/Resume labels, Completed section, all-completed banner, inline
+  and View challenges navigation, Completed section, all-completed banner, inline
   standings with a viewer outside the top three and a rank gap, completion
   counts, time and score boards, full leaderboard with more than twenty rows,
   view game, Replay, archive month navigation across a month boundary,

@@ -740,10 +740,10 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       canResume: Boolean(level) && canPlay(game),
     }]
   })
-  // The daily card only offers a challenge that is still open. A completed
-  // challenge's result lives on the Challenges page, so finishing every slot
-  // leaves no card behind. A game menu chooses from that game's slots; the
-  // library shows one.
+  // The daily card appears while any challenge slot is open and opens the
+  // Challenges page rather than launching a slot. A completed challenge's result
+  // lives on that page, so finishing every slot leaves no card behind. A game
+  // menu scopes the card to that game's slots; the library shows one card.
   const playableDailySlots = challengeDay?.enabled
     ? challengeDay.slots.filter(slot => slot.status === 'ready' &&
         (slot.player.status === 'started' || slot.player.status === 'available'))
@@ -783,9 +783,8 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       gameId ? card.game === gameId : showBetaGames || !findGame(card.game)?.beta)]
     return <ContinueGames games={cards}
       resume={id => {
-        if (id.startsWith('daily:') && challengeDay) {
-          const clicked = challengeDay.slots.find(slot => 'daily:' + slot.id === id)
-          if (clicked) perform(() => startChallenge(challengeDay, clicked))
+        if (id.startsWith('daily:')) {
+          go('/challenges')
           return
         }
         perform(() => resume(id))

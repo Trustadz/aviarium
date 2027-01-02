@@ -37,8 +37,10 @@ its square artwork on the right and its copy on the left. Saved cards use the
 game name as the title. Quick Play cards show their variant (when available)
 and difficulty on separate detail lines; pack cards show the level title. The
 daily challenge card keeps **Daily challenge** as its visible title and exposes
-the game name to assistive technology. The chevron controls move one card at a
-time with an ease-out animation, switching instantly when reduced motion is
+the game name to assistive technology. Its **View challenges** action opens the
+Challenges page instead of starting the first unresolved challenge. The
+chevron controls move one card at a time with an ease-out animation, switching
+instantly when reduced motion is
 requested. Aviarium owns the card layout, sizing and delete controls; games
 supply the square artwork as `artwork.continueArt` in the manifest.
 
