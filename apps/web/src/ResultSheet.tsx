@@ -26,6 +26,7 @@ export interface ResultSheetHandlers {
 interface ResultSheetProps {
   result: GameResultSubmission
   scoring: GameScoring
+  gameId: string
   reader: boolean
   context: ResultSheetContext
   handlers: ResultSheetHandlers
@@ -46,7 +47,7 @@ interface SheetAction {
 }
 
 /** Aviarium's shared end-of-run experience. Games only submit data to it. */
-export function ResultSheet({ result, scoring, reader, context, handlers, leaderboard, theme, onPhaseChange }: ResultSheetProps) {
+export function ResultSheet({ result, scoring, gameId, reader, context, handlers, leaderboard, theme, onPhaseChange }: ResultSheetProps) {
   const t = useT()
   const intl = useIntl()
   const [phase, setPhase] = useState<ResultSheetPhase>('reveal')
@@ -64,7 +65,7 @@ export function ResultSheet({ result, scoring, reader, context, handlers, leader
   handlersRef.current = handlers
   phaseRef.current = phase
   const title = result.title?.trim() || t('Run complete')
-  const primaryLabel = knownMessage(t, scoring.label)
+  const primaryLabel = knownMessage(t, scoring.label, gameId)
   const primaryValue = formatResultValue(result.primary, scoring.format, intl.locale)
   const metrics = (result.metrics ?? []).slice(0, 4)
   const titleId = 'result-sheet-title'

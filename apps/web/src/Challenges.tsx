@@ -144,7 +144,7 @@ function levelSize(slot: ChallengeSlotView) {
 
 function detailText(t: ReturnType<typeof useT>, slot: ChallengeSlotView) {
   const size = levelSize(slot)
-  return [size ? size + ' × ' + size : '', slot.level?.difficulty ? t(slot.level.difficulty as Message) : '']
+  return [size ? size + ' × ' + size : '', slot.level?.difficulty ? knownMessage(t, slot.level.difficulty, slot.game) : '']
     .filter(Boolean).join(' · ')
 }
 

@@ -280,8 +280,9 @@ Six built-in levels, one chapter, played in order:
 5. Red Bird — 15 × 15, three colors.
 6. Gum Blossom — 15 × 15, three colors.
 
-The pack cover is generated from the same pixel art and is used on the catalog
-card and chapter overview. The play backdrop is deliberately faded. The pack is
+The pack cover uses the same pixel art and is owned by the Nonograms package.
+It is used on the catalog card and chapter overview. The play backdrop is
+deliberately faded. The pack is
 beta content: it is listed and openable only while **Show beta games** is on;
 with beta off, a direct pack route does not open the pack. Pack levels and saves
 already held remain as before.

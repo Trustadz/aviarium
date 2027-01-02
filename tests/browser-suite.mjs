@@ -91,6 +91,13 @@ try {
   await run('tests/platform-fixture-smoke.mjs', {
     AVIARIUM_PLATFORM_TEST_DATABASE_URL: await isolatedDatabase(),
   })
+  await run('tests/game-lifecycle-smoke.mjs', {
+    AVIARIUM_LIFECYCLE_TEST_DATABASE_URL: await isolatedDatabase(),
+  })
+  await run('tests/zero-game-smoke.mjs', {
+    AVIARIUM_ZERO_GAME_TEST_DATABASE_URL: await isolatedDatabase(),
+    AVIARIUM_CHROMIUM: process.env.AVIARIUM_CHROMIUM,
+  })
   await run('tests/sokoban-smoke.mjs', {
     AVIARIUM_SOKOBAN_TEST_DATABASE_URL: await isolatedDatabase(),
     AVIARIUM_CHROMIUM: process.env.AVIARIUM_CHROMIUM,

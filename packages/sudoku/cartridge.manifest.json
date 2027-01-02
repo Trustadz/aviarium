@@ -15,12 +15,12 @@
     "touch"
   ],
   "artwork": {
-    "mascot": "apps/web/src/art/game-menu/mascots/sudoku-mascot.svg",
-    "cardArt": "apps/web/src/art/game-menu/library-cards/sudoku-card-art.svg",
-    "appIcon": "apps/web/src/art/game-menu/app-icons/sudoku.svg",
-    "darkAppIcon": "apps/web/src/art/game-menu/app-icons/sudoku-dark.svg",
-    "continueArt": "apps/web/src/art/game-menu/continue-cards/sudoku.webp",
-    "challenge": "apps/web/src/art/challenges/sudoku.webp"
+    "mascot": "packages/sudoku/art/game-menu/mascots/sudoku-mascot.svg",
+    "cardArt": "packages/sudoku/art/game-menu/library-cards/sudoku-card-art.svg",
+    "appIcon": "packages/sudoku/art/game-menu/app-icons/sudoku.svg",
+    "darkAppIcon": "packages/sudoku/art/game-menu/app-icons/sudoku-dark.svg",
+    "continueArt": "packages/sudoku/art/game-menu/continue-cards/sudoku.webp",
+    "challenge": "packages/sudoku/art/challenges/sudoku.webp"
   },
   "theme": {
     "className": "sudoku-theme",
@@ -367,6 +367,26 @@
           {
             "source": "game",
             "key": "Undo and Redo step through your moves. Pause hides the board and stops the timer. Reset puzzle clears your entries and notes while keeping the current attempt and its elapsed time."
+          }
+        ]
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Credits"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "Sudoku engine: sudoku-core (MIT)."
+          },
+          {
+            "source": "game",
+            "key": "Original sudoku-core repository"
+          },
+          {
+            "source": "game",
+            "key": "https://github.com/komeilmehranfar/sudoku-core"
           }
         ]
       }

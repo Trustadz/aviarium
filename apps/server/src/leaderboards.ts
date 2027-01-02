@@ -442,17 +442,19 @@ export function registerLeaderboards(app: FastifyInstance, serverGames: Readonly
     const user = await requireUser(request)
     const { includeBeta } = z.object({ includeBeta: z.enum(['true', 'false']).optional() }).parse(request.query)
     const games = [...serverGames.values()].filter(game => game.leaderboards && (includeBeta !== 'false' || !game.beta))
-    const entries = await Promise.all(games.map(async game => {
+    const entries = (await Promise.all(games.map(async game => {
       const { rows: [busiest] } = await pool.query<{ board_key: string }>(`SELECT board_key FROM leaderboard_results
         WHERE game_id=$1 AND status='active' AND (board_kind='quick' OR pack_id IS NOT NULL)
         GROUP BY board_key ORDER BY count(*) DESC, board_key LIMIT 1`, [game.id])
-      const board = (busiest && game.leaderboards!.parseBoard(busiest.board_key)) || game.leaderboards!.quickBoards[0]!
+      const board = (busiest && game.leaderboards!.parseBoard(busiest.board_key)) || game.leaderboards!.quickBoards[0]
+      // A level-only game with no results yet has no board to feature here.
+      if (!board) return undefined
       const level = board.kind === 'level' ? await levelForBoard(pool, game, board) : undefined
       const info = boardInfo(game, board, level, level ? await packTitleFor(pool, level) : undefined)
       const summary = (await boardSummaries(pool, game, [board.key], user.id, summaryLimit)).get(board.key)
       const player = await playerSummary(pool, user.id, [game.id], serverGames)
       return { game: game.id, board: info, ...(summary ?? emptyLeaderboardSummary(info)), player }
-    }))
+    }))).filter((entry): entry is NonNullable<typeof entry> => entry !== undefined)
     return { games: entries, player: await playerSummary(pool, user.id, games.map(game => game.id), serverGames) }
   })
 

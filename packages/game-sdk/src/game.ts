@@ -41,7 +41,10 @@ export interface GeneratedContent {
 /** One selectable value rendered by the platform's Quick Play/admin forms. */
 export interface GameOptionField {
   key: string
-  /** Message key; the platform translates it. */
+  /**
+   * Message key. Game-specific keys must exist in the game's locale resources;
+   * platform-owned standard keys resolve from the platform dictionary.
+   */
   label: string
   choices: readonly { value: string | number; label: string }[]
 }
@@ -49,6 +52,7 @@ export interface GameOptionField {
 /** Reserved extension point for future challenge option variants. */
 export interface GameOptionGroup {
   key: string
+  /** Localization key; game-specific keys live in the game dictionary. */
   label: string
   kind: 'generation' | 'rule'
   /** `single` renders one choice, such as a variation dropdown. Defaults to multiple. */
@@ -182,7 +186,7 @@ export type GameResultFormat = 'time' | 'number'
 
 /** The game's primary measurement, declared once for the result sheet. */
 export interface GameScoring {
-  /** Localization key for the measure's name, such as "Time" or "Score". */
+  /** Localization key for the measure's name, such as "Time" or "Score"; a custom key is game-owned. */
   label: string
   format: GameResultFormat
   /** The direction of "better" for the primary measure. */
@@ -314,7 +318,12 @@ export interface StoredLevel extends GameLevel {
   content?: unknown
 }
 
-/** A typed rule failure from a game package; the server maps it to HttpError. */
+/**
+ * A typed rule failure from a game package. A code that is present in the
+ * platform apiMessages catalog is a shared platform rule; any other code is
+ * game-owned and must have an English message keyed by the code in that game's
+ * locale resources. The platform maps the failure to its validation envelope.
+ */
 export class GameRuleError extends Error {
   constructor(public code: string, public values?: Record<string, unknown>) {
     super(code)

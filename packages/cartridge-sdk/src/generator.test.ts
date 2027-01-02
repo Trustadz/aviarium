@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { generateCartridges } from '../../../scripts/generate-cartridges.js'
 import type { GeneratedGameMetadata } from './game-meta.js'
 import { generatedGameMetadata } from './generated-game-meta.js'
+import { validateCartridgeAdapters, validateCartridgeRegistry } from './validation.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 
@@ -15,6 +16,22 @@ function temporaryRoot(): string {
   mkdirSync(join(directory, 'packages'), { recursive: true })
   return directory
 }
+
+test('an empty package root produces a valid empty cartridge registry', () => {
+  const directory = temporaryRoot()
+  try {
+    const result = generateCartridges(directory)
+    assert.deepEqual(result.entries, [])
+    assert.match(result.source, /generatedCartridges = \[\]/)
+    assert.match(result.metadataSource, /generatedGameMetadata = \{\}/)
+    validateCartridgeRegistry([])
+    validateCartridgeAdapters([], new Map())
+    assert.throws(() => validateCartridgeAdapters([], new Map([['ghost', {} as never]])),
+      /no cartridge manifest/)
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
 
 test('build-time discovery finds every manifest in stable order', () => {
   const result = generateCartridges(root)
@@ -29,7 +46,7 @@ test('build-time validation rejects a manifest with a missing asset', () => {
     mkdirSync(packageDirectory, { recursive: true })
     cpSync(join(root, 'packages/sudoku/cartridge.manifest.json'), join(packageDirectory, 'cartridge.manifest.json'))
     cpSync(join(root, 'packages/sudoku/locales'), join(packageDirectory, 'locales'), { recursive: true })
-    assert.throws(() => generateCartridges(directory), /missing artwork\.mascot apps\/web\/src\/art/)
+    assert.throws(() => generateCartridges(directory), /missing artwork\.mascot packages\/sudoku\/art/)
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }

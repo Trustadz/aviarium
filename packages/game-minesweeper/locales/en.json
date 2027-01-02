@@ -41,5 +41,9 @@
   "The number counts the mines in the eight neighbouring squares.": "The number counts the mines in the eight neighbouring squares.",
   "All safe squares cleared. The birds are safe!": "All safe squares cleared. The birds are safe!",
   "Mine hit! Reset the example and try a different square.": "Mine hit! Reset the example and try a different square.",
-  "Flag toggled. A revealed number with all its mines flagged can open its neighbours.": "Flag toggled. A revealed number with all its mines flagged can open its neighbours."
+  "Flag toggled. A revealed number with all its mines flagged can open its neighbours.": "Flag toggled. A revealed number with all its mines flagged can open its neighbours.",
+  "minesweeper_level_invalid": "This Minesweeper board does not match its seed.",
+  "minesweeper_move_invalid": "This Minesweeper save contains an invalid move.",
+  "minesweeper_state_invalid": "This Minesweeper save does not match its moves.",
+  "minesweeper_finished_invalid": "This Minesweeper run has an inconsistent finish."
 }

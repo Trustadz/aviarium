@@ -11,6 +11,13 @@ changes run `npm run test:browser` against disposable PostgreSQL.
   validation, generated registration, presentation-fact schema, Quick Play
   option dependencies and beta declarations, runtime protocol v3, package
   compatibility, host/package fallbacks and the platform-owned hint panel;
+- content ownership: game labels and error codes resolve through the game
+  dictionary, platform component text stays platform-owned, game-owned manifest
+  strings are absent from the platform dictionary, artwork/resources/pack
+  covers stay inside the game package, game-specific dependencies are not
+  declared by the platform root, and the Dockerfile copies every workspace
+  manifest without naming a game. Built-in level ids are checked for global
+  uniqueness across games;
 - each game's rules, generators, save codecs, pack verification, seed and share
   helpers, runtime helpers, hint state/cooldowns and presentation facts;
 - server registries, saved-attempt handling, leaderboards, daily challenges,
@@ -109,6 +116,13 @@ The runner creates and removes its own databases. It runs:
   standings, replay and archive behavior.
 - `tests/platform-fixture-smoke.mjs` — a package-backed third definition through
   real HTTP Quick Play, progress, leaderboard and challenge endpoints.
+- `tests/game-lifecycle-smoke.mjs` — an empty game registry, adding and removing
+  a game, retained data after removal, another game still working, data
+  returning after re-registration, and the database rejecting a second game's
+  claim to a level id at another revision.
+- `tests/zero-game-smoke.mjs` — a real source tree with every game package
+  removed: regeneration, architecture check and production build, then a
+  browser check of the empty Library and game-free About page.
 - `tests/sokoban-smoke.mjs`, `tests/sudoku-smoke.mjs`,
   `tests/nonograms-smoke.mjs`, `tests/2048-smoke.mjs` and `tests/zip-smoke.mjs`
   — focused game flows through the packaged runtime.

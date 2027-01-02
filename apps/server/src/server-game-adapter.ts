@@ -6,7 +6,7 @@ import type { LeaderboardBoardKey, LeaderboardRecord } from '../../../packages/g
 import type { PackDocument, PackRevision, ProgressionRules } from '../../../packages/game-sdk/src/packs.js'
 import { challengeMutationField, mutationIdentity, mutationStatus, type AttemptMutation, type GameAttempt } from '../../../packages/game-sdk/src/progress.js'
 import { presentationFactsSchema, type PresentationFacts } from '../../../packages/game-sdk/src/presentation.js'
-import { HttpError } from './auth.js'
+import { gameRuleHttpError } from './game-rule-error.js'
 import type { LevelRecord, ServerGame } from './game-runtime.js'
 import { createGeneratedLevel } from './generated-level.js'
 
@@ -69,8 +69,7 @@ export function serverGameFromDefinition(
         try {
           return await packs.verify(input, prior as readonly StoredLevel[])
         } catch (error) {
-          if (error instanceof GameRuleError)
-            throw new HttpError(422, error.code as never, error.values as never)
+          if (error instanceof GameRuleError) throw gameRuleHttpError(definition.id, error)
           throw error
         }
       },
@@ -148,7 +147,7 @@ export function serverGameFromDefinition(
           rules: (rules ?? definition.play.rules.defaults) as never,
         })
       } catch (error) {
-        if (error instanceof GameRuleError) throw new HttpError(422, error.code as never, error.values as never)
+        if (error instanceof GameRuleError) throw gameRuleHttpError(definition.id, error)
         throw error
       }
     },

@@ -94,9 +94,8 @@ export function validateCartridgeManifest(input: unknown, locales: CartridgeLoca
     ? [ownedDirectory]
     : [manifest.id, 'game-' + manifest.id]
   const traversal = (path: string) => path.split('/').some(segment => segment === '..')
-  function ownPackagePath(path: string, label: string, allowPlatform = false): void {
+  function ownPackagePath(path: string, label: string): void {
     if (traversal(path)) fail('path_traversal', prefix + label + ' may not traverse directories')
-    if (allowPlatform && path.startsWith('apps/web/')) return
     if (!path.startsWith('packages/')) {
       fail('foreign_package_path', prefix + label + ' must be inside the cartridge package')
     }
@@ -108,16 +107,12 @@ export function validateCartridgeManifest(input: unknown, locales: CartridgeLoca
   }
   for (const [slot, path] of Object.entries(manifest.artwork)) {
     if (!path) continue
-    if (traversal(path)) fail('path_traversal', prefix + 'artwork.' + slot + ' may not traverse directories')
-    if (path.startsWith('packages/')) ownPackagePath(path, 'artwork.' + slot)
-    else if (!path.startsWith('apps/web/')) {
-      fail('foreign_package_path', prefix + 'artwork.' + slot + ' must be a game or platform artwork path')
-    }
+    ownPackagePath(path, 'artwork.' + slot)
   }
   ownPackagePath(manifest.runtime.entry, 'runtime.entry')
   for (const [index, style] of manifest.runtime.styles.entries()) ownPackagePath(style, 'runtime.styles[' + index + ']')
   for (const worker of manifest.runtime.workers) ownPackagePath(worker.path, 'runtime.workers.' + worker.name)
-  for (const resource of manifest.runtime.resources) ownPackagePath(resource.path, 'runtime.resources.' + resource.key, true)
+  for (const resource of manifest.runtime.resources) ownPackagePath(resource.path, 'runtime.resources.' + resource.key)
   for (const [locale, file] of Object.entries(manifest.localization.locales)) {
     if (traversal(file) || file.startsWith('/')) {
       fail('path_traversal', prefix + 'localization.locales.' + locale + ' must stay inside the cartridge package')

@@ -9,6 +9,7 @@ import staticFiles from '@fastify/static'
 import { apiMessages, type ApiCode } from '../../../packages/game-sdk/src/api-messages.js'
 import { ZodError } from 'zod'
 import { HttpError, pocketAvatarOrigin, registerAuth } from './auth.js'
+import { GameRuleHttpError } from './game-rule-error.js'
 import { runBackups } from './backup-runner.js'
 import { registerBackups } from './backups.js'
 import { registerChallenges } from './challenges/routes.js'
@@ -93,6 +94,9 @@ export async function makeApp(registry: GameRegistry = gameRegistry) {
       return reply.code(400).send({ error: message, code })
     }
     if (error instanceof HttpError) return reply.code(error.statusCode).send({ error: error.message, code: error.code, values: error.values })
+    if (error instanceof GameRuleHttpError) return reply.code(error.statusCode).send({
+      error: error.message, code: error.code, values: error.values, game: error.game,
+    })
     const failure = error as { statusCode?: number; code?: string; name?: string }
     if (failure.statusCode && failure.statusCode < 500)
       return reply.code(failure.statusCode).send({ error: apiMessages.request_failed, code: 'request_failed' })

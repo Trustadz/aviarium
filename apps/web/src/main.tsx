@@ -1121,8 +1121,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
       : inAbout ? <section className="panel about-page" aria-labelledby="about-heading">
         <h1 id="about-heading">{t("About Aviarium")}</h1>
         <p>{t('Version {version}', { version: import.meta.env.VITE_AVIARIUM_VERSION })}</p>
-        <p>{t('Aviarium is a self-hosted puzzle library. Start with Sudoku, play the same published puzzles as everyone else, and pick up where you left off. You can download games to play offline.')}</p>
-        <p>{t('2048 is based on the original game by Gabriele Cirulli, released under the MIT license.')} <a href="https://github.com/gabrielecirulli/2048">{t('Original 2048')}</a></p>
+        <p>{t('Aviarium is a self-hosted puzzle library. Play the published games, pick up where you left off, and download games to play offline.')}</p>
         <a className="secondary" href="https://github.com/Trustadz/aviarium">{t("Aviarium on GitHub")}</a>
       </section>
       : inAdmin && online && account?.role === 'admin' ? <Admin key={account.id} account={account} testEnvironment={testEnvironment}/>
@@ -1202,7 +1201,7 @@ function Library({ account, online, activate, testEnvironment, refreshSession, s
     </div>}
     {celebrationPreview && <CelebrationPreview reader={reader} variant={celebrationPreview}
       onClose={() => setCelebrationPreview(undefined)}/>}
-    {playing && result && scoring && <ResultSheet key={playing.session.id} result={result} scoring={scoring}
+    {playing && result && scoring && <ResultSheet key={playing.session.id} result={result} scoring={scoring} gameId={playing.game.id}
       reader={reader} theme={playing.game.theme}
       onPhaseChange={phase => { resultPhaseRef.current = phase }}
       context={playing.challenge ? 'challenge' : playing.replay ? 'replay' : playing.pack ? 'pack' : 'quick'}

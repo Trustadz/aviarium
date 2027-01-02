@@ -12,6 +12,7 @@ import type { CartridgeManifest, GeneratedCartridge } from './manifest.js'
 import { themeTokenNames, requiredThemeTokenNames } from './manifest.js'
 import { validateCartridgeManifest, validateCartridgeRegistry } from './validation.js'
 import { builtInGameAdapters } from '../../../apps/server/src/cartridge-adapters.js'
+import { apiMessages } from '../../../packages/game-sdk/src/api-messages.js'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const entries = generatedCartridges as unknown as GeneratedCartridge[]
@@ -57,6 +58,138 @@ test('declared CSS and adapter lists are real, narrow and match the manifests', 
     const id = entry.manifest.id
     assert.deepEqual(architectureConfig.gameCss[id], entry.manifest.runtime.styles,
       id + ' runtime styles must be the declared game CSS boundary')
+  }
+})
+
+test('game-owned labels resolve through game dictionaries, not the platform catalog', () => {
+  const platform = new Set(Object.keys(dutch))
+  const entriesById = new Map(entries.map(entry => [entry.manifest.id, entry]))
+  for (const [id, definition] of builtInGameAdapters) {
+    const entry = entriesById.get(id)
+    assert.ok(entry, `${id} has no generated cartridge entry`)
+    const gameKeys = new Set(Object.keys(entry.locales.en ?? {}))
+    const label = (value: unknown, where: string) => {
+      if (typeof value !== 'string' || !value) return
+      assert.ok(platform.has(value) || gameKeys.has(value),
+        `${id} ${where} label ${JSON.stringify(value)} is in neither the platform nor game dictionary`)
+    }
+    label(definition.meta.title, 'meta.title')
+    label(definition.meta.description, 'meta.description')
+    label(definition.scoring.label, 'scoring.label')
+    for (const field of definition.generation?.options.fields ?? []) {
+      label(field.label, 'generation.options.fields.label')
+      for (const choice of field.choices) label(choice.label, 'generation.options.fields.choice')
+    }
+    for (const group of definition.challenge?.optionGroups ?? []) {
+      label(group.label, 'challenge.optionGroups.label')
+      for (const choice of group.choices) label(choice.label, 'challenge.optionGroups.choice')
+    }
+    for (const board of definition.leaderboard?.quickBoards ?? []) {
+      label(board.meta.label, 'leaderboard.quickBoards.label')
+      label(board.meta.variationLabel, 'leaderboard.quickBoards.variationLabel')
+    }
+    for (const pack of definition.packs?.builtIn ?? []) {
+      const data = pack.data as { title?: string; description?: string;
+        chapters?: { title?: string; description?: string; puzzles?: { title?: string }[] }[] }
+      label(data.title, 'builtIn pack title')
+      label(data.description, 'builtIn pack description')
+      for (const chapter of data.chapters ?? []) {
+        label(chapter.title, 'builtIn chapter title')
+        label(chapter.description, 'builtIn chapter description')
+        for (const puzzle of chapter.puzzles ?? []) label(puzzle.title, 'builtIn puzzle title')
+      }
+    }
+  }
+})
+
+test('platform message keys do not name a game', () => {
+  const titles = entries.map(entry => entry.manifest.title.key).filter(Boolean)
+  const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  for (const key of Object.keys(dutch)) {
+    for (const title of titles) {
+      const pattern = new RegExp('(^|[^\\p{L}\\p{N}])' + escape(title) + '($|[^\\p{L}\\p{N}])', 'iu')
+      assert.ok(!pattern.test(key), 'platform message names a game: ' + key)
+    }
+  }
+})
+
+test('manifest game-owned strings are not duplicated in the platform dictionary', () => {
+  const platform = new Set(Object.keys(dutch))
+  function walk(value: unknown, found: Set<string>) {
+    if (Array.isArray(value)) { value.forEach(item => walk(item, found)); return }
+    if (!value || typeof value !== 'object') return
+    const record = value as Record<string, unknown>
+    if (record.source === 'game' && typeof record.key === 'string') found.add(record.key)
+    for (const item of Object.values(record)) walk(item, found)
+  }
+  for (const entry of entries) {
+    const keys = new Set<string>()
+    walk(entry.manifest, keys)
+    for (const key of keys) assert.ok(!platform.has(key),
+      entry.manifest.id + ' game-owned manifest string is in the platform dictionary: ' + key)
+  }
+})
+
+test('game rule errors not owned by the platform have a game dictionary entry', () => {
+  for (const entry of entries) {
+    const directory = entry.packageDirectory
+    assert.ok(directory, entry.manifest.id + ' has no package directory')
+    const source = readdirSync(join(root, directory, 'src'), { recursive: true, encoding: 'utf8' })
+      .filter(name => /\.(?:ts|tsx)$/.test(name) && !name.includes('.test.'))
+      .map(name => readFileSync(join(root, directory, 'src', name), 'utf8'))
+      .join('\n')
+    for (const match of source.matchAll(/GameRuleError\(\s*['"]([^'"]+)['"]/g)) {
+      const code = match[1]!
+      assert.ok(Object.prototype.hasOwnProperty.call(apiMessages, code) ||
+        Object.prototype.hasOwnProperty.call(entry.locales.en ?? {}, code),
+        `${entry.manifest.id} GameRuleError code ${code} is not in the platform API catalog or its game dictionary`)
+    }
+  }
+})
+
+test('Docker installs every workspace manifest without naming a game', () => {
+  const dockerfile = readFileSync(join(root, 'Dockerfile'), 'utf8')
+  assert.match(dockerfile, /^# syntax=docker\/dockerfile:1\n/)
+  assert.match(dockerfile, /COPY --parents[^\n]*apps\/\*\/package\.json[^\n]*packages\/\*\/package\.json/)
+  for (const directory of Object.keys(architectureConfig.gamePackages)) {
+    assert.ok(!dockerfile.includes('packages/' + directory + '/'), 'Dockerfile names game package ' + directory)
+  }
+})
+
+test('game-specific dependencies are owned by their game package', () => {
+  const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> }
+  const sudokuPackage = JSON.parse(readFileSync(join(root, 'packages/sudoku/package.json'), 'utf8')) as { dependencies?: Record<string, string> }
+  assert.equal(rootPackage.dependencies?.['sudoku-core'], undefined)
+  assert.ok(sudokuPackage.dependencies?.['sudoku-core'])
+  for (const directory of readdirSync(join(root, 'packages'))) {
+    const packagePath = join(root, 'packages', directory, 'package.json')
+    if (!existsSync(packagePath)) continue
+    const manifest = JSON.parse(readFileSync(packagePath, 'utf8')) as { dependencies?: Record<string, string> }
+    for (const dependency of Object.keys(manifest.dependencies ?? {})) {
+      assert.equal(rootPackage.dependencies?.[dependency], undefined,
+        directory + ' dependency ' + dependency + ' is also declared by the platform root')
+    }
+  }
+})
+
+test('game artwork and runtime resources stay inside their package', () => {
+  for (const entry of entries) {
+    const directory = entry.packageDirectory
+    assert.ok(directory, entry.manifest.id + ' has no package directory')
+    for (const path of Object.values(entry.manifest.artwork)) {
+      if (path) assert.ok(path.startsWith(directory + '/'), entry.manifest.id + ' artwork leaves its package: ' + path)
+    }
+    for (const resource of entry.manifest.runtime.resources) {
+      assert.ok(resource.path.startsWith(directory + '/'), entry.manifest.id + ' resource leaves its package: ' + resource.path)
+    }
+    const definition = builtInGameAdapters.get(entry.manifest.id)
+    for (const pack of definition?.packs?.builtIn ?? []) {
+      for (const path of [pack.coverFile, ...Object.values(pack.chapterCoverFiles ?? {})]) {
+        if (!path) continue
+        assert.ok(path.startsWith(directory + '/'), entry.manifest.id + ' pack art leaves its package: ' + path)
+        assert.ok(existsSync(join(root, path)), entry.manifest.id + ' pack art is missing: ' + path)
+      }
+    }
   }
 })
 

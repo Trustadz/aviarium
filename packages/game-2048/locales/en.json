@@ -24,5 +24,17 @@
   "Tiles merged. You gained {score} points.": "Tiles merged. You gained {score} points.",
   "The tiles moved and a new tile appeared.": "The tiles moved and a new tile appeared.",
   "Score {score} · highest tile {tile}": "Score {score} · highest tile {tile}",
-  "Score {score}. Highest tile {tile}. {moves} moves.": "Score {score}. Highest tile {tile}. {moves} moves."
+  "Score {score}. Highest tile {tile}. {moves} moves.": "Score {score}. Highest tile {tile}. {moves} moves.",
+  "twenty48_seed_missing": "This 2048 board has no seed.",
+  "twenty48_move_invalid": "This 2048 save contains an invalid move.",
+  "twenty48_level_invalid": "This 2048 board does not match its seed.",
+  "twenty48_board_invalid": "This 2048 save does not match its moves.",
+  "twenty48_score_invalid": "This 2048 score does not match the saved moves.",
+  "twenty48_goal_invalid": "This 2048 save has an inconsistent 2048 milestone.",
+  "twenty48_not_finished": "This 2048 run is marked finished but still has a move.",
+  "Time to 2048": "Time to 2048",
+  "Credits": "Credits",
+  "2048 is based on the original game by Gabriele Cirulli, released under the MIT license.": "2048 is based on the original game by Gabriele Cirulli, released under the MIT license.",
+  "Original game": "Original game",
+  "https://github.com/gabrielecirulli/2048": "https://github.com/gabrielecirulli/2048"
 }

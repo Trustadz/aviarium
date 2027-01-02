@@ -26,7 +26,7 @@ export function defaultConnectMessage(): Message {
 export function defaultContinueLabel(t: Translate, level: GameLevel) {
   const difficulty = (level as GameLevel & { difficulty?: string | null }).difficulty
   if (level.source !== 'Generated' || !difficulty || level.title === difficulty) return undefined
-  return knownMessage(t, level.title, level.game) + '\n' + knownMessage(t, difficulty)
+  return knownMessage(t, level.title, level.game) + '\n' + knownMessage(t, difficulty, level.game)
 }
 
 /**

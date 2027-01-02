@@ -15,13 +15,13 @@
     "touch"
   ],
   "artwork": {
-    "mascot": "apps/web/src/art/game-menu/mascots/zip-mascot.webp",
-    "cardArt": "apps/web/src/art/game-menu/library-cards/zip-card-art.png",
-    "appIcon": "apps/web/src/art/game-menu/app-icons/zip.png",
-    "darkAppIcon": "apps/web/src/art/game-menu/app-icons/zip-dark.png",
-    "continueArt": "apps/web/src/art/game-menu/continue-cards/zip.webp",
-    "wideArt": "apps/web/src/art/game-menu/feature/zip.webp",
-    "challenge": "apps/web/src/art/challenges/zip.webp"
+    "mascot": "packages/game-zip/art/game-menu/mascots/zip-mascot.webp",
+    "cardArt": "packages/game-zip/art/game-menu/library-cards/zip-card-art.png",
+    "appIcon": "packages/game-zip/art/game-menu/app-icons/zip.png",
+    "darkAppIcon": "packages/game-zip/art/game-menu/app-icons/zip-dark.png",
+    "continueArt": "packages/game-zip/art/game-menu/continue-cards/zip.webp",
+    "wideArt": "packages/game-zip/art/game-menu/feature/zip.webp",
+    "challenge": "packages/game-zip/art/challenges/zip.webp"
   },
   "theme": {
     "className": "zip-theme",

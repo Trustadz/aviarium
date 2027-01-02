@@ -96,3 +96,38 @@ unavailable. Both interface catalogs ship with Aviarium for offline use.
 Players choose their language under **Account settings**. The choice follows
 their account across browsers and syncs after reconnecting. Local play uses
 **Player settings**.
+
+## Changing the game set
+
+The published image contains the games registered in its source tree. Each game
+package carries its own labels, translations, validation messages, artwork and
+server rules; the platform carries only platform component text and Aviarium
+artwork. Adding or removing a game is a source-level change: add or remove the
+game package and manifest, add or remove its entry in
+`apps/server/src/cartridge-adapters.ts`, then rebuild and run the checks. There
+is no UI or environment switch that registers a game.
+
+The Docker build copies every workspace package manifest before installing
+dependencies. A dependency declared by a game package therefore installs only
+while that package is present; do not add a game-specific line to the Dockerfile.
+
+Level ids are global to one Aviarium database. One game owns an id across all of
+its revisions, and another game cannot use it. Migration
+`045-level-id-ownership.sql` records that owner and rejects a second game's
+claim. An upgrade that finds an existing cross-game collision stops with the
+conflicting id; resolve it before retrying the upgrade.
+
+Removing a game from the image unregisters it; it does not delete that game's
+existing saves, completions, leaderboard results or Challenge references. The
+Library and Continue row stop offering the game, and the current leaderboard
+catalog excludes it. Retained game-specific history may still be visible but is
+not playable until the same game id is registered again with compatible data
+formats. A real data purge is a separate operator action. Keep the database
+backup if the game may return. Level id ownership rows are retained too; a purge
+that wants to reuse an old id for another game must also remove its row from
+`level_id_owners`.
+
+The platform must start with no games at all. A deployment with an empty
+generated registry and an empty adapter map is a supported configuration; the
+automated zero-game browser build test removes every game package and proves the
+Library and About page load without one.

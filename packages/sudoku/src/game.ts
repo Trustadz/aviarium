@@ -28,9 +28,9 @@ const settingGroup = (key: string, label: string, on: boolean) => ({
   defaultEnabled: [on ? 'on' : 'off'],
 })
 const challengeSettingGroups = [
-  settingGroup('hints', 'Enable hints', defaults.hints),
-  settingGroup('autoNotes', 'Show Auto notes button', defaults.autoNotes),
-  settingGroup('autoNoteDeletion', 'Automatically remove conflicting notes', defaults.autoNoteDeletion),
+  settingGroup('hints', 'Hints', defaults.hints),
+  settingGroup('autoNotes', 'Auto notes', defaults.autoNotes),
+  settingGroup('autoNoteDeletion', 'Remove conflicting notes', defaults.autoNoteDeletion),
   settingGroup('mistakes', 'Highlight conflicts', defaults.mistakes),
   settingGroup('timer', 'Show timer', defaults.timer),
 ]

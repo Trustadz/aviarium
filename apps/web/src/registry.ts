@@ -6,6 +6,7 @@ import type { CartridgeLocaleResources, CartridgeManifest, GeneratedCartridge } 
 import type { GuideExampleProps, GuideSection } from './GameGuide.js'
 import type { Game, GameHeroArt, GamePlayOption, GameQuickPlayField } from './game.js'
 import type { Message } from './messages.js'
+import { availableGameList } from './game-catalog.js'
 import { cartridgeAsset } from './cartridge-assets.js'
 import { CartridgeGuideExample } from './CartridgeGuideExample.js'
 import { gameText } from './cartridge-text.js'
@@ -127,7 +128,7 @@ export const games: readonly Game[] = generatedCartridges.map(entry => compose(e
 
 /** Games the platform exposes for this deployment's environment. */
 export function availableGames(testEnvironment: boolean): readonly Game[] {
-  return testEnvironment ? games : games.filter(game => !game.testOnly)
+  return availableGameList(games, testEnvironment)
 }
 
 export const findGame = (id: string) => games.find(game => game.id === id)

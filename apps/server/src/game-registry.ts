@@ -43,7 +43,7 @@ export const allGameDefinitions = definitionsFromManifests(generatedCartridges, 
 export const builtInGameDefinitions = definitionsFromManifests(generatedCartridges, { testEnvironment })
 export const gameRegistry = createGameRegistry(builtInGameDefinitions)
 
-validateCartridgeAdapters(generatedCartridges, new Map(allGameDefinitions.map(definition => [definition.id, {
+validateCartridgeAdapters(generatedCartridges, new Map([...builtInGameAdapters.values()].map(definition => [definition.id, {
   id: definition.id, title: definition.meta.title, description: definition.meta.description,
   eReader: definition.meta.eReader, input: definition.meta.input, beta: definition.meta.beta,
   packs: Boolean(definition.packs),

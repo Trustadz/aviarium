@@ -291,6 +291,11 @@ test('manifest file references cannot escape their own cartridge package', () =>
   foreignArt.manifest.artwork.cardArt = 'packages/game-zip/art/card.svg'
   rejection(() => validateCartridgeManifest(foreignArt.manifest, foreignArt.locales, 'packages/game-tap-three'),
     /foreign_package_path|package/)
+
+  const platformArt = clone(tapThree)
+  platformArt.manifest.artwork.cardArt = 'apps/web/src/art/game-menu/library-cards/sudoku-card-art.svg'
+  rejection(() => validateCartridgeManifest(platformArt.manifest, platformArt.locales),
+    /foreign_package_path|inside the cartridge package/)
 })
 
 test('test-only games declare the optional availability flag', () => {

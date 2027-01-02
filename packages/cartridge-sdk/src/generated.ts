@@ -23,12 +23,12 @@ export const generatedCartridges = [
         "touch"
       ],
       "artwork": {
-        "mascot": "apps/web/src/art/game-menu/mascots/sudoku-mascot.svg",
-        "cardArt": "apps/web/src/art/game-menu/library-cards/sudoku-card-art.svg",
-        "appIcon": "apps/web/src/art/game-menu/app-icons/sudoku.svg",
-        "darkAppIcon": "apps/web/src/art/game-menu/app-icons/sudoku-dark.svg",
-        "continueArt": "apps/web/src/art/game-menu/continue-cards/sudoku.webp",
-        "challenge": "apps/web/src/art/challenges/sudoku.webp"
+        "mascot": "packages/sudoku/art/game-menu/mascots/sudoku-mascot.svg",
+        "cardArt": "packages/sudoku/art/game-menu/library-cards/sudoku-card-art.svg",
+        "appIcon": "packages/sudoku/art/game-menu/app-icons/sudoku.svg",
+        "darkAppIcon": "packages/sudoku/art/game-menu/app-icons/sudoku-dark.svg",
+        "continueArt": "packages/sudoku/art/game-menu/continue-cards/sudoku.webp",
+        "challenge": "packages/sudoku/art/challenges/sudoku.webp"
       },
       "theme": {
         "className": "sudoku-theme",
@@ -344,6 +344,26 @@ export const generatedCartridges = [
                 "key": "Undo and Redo step through your moves. Pause hides the board and stops the timer. Reset puzzle clears your entries and notes while keeping the current attempt and its elapsed time."
               }
             ]
+          },
+          {
+            "title": {
+              "source": "game",
+              "key": "Credits"
+            },
+            "paragraphs": [
+              {
+                "source": "game",
+                "key": "Sudoku engine: sudoku-core (MIT)."
+              },
+              {
+                "source": "game",
+                "key": "Original sudoku-core repository"
+              },
+              {
+                "source": "game",
+                "key": "https://github.com/komeilmehranfar/sudoku-core"
+              }
+            ]
           }
         ],
         "demos": [
@@ -617,7 +637,28 @@ export const generatedCartridges = [
         "Roost in Sight": "Roost in Sight",
         "Through the Crown": "Through the Crown",
         "Home Perch": "Home Perch",
-        "The whole flock is home. Take the last perch and settle in for the night.": "The whole flock is home. Take the last perch and settle in for the night."
+        "The whole flock is home. Take the last perch and settle in for the night.": "The whole flock is home. Take the last perch and settle in for the night.",
+        "lives_rule_mismatch": "The number of lives does not match this puzzle’s rules.",
+        "fixed_digits_changed": "The save modifies fixed givens.",
+        "saved_solution_invalid": "This save does not contain a valid solution.",
+        "Classic Sudoku": "Classic Sudoku",
+        "Diagonal Sudoku": "Diagonal Sudoku",
+        "Mini Sudoku uses standard rows, columns, and boxes.": "Mini Sudoku uses standard rows, columns, and boxes.",
+        "Enter exactly 81 digits using 0 for blanks.": "Enter exactly 81 digits using 0 for blanks.",
+        "Enter 36 digits from 0 to 6.": "Enter 36 digits from 0 to 6.",
+        "The givens repeat a digit in a row, column, or box.": "The givens repeat a digit in a row, column, or box.",
+        "The givens repeat a digit in a row, column, box, or diagonal.": "The givens repeat a digit in a row, column, box, or diagonal.",
+        "Chains": "Chains",
+        "Colouring": "Colouring",
+        "Fish": "Fish",
+        "Wings": "Wings",
+        "No hints": "No hints",
+        "No Auto notes": "No Auto notes",
+        "Always show timer": "Always show timer",
+        "Credits": "Credits",
+        "Sudoku engine: sudoku-core (MIT).": "Sudoku engine: sudoku-core (MIT).",
+        "Original sudoku-core repository": "Original sudoku-core repository",
+        "https://github.com/komeilmehranfar/sudoku-core": "https://github.com/komeilmehranfar/sudoku-core"
       },
       "nl": {
         "Sudoku": "Sudoku",
@@ -831,7 +872,28 @@ export const generatedCartridges = [
         "Roost in Sight": "Slaapplek in zicht",
         "Through the Crown": "Tussen de bladeren door",
         "Home Perch": "Weer op de eigen tak",
-        "The whole flock is home. Take the last perch and settle in for the night.": "De zwerm is thuis. Zoek een fijne tak en kruip dicht tegen elkaar voor de nacht."
+        "The whole flock is home. Take the last perch and settle in for the night.": "De zwerm is thuis. Zoek een fijne tak en kruip dicht tegen elkaar voor de nacht.",
+        "lives_rule_mismatch": "Het aantal levens komt niet overeen met de regels van deze puzzel.",
+        "fixed_digits_changed": "Het opgeslagen spel wijzigt vaststaande cijfers.",
+        "saved_solution_invalid": "Dit opgeslagen spel bevat geen geldige oplossing.",
+        "Classic Sudoku": "Klassieke sudoku",
+        "Diagonal Sudoku": "Diagonale sudoku",
+        "Mini Sudoku uses standard rows, columns, and boxes.": "Mini-sudoku gebruikt gewone rijen, kolommen en blokken.",
+        "Enter exactly 81 digits using 0 for blanks.": "Voer precies 81 cijfers in en gebruik een 0 voor lege vakjes.",
+        "Enter 36 digits from 0 to 6.": "Voer 36 cijfers in van 0 tot 6.",
+        "The givens repeat a digit in a row, column, or box.": "Onder de gegeven cijfers staat een dubbel cijfer in een rij, kolom of blok.",
+        "The givens repeat a digit in a row, column, box, or diagonal.": "Onder de gegeven cijfers staat een dubbel cijfer in een rij, kolom, blok of diagonaal.",
+        "Chains": "Ketens",
+        "Colouring": "Kleuring",
+        "Fish": "Vispatronen",
+        "Wings": "Vleugelpatronen",
+        "No hints": "Geen hints",
+        "No Auto notes": "Geen automatische notities",
+        "Always show timer": "Toon altijd de timer",
+        "Credits": "Bronvermelding",
+        "Sudoku engine: sudoku-core (MIT).": "Sudoku-engine: sudoku-core (MIT).",
+        "Original sudoku-core repository": "Oorspronkelijke sudoku-core-repository",
+        "https://github.com/komeilmehranfar/sudoku-core": "https://github.com/komeilmehranfar/sudoku-core"
       }
     }
   },
@@ -858,13 +920,13 @@ export const generatedCartridges = [
         "touch"
       ],
       "artwork": {
-        "mascot": "apps/web/src/art/game-menu/mascots/nonograms-mascot.svg",
-        "cardArt": "apps/web/src/art/game-menu/library-cards/nonograms-card-art.svg",
-        "appIcon": "apps/web/src/art/game-menu/app-icons/nonograms.svg",
-        "darkAppIcon": "apps/web/src/art/game-menu/app-icons/nonograms-dark.svg",
-        "continueArt": "apps/web/src/art/game-menu/continue-cards/nonograms.webp",
-        "wideArt": "apps/web/src/art/game-menu/feature/nonograms.webp",
-        "challenge": "apps/web/src/art/challenges/nonograms.webp"
+        "mascot": "packages/nonograms/art/game-menu/mascots/nonograms-mascot.svg",
+        "cardArt": "packages/nonograms/art/game-menu/library-cards/nonograms-card-art.svg",
+        "appIcon": "packages/nonograms/art/game-menu/app-icons/nonograms.svg",
+        "darkAppIcon": "packages/nonograms/art/game-menu/app-icons/nonograms-dark.svg",
+        "continueArt": "packages/nonograms/art/game-menu/continue-cards/nonograms.webp",
+        "wideArt": "packages/nonograms/art/game-menu/feature/nonograms.webp",
+        "challenge": "packages/nonograms/art/challenges/nonograms.webp"
       },
       "theme": {
         "className": "nonogram-theme",
@@ -1447,7 +1509,8 @@ export const generatedCartridges = [
         "row {line}": "row {line}",
         "unmarked": "unmarked",
         "{count, plural, one {# color} other {# colors}}": "{count, plural, one {# color} other {# colors}}",
-        "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you play; close it when you are done. Asking for Hint again reopens it while still relevant, or starts a new hint once the cooldown allows. Each step has its own eight-second cooldown, and some packs turn them off.": "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you play; close it when you are done. Asking for Hint again reopens it while still relevant, or starts a new hint once the cooldown allows. Each step has its own eight-second cooldown, and some packs turn them off."
+        "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you play; close it when you are done. Asking for Hint again reopens it while still relevant, or starts a new hint once the cooldown allows. Each step has its own eight-second cooldown, and some packs turn them off.": "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you play; close it when you are done. Asking for Hint again reopens it while still relevant, or starts a new hint once the cooldown allows. Each step has its own eight-second cooldown, and some packs turn them off.",
+        "saved_solution_invalid": "This save does not contain a valid solution."
       },
       "nl": {
         "A Trail of Seeds": "Het zaadspoor",
@@ -1655,7 +1718,8 @@ export const generatedCartridges = [
         "row {line}": "rij {line}",
         "unmarked": "ongemarkeerd",
         "{count, plural, one {# color} other {# colors}}": "{count, plural, one {# kleur} other {# kleuren}}",
-        "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you play; close it when you are done. Asking for Hint again reopens it while still relevant, or starts a new hint once the cooldown allows. Each step has its own eight-second cooldown, and some packs turn them off.": "Met Hint open je een paneel dat een rij of kolom aanwijst. Lees de techniek en onthul daarna de vakjes die de aanwijzingen forceren en het vakje dat je kunt vullen of wegstrepen. De hint blijft open terwijl je speelt; sluit hem als je klaar bent. Als je opnieuw om Hint vraagt, wordt hij heropend zolang hij nog relevant is, of start je een nieuwe hint zodra de afkoeltijd dat toestaat. Elke stap heeft een eigen afkoeltijd van acht seconden en sommige pakketten zetten hints uit."
+        "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you play; close it when you are done. Asking for Hint again reopens it while still relevant, or starts a new hint once the cooldown allows. Each step has its own eight-second cooldown, and some packs turn them off.": "Met Hint open je een paneel dat een rij of kolom aanwijst. Lees de techniek en onthul daarna de vakjes die de aanwijzingen forceren en het vakje dat je kunt vullen of wegstrepen. De hint blijft open terwijl je speelt; sluit hem als je klaar bent. Als je opnieuw om Hint vraagt, wordt hij heropend zolang hij nog relevant is, of start je een nieuwe hint zodra de afkoeltijd dat toestaat. Elke stap heeft een eigen afkoeltijd van acht seconden en sommige pakketten zetten hints uit.",
+        "saved_solution_invalid": "Dit opgeslagen spel bevat geen geldige oplossing."
       }
     }
   },
@@ -1679,12 +1743,12 @@ export const generatedCartridges = [
         "touch"
       ],
       "artwork": {
-        "mascot": "apps/web/src/art/game-menu/mascots/2048-mascot.svg",
-        "cardArt": "apps/web/src/art/game-menu/library-cards/2048-card-art.svg",
-        "appIcon": "apps/web/src/art/game-menu/app-icons/2048.svg",
-        "darkAppIcon": "apps/web/src/art/game-menu/app-icons/2048-dark.svg",
-        "continueArt": "apps/web/src/art/game-menu/continue-cards/2048.webp",
-        "challenge": "apps/web/src/art/challenges/twenty48.webp"
+        "mascot": "packages/game-2048/art/game-menu/mascots/2048-mascot.svg",
+        "cardArt": "packages/game-2048/art/game-menu/library-cards/2048-card-art.svg",
+        "appIcon": "packages/game-2048/art/game-menu/app-icons/2048.svg",
+        "darkAppIcon": "packages/game-2048/art/game-menu/app-icons/2048-dark.svg",
+        "continueArt": "packages/game-2048/art/game-menu/continue-cards/2048.webp",
+        "challenge": "packages/game-2048/art/challenges/twenty48.webp"
       },
       "theme": {
         "className": "twenty48-theme",
@@ -1826,6 +1890,26 @@ export const generatedCartridges = [
                 "key": "Use Pause in the top bar to take a break. Resume continues the same run with the same board and score."
               }
             ]
+          },
+          {
+            "title": {
+              "source": "game",
+              "key": "Credits"
+            },
+            "paragraphs": [
+              {
+                "source": "game",
+                "key": "2048 is based on the original game by Gabriele Cirulli, released under the MIT license."
+              },
+              {
+                "source": "game",
+                "key": "Original game"
+              },
+              {
+                "source": "game",
+                "key": "https://github.com/gabrielecirulli/2048"
+              }
+            ]
           }
         ],
         "demos": [
@@ -1906,7 +1990,19 @@ export const generatedCartridges = [
         "Tiles merged. You gained {score} points.": "Tiles merged. You gained {score} points.",
         "The tiles moved and a new tile appeared.": "The tiles moved and a new tile appeared.",
         "Score {score} · highest tile {tile}": "Score {score} · highest tile {tile}",
-        "Score {score}. Highest tile {tile}. {moves} moves.": "Score {score}. Highest tile {tile}. {moves} moves."
+        "Score {score}. Highest tile {tile}. {moves} moves.": "Score {score}. Highest tile {tile}. {moves} moves.",
+        "twenty48_seed_missing": "This 2048 board has no seed.",
+        "twenty48_move_invalid": "This 2048 save contains an invalid move.",
+        "twenty48_level_invalid": "This 2048 board does not match its seed.",
+        "twenty48_board_invalid": "This 2048 save does not match its moves.",
+        "twenty48_score_invalid": "This 2048 score does not match the saved moves.",
+        "twenty48_goal_invalid": "This 2048 save has an inconsistent 2048 milestone.",
+        "twenty48_not_finished": "This 2048 run is marked finished but still has a move.",
+        "Time to 2048": "Time to 2048",
+        "Credits": "Credits",
+        "2048 is based on the original game by Gabriele Cirulli, released under the MIT license.": "2048 is based on the original game by Gabriele Cirulli, released under the MIT license.",
+        "Original game": "Original game",
+        "https://github.com/gabrielecirulli/2048": "https://github.com/gabrielecirulli/2048"
       },
       "nl": {
         "2048": "2048",
@@ -1934,7 +2030,19 @@ export const generatedCartridges = [
         "Tiles merged. You gained {score} points.": "Tegels samengevoegd. Je krijgt {score} punten.",
         "The tiles moved and a new tile appeared.": "De tegels zijn verschoven en er is een nieuwe tegel verschenen.",
         "Score {score} · highest tile {tile}": "Punten {score} · hoogste tegel {tile}",
-        "Score {score}. Highest tile {tile}. {moves} moves.": "Punten {score}. Hoogste tegel {tile}. {moves} zetten."
+        "Score {score}. Highest tile {tile}. {moves} moves.": "Punten {score}. Hoogste tegel {tile}. {moves} zetten.",
+        "twenty48_seed_missing": "Dit 2048-bord heeft geen startcode.",
+        "twenty48_move_invalid": "Deze 2048-opslag bevat een ongeldige zet.",
+        "twenty48_level_invalid": "Dit 2048-bord past niet bij de startcode.",
+        "twenty48_board_invalid": "Deze 2048-opslag past niet bij de zetten.",
+        "twenty48_score_invalid": "Deze 2048-score past niet bij de opgeslagen zetten.",
+        "twenty48_goal_invalid": "Deze 2048-opslag heeft een inconsistent 2048-mijlpaal.",
+        "twenty48_not_finished": "Deze 2048-ronde is als afgelopen gemarkeerd, maar er is nog een zet mogelijk.",
+        "Time to 2048": "Tijd tot 2048",
+        "Credits": "Bronvermelding",
+        "2048 is based on the original game by Gabriele Cirulli, released under the MIT license.": "2048 is gebaseerd op het oorspronkelijke spel van Gabriele Cirulli, uitgebracht onder de MIT-licentie.",
+        "Original game": "Oorspronkelijk spel",
+        "https://github.com/gabrielecirulli/2048": "https://github.com/gabrielecirulli/2048"
       }
     }
   },
@@ -1958,13 +2066,13 @@ export const generatedCartridges = [
         "touch"
       ],
       "artwork": {
-        "mascot": "apps/web/src/art/game-menu/mascots/zip-mascot.webp",
-        "cardArt": "apps/web/src/art/game-menu/library-cards/zip-card-art.png",
-        "appIcon": "apps/web/src/art/game-menu/app-icons/zip.png",
-        "darkAppIcon": "apps/web/src/art/game-menu/app-icons/zip-dark.png",
-        "continueArt": "apps/web/src/art/game-menu/continue-cards/zip.webp",
-        "wideArt": "apps/web/src/art/game-menu/feature/zip.webp",
-        "challenge": "apps/web/src/art/challenges/zip.webp"
+        "mascot": "packages/game-zip/art/game-menu/mascots/zip-mascot.webp",
+        "cardArt": "packages/game-zip/art/game-menu/library-cards/zip-card-art.png",
+        "appIcon": "packages/game-zip/art/game-menu/app-icons/zip.png",
+        "darkAppIcon": "packages/game-zip/art/game-menu/app-icons/zip-dark.png",
+        "continueArt": "packages/game-zip/art/game-menu/continue-cards/zip.webp",
+        "wideArt": "packages/game-zip/art/game-menu/feature/zip.webp",
+        "challenge": "packages/game-zip/art/challenges/zip.webp"
       },
       "theme": {
         "className": "zip-theme",
@@ -2257,7 +2365,25 @@ export const generatedCartridges = [
         "Try dragging the tip back one square. Then tap 2 to rewind to it.": "Try dragging the tip back one square. Then tap 2 to rewind to it.",
         "The line starts on 1.": "The line starts on 1.",
         "The line is already drawn past 2.": "The line is already drawn past 2.",
-        "Use the arrow keys to move, Backspace or Delete to undo, and R to reset.": "Use the arrow keys to move, Backspace or Delete to undo, and R to reset."
+        "Use the arrow keys to move, Backspace or Delete to undo, and R to reset.": "Use the arrow keys to move, Backspace or Delete to undo, and R to reset.",
+        "zip_level_invalid": "This Zip board is not valid.",
+        "zip_level_unsupported": "This Zip board size is not supported.",
+        "zip_level_checkpoints": "This Zip board has invalid checkpoints.",
+        "zip_level_walls": "This Zip board has invalid walls.",
+        "zip_path_length": "This Zip line is longer than the board.",
+        "zip_path_incomplete": "Fill every square and finish on the last number.",
+        "zip_path_start": "A Zip line must start on 1.",
+        "zip_path_cell": "This Zip line contains a square outside the board.",
+        "zip_path_repeat": "A Zip line cannot use a square twice.",
+        "zip_path_step": "A Zip line must move between neighbouring squares.",
+        "zip_path_wall": "A Zip line cannot cross a wall.",
+        "zip_path_checkpoint": "A Zip line must visit the numbers in order.",
+        "zip_path_finish": "The last number must be the final square.",
+        "zip_generation_failed": "Zip could not prepare this board.",
+        "zip_level_cells": "This Zip board has invalid playable squares.",
+        "zip_level_unsolved": "This Zip board has no verified solution.",
+        "zip_level_non_unique": "This Zip board has more than one solution.",
+        "zip_level_unverified": "This Zip board could not be verified in time."
       },
       "nl": {
         "Zip": "Zip",
@@ -2295,7 +2421,25 @@ export const generatedCartridges = [
         "Try dragging the tip back one square. Then tap 2 to rewind to it.": "Sleep het einde van de lijn één vakje terug. Tik daarna op 2 om tot daar terug te gaan.",
         "The line starts on 1.": "De lijn begint op 1.",
         "The line is already drawn past 2.": "De lijn loopt al voorbij 2.",
-        "Use the arrow keys to move, Backspace or Delete to undo, and R to reset.": "Gebruik de pijltjestoetsen om te bewegen, Backspace of Delete om een stap terug te gaan en R om opnieuw te beginnen."
+        "Use the arrow keys to move, Backspace or Delete to undo, and R to reset.": "Gebruik de pijltjestoetsen om te bewegen, Backspace of Delete om een stap terug te gaan en R om opnieuw te beginnen.",
+        "zip_level_invalid": "Dit Zip-bord is ongeldig.",
+        "zip_level_unsupported": "Deze bordgrootte wordt niet ondersteund voor Zip.",
+        "zip_level_checkpoints": "Dit Zip-bord heeft ongeldige controlepunten.",
+        "zip_level_walls": "Dit Zip-bord heeft ongeldige muren.",
+        "zip_path_length": "Deze Zip-lijn is langer dan het bord.",
+        "zip_path_incomplete": "Vul elk vakje en eindig op het laatste nummer.",
+        "zip_path_start": "Een Zip-lijn moet op 1 beginnen.",
+        "zip_path_cell": "Deze Zip-lijn bevat een vakje buiten het bord.",
+        "zip_path_repeat": "Een Zip-lijn mag een vakje niet twee keer gebruiken.",
+        "zip_path_step": "Een Zip-lijn moet tussen aangrenzende vakjes bewegen.",
+        "zip_path_wall": "Een Zip-lijn mag geen muur kruisen.",
+        "zip_path_checkpoint": "Een Zip-lijn moet de nummers in volgorde bezoeken.",
+        "zip_path_finish": "Het laatste nummer moet het laatste vakje zijn.",
+        "zip_generation_failed": "Zip kon dit bord niet voorbereiden.",
+        "zip_level_cells": "Dit Zip-bord heeft ongeldige speelbare vakjes.",
+        "zip_level_unsolved": "Dit Zip-bord heeft geen geverifieerde oplossing.",
+        "zip_level_non_unique": "Dit Zip-bord heeft meer dan één oplossing.",
+        "zip_level_unverified": "Dit Zip-bord kon niet op tijd worden geverifieerd."
       }
     }
   },
@@ -2320,16 +2464,16 @@ export const generatedCartridges = [
         "touch"
       ],
       "artwork": {
-        "mascot": "apps/web/src/art/game-menu/mascots/minesweeper-mascot.png",
-        "cardArt": "apps/web/src/art/game-menu/library-cards/minesweeper-card-art.png",
-        "darkCardArt": "apps/web/src/art/game-menu/library-cards/minesweeper-card-art-dark.png",
-        "appIcon": "apps/web/src/art/game-menu/app-icons/minesweeper.png",
-        "darkAppIcon": "apps/web/src/art/game-menu/app-icons/minesweeper-dark.png",
-        "continueArt": "apps/web/src/art/game-menu/continue-cards/minesweeper.webp",
-        "heroLight": "apps/web/src/art/minesweeper-hero-light.png",
-        "heroDark": "apps/web/src/art/minesweeper-hero-dark.png",
-        "heroMobileLight": "apps/web/src/art/minesweeper-hero-mobile-light.png",
-        "heroMobileDark": "apps/web/src/art/minesweeper-hero-mobile-dark.png"
+        "mascot": "packages/game-minesweeper/art/game-menu/mascots/minesweeper-mascot.png",
+        "cardArt": "packages/game-minesweeper/art/game-menu/library-cards/minesweeper-card-art.png",
+        "darkCardArt": "packages/game-minesweeper/art/game-menu/library-cards/minesweeper-card-art-dark.png",
+        "appIcon": "packages/game-minesweeper/art/game-menu/app-icons/minesweeper.png",
+        "darkAppIcon": "packages/game-minesweeper/art/game-menu/app-icons/minesweeper-dark.png",
+        "continueArt": "packages/game-minesweeper/art/game-menu/continue-cards/minesweeper.webp",
+        "heroLight": "packages/game-minesweeper/art/minesweeper-hero-light.png",
+        "heroDark": "packages/game-minesweeper/art/minesweeper-hero-dark.png",
+        "heroMobileLight": "packages/game-minesweeper/art/minesweeper-hero-mobile-light.png",
+        "heroMobileDark": "packages/game-minesweeper/art/minesweeper-hero-mobile-dark.png"
       },
       "theme": {
         "className": "minesweeper-theme",
@@ -2649,7 +2793,11 @@ export const generatedCartridges = [
         "The number counts the mines in the eight neighbouring squares.": "The number counts the mines in the eight neighbouring squares.",
         "All safe squares cleared. The birds are safe!": "All safe squares cleared. The birds are safe!",
         "Mine hit! Reset the example and try a different square.": "Mine hit! Reset the example and try a different square.",
-        "Flag toggled. A revealed number with all its mines flagged can open its neighbours.": "Flag toggled. A revealed number with all its mines flagged can open its neighbours."
+        "Flag toggled. A revealed number with all its mines flagged can open its neighbours.": "Flag toggled. A revealed number with all its mines flagged can open its neighbours.",
+        "minesweeper_level_invalid": "This Minesweeper board does not match its seed.",
+        "minesweeper_move_invalid": "This Minesweeper save contains an invalid move.",
+        "minesweeper_state_invalid": "This Minesweeper save does not match its moves.",
+        "minesweeper_finished_invalid": "This Minesweeper run has an inconsistent finish."
       },
       "nl": {
         "Minesweeper": "Mijnenveger",
@@ -2694,7 +2842,11 @@ export const generatedCartridges = [
         "The number counts the mines in the eight neighbouring squares.": "Het getal telt de mijnen in de acht omliggende vakjes.",
         "All safe squares cleared. The birds are safe!": "Alle veilige vakjes zijn vrij. De vogels zijn veilig!",
         "Mine hit! Reset the example and try a different square.": "Mijn geraakt! Reset het voorbeeld en probeer een ander vakje.",
-        "Flag toggled. A revealed number with all its mines flagged can open its neighbours.": "Vlag gewisseld. Een getal waarvan alle mijnen gemarkeerd zijn, opent bij nog een tik de buren."
+        "Flag toggled. A revealed number with all its mines flagged can open its neighbours.": "Vlag gewisseld. Een getal waarvan alle mijnen gemarkeerd zijn, opent bij nog een tik de buren.",
+        "minesweeper_level_invalid": "Dit mijnenvegerbord past niet bij de seed.",
+        "minesweeper_move_invalid": "Deze mijnenvegeropslag bevat een ongeldige zet.",
+        "minesweeper_state_invalid": "Deze mijnenvegeropslag past niet bij de zetten.",
+        "minesweeper_finished_invalid": "Deze mijnenvegerronde heeft een inconsistent einde."
       }
     }
   },
@@ -2719,16 +2871,16 @@ export const generatedCartridges = [
         "touch"
       ],
       "artwork": {
-        "mascot": "apps/web/src/art/game-menu/mascots/sokoban-mascot.png",
-        "cardArt": "apps/web/src/art/game-menu/library-cards/sokoban-banner-light.png",
-        "darkCardArt": "apps/web/src/art/game-menu/library-cards/sokoban-banner-dark.png",
-        "appIcon": "apps/web/src/art/game-menu/app-icons/sokoban.png",
-        "darkAppIcon": "apps/web/src/art/game-menu/app-icons/sokoban-dark.png",
-        "continueArt": "apps/web/src/art/game-menu/continue-cards/sokoban.webp",
-        "wideArt": "apps/web/src/art/game-menu/feature/sokoban-hero-desktop-light.png",
-        "darkWideArt": "apps/web/src/art/game-menu/feature/sokoban-hero-desktop-dark.png",
-        "wideArtMobile": "apps/web/src/art/game-menu/feature/sokoban-hero-light.png",
-        "darkWideArtMobile": "apps/web/src/art/game-menu/feature/sokoban-hero-dark.png"
+        "mascot": "packages/game-sokoban/art/game-menu/mascots/sokoban-mascot.png",
+        "cardArt": "packages/game-sokoban/art/game-menu/library-cards/sokoban-banner-light.png",
+        "darkCardArt": "packages/game-sokoban/art/game-menu/library-cards/sokoban-banner-dark.png",
+        "appIcon": "packages/game-sokoban/art/game-menu/app-icons/sokoban.png",
+        "darkAppIcon": "packages/game-sokoban/art/game-menu/app-icons/sokoban-dark.png",
+        "continueArt": "packages/game-sokoban/art/game-menu/continue-cards/sokoban.webp",
+        "wideArt": "packages/game-sokoban/art/game-menu/feature/sokoban-hero-desktop-light.png",
+        "darkWideArt": "packages/game-sokoban/art/game-menu/feature/sokoban-hero-desktop-dark.png",
+        "wideArtMobile": "packages/game-sokoban/art/game-menu/feature/sokoban-hero-light.png",
+        "darkWideArtMobile": "packages/game-sokoban/art/game-menu/feature/sokoban-hero-dark.png"
       },
       "theme": {
         "className": "sokoban-theme",
@@ -3011,17 +3163,17 @@ export const generatedCartridges = [
         "resources": [
           {
             "key": "sokoban.board.meadowLight",
-            "path": "apps/web/src/art/sokoban/board-meadow-light.svg",
+            "path": "packages/game-sokoban/art/sokoban/board-meadow-light.svg",
             "mediaType": "image/svg+xml"
           },
           {
             "key": "sokoban.board.meadowDark",
-            "path": "apps/web/src/art/sokoban/board-meadow-dark.svg",
+            "path": "packages/game-sokoban/art/sokoban/board-meadow-dark.svg",
             "mediaType": "image/svg+xml"
           },
           {
             "key": "sokoban.galah.idle",
-            "path": "apps/web/src/art/sokoban/galah-right-idle.svg",
+            "path": "packages/game-sokoban/art/sokoban/galah-right-idle.svg",
             "mediaType": "image/svg+xml"
           }
         ]
@@ -3056,7 +3208,20 @@ export const generatedCartridges = [
         "Player at row {row}, column {column}. Eggs: {eggs}. Nests: {nests}.": "Player at row {row}, column {column}. Eggs: {eggs}. Nests: {nests}.",
         "Sokoban practice board": "Sokoban practice board",
         "Sokoban practice board for a blocked push": "Sokoban practice board for a blocked push",
-        "Sokoban practice board for undo": "Sokoban practice board for undo"
+        "Sokoban practice board for undo": "Sokoban practice board for undo",
+        "sokoban_level_invalid": "This Sokoban board is not valid.",
+        "sokoban_level_unsupported": "This Sokoban board size is not supported.",
+        "sokoban_level_width": "Sokoban levels are at most 8 playable squares wide.",
+        "sokoban_level_player": "A Sokoban board needs exactly one player.",
+        "sokoban_level_boxes": "A Sokoban board needs as many boxes as targets.",
+        "sokoban_level_connected": "Every Sokoban box and target must be reachable.",
+        "sokoban_move_invalid": "This Sokoban save contains an illegal move.",
+        "sokoban_save_incomplete": "Every box must be on a target to finish.",
+        "sokoban_save_not_completed": "This Sokoban save is solved but not marked complete.",
+        "sokoban_generation_failed": "Sokoban could not prepare this board.",
+        "sokoban_level_unsolved": "This Sokoban board has no verified solution.",
+        "sokoban_level_solved": "This Sokoban board already starts solved.",
+        "sokoban_solution_invalid": "This Sokoban solution is not legal."
       },
       "nl": {
         "Sokoban": "Sokoban",
@@ -3086,7 +3251,20 @@ export const generatedCartridges = [
         "Player at row {row}, column {column}. Eggs: {eggs}. Nests: {nests}.": "Speler op rij {row}, kolom {column}. Eieren: {eggs}. Nesten: {nests}.",
         "Sokoban practice board": "Sokoban-oefenbord",
         "Sokoban practice board for a blocked push": "Sokoban-oefenbord voor een geblokkeerde duw",
-        "Sokoban practice board for undo": "Sokoban-oefenbord om terug te zetten"
+        "Sokoban practice board for undo": "Sokoban-oefenbord om terug te zetten",
+        "sokoban_level_invalid": "Dit Sokoban-bord is ongeldig.",
+        "sokoban_level_unsupported": "Deze bordgrootte wordt niet ondersteund voor Sokoban.",
+        "sokoban_level_width": "Sokoban-borden zijn maximaal 8 speelbare vakjes breed.",
+        "sokoban_level_player": "Een Sokoban-bord heeft precies één speler nodig.",
+        "sokoban_level_boxes": "Een Sokoban-bord heeft evenveel kisten als doelen nodig.",
+        "sokoban_level_connected": "Elke Sokoban-kist en elk doel moet bereikbaar zijn.",
+        "sokoban_move_invalid": "Deze Sokoban-opslag bevat een ongeldige zet.",
+        "sokoban_save_incomplete": "Elke kist moet op een doel staan om te finishen.",
+        "sokoban_save_not_completed": "Deze Sokoban-opslag is opgelost maar niet als voltooid gemarkeerd.",
+        "sokoban_generation_failed": "Sokoban kon dit bord niet voorbereiden.",
+        "sokoban_level_unsolved": "Dit Sokoban-bord heeft geen geverifieerde oplossing.",
+        "sokoban_level_solved": "Dit Sokoban-bord is al opgelost bij de start.",
+        "sokoban_solution_invalid": "Deze Sokoban-oplossing is niet geldig."
       }
     }
   },
@@ -3264,7 +3442,10 @@ export const generatedCartridges = [
         "Use the controls": "Use the controls",
         "Select Tap to make a tap. Pause in the top bar hides the game and stops the run. Resume continues the same run.": "Select Tap to make a tap. Pause in the top bar hides the game and stops the run. Resume continues the same run.",
         "Tap": "Tap",
-        "Tap, {remaining} taps left": "Tap, {remaining} taps left"
+        "Tap, {remaining} taps left": "Tap, {remaining} taps left",
+        "tap_three_incomplete": "This Tap Three run is complete, but the tap count is not three.",
+        "tap_three_should_complete": "This Tap Three run has three taps but is not complete.",
+        "tap_three_level_mismatch": "This Tap Three save does not match its level."
       },
       "nl": {
         "Tap Three": "Drie Tikken",
@@ -3274,10 +3455,13 @@ export const generatedCartridges = [
         "Use the controls": "De bediening",
         "Select Tap to make a tap. Pause in the top bar hides the game and stops the run. Resume continues the same run.": "Kies Tik om te tikken. Pauze bovenin verbergt het spel en stopt de ronde. Hervatten gaat verder met dezelfde ronde.",
         "Tap": "Tik",
-        "Tap, {remaining} taps left": "Tik, nog {remaining} tikken"
+        "Tap, {remaining} taps left": "Tik, nog {remaining} tikken",
+        "tap_three_incomplete": "Deze Drie Tikken-ronde is voltooid, maar het aantal tikken is niet drie.",
+        "tap_three_should_complete": "Deze Drie Tikken-ronde heeft drie tikken maar is niet voltooid.",
+        "tap_three_level_mismatch": "Deze Drie Tikken-opslag past niet bij het niveau."
       }
     }
   }
 ] as const satisfies readonly GeneratedCartridge[]
 
-export type GameMessageKey = "2048" | "2048 board" | "2048 practice board" | "2048 reached in {time}" | "3D-Medusa" | "7 is held. Matching numbers are highlighted." | "7 is released." | "7 is still held. Tap the other outlined square." | "A Trail of Seeds" | "A blank square has no neighbouring mines, so it opens its neighbours too. Use the numbers to work out where the mines must be." | "A check appears in the row or column status rail once its filled squares form exactly the groups it asks for. That confirms the line is fulfilled, not that the squares are part of the picture." | "A chick hatches high in a gum tree. Reveal the shapes around the nest, then spot the first sign of a storm." | "A line of trees offers shelter. Find where the wind drops and lead the flock out through a gap in the branches." | "A storm rolls in. Find the hollow the flock can shelter in until the sky clears." | "A storm scatters the budgies. Follow their calls, cross the creek and guide the whole flock back to its roost." | "A wall blocks that move. Try another direction." | "A white crest catches the light on the far slope. The flock is close." | "AIC" | "Above the Canopy" | "Across the Creek" | "After the Storm" | "All checkpoints reached." | "All safe squares cleared. The birds are safe!" | "Along the Water" | "An answering call confirms the flock is alive. Follow it beyond the garden." | "Answering Call" | "Ant" | "Bank Ramp" | "Bark Flake" | "Bark Pocket" | "Bee" | "Beetle" | "Bent Stalk" | "Blocked push" | "Blue" | "Blue Egg" | "Board cleared!" | "Board overview. Tap to move the view." | "Both squares are filled. Tap 7 to release it." | "Bottlebrush" | "Box" | "Bracken" | "Branch Maze" | "Break in the Trees" | "Broken Branch" | "Brown" | "Bud" | "Budgies" | "Burr" | "Calm Roost" | "Canopy Fork" | "Challenge failed" | "Changed your mind? Drag back along the line or tap an earlier square to erase everything after it. Use Undo to take back one move or Reset to start over." | "Check the highlighted conflict before requesting a hint." | "Check the underlined column clues. Those columns have filled squares that do not fit." | "Checkpoint {number} at row {row}, column {column}" | "Chick" | "Choose Fill to draw the picture, Mark blank to put an × where you know a square stays empty, or Erase to clear either mark. The picture is solved as soon as the filled squares match all clues. Marking blanks is optional." | "Choose a color from the palette, then fill squares with it. Mark blank and Erase work as before. The board is solved when every line’s colored runs match its clues." | "Choose the missing number" | "Choose the missing number." | "Clear Air" | "Clear every safe square without setting off a mine. The number on an open square counts the mines in the eight squares around it." | "Clear the burrow without hitting a mine." | "Climb out of the woodland and use landmarks to keep your bearings. On the far slope, search for signs of a flock." | "Cloud Break" | "Cockatoo Egg" | "Color Nonograms" | "Color palette" | "Colors" | "Column" | "Column clues fulfilled." | "Column {column}, clues {clues}, {mark}" | "Crane" | "Creek Snail" | "Crest Feather" | "Crest on the Far Slope" | "Crossing Signal" | "Crosswind" | "Crown of Leaves" | "Dew on the Grass" | "Diamond" | "Different colors may touch, so a color change ends one run and starts another without a blank square. Two runs of the same color still need at least one blank between them." | "Digits" | "Distant Chirp" | "Double Echo" | "Drag across the grid to mark several squares. Start on a matching mark to clear those marks. Fill and Mark blank preserve each other’s marks. Use Erase to clear either kind. Undo reverses one stroke." | "Drag from the tip of the line, or tap a square next to it, to keep drawing." | "Dragonfly" | "Draw and correct the line" | "Draw one unbroken line through every square and every number in order." | "Drifting Leaf" | "Driftwood" | "Dry Feathers" | "Dry Stone" | "Duck" | "Echo" | "Eliminate {digit} from {cell}." | "Empty Rectangle" | "Empty line" | "Eucalyptus Grove" | "Evening Gust" | "Every merge adds the new tile value to your score. The best score is your highest completed run. The time to your first 2048 tile is recorded for the goal celebration." | "Exactly. The row now has each digit from 1 to 9." | "Exposed Face" | "Fallen Acorn" | "Fallen Gum" | "Familiar Silhouette" | "Far Bank" | "Feeding Branch" | "Fill" | "Fill row {row}, column {column} with {color}." | "Fill row {row}, column {column}." | "Fill the board" | "Fill the empty squares with digits from 1 to 9. Every row across, column down, and outlined 3 × 3 box must contain each digit exactly once." | "Fill the grid so each row, column, and box contains the digits 1–9." | "Fill with {color}" | "Filled squares conflict with the column clues." | "Filled squares conflict with the row clues." | "Find a digit that can fit in only one cell of a diagonal." | "Find a digit that can fit in only one cell of a row, column, or box." | "Find an empty cell with just one possible digit." | "Find the pattern to identify which candidates it rules out." | "Find your first number" | "Finned Jellyfish" | "Finned Swordfish" | "Finned X-Wing" | "First Flight" | "First Light" | "First Wingbeat" | "Fit" | "Fit board" | "Flag a hidden square when you believe a mine is there. The mine counter goes down, but flags are only your notes; a wrong flag does not end the run." | "Flag and chord" | "Flag mode" | "Flag toggled. A revealed number with all its mines flagged can open its neighbours." | "Flags" | "Flat Stone" | "Flight at Dusk" | "Flock Count" | "Flower Pot" | "Flower Spike" | "Foam Pool" | "Follow the fallen seed heads across the grassland. The flock will need a full crop before the long crossing." | "Follow the flock from the garden perch to the treetops in three Sudoku puzzles." | "Fork in the Trail" | "Forked Branch" | "Freshly Cracked Pod" | "Frog" | "From a hatchling’s first flight to a grove of its own, reveal the pictures that lead the cockatoos to a new nest." | "From a tiny egg to a crested cockatoo, follow five puzzles through the eucalyptus canopy." | "From above the trees, you can see a line of pools. Follow the water inland." | "From the ridge, listen for the flock that stayed behind. Work between high lookout points and lower, quieter perches." | "Full line" | "Game over" | "Garden Frame" | "Garden Perch" | "Garden Trowel" | "Gate Latch" | "Good push. Keep going." | "Grass Head" | "Grass Tuft" | "Green" | "Green Sprout" | "Gully" | "Gum Blossom" | "Gum Leaf" | "Gum Tree Crown" | "Gust Through the Gap" | "Hanging Bark" | "Hanging Cloth" | "Hawk in the Distance" | "Head Count" | "Height" | "Hidden Groups" | "Hidden Pair" | "Hidden single" | "High Saddle" | "Highest tile" | "Highlight a Sudoku group" | "Hilltop" | "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you play; close it when you are done. Asking for Hint again reopens it while still relevant, or starts a new hint once the cooldown allows. Each step has its own eight-second cooldown, and some packs turn them off." | "Hint opens a panel that suggests a solving technique. Ask it to highlight the relevant squares, then reveal what to enter or which candidate to remove. Hints cool down for 10 seconds between uses. Some packs limit which aids you can use." | "Hints are informational: they are saved with the puzzle and shown when you finish, but they never change your leaderboard rank." | "Hold a number practice board" | "Hold a number to place it again" | "Holes" | "Hollow Entrance" | "Home Call" | "Home Perch" | "Home Together" | "Home in the Canopy" | "Huddled Flock" | "In Mini Sudoku each row, column, and 2 × 3 box contains the digits 1 through 6 exactly once." | "In a game, select an empty square and tap a number or type it. When more than one number is missing, check the square’s row, column, and box to rule out digits already there." | "In the Nest Hollow" | "Jellyfish" | "Keep the creek in sight. Pictures in the shallows point to a place where the flock can drink and rest." | "Known Voice" | "Kookaburra" | "L-shape" | "Landing Circle" | "Last Seed Head" | "Last Stepping Stone" | "Last empty cell" | "Laundry Peg" | "Layered Rock" | "Leaf Shadow" | "Leaning Gum" | "Leeward Bank" | "Lily Pad" | "Little Fish" | "Lizard" | "Locked candidates" | "Lone Gum" | "Long Grass" | "Look at the highlighted cells on the board." | "Look at {line}. Compare every legal placement of its runs. A square that no placement covers must stay blank." | "Look at {line}. Compare the leftmost and rightmost possible placements of its runs. A square covered by every placement must be filled." | "Look at {line}. Compare the topmost and bottommost possible placements of its runs. A square covered by every placement must be filled." | "Look at {line}. Its clue is 0, so every square stays blank." | "Look at {line}. Its clues fill the entire line, so every square is filled." | "Look at {line}. Only one placement of its runs fits the clues and marks, so the highlighted squares are forced." | "Look at {line}. Your marks limit where its runs can fit. Compare the remaining placements; one square must be filled in every one of them." | "Look for this pattern on the board." | "Lookout Cairn" | "Loose Seed" | "Loose Twig" | "Low Branch" | "Low Fence" | "Lower Slope" | "Mark blank" | "Mark row {row}, column {column} blank." | "Mark squares" | "Marks narrow the line" | "Millet Patch" | "Mine hit!" | "Mine hit! Reset the example and try a different square." | "Mines" | "Minesweeper" | "Minesweeper board" | "Minesweeper controls" | "Minesweeper practice board" | "Mini Sudoku" | "Moonlit Branch" | "Moonrise" | "Morning Sun" | "Move the tiles" | "Move up, down, left, or right. Go around walls and leave any square you’ve already used alone." | "Moving Shadow" | "Naked Pair" | "Naked Quadruple" | "Naked Triplet" | "Naked single" | "Narrow Bend" | "Nest Hollow" | "Next checkpoint {number}." | "Night Star" | "No line can force a square from the current marks. Check your blank marks or try a different line." | "No room behind the egg." | "No solution from here" | "No supported logical deduction was found for this board." | "Nonogram practice board" | "Nonograms" | "Nook in the Reeds" | "Now press Undo. The egg and the player return to where they were." | "Octagon" | "Old Gum Tree" | "Old Knothole" | "One Last Gust" | "One last feeding spot will give the flock enough energy to reach the creek." | "Only one placement" | "Open Clearing" | "Open Gate" | "Open Pod" | "Open the middle square first. Then read the numbers and flag a mine. Reset the example whenever you want a fresh start." | "Orange" | "Out of lives" | "Outer Bough" | "Over the Ridge" | "Painted Aviary" | "Pair of Crests" | "Pale Sky" | "Parallel Ridges" | "Parted Reeds" | "Path complete!" | "Pebble Shelf" | "Perch Pair" | "Perching Foot" | "Picture complete! The filled squares match all the clues." | "Place {digit} in {cell}." | "Player at row {row}, column {column}. Eggs: {eggs}. Nests: {nests}." | "Press and hold 7 before choosing a square." | "Press and hold 7 on the number pad, then let go. Aviarium keeps 7 selected and highlights matching numbers. Now tap the two outlined empty squares to place a 7 in each." | "Press and hold 7, or focus it and press Enter." | "Puddle" | "Purple" | "Push an egg" | "Push every egg into a nest." | "Push every egg into a nest. Eggs never pull." | "Push right, then undo the move." | "Push the egg right into its nest." | "Pushes" | "Puzzle grid" | "Quick Play can generate a Color puzzle too. Easy uses two colors, Medium three, and Hard up to four." | "Quiet Cove" | "Quiet Feed" | "Quiet Glide" | "Quiet Pool" | "Rain Gauge" | "Rain on a Leaf" | "Rainbow Lorikeet" | "Raindrop" | "Reached" | "Reaching 2048 does not end the run. Keep going for a higher score. The run ends when the board is full and no neighbouring tiles can merge." | "Read row clues from left to right and column clues from top to bottom. A clue of 2 1 means two filled squares together, then at least one blank, then one filled square. A 0 means every square in that line is blank." | "Rectangle" | "Red" | "Red Bird" | "Rest Call" | "Resting Moth" | "Resting Wing" | "Reveal a picture by filling some squares and leaving the others blank. The numbers beside a row or above a column tell you how many filled squares go together." | "Reveal pixel-art birds, blossoms, and pond life in a palette of colors. Different colors may touch, so read each run’s color as well as its length." | "Ridge Signal" | "Rising Water" | "River Fish" | "River Shell" | "Rock Shelf" | "Roost Branch" | "Roost in Sight" | "Round Mushroom" | "Round Pebble" | "Row" | "Row clues fulfilled." | "Row complete: 1 2 3 4 5 6 7 8 9" | "Row {row}, clues {clues}" | "Row {row}, column {column}" | "Row {row}, column {column}, {state}" | "Row: 1 2 3 4 5 6, empty, 8 9" | "Rushes" | "Safe Approach" | "Safe Footing" | "Sand Scoop" | "Sandbar" | "Save the last number for the final square." | "Scattered Husk" | "Score and time" | "Score {score} · highest tile {tile}" | "Score {score}. Highest tile {tile}. {moves} moves." | "Seed" | "Seed Country" | "Seed Cup" | "Seed Fan" | "Seed Pod" | "Seed Scatter" | "Seed Tray" | "Select Tap to make a tap. Pause in the top bar hides the game and stops the run. Resume continues the same run." | "Shadowed Ravine" | "Shallow Pool" | "Shell Chip" | "Shelter Tree" | "Sheltered Nest" | "Shifting Leaves" | "Silt Bank" | "Simple Colouring" | "Simple overlap" | "Six small pixel pictures. Start with the blue egg, then follow the garden down to the water." | "Skyscraper" | "Slide all the tiles together. When equal tiles meet, they merge and double in value. Keep merging until you make a 2048 tile." | "Slide tiles, merge equal numbers, and reach 2048." | "Sloped Roof" | "Small Branch" | "Small Waterfall" | "Smooth Ripple" | "Soft Bark" | "Soft Landing" | "Soft Moss" | "Sokoban" | "Sokoban board" | "Sokoban practice board" | "Sokoban practice board for a blocked push" | "Sokoban practice board for undo" | "Some puzzles use several colors. Every clue has a number and a color, and a filled square must have the color of its run." | "Split Current" | "Split Twig" | "Square" | "Start at 1 and draw one line through every square. Go through the numbers in order and make the highest number your last square." | "Start on 1." | "Start with a nearly full row. This row has one empty square. Which digit from 1 to 9 is missing?" | "Stay on squares that share a side." | "Stepped back one move." | "Stepped back to {count} squares." | "Still Air" | "Stone Arch" | "Stone Funnel" | "Storm Cloud" | "Sudoku" | "Sudoku board" | "Sulphur-crested Cockatoo" | "Sulphur-crested Cockatoos" | "Sun Patch" | "Sunbeam" | "Sunlit Perch" | "Swipe on the board, use your keyboard, or choose an arrow." | "Swordfish" | "Tail Feather" | "Tangled Fence" | "Tap" | "Tap Three" | "Tap a square to open it. Start with the middle: the first square is always safe." | "Tap or click to reveal. Long-press on a touch screen or right-click to flag. Turn on Flag mode when you want every tap to place or remove a flag." | "Tap or swipe across the top row to finish it. The first column needs one filled square and has none yet. The last column stays blank." | "Tap the button three times to complete the game." | "Tap the button three times. The game is complete on the third tap." | "Tap the held number again to release it. In a game, tapping a different number also releases it." | "Tap, {remaining} taps left" | "Tea Tree" | "Teal" | "That means you can start anywhere. After the first click, a mine ends the run and the board is revealed." | "That square is already open or flagged." | "The Flock Gathers" | "The Flock Reunites" | "The Lookout Bird" | "The New Grove" | "The Roosting Ridge" | "The Windbreak" | "The creek bends away. Look for opened pods and dropped seeds to trace where other cockatoos have been feeding." | "The crossing is open. Call the stragglers across before the water rises again." | "The current entries cannot lead to a solution. Try undoing a move." | "The egg has not moved yet." | "The egg is in its nest. A push needs a free square beyond the egg." | "The flock has found a grove with room to settle. Check the hollows and reveal the neighbors before choosing a new nest." | "The flock is together again. Use the last light and familiar landmarks to reach the roost before dark." | "The freshest feeding signs are below the ridge. Climb to see where the other birds went." | "The garden ends under a flowering gum. Reveal the blossom at the top of the tree." | "The goal" | "The grove has room for everyone. Find the flock gathered above the new nest." | "The hedge stops the egg. Walk around it and try another direction." | "The highlighted squares in {line} are forced. Every remaining placement agrees about them." | "The last number must be the final square." | "The line is already drawn past 2." | "The line starts on 1." | "The marks in {line} no longer fit its clues. Undo a mark in the highlighted line." | "The missing birds answer from the next ledge. Bring both halves of the flock together." | "The number counts the mines in the eight neighbouring squares." | "The numbers already on the board are fixed. Choose Row, Column, or Box in the example to see which squares belong together." | "The player is beside the egg." | "The rain has passed, but the old nest is exposed. Follow the shapes the young cockatoo sees on its first flight." | "The storm has scattered the flock. Check the garden and follow the first answering calls into the trees." | "The tiles cannot move that way. Try another direction." | "The tiles moved and a new tile appeared." | "The tracks leave the water here. Follow them up the bank into the woodland." | "The usual crossing is underwater. Follow the bank and use sheltered stepping stones to get everyone across." | "The whole flock is home. Take the last perch and settle in for the night." | "Thick Cone" | "Thick Grass" | "Through the Crown" | "Tiles merged. You gained {score} points." | "Torn Feather" | "Torn Husk" | "Trail Arrow" | "Tree Hollow" | "Try dragging the tip back one square. Then tap 2 to rewind to it." | "Try filling this board. Go through 2 and 3 before you finish on 4." | "Try moving left to join the two 2 tiles." | "Try pushing right with a hedge in the way." | "Try the board" | "Turn on Notes to pencil in possible digits. Auto notes fills candidates based on the numbers already on the board. You can change automatic note deletion in the Quick Play options." | "Twilight Crossing" | "Twin Stones" | "Two-String-Kite" | "Under the Canopy" | "Undo a move" | "Undo and Redo step through your moves. Pause hides the board and stops the timer. Reset puzzle clears your entries and notes while keeping the current attempt and its elapsed time." | "Undo puts the egg back and steps the player back." | "Unreachable square" | "Upper Shelf" | "Use Continue from the game menu to resume an unfinished run. Moves are permanent." | "Use Pause in the top bar to take a break. Resume continues the same run with the same board and score." | "Use hints" | "Use row and column clues to reveal a picture, in monochrome or color." | "Use the arrow keys or W A S D, or swipe on the board. A new tile appears after every move that changes the board." | "Use the arrow keys to move, Backspace or Delete to undo, and R to reset." | "Use the controls" | "Visit {number} next." | "W-Wing" | "WXYZ-Wing" | "Wait for the gust to drop, then bring the whole flock through the gap." | "Warm Ledge" | "Washed-Out Ford" | "Watch Branch" | "Water Dish" | "Water Reed" | "Water Ripple" | "Waterline" | "Westward Turn" | "Wet Footprints" | "Wheelbarrow" | "When a revealed number has exactly that many flagged neighbours, open the number again to chord. Every other hidden neighbour opens at once, which is the fastest way to finish a board." | "White Petal" | "Wide Sky" | "Width" | "Wind Vane" | "Wind in the Leaves" | "Windblown Grass" | "Windblown Seed" | "Window Ledge" | "Windward Side" | "Wings in Flight" | "With a keyboard, use the arrow keys to move between squares, Space to use the selected tool, and X to mark a blank." | "With a keyboard, use the arrow keys to move, Space or Enter to reveal, F to flag, and C to chord. Tap a revealed number with the right flags to chord on touch." | "Woven Grasses" | "Wrong digit. {count, plural, one {# life} other {# lives}} left." | "X-Chain" | "X-Wing" | "XY-Chain" | "XYZ-Wing" | "Y-Wing" | "Yellow" | "You filled every square and finished on the last number." | "You reached 2048!" | "Your first reveal always opens a 3 × 3 area around the square you choose. If a mine was hiding there, it moves elsewhere on the board." | "Your first square is safe" | "Zip" | "Zip board" | "Zip practice board" | "Zip practice board for correcting the line" | "column {line}" | "diagonal cell" | "empty" | "filled" | "flagged" | "given" | "hidden" | "hint target" | "marked blank" | "mine" | "mine, flagged" | "mines" | "row {line}" | "unmarked" | "wrong flag" | "{count, plural, one {# color} other {# colors}}" | "{count, plural, one {# life remaining} other {# lives remaining}}" | "{count} nearby mines" | "{digit} is already in this row. Try another number." | "{filled} of {total} squares filled." | "{filled} of {total} squares filled. Next checkpoint {number}." | "{home} of {count} eggs in nests." | "{moves} moves, {pushes} pushes."
+export type GameMessageKey = "2048" | "2048 board" | "2048 is based on the original game by Gabriele Cirulli, released under the MIT license." | "2048 practice board" | "2048 reached in {time}" | "3D-Medusa" | "7 is held. Matching numbers are highlighted." | "7 is released." | "7 is still held. Tap the other outlined square." | "A Trail of Seeds" | "A blank square has no neighbouring mines, so it opens its neighbours too. Use the numbers to work out where the mines must be." | "A check appears in the row or column status rail once its filled squares form exactly the groups it asks for. That confirms the line is fulfilled, not that the squares are part of the picture." | "A chick hatches high in a gum tree. Reveal the shapes around the nest, then spot the first sign of a storm." | "A line of trees offers shelter. Find where the wind drops and lead the flock out through a gap in the branches." | "A storm rolls in. Find the hollow the flock can shelter in until the sky clears." | "A storm scatters the budgies. Follow their calls, cross the creek and guide the whole flock back to its roost." | "A wall blocks that move. Try another direction." | "A white crest catches the light on the far slope. The flock is close." | "AIC" | "Above the Canopy" | "Across the Creek" | "After the Storm" | "All checkpoints reached." | "All safe squares cleared. The birds are safe!" | "Along the Water" | "Always show timer" | "An answering call confirms the flock is alive. Follow it beyond the garden." | "Answering Call" | "Ant" | "Bank Ramp" | "Bark Flake" | "Bark Pocket" | "Bee" | "Beetle" | "Bent Stalk" | "Blocked push" | "Blue" | "Blue Egg" | "Board cleared!" | "Board overview. Tap to move the view." | "Both squares are filled. Tap 7 to release it." | "Bottlebrush" | "Box" | "Bracken" | "Branch Maze" | "Break in the Trees" | "Broken Branch" | "Brown" | "Bud" | "Budgies" | "Burr" | "Calm Roost" | "Canopy Fork" | "Chains" | "Challenge failed" | "Changed your mind? Drag back along the line or tap an earlier square to erase everything after it. Use Undo to take back one move or Reset to start over." | "Check the highlighted conflict before requesting a hint." | "Check the underlined column clues. Those columns have filled squares that do not fit." | "Checkpoint {number} at row {row}, column {column}" | "Chick" | "Choose Fill to draw the picture, Mark blank to put an × where you know a square stays empty, or Erase to clear either mark. The picture is solved as soon as the filled squares match all clues. Marking blanks is optional." | "Choose a color from the palette, then fill squares with it. Mark blank and Erase work as before. The board is solved when every line’s colored runs match its clues." | "Choose the missing number" | "Choose the missing number." | "Classic Sudoku" | "Clear Air" | "Clear every safe square without setting off a mine. The number on an open square counts the mines in the eight squares around it." | "Clear the burrow without hitting a mine." | "Climb out of the woodland and use landmarks to keep your bearings. On the far slope, search for signs of a flock." | "Cloud Break" | "Cockatoo Egg" | "Color Nonograms" | "Color palette" | "Colors" | "Colouring" | "Column" | "Column clues fulfilled." | "Column {column}, clues {clues}, {mark}" | "Crane" | "Credits" | "Creek Snail" | "Crest Feather" | "Crest on the Far Slope" | "Crossing Signal" | "Crosswind" | "Crown of Leaves" | "Dew on the Grass" | "Diagonal Sudoku" | "Diamond" | "Different colors may touch, so a color change ends one run and starts another without a blank square. Two runs of the same color still need at least one blank between them." | "Digits" | "Distant Chirp" | "Double Echo" | "Drag across the grid to mark several squares. Start on a matching mark to clear those marks. Fill and Mark blank preserve each other’s marks. Use Erase to clear either kind. Undo reverses one stroke." | "Drag from the tip of the line, or tap a square next to it, to keep drawing." | "Dragonfly" | "Draw and correct the line" | "Draw one unbroken line through every square and every number in order." | "Drifting Leaf" | "Driftwood" | "Dry Feathers" | "Dry Stone" | "Duck" | "Echo" | "Eliminate {digit} from {cell}." | "Empty Rectangle" | "Empty line" | "Enter 36 digits from 0 to 6." | "Enter exactly 81 digits using 0 for blanks." | "Eucalyptus Grove" | "Evening Gust" | "Every merge adds the new tile value to your score. The best score is your highest completed run. The time to your first 2048 tile is recorded for the goal celebration." | "Exactly. The row now has each digit from 1 to 9." | "Exposed Face" | "Fallen Acorn" | "Fallen Gum" | "Familiar Silhouette" | "Far Bank" | "Feeding Branch" | "Fill" | "Fill row {row}, column {column} with {color}." | "Fill row {row}, column {column}." | "Fill the board" | "Fill the empty squares with digits from 1 to 9. Every row across, column down, and outlined 3 × 3 box must contain each digit exactly once." | "Fill the grid so each row, column, and box contains the digits 1–9." | "Fill with {color}" | "Filled squares conflict with the column clues." | "Filled squares conflict with the row clues." | "Find a digit that can fit in only one cell of a diagonal." | "Find a digit that can fit in only one cell of a row, column, or box." | "Find an empty cell with just one possible digit." | "Find the pattern to identify which candidates it rules out." | "Find your first number" | "Finned Jellyfish" | "Finned Swordfish" | "Finned X-Wing" | "First Flight" | "First Light" | "First Wingbeat" | "Fish" | "Fit" | "Fit board" | "Flag a hidden square when you believe a mine is there. The mine counter goes down, but flags are only your notes; a wrong flag does not end the run." | "Flag and chord" | "Flag mode" | "Flag toggled. A revealed number with all its mines flagged can open its neighbours." | "Flags" | "Flat Stone" | "Flight at Dusk" | "Flock Count" | "Flower Pot" | "Flower Spike" | "Foam Pool" | "Follow the fallen seed heads across the grassland. The flock will need a full crop before the long crossing." | "Follow the flock from the garden perch to the treetops in three Sudoku puzzles." | "Fork in the Trail" | "Forked Branch" | "Freshly Cracked Pod" | "Frog" | "From a hatchling’s first flight to a grove of its own, reveal the pictures that lead the cockatoos to a new nest." | "From a tiny egg to a crested cockatoo, follow five puzzles through the eucalyptus canopy." | "From above the trees, you can see a line of pools. Follow the water inland." | "From the ridge, listen for the flock that stayed behind. Work between high lookout points and lower, quieter perches." | "Full line" | "Game over" | "Garden Frame" | "Garden Perch" | "Garden Trowel" | "Gate Latch" | "Good push. Keep going." | "Grass Head" | "Grass Tuft" | "Green" | "Green Sprout" | "Gully" | "Gum Blossom" | "Gum Leaf" | "Gum Tree Crown" | "Gust Through the Gap" | "Hanging Bark" | "Hanging Cloth" | "Hawk in the Distance" | "Head Count" | "Height" | "Hidden Groups" | "Hidden Pair" | "Hidden single" | "High Saddle" | "Highest tile" | "Highlight a Sudoku group" | "Hilltop" | "Hint opens a panel that points out a row or column. Read the technique, then reveal the squares the clues force and the square you can fill or cross out. The hint stays open while you play; close it when you are done. Asking for Hint again reopens it while still relevant, or starts a new hint once the cooldown allows. Each step has its own eight-second cooldown, and some packs turn them off." | "Hint opens a panel that suggests a solving technique. Ask it to highlight the relevant squares, then reveal what to enter or which candidate to remove. Hints cool down for 10 seconds between uses. Some packs limit which aids you can use." | "Hints are informational: they are saved with the puzzle and shown when you finish, but they never change your leaderboard rank." | "Hold a number practice board" | "Hold a number to place it again" | "Holes" | "Hollow Entrance" | "Home Call" | "Home Perch" | "Home Together" | "Home in the Canopy" | "Huddled Flock" | "In Mini Sudoku each row, column, and 2 × 3 box contains the digits 1 through 6 exactly once." | "In a game, select an empty square and tap a number or type it. When more than one number is missing, check the square’s row, column, and box to rule out digits already there." | "In the Nest Hollow" | "Jellyfish" | "Keep the creek in sight. Pictures in the shallows point to a place where the flock can drink and rest." | "Known Voice" | "Kookaburra" | "L-shape" | "Landing Circle" | "Last Seed Head" | "Last Stepping Stone" | "Last empty cell" | "Laundry Peg" | "Layered Rock" | "Leaf Shadow" | "Leaning Gum" | "Leeward Bank" | "Lily Pad" | "Little Fish" | "Lizard" | "Locked candidates" | "Lone Gum" | "Long Grass" | "Look at the highlighted cells on the board." | "Look at {line}. Compare every legal placement of its runs. A square that no placement covers must stay blank." | "Look at {line}. Compare the leftmost and rightmost possible placements of its runs. A square covered by every placement must be filled." | "Look at {line}. Compare the topmost and bottommost possible placements of its runs. A square covered by every placement must be filled." | "Look at {line}. Its clue is 0, so every square stays blank." | "Look at {line}. Its clues fill the entire line, so every square is filled." | "Look at {line}. Only one placement of its runs fits the clues and marks, so the highlighted squares are forced." | "Look at {line}. Your marks limit where its runs can fit. Compare the remaining placements; one square must be filled in every one of them." | "Look for this pattern on the board." | "Lookout Cairn" | "Loose Seed" | "Loose Twig" | "Low Branch" | "Low Fence" | "Lower Slope" | "Mark blank" | "Mark row {row}, column {column} blank." | "Mark squares" | "Marks narrow the line" | "Millet Patch" | "Mine hit!" | "Mine hit! Reset the example and try a different square." | "Mines" | "Minesweeper" | "Minesweeper board" | "Minesweeper controls" | "Minesweeper practice board" | "Mini Sudoku" | "Mini Sudoku uses standard rows, columns, and boxes." | "Moonlit Branch" | "Moonrise" | "Morning Sun" | "Move the tiles" | "Move up, down, left, or right. Go around walls and leave any square you’ve already used alone." | "Moving Shadow" | "Naked Pair" | "Naked Quadruple" | "Naked Triplet" | "Naked single" | "Narrow Bend" | "Nest Hollow" | "Next checkpoint {number}." | "Night Star" | "No Auto notes" | "No hints" | "No line can force a square from the current marks. Check your blank marks or try a different line." | "No room behind the egg." | "No solution from here" | "No supported logical deduction was found for this board." | "Nonogram practice board" | "Nonograms" | "Nook in the Reeds" | "Now press Undo. The egg and the player return to where they were." | "Octagon" | "Old Gum Tree" | "Old Knothole" | "One Last Gust" | "One last feeding spot will give the flock enough energy to reach the creek." | "Only one placement" | "Open Clearing" | "Open Gate" | "Open Pod" | "Open the middle square first. Then read the numbers and flag a mine. Reset the example whenever you want a fresh start." | "Orange" | "Original game" | "Original sudoku-core repository" | "Out of lives" | "Outer Bough" | "Over the Ridge" | "Painted Aviary" | "Pair of Crests" | "Pale Sky" | "Parallel Ridges" | "Parted Reeds" | "Path complete!" | "Pebble Shelf" | "Perch Pair" | "Perching Foot" | "Picture complete! The filled squares match all the clues." | "Place {digit} in {cell}." | "Player at row {row}, column {column}. Eggs: {eggs}. Nests: {nests}." | "Press and hold 7 before choosing a square." | "Press and hold 7 on the number pad, then let go. Aviarium keeps 7 selected and highlights matching numbers. Now tap the two outlined empty squares to place a 7 in each." | "Press and hold 7, or focus it and press Enter." | "Puddle" | "Purple" | "Push an egg" | "Push every egg into a nest." | "Push every egg into a nest. Eggs never pull." | "Push right, then undo the move." | "Push the egg right into its nest." | "Pushes" | "Puzzle grid" | "Quick Play can generate a Color puzzle too. Easy uses two colors, Medium three, and Hard up to four." | "Quiet Cove" | "Quiet Feed" | "Quiet Glide" | "Quiet Pool" | "Rain Gauge" | "Rain on a Leaf" | "Rainbow Lorikeet" | "Raindrop" | "Reached" | "Reaching 2048 does not end the run. Keep going for a higher score. The run ends when the board is full and no neighbouring tiles can merge." | "Read row clues from left to right and column clues from top to bottom. A clue of 2 1 means two filled squares together, then at least one blank, then one filled square. A 0 means every square in that line is blank." | "Rectangle" | "Red" | "Red Bird" | "Rest Call" | "Resting Moth" | "Resting Wing" | "Reveal a picture by filling some squares and leaving the others blank. The numbers beside a row or above a column tell you how many filled squares go together." | "Reveal pixel-art birds, blossoms, and pond life in a palette of colors. Different colors may touch, so read each run’s color as well as its length." | "Ridge Signal" | "Rising Water" | "River Fish" | "River Shell" | "Rock Shelf" | "Roost Branch" | "Roost in Sight" | "Round Mushroom" | "Round Pebble" | "Row" | "Row clues fulfilled." | "Row complete: 1 2 3 4 5 6 7 8 9" | "Row {row}, clues {clues}" | "Row {row}, column {column}" | "Row {row}, column {column}, {state}" | "Row: 1 2 3 4 5 6, empty, 8 9" | "Rushes" | "Safe Approach" | "Safe Footing" | "Sand Scoop" | "Sandbar" | "Save the last number for the final square." | "Scattered Husk" | "Score and time" | "Score {score} · highest tile {tile}" | "Score {score}. Highest tile {tile}. {moves} moves." | "Seed" | "Seed Country" | "Seed Cup" | "Seed Fan" | "Seed Pod" | "Seed Scatter" | "Seed Tray" | "Select Tap to make a tap. Pause in the top bar hides the game and stops the run. Resume continues the same run." | "Shadowed Ravine" | "Shallow Pool" | "Shell Chip" | "Shelter Tree" | "Sheltered Nest" | "Shifting Leaves" | "Silt Bank" | "Simple Colouring" | "Simple overlap" | "Six small pixel pictures. Start with the blue egg, then follow the garden down to the water." | "Skyscraper" | "Slide all the tiles together. When equal tiles meet, they merge and double in value. Keep merging until you make a 2048 tile." | "Slide tiles, merge equal numbers, and reach 2048." | "Sloped Roof" | "Small Branch" | "Small Waterfall" | "Smooth Ripple" | "Soft Bark" | "Soft Landing" | "Soft Moss" | "Sokoban" | "Sokoban board" | "Sokoban practice board" | "Sokoban practice board for a blocked push" | "Sokoban practice board for undo" | "Some puzzles use several colors. Every clue has a number and a color, and a filled square must have the color of its run." | "Split Current" | "Split Twig" | "Square" | "Start at 1 and draw one line through every square. Go through the numbers in order and make the highest number your last square." | "Start on 1." | "Start with a nearly full row. This row has one empty square. Which digit from 1 to 9 is missing?" | "Stay on squares that share a side." | "Stepped back one move." | "Stepped back to {count} squares." | "Still Air" | "Stone Arch" | "Stone Funnel" | "Storm Cloud" | "Sudoku" | "Sudoku board" | "Sudoku engine: sudoku-core (MIT)." | "Sulphur-crested Cockatoo" | "Sulphur-crested Cockatoos" | "Sun Patch" | "Sunbeam" | "Sunlit Perch" | "Swipe on the board, use your keyboard, or choose an arrow." | "Swordfish" | "Tail Feather" | "Tangled Fence" | "Tap" | "Tap Three" | "Tap a square to open it. Start with the middle: the first square is always safe." | "Tap or click to reveal. Long-press on a touch screen or right-click to flag. Turn on Flag mode when you want every tap to place or remove a flag." | "Tap or swipe across the top row to finish it. The first column needs one filled square and has none yet. The last column stays blank." | "Tap the button three times to complete the game." | "Tap the button three times. The game is complete on the third tap." | "Tap the held number again to release it. In a game, tapping a different number also releases it." | "Tap, {remaining} taps left" | "Tea Tree" | "Teal" | "That means you can start anywhere. After the first click, a mine ends the run and the board is revealed." | "That square is already open or flagged." | "The Flock Gathers" | "The Flock Reunites" | "The Lookout Bird" | "The New Grove" | "The Roosting Ridge" | "The Windbreak" | "The creek bends away. Look for opened pods and dropped seeds to trace where other cockatoos have been feeding." | "The crossing is open. Call the stragglers across before the water rises again." | "The current entries cannot lead to a solution. Try undoing a move." | "The egg has not moved yet." | "The egg is in its nest. A push needs a free square beyond the egg." | "The flock has found a grove with room to settle. Check the hollows and reveal the neighbors before choosing a new nest." | "The flock is together again. Use the last light and familiar landmarks to reach the roost before dark." | "The freshest feeding signs are below the ridge. Climb to see where the other birds went." | "The garden ends under a flowering gum. Reveal the blossom at the top of the tree." | "The givens repeat a digit in a row, column, box, or diagonal." | "The givens repeat a digit in a row, column, or box." | "The goal" | "The grove has room for everyone. Find the flock gathered above the new nest." | "The hedge stops the egg. Walk around it and try another direction." | "The highlighted squares in {line} are forced. Every remaining placement agrees about them." | "The last number must be the final square." | "The line is already drawn past 2." | "The line starts on 1." | "The marks in {line} no longer fit its clues. Undo a mark in the highlighted line." | "The missing birds answer from the next ledge. Bring both halves of the flock together." | "The number counts the mines in the eight neighbouring squares." | "The numbers already on the board are fixed. Choose Row, Column, or Box in the example to see which squares belong together." | "The player is beside the egg." | "The rain has passed, but the old nest is exposed. Follow the shapes the young cockatoo sees on its first flight." | "The storm has scattered the flock. Check the garden and follow the first answering calls into the trees." | "The tiles cannot move that way. Try another direction." | "The tiles moved and a new tile appeared." | "The tracks leave the water here. Follow them up the bank into the woodland." | "The usual crossing is underwater. Follow the bank and use sheltered stepping stones to get everyone across." | "The whole flock is home. Take the last perch and settle in for the night." | "Thick Cone" | "Thick Grass" | "Through the Crown" | "Tiles merged. You gained {score} points." | "Time to 2048" | "Torn Feather" | "Torn Husk" | "Trail Arrow" | "Tree Hollow" | "Try dragging the tip back one square. Then tap 2 to rewind to it." | "Try filling this board. Go through 2 and 3 before you finish on 4." | "Try moving left to join the two 2 tiles." | "Try pushing right with a hedge in the way." | "Try the board" | "Turn on Notes to pencil in possible digits. Auto notes fills candidates based on the numbers already on the board. You can change automatic note deletion in the Quick Play options." | "Twilight Crossing" | "Twin Stones" | "Two-String-Kite" | "Under the Canopy" | "Undo a move" | "Undo and Redo step through your moves. Pause hides the board and stops the timer. Reset puzzle clears your entries and notes while keeping the current attempt and its elapsed time." | "Undo puts the egg back and steps the player back." | "Unreachable square" | "Upper Shelf" | "Use Continue from the game menu to resume an unfinished run. Moves are permanent." | "Use Pause in the top bar to take a break. Resume continues the same run with the same board and score." | "Use hints" | "Use row and column clues to reveal a picture, in monochrome or color." | "Use the arrow keys or W A S D, or swipe on the board. A new tile appears after every move that changes the board." | "Use the arrow keys to move, Backspace or Delete to undo, and R to reset." | "Use the controls" | "Visit {number} next." | "W-Wing" | "WXYZ-Wing" | "Wait for the gust to drop, then bring the whole flock through the gap." | "Warm Ledge" | "Washed-Out Ford" | "Watch Branch" | "Water Dish" | "Water Reed" | "Water Ripple" | "Waterline" | "Westward Turn" | "Wet Footprints" | "Wheelbarrow" | "When a revealed number has exactly that many flagged neighbours, open the number again to chord. Every other hidden neighbour opens at once, which is the fastest way to finish a board." | "White Petal" | "Wide Sky" | "Width" | "Wind Vane" | "Wind in the Leaves" | "Windblown Grass" | "Windblown Seed" | "Window Ledge" | "Windward Side" | "Wings" | "Wings in Flight" | "With a keyboard, use the arrow keys to move between squares, Space to use the selected tool, and X to mark a blank." | "With a keyboard, use the arrow keys to move, Space or Enter to reveal, F to flag, and C to chord. Tap a revealed number with the right flags to chord on touch." | "Woven Grasses" | "Wrong digit. {count, plural, one {# life} other {# lives}} left." | "X-Chain" | "X-Wing" | "XY-Chain" | "XYZ-Wing" | "Y-Wing" | "Yellow" | "You filled every square and finished on the last number." | "You reached 2048!" | "Your first reveal always opens a 3 × 3 area around the square you choose. If a mine was hiding there, it moves elsewhere on the board." | "Your first square is safe" | "Zip" | "Zip board" | "Zip practice board" | "Zip practice board for correcting the line" | "column {line}" | "diagonal cell" | "empty" | "filled" | "fixed_digits_changed" | "flagged" | "given" | "hidden" | "hint target" | "https://github.com/gabrielecirulli/2048" | "https://github.com/komeilmehranfar/sudoku-core" | "lives_rule_mismatch" | "marked blank" | "mine" | "mine, flagged" | "mines" | "minesweeper_finished_invalid" | "minesweeper_level_invalid" | "minesweeper_move_invalid" | "minesweeper_state_invalid" | "row {line}" | "saved_solution_invalid" | "sokoban_generation_failed" | "sokoban_level_boxes" | "sokoban_level_connected" | "sokoban_level_invalid" | "sokoban_level_player" | "sokoban_level_solved" | "sokoban_level_unsolved" | "sokoban_level_unsupported" | "sokoban_level_width" | "sokoban_move_invalid" | "sokoban_save_incomplete" | "sokoban_save_not_completed" | "sokoban_solution_invalid" | "tap_three_incomplete" | "tap_three_level_mismatch" | "tap_three_should_complete" | "twenty48_board_invalid" | "twenty48_goal_invalid" | "twenty48_level_invalid" | "twenty48_move_invalid" | "twenty48_not_finished" | "twenty48_score_invalid" | "twenty48_seed_missing" | "unmarked" | "wrong flag" | "zip_generation_failed" | "zip_level_cells" | "zip_level_checkpoints" | "zip_level_invalid" | "zip_level_non_unique" | "zip_level_unsolved" | "zip_level_unsupported" | "zip_level_unverified" | "zip_level_walls" | "zip_path_cell" | "zip_path_checkpoint" | "zip_path_finish" | "zip_path_incomplete" | "zip_path_length" | "zip_path_repeat" | "zip_path_start" | "zip_path_step" | "zip_path_wall" | "{count, plural, one {# color} other {# colors}}" | "{count, plural, one {# life remaining} other {# lives remaining}}" | "{count} nearby mines" | "{digit} is already in this row. Try another number." | "{filled} of {total} squares filled." | "{filled} of {total} squares filled. Next checkpoint {number}." | "{home} of {count} eggs in nests." | "{moves} moves, {pushes} pushes."

@@ -493,7 +493,21 @@ async function practiceGameGuides(browser, token) {
       await page.getByRole('link', { name: 'How to play', exact: true }).click()
       await page.getByRole('heading', { name: /^How to play / }).waitFor()
       await page.locator('.game-guide-art img').evaluate(image => image.decode())
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), game + ' guide fits on a phone')
+      const fit = await page.evaluate(() => {
+        const visible = window.visualViewport?.width ?? innerWidth
+        return {
+          content: document.documentElement.scrollWidth,
+          layout: innerWidth,
+          visible,
+          sections: [...document.querySelectorAll('.game-guide-section')]
+            .filter(section => section.scrollWidth > section.clientWidth + 1).length,
+        }
+      })
+      // Mobile Chromium enlarges the layout viewport to fit overflowing content.
+      // Compare with the visible width and require that the page did not zoom out.
+      assert.ok(fit.content <= fit.visible + 1, game + ' guide fits on a phone')
+      assert.ok(fit.layout <= fit.visible + 1, game + ' guide does not zoom out on a phone')
+      assert.equal(fit.sections, 0, game + ' guide sections stay inside their padding')
     }
 
     await open('sudoku')
@@ -1401,15 +1415,8 @@ try {
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-offline'))
   const offlineReload = await page.reload()
   assert.ok(offlineReload?.fromServiceWorker(), 'offline reload uses the cached app shell')
-  const artworkResponse = page.waitForResponse(response => response.url().endsWith('/chapter-art/budgies-the-windbreak.webp?offline'))
-  const artworkWidth = await page.evaluate(async () => {
-    const artwork = new Image()
-    artwork.src = '/chapter-art/budgies-the-windbreak.webp?offline'
-    await artwork.decode()
-    return artwork.naturalWidth
-  })
-  assert.ok((await artworkResponse).fromServiceWorker(), 'bundled chapter art is served from the offline cache')
-  assert.ok(artworkWidth > 0, 'bundled chapter art still decodes offline')
+  // Built-in pack covers and chapter art are embedded in the pack payload as
+  // data URLs; they need no separate network request while offline.
   await page.locator('.app.reader[data-theme=dark]').waitFor()
   const track = page.locator('.continue-track').first()
   assert.equal(await track.evaluate(element => getComputedStyle(element).paddingBottom), '0px')
@@ -1926,7 +1933,10 @@ try {
     body: { data, sessionId: crypto.randomUUID(), mutationId: crypto.randomUUID(), baseRevision: 0, archived: false } })
   assert.equal((await submitNonogram(createNonogramAttempt(nest, cockatoos), 422)).code, 'pack_stop_locked')
   const falseSolve = { ...createNonogramAttempt(egg, cockatoos), completed: true }
-  assert.equal((await submitNonogram(falseSolve, 422)).code, 'saved_solution_invalid')
+  const gameRejection = await submitNonogram(falseSolve, 422)
+  assert.equal(gameRejection.code, 'saved_solution_invalid')
+  assert.equal(gameRejection.game, 'nonograms')
+  assert.equal(gameRejection.error, 'This save does not contain a valid solution.')
 
   const nonogramContext = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   await nonogramContext.addCookies([{ name: 'aviarium', value: playbackToken, url: origin }])

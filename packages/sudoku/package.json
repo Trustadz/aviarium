@@ -1,1 +1,8 @@
-{"name":"@aviarium/sudoku","private":true,"type":"module"}
+{
+  "name": "@aviarium/sudoku",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "sudoku-core": "4.1.1"
+  }
+}

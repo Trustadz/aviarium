@@ -15,16 +15,16 @@
     "touch"
   ],
   "artwork": {
-    "mascot": "apps/web/src/art/game-menu/mascots/sokoban-mascot.png",
-    "cardArt": "apps/web/src/art/game-menu/library-cards/sokoban-banner-light.png",
-    "darkCardArt": "apps/web/src/art/game-menu/library-cards/sokoban-banner-dark.png",
-    "appIcon": "apps/web/src/art/game-menu/app-icons/sokoban.png",
-    "darkAppIcon": "apps/web/src/art/game-menu/app-icons/sokoban-dark.png",
-    "continueArt": "apps/web/src/art/game-menu/continue-cards/sokoban.webp",
-    "wideArt": "apps/web/src/art/game-menu/feature/sokoban-hero-desktop-light.png",
-    "darkWideArt": "apps/web/src/art/game-menu/feature/sokoban-hero-desktop-dark.png",
-    "wideArtMobile": "apps/web/src/art/game-menu/feature/sokoban-hero-light.png",
-    "darkWideArtMobile": "apps/web/src/art/game-menu/feature/sokoban-hero-dark.png"
+    "mascot": "packages/game-sokoban/art/game-menu/mascots/sokoban-mascot.png",
+    "cardArt": "packages/game-sokoban/art/game-menu/library-cards/sokoban-banner-light.png",
+    "darkCardArt": "packages/game-sokoban/art/game-menu/library-cards/sokoban-banner-dark.png",
+    "appIcon": "packages/game-sokoban/art/game-menu/app-icons/sokoban.png",
+    "darkAppIcon": "packages/game-sokoban/art/game-menu/app-icons/sokoban-dark.png",
+    "continueArt": "packages/game-sokoban/art/game-menu/continue-cards/sokoban.webp",
+    "wideArt": "packages/game-sokoban/art/game-menu/feature/sokoban-hero-desktop-light.png",
+    "darkWideArt": "packages/game-sokoban/art/game-menu/feature/sokoban-hero-desktop-dark.png",
+    "wideArtMobile": "packages/game-sokoban/art/game-menu/feature/sokoban-hero-light.png",
+    "darkWideArtMobile": "packages/game-sokoban/art/game-menu/feature/sokoban-hero-dark.png"
   },
   "theme": {
     "className": "sokoban-theme",
@@ -205,17 +205,17 @@
     "resources": [
       {
         "key": "sokoban.board.meadowLight",
-        "path": "apps/web/src/art/sokoban/board-meadow-light.svg",
+        "path": "packages/game-sokoban/art/sokoban/board-meadow-light.svg",
         "mediaType": "image/svg+xml"
       },
       {
         "key": "sokoban.board.meadowDark",
-        "path": "apps/web/src/art/sokoban/board-meadow-dark.svg",
+        "path": "packages/game-sokoban/art/sokoban/board-meadow-dark.svg",
         "mediaType": "image/svg+xml"
       },
       {
         "key": "sokoban.galah.idle",
-        "path": "apps/web/src/art/sokoban/galah-right-idle.svg",
+        "path": "packages/game-sokoban/art/sokoban/galah-right-idle.svg",
         "mediaType": "image/svg+xml"
       }
     ]

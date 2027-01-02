@@ -222,7 +222,7 @@ export function ChallengeSettings({ accountId }: { accountId: string }) {
       const group = game.optionGroups.find(item => item.key === key)
       return ids.flatMap(id => {
         const required = group?.choices.find(item => item.id === id)
-        return required ? [knownMessage(t, required.label)] : []
+        return required ? [knownMessage(t, required.label, game.id)] : []
       })
     })
   }
@@ -267,9 +267,9 @@ export function ChallengeSettings({ accountId }: { accountId: string }) {
     return game.optionGroups.flatMap(group => {
       const labels = (selection.options[group.key] ?? []).flatMap(id => {
         const choice = group.choices.find(item => item.id === id)
-        return choice ? [knownMessage(t, choice.label)] : []
+        return choice ? [knownMessage(t, choice.label, game.id)] : []
       })
-      return labels.length ? [{ key: group.key, label: t(group.label as never), values: labels.join(' · ') }] : []
+      return labels.length ? [{ key: group.key, label: knownMessage(t, group.label, game.id), values: labels.join(' · ') }] : []
     })
   }
 
@@ -339,14 +339,14 @@ export function ChallengeSettings({ accountId }: { accountId: string }) {
             if (!game) return null
             return <article className="challenge-selection" key={index}>
               <div className="challenge-selection-copy">
-                <h4>{game.label}</h4>
+                <h4>{knownMessage(t, game.label, game.id)}</h4>
                 <div className="challenge-selection-values">
                   {detail(selection, game).map(item => <span key={item.key}>
                     <span className="muted">{item.label}</span>{item.values}</span>)}
                 </div>
               </div>
               <button className="text-button danger" type="button" disabled={busy} onClick={() => removeSelection(index)}
-                aria-label={t('Remove {game} selection', { game: game.label })}>
+                aria-label={t('Remove {game} selection', { game: knownMessage(t, game.label, game.id) })}>
                 <Trash2 size={16}/> {t('Remove')}
               </button>
             </article>
@@ -364,11 +364,11 @@ export function ChallengeSettings({ accountId }: { accountId: string }) {
           </div>
           <label className="challenge-add-game">{t('Game')}<BrandSelect value={draft.game} disabled={busy}
             onChange={event => changeDraftGame(event.target.value)}>
-            {games.map(game => <option key={game.id} value={game.id}>{game.label}</option>)}
+            {games.map(game => <option key={game.id} value={game.id}>{knownMessage(t, game.label, game.id)}</option>)}
           </BrandSelect></label>
           <div className="challenge-add-options">
             {draftGame.optionGroups.map(group => {
-              const label = t(group.label as never)
+              const label = knownMessage(t, group.label, draftGame.id)
               if (group.mode === 'single') {
                 const value = (draft.options[group.key] ?? [])[0] ?? group.defaultEnabled[0] ?? ''
                 return <label className="challenge-add-select" key={group.key}>
@@ -377,7 +377,7 @@ export function ChallengeSettings({ accountId }: { accountId: string }) {
                     onChange={event => setDraftSingle(group, event.target.value)}>
                     {group.choices.map(choice => <option key={choice.id} value={choice.id}
                       disabled={!challengeChoiceEnabled(choice, draft.options)}>
-                      {knownMessage(t, choice.label)}
+                      {knownMessage(t, choice.label, draftGame.id)}
                     </option>)}
                   </BrandSelect>
                 </label>
@@ -398,7 +398,7 @@ export function ChallengeSettings({ accountId }: { accountId: string }) {
                     const allowed = challengeChoiceEnabled(choice, draft.options)
                     const requirements = requirementLabels(choice, draftGame)
                     return <label key={choice.id} className="setting-row">
-                      <span>{knownMessage(t, choice.label)}{!allowed && requirements.length > 0 &&
+                      <span>{knownMessage(t, choice.label, draftGame.id)}{!allowed && requirements.length > 0 &&
                         <small className="muted"> · {t('Requires {options}', { options: requirements.join(' / ') })}</small>}</span>
                       <input type="checkbox" checked={allowed && (draft.options[group.key] ?? []).includes(choice.id)}
                         disabled={busy || !allowed} onChange={event => toggleDraft(group.key, choice.id, event.target.checked)}/>

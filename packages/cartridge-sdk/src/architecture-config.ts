@@ -1,5 +1,6 @@
 import type { BoundaryConfig } from './boundary.js'
 import { generatedCartridges } from './generated.js'
+import type { GeneratedCartridge } from './manifest.js'
 
 const serverAdapter = 'apps/server/src/cartridge-adapters.ts'
 
@@ -25,7 +26,9 @@ const gamePackages: Record<string, string> = { ...testPackageDirectories }
 const gameRuntimePackages: Record<string, string> = {}
 const gameCss: Record<string, readonly string[]> = {}
 
-for (const entry of generatedCartridges) {
+const entries: readonly GeneratedCartridge[] = generatedCartridges
+
+for (const entry of entries) {
   const { manifest } = entry
   const directory = manifest.runtime.entry.split('/')[1]
   if (!directory) continue
@@ -46,4 +49,6 @@ export const architectureConfig: BoundaryConfig & { compatibilityModules: readon
   forbiddenGameRuntimeImports: ['react', 'react-dom', 'fastify', 'pg'],
   /** Named data-compatibility code allowed to name historical game ids. */
   compatibilityModules: ['apps/web/src/compat/favorites-v1.ts'],
+  /** The retained Nonogram data migration loads the game's grading code only when installed. */
+  allowedDynamicImporters: ['apps/server/src/compat/nonogram-boards-v1.ts'],
 }

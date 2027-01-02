@@ -6,5 +6,8 @@
   "Use the controls": "Use the controls",
   "Select Tap to make a tap. Pause in the top bar hides the game and stops the run. Resume continues the same run.": "Select Tap to make a tap. Pause in the top bar hides the game and stops the run. Resume continues the same run.",
   "Tap": "Tap",
-  "Tap, {remaining} taps left": "Tap, {remaining} taps left"
+  "Tap, {remaining} taps left": "Tap, {remaining} taps left",
+  "tap_three_incomplete": "This Tap Three run is complete, but the tap count is not three.",
+  "tap_three_should_complete": "This Tap Three run has three taps but is not complete.",
+  "tap_three_level_mismatch": "This Tap Three save does not match its level."
 }

@@ -163,16 +163,38 @@ obligations are in
 - Put the self-contained runtime entry at
   `packages/<game>/runtime/entry.tsx` (and workers under the same package) and
   declare it in the manifest runtime metadata. The package directory must be
-  the game id or `game-<game-id>`, and manifest file paths must stay inside that
-  package (platform-owned artwork/resources aside). `npm run cartridges:build` emits
-  the package; the production service worker caches its generation. There is no
-  platform offline asset list to edit.
+  the game id or `game-<game-id>`, and every manifest file path, artwork asset
+  and runtime resource must stay inside that package. `npm run cartridges:build`
+  emits the package; the production service worker caches its generation. There
+  is no platform offline asset list to edit.
   Tap Three is the minimal worked reference for a new game. Nonograms is a
   fuller example with a declared Blob worker, guide demo, packs, Game settings,
   Play Seed, shared strategic hints and data-only beta content; its manifest
   and `packages/nonograms/runtime/` demonstrate those optional features.
 - No platform module may name the game id. If a shared route or service needs a
   game-specific branch, add a contract hook or a flag instead.
+
+## Removing a game
+
+Removing a game is an unregistration, not a data deletion.
+
+1. Remove the game package and its manifest, and remove its entry from
+   `apps/server/src/cartridge-adapters.ts`.
+2. Run `npm run cartridges:check` and the normal build. The generated registry
+   must contain no entries for the removed game, and no adapter or manifest may
+   be left behind.
+3. Leave the database rows alone. Saves, completions, leaderboard results,
+   Challenge references and other history are retained. The Library and
+   Continue row do not offer the absent game, and the current leaderboard
+   catalog excludes it. Game-specific history, including old Challenge rows,
+   remains stored and may still be visible; it is not playable until the game is
+   registered again.
+4. If the same game id is registered again later with compatible data formats,
+   its retained data becomes reachable again. A genuine data purge is a
+   separate operator action, not part of game removal.
+
+The platform must still start with no games at all. A deployment with an empty
+generated registry and an empty adapter map is a supported configuration.
 
 ## 2. The game owns gameplay, the platform owns the outside
 
@@ -539,7 +561,8 @@ per-game challenge route.
 - Packs are shipped with the app as built-in snapshots. There is no authoring
   UI or API; do not add one. Supply schema-compatible pack data, verify every
   snapshot, and give every level a stable id and revision. Do not reuse the
-  Quick Play level id for a packed level.
+  Quick Play level id for a packed level. Level ids are global to one game; do
+  not reuse another game's id.
 - Pack artwork, themes, and chapter rules are part of the built-in pack data.
   Use them; do not create a parallel content model.
 - A beta built-in pack inside a stable game is declared in the manifest's
@@ -578,15 +601,43 @@ per-game challenge route.
   visible, announce state changes to assistive technology, and avoid
   color-only feedback.
 - Platform-owned user-visible strings go in `apps/web/src/messages.ts` with
-  English and Dutch entries. Game-owned strings declared by the manifest go in
-  the game's locale resources beside the manifest; shared components use platform
-  labels and game-specific labels stay game-owned. Use the shared text types; do
-  not hardcode translatable prose in a component.
+  English and Dutch entries. Platform-owned means text Aviarium authors for its
+  own components and standard vocabulary (for example Pause, Back, Hints,
+  Difficulty, Time and Score). Game-owned strings go in the game's locale
+  resources beside the manifest; this includes the game title and description,
+  guide, option and board labels, pack titles, presentation labels and
+  validation error messages. A platform component that renders game content
+  keeps its own chrome platform-owned but does not take ownership of the game's
+  content. Do not duplicate platform labels in a game dictionary.
+- Declare game-specific third-party dependencies in
+  `packages/<game>/package.json`, not the platform root. Shared host and
+  framework dependencies remain platform-owned. The Docker build copies every
+  workspace manifest, so do not add a game-specific line to the Dockerfile.
+- Level ids are global across games. The same game may reuse an id for new
+  revisions, but no other game may use it. Prefix generated ids with the game id;
+  pack ids are globally unique. The database records the owner and rejects a
+  second game's claim at any revision.
+- A label in a `GameDefinition` is a localization key. A game-specific label
+  must exist in the game's locale resources; standard platform labels resolve
+  from the platform dictionary. The browser resolves with the game scope, so a
+  game update changes its labels without platform translation edits.
+- A `GameRuleError` code that is already in the platform `apiMessages` catalog is
+  a shared platform rule (pack validation, challenge generation and similar).
+  Any other code is game-owned: put its English message, keyed by the code, in
+  the game's locale resources and add translations where needed. The server
+  returns `game`, `code`, `values` and an English fallback; the browser resolves
+  the game dictionary. An unknown code in the validation envelope falls back to
+  a generic platform message, not a 500.
 - Shared surfaces use static manifest artwork (`cardArt`, `appIcon`,
   `continueArt`, `wideArt`). A game does not supply a live preview component,
   preview-generation helper, card markup, CSS or its own card background. The
   player-facing Library card is rendered by Aviarium from the manifest artwork
   and metadata.
+- Built-in pack covers and chapter art are game-owned too. Store them under
+  `packages/<game>/pack-art/`, reference those repository paths from the
+  built-in pack's `coverFile`/`chapterCoverFiles`, and let
+  `npm run cartridges:build` copy them to `dist/pack-art/` for server seeding.
+  Do not add them to `apps/web/public` or `apps/web/src/art/`.
 - Library cards share one image field height. Artwork must fit that field
   instead of making its card taller. The Play action is pinned to the
   bottom-right and sits on the card's lowest row. Aviarium owns the field
@@ -613,6 +664,23 @@ per-game challenge route.
   asset for save decoding.
 
 ## 11. Verification checklist
+
+- **Check ownership before running the normal checks.** Game-owned strings are in
+  the game dictionaries, platform component text is in `apps/web/src/messages.ts`,
+  and every artwork/resource/pack-art path is inside `packages/<game>/`. A game
+  name must not appear in platform-authored copy. Game-specific dependencies
+  live in the game package's `package.json`, and the Dockerfile must not name a
+  game package.
+- **Check level identity.** Built-in levels and generated ids are globally unique
+  across games. The same game may reuse an id across revisions; another game may
+  not.
+- **Check errors.** Any game-authored `GameRuleError` code not in the platform
+  `apiMessages` catalog has an English entry keyed by the code in the game's
+  locale files. The server envelope carries `game` and the browser resolves the
+  message. Do not add platform translations for game-specific codes.
+- **Check labels.** Game-specific option, board and pack labels resolve through
+  the game dictionary; platform labels such as Hints, Difficulty and Time stay
+  platform-owned. Do not duplicate platform labels in game locales.
 
 ### Required for every new game
 

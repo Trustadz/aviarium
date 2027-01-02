@@ -15,13 +15,13 @@
     "touch"
   ],
   "artwork": {
-    "mascot": "apps/web/src/art/game-menu/mascots/nonograms-mascot.svg",
-    "cardArt": "apps/web/src/art/game-menu/library-cards/nonograms-card-art.svg",
-    "appIcon": "apps/web/src/art/game-menu/app-icons/nonograms.svg",
-    "darkAppIcon": "apps/web/src/art/game-menu/app-icons/nonograms-dark.svg",
-    "continueArt": "apps/web/src/art/game-menu/continue-cards/nonograms.webp",
-    "challenge": "apps/web/src/art/challenges/nonograms.webp",
-    "wideArt": "apps/web/src/art/game-menu/feature/nonograms.webp"
+    "mascot": "packages/nonograms/art/game-menu/mascots/nonograms-mascot.svg",
+    "cardArt": "packages/nonograms/art/game-menu/library-cards/nonograms-card-art.svg",
+    "appIcon": "packages/nonograms/art/game-menu/app-icons/nonograms.svg",
+    "darkAppIcon": "packages/nonograms/art/game-menu/app-icons/nonograms-dark.svg",
+    "continueArt": "packages/nonograms/art/game-menu/continue-cards/nonograms.webp",
+    "challenge": "packages/nonograms/art/challenges/nonograms.webp",
+    "wideArt": "packages/nonograms/art/game-menu/feature/nonograms.webp"
   },
   "theme": {
     "className": "nonogram-theme",

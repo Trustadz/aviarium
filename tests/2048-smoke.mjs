@@ -55,6 +55,16 @@ async function until(check, label, timeoutMs = 20_000) {
   throw new Error('Timed out waiting for ' + label)
 }
 
+async function offlineGoto(page, url) {
+  // A service worker can legitimately abort a navigation while its registration
+  // settles. Retry only that transient transport failure; a missing cached shell
+  // still fails the page-heading assertion that follows.
+  await until(async () => {
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 8_000 })
+    return true
+  }, 'the offline app shell to load', 20_000)
+}
+
 const goalLevel = quickTwenty48(twenty48GoalSeed, 1)
 const goalPrefixMoves = []
 {
@@ -605,7 +615,7 @@ try {
     return false
   }), 'the app shell for personal-best offline resume', 20_000)
   await bestContext.setOffline(true)
-  await bestPage.goto(origin + '/games/2048', { waitUntil: 'domcontentloaded' })
+  await offlineGoto(bestPage, origin + '/games/2048')
   await bestPage.getByRole('heading', { name: '2048', level: 1 }).waitFor({ timeout: 20_000 })
   await bestPage.getByRole('button', { name: 'Resume', exact: true }).click()
   const offlineBestFrame = await runtimeFrame(bestPage)
@@ -630,7 +640,7 @@ try {
     return keys.some(key => key.startsWith('aviarium-game-2048-'))
   }), 'the packaged 2048 download', 20_000)
   await context.setOffline(true)
-  await page.goto(origin + '/games/2048', { waitUntil: 'domcontentloaded' })
+  await offlineGoto(page, origin + '/games/2048')
   await page.getByRole('heading', { name: '2048', level: 1 }).waitFor({ timeout: 20_000 })
   await page.getByRole('button', { name: 'Resume', exact: true }).waitFor({ timeout: 20_000 })
   await page.getByRole('button', { name: 'Resume', exact: true }).click()

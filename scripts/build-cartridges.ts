@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build as viteBuild } from 'vite'
@@ -8,6 +8,7 @@ import type { CartridgeManifest } from '../packages/cartridge-sdk/src/manifest.j
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const outputRoot = join(root, 'dist/cartridges')
+const packArtRoot = join(root, 'dist/pack-art')
 
 interface BuiltFile {
   name: string
@@ -238,6 +239,12 @@ async function main() {
   const { entries } = generateCartridges(root)
   rmSync(outputRoot, { recursive: true, force: true })
   mkdirSync(outputRoot, { recursive: true })
+  rmSync(packArtRoot, { recursive: true, force: true })
+  mkdirSync(packArtRoot, { recursive: true })
+  for (const directory of readdirSync(join(root, 'packages'))) {
+    const source = join(root, 'packages', directory, 'pack-art')
+    if (existsSync(source)) cpSync(source, join(packArtRoot, 'packages', directory, 'pack-art'), { recursive: true })
+  }
   const packages = []
   for (const entry of entries) {
     const manifest = entry.manifest

@@ -181,6 +181,23 @@ test('workspace package specifiers resolve to their owning game package', () => 
     item.file === 'packages/game-a/src/index.ts' && item.specifier === '(indirect)'))
 })
 
+test('a named compatibility module may load optional game logic dynamically', () => {
+  const root = fixture({
+    'apps/server/src/compat/legacy.ts': "export const load = () => import('./' + 'optional.js')\n",
+  })
+  try {
+    const rejected = analyzeCartridgeBoundaries(root, config)
+      .filter(item => item.rule === 'nonliteral_import' && item.file === 'apps/server/src/compat/legacy.ts')
+    assert.equal(rejected.length, 1)
+    const allowed = analyzeCartridgeBoundaries(root, {
+      ...config, allowedDynamicImporters: ['apps/server/src/compat/legacy.ts'],
+    }).filter(item => item.rule === 'nonliteral_import' && item.file === 'apps/server/src/compat/legacy.ts')
+    assert.deepEqual(allowed, [])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('require, dynamic imports and configured aliases are part of the dependency graph', () => {
   const direct = check({
     'packages/game-a/package.json': JSON.stringify({ name: '@aviarium/game-a', exports: './src/index.ts' }),
