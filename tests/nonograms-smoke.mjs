@@ -1211,6 +1211,9 @@ try {
 
   // Once stage one cools, the arrow reveals stage two (the forced squares).
   await waitForHintReady(nextHint, 'stage 1 cooldown')
+  // The runtime's 100ms cooldown tick can lag the platform panel's countdown;
+  // wait for the game-owned trigger as well before asserting its state.
+  await waitForHintReady(hintTrigger, 'stage 1 cooldown trigger')
   assert.equal(await hintTrigger.getAttribute('aria-disabled'), null)
   await hintTrigger.click()
   await page.locator('.cds-hint-panel.is-glowing').waitFor({ timeout: 1500 })
