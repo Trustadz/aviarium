@@ -43,7 +43,9 @@ export interface PackDocument<Entry extends PackEntry = PackEntry, Rules extends
 export interface BuiltInPack<Data extends PackDocument = PackDocument> {
   id: string
   revision: number
+  /** Repository path inside the owning game package's pack-art directory. */
   coverFile?: string
+  /** Chapter id -> repository path inside the owning package's pack-art directory. */
   chapterCoverFiles?: Readonly<Record<string, string>>
   data: Data
 }

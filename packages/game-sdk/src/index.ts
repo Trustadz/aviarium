@@ -29,6 +29,10 @@ export const difficulties = ['Easy', 'Medium', 'Hard', 'Extreme', 'Genius'] as c
 export type Difficulty = typeof difficulties[number]
 export interface GameLevel {
   game?: string
+  /**
+   * Globally unique to one game in the installation. Revisions may share it;
+   * another game cannot. Prefer a game-id prefix for new generated ids.
+   */
   id: string
   revision: number
   ruleset: number

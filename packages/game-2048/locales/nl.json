@@ -24,5 +24,17 @@
   "Tiles merged. You gained {score} points.": "Tegels samengevoegd. Je krijgt {score} punten.",
   "The tiles moved and a new tile appeared.": "De tegels zijn verschoven en er is een nieuwe tegel verschenen.",
   "Score {score} · highest tile {tile}": "Punten {score} · hoogste tegel {tile}",
-  "Score {score}. Highest tile {tile}. {moves} moves.": "Punten {score}. Hoogste tegel {tile}. {moves} zetten."
+  "Score {score}. Highest tile {tile}. {moves} moves.": "Punten {score}. Hoogste tegel {tile}. {moves} zetten.",
+  "twenty48_seed_missing": "Dit 2048-bord heeft geen startcode.",
+  "twenty48_move_invalid": "Deze 2048-opslag bevat een ongeldige zet.",
+  "twenty48_level_invalid": "Dit 2048-bord past niet bij de startcode.",
+  "twenty48_board_invalid": "Deze 2048-opslag past niet bij de zetten.",
+  "twenty48_score_invalid": "Deze 2048-score past niet bij de opgeslagen zetten.",
+  "twenty48_goal_invalid": "Deze 2048-opslag heeft een inconsistent 2048-mijlpaal.",
+  "twenty48_not_finished": "Deze 2048-ronde is als afgelopen gemarkeerd, maar er is nog een zet mogelijk.",
+  "Time to 2048": "Tijd tot 2048",
+  "Credits": "Bronvermelding",
+  "2048 is based on the original game by Gabriele Cirulli, released under the MIT license.": "2048 is gebaseerd op het oorspronkelijke spel van Gabriele Cirulli, uitgebracht onder de MIT-licentie.",
+  "Original game": "Oorspronkelijk spel",
+  "https://github.com/gabrielecirulli/2048": "https://github.com/gabrielecirulli/2048"
 }

@@ -26,5 +26,18 @@
   "Player at row {row}, column {column}. Eggs: {eggs}. Nests: {nests}.": "Speler op rij {row}, kolom {column}. Eieren: {eggs}. Nesten: {nests}.",
   "Sokoban practice board": "Sokoban-oefenbord",
   "Sokoban practice board for a blocked push": "Sokoban-oefenbord voor een geblokkeerde duw",
-  "Sokoban practice board for undo": "Sokoban-oefenbord om terug te zetten"
+  "Sokoban practice board for undo": "Sokoban-oefenbord om terug te zetten",
+  "sokoban_level_invalid": "Dit Sokoban-bord is ongeldig.",
+  "sokoban_level_unsupported": "Deze bordgrootte wordt niet ondersteund voor Sokoban.",
+  "sokoban_level_width": "Sokoban-borden zijn maximaal 8 speelbare vakjes breed.",
+  "sokoban_level_player": "Een Sokoban-bord heeft precies één speler nodig.",
+  "sokoban_level_boxes": "Een Sokoban-bord heeft evenveel kisten als doelen nodig.",
+  "sokoban_level_connected": "Elke Sokoban-kist en elk doel moet bereikbaar zijn.",
+  "sokoban_move_invalid": "Deze Sokoban-opslag bevat een ongeldige zet.",
+  "sokoban_save_incomplete": "Elke kist moet op een doel staan om te finishen.",
+  "sokoban_save_not_completed": "Deze Sokoban-opslag is opgelost maar niet als voltooid gemarkeerd.",
+  "sokoban_generation_failed": "Sokoban kon dit bord niet voorbereiden.",
+  "sokoban_level_unsolved": "Dit Sokoban-bord heeft geen geverifieerde oplossing.",
+  "sokoban_level_solved": "Dit Sokoban-bord is al opgelost bij de start.",
+  "sokoban_solution_invalid": "Deze Sokoban-oplossing is niet geldig."
 }

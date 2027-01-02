@@ -12,7 +12,7 @@ walks into it and the square beyond is free. Boxes are never pulled.
   The board is a dense meadow frame around warm clay tiles; eggs, nests and the
   galah are the supplied Penpot artwork. Light and dark palettes live in
   [`sokoban.css`](../../packages/game-sokoban/runtime/sokoban.css), with the meadow frames in
-  [`apps/web/src/art/sokoban/`](../../apps/web/src/art/sokoban/).
+  [`packages/game-sokoban/art/sokoban/`](../../packages/game-sokoban/art/sokoban/).
 - The presentation calls the game's boxes **eggs** and its targets **nests**;
   the shared rules and save data keep the renderer-neutral `boxes` and
   `targets` names.
@@ -126,7 +126,7 @@ their seed, generator version and difficulty.
 
 ## Difficulty evidence
 
-Run `node --import tsx scripts/sokoban-evidence.ts` to reproduce this table.
+Run `node --import tsx packages/game-sokoban/scripts/evidence.ts` to reproduce this table.
 `lower` is the start-state assignment lower bound; `verified` is the generator
 solution's push count (an upper bound); `optimal` is an exhaustive A* result
 for the representative seed `sokoban-evidence-0`.

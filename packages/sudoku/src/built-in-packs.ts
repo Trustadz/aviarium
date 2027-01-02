@@ -3,7 +3,7 @@ import type { PackDraftData } from './packs.js'
 
 const title = 'Budgies'
 const legacyDescription = 'Follow the flock from the garden perch to the treetops in three Sudoku puzzles.'
-const coverFile = 'budgies-portrait.webp'
+const coverFile = 'packages/sudoku/pack-art/budgies-portrait.webp'
 const rules = { hints: true, autoNotes: true, inOrder: true, lives: null, timeTrial: false }
 
 // Seed the original revision first so old saves and links can still resolve.
@@ -30,12 +30,12 @@ export const builtInPacks: readonly BuiltInPack<PackDraftData>[] = [{
 }, {
   id: 'budgies', revision: 2, coverFile,
   chapterCoverFiles: {
-    'chapter-1': 'chapter-art/budgies-after-the-storm.webp',
-    'chapter-2': 'chapter-art/budgies-seed-country.webp',
-    'chapter-3': 'chapter-art/budgies-across-the-creek.webp',
-    'chapter-4': 'chapter-art/budgies-the-windbreak.webp',
-    'chapter-5': 'chapter-art/budgies-the-roosting-ridge.webp',
-    'chapter-6': 'chapter-art/budgies-home-in-the-canopy.webp',
+    'chapter-1': 'packages/sudoku/pack-art/chapter-art/budgies-after-the-storm.webp',
+    'chapter-2': 'packages/sudoku/pack-art/chapter-art/budgies-seed-country.webp',
+    'chapter-3': 'packages/sudoku/pack-art/chapter-art/budgies-across-the-creek.webp',
+    'chapter-4': 'packages/sudoku/pack-art/chapter-art/budgies-the-windbreak.webp',
+    'chapter-5': 'packages/sudoku/pack-art/chapter-art/budgies-the-roosting-ridge.webp',
+    'chapter-6': 'packages/sudoku/pack-art/chapter-art/budgies-home-in-the-canopy.webp',
   },
   data: {
     format: 2, game: 'sudoku', title,

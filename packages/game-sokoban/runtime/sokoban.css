@@ -13,7 +13,7 @@
   --sokoban-wall: #3E5538;
   --sokoban-wall-top: #668455;
   --sokoban-wall-edge: #2B3C2C;
-  --sokoban-board-bg: url('../../../apps/web/src/art/sokoban/board-meadow-light.svg');
+  --sokoban-board-bg: url('../art/sokoban/board-meadow-light.svg');
   --sk-hedge-shadow: #344F34;
   --sk-hedge-body: #435E3D;
   --sk-hedge-moss: #537044;
@@ -62,7 +62,7 @@
   --sokoban-wall: #2B3C2C;
   --sokoban-wall-top: #425D40;
   --sokoban-wall-edge: #1F2E22;
-  --sokoban-board-bg: url('../../../apps/web/src/art/sokoban/board-meadow-dark.svg');
+  --sokoban-board-bg: url('../art/sokoban/board-meadow-dark.svg');
   --sk-hedge-shadow: #263D30;
   --sk-hedge-body: #344B37;
   --sk-hedge-moss: #496346;

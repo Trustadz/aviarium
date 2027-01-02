@@ -45,6 +45,27 @@ it specifies a narrower scope or a different workflow.
   Manifest schema version is 3. Game metadata and guide content are game-owned
   resources; standard controls, navigation and formatting vocabulary are
   platform-owned. Do not duplicate platform strings in game resources.
+- Store all game-owned artwork and runtime resources inside the game package;
+  platform artwork is Aviarium-only. Built-in pack covers and chapter art belong
+  in `packages/<game>/pack-art/`, never `apps/web/public` or `apps/web/src/art/`.
+  A platform component may render game art
+  without owning it. Platform components own the text Aviarium authors for
+  them (Pause, Back, settings, shared standard vocabulary); game-authored
+  titles, labels, guide, pack text and error messages stay in the game
+  dictionaries. Do not duplicate platform strings in game resources or put game
+  content into platform copy. Declare game-specific third-party dependencies in
+  the game package's `package.json`, not the platform root. The Dockerfile copies
+  every workspace manifest; do not add a game-specific Dockerfile line.
+- Level ids are global across games. Prefix new generated ids with the game id;
+  different revisions may reuse an id within the same game, but another game may
+  not claim it. The database migration-enforced ownership registry is the final
+  guard.
+- A `GameRuleError` code not present in the platform `apiMessages` catalog is
+  game-owned. Its English message, keyed by the code, must be in the game's
+  locale resources; the server returns `game`, `code`, `values` and an English
+  fallback, and the browser resolves the game dictionary. Codes already in
+  `apiMessages` are shared platform rules and keep platform translations. Game
+  names and credits must not appear in platform-authored copy.
 - Every game must provide structured, localized How to Play content and a
   `how-to-play` menu action. Written instructions render from manifest and
   locale data, including offline, without starting the runtime. Aviarium owns
@@ -75,6 +96,14 @@ it specifies a narrower scope or a different workflow.
   taps a button three times. Use it as the starting point for new games. It
   proves that a compliant game needs no generic platform implementation
   change beyond registration, manifest and runtime files.
+- The platform must remain runnable with an empty game registry. Removing a
+  game is an unregistration: leave its existing saves, completions,
+  leaderboard results and Challenge references in place. The Library, Continue
+  row and current leaderboard catalog must not offer absent games, while
+  retained game-specific history may remain visible but not playable. A later
+  registration of the same id may reuse compatible retained data. Do not add
+  cascading deletion or require at least one game. Automated checks cover the
+  empty, removed/re-registered and game-to-game boundary cases.
 - Shared platform modules and shared SDK packages must not import a game
   package or another game. Do not add a game-id branch to generic platform
   infrastructure. `apps/server/src/cartridge-adapters.ts` is the single explicit

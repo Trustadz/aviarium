@@ -103,6 +103,61 @@ to Aviarium's
 [result sheet](result-sheet.md); it does not render the sheet, success panels,
 metrics, actions or celebration.
 
+## Labels, messages and errors
+
+A human-readable label or message has one owner:
+
+- Aviarium owns text authored for its own components and standard vocabulary
+  (for example Pause, Back, Continue, Hints, Difficulty, Variation, Time and
+  Score). Those strings stay in the platform dictionary.
+- The game owns content it authors even when a platform component renders it:
+  title and description, guide, option and challenge-option labels, board and
+  variation labels, built-in pack and level titles, custom scoring or
+  presentation labels, validation error text and translations. Those strings
+  stay in the game's locale resources.
+- A platform component that renders game content does not take ownership of the
+  content. A game dictionary must not duplicate platform labels.
+
+Every label field in a `GameDefinition` is a localization key. A game-specific
+key must exist in the game's locale resources; a standard platform key resolves
+from the platform dictionary. The browser resolves game-owned keys with the game
+scope, so a game can update its own labels without editing platform translations.
+The platform dictionary does not contain game-authored labels or game names in
+its copy.
+
+`GameRuleError` codes separate the same way:
+
+- Codes present in the platform `apiMessages` catalog are shared platform rules:
+  pack validation, challenge generation, level revision checks and similar. They
+  keep platform translations.
+- Any other code is game-owned. Its English message, keyed by the code, belongs
+  in the game's locale resources; other locale entries may translate it. The
+  platform's validation envelope returns HTTP 422 with `game`, `code`, `values`
+  and an English fallback. The browser resolves the game's localized dictionary
+  and falls back to a generic platform message when a game entry is missing.
+  Unknown game codes that reach this envelope do not become 500 responses.
+
+Game artwork, built-in pack covers and chapter art and runtime resources must be
+inside the game package. A built-in pack's `coverFile` and `chapterCoverFiles`
+are repository paths under that package's `pack-art/` directory; the build
+embeds them into pack data for offline use. A game's credits and legal notices
+belong to the game, not the platform About page. A game-specific third-party
+dependency is declared in that game package's `package.json`, not the platform
+root; shared framework dependencies remain platform-owned.
+
+## Level identity
+
+A `GameLevel` id is global in one Aviarium database. One game owns it. The same
+game may publish several revisions under that id; a different game cannot use
+the same id, even at a different revision. Migration 045 records the owner and
+the database rejects a second game's claim.
+
+New generated and built-in ids should use the game id as a prefix. The platform's
+default generated and challenge ids already do, and pack ids are globally unique.
+Existing ids are not renamed because save formats, completions and leaderboard
+rows depend on them. Because an id belongs to one game, completions, hidden
+entries and challenge slots can continue to key on `level_id` plus revision.
+
 ## Attempts, active time and runtime boundary
 
 Every attempt is a `GameAttempt` and carries `game`, `level`, `levelRevision`,
@@ -366,7 +421,9 @@ challenge board.
    required guide content, artwork and runtime metadata.
 3. Add the `GameDefinition` (see `packages/sudoku/src/game.ts` for the adapter
    pattern). Keep existing save formats, level ids, board keys and puzzle
-   digests so old attempts and leaderboard rows stay valid.
+   digests so old attempts and leaderboard rows stay valid. Choose new level ids
+   in the global namespace, preferably with the game id as a prefix; another
+   game cannot own the same id.
 4. Add the self-contained runtime entry under `packages/<game>/runtime/` and
    declare it with any workers/styles/resources in the manifest. Apply the
    [game menu UX contract](#game-menu-ux-contract) to the capabilities the game

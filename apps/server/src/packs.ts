@@ -50,7 +50,7 @@ async function publishRevision(db: PoolClient, game: ServerGame, pack: PackRevis
 }
 
 async function bundledCover(file: string) {
-  const art = await readFile(new URL('../../../../dist/web/' + file, import.meta.url))
+  const art = await readFile(new URL('../../../../dist/pack-art/' + file, import.meta.url))
   return 'data:image/webp;base64,' + art.toString('base64')
 }
 

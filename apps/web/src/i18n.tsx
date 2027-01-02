@@ -87,6 +87,20 @@ export function knownMessage(t: Translate, message: string, gameId?: string) {
   return allMessageIds.has(message) ? t(message as Message) : message
 }
 
+/**
+ * Resolve a game-owned API error code through that game's dictionary. English
+ * is the final fallback owned by the game, not by the platform.
+ */
+export function gameErrorMessage(gameId: string, code: string,
+  values: Readonly<Record<string, string | number>> = {}): string | undefined {
+  const id = gameMessageId(gameId, code)
+  const english = messages.en[id]
+  if (!english) return undefined
+  const language = document.documentElement.lang === 'nl' ? 'nl' : 'en'
+  return createIntl({ locale: language, messages: messages[language] }, cache)
+    .formatMessage({ id, defaultMessage: english }, values)
+}
+
 function DocumentLanguage() {
   const { locale } = useIntl()
   const t = useT()

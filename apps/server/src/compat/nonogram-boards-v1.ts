@@ -1,8 +1,41 @@
-import { puzzleContentSchema } from '../../../../packages/nonograms/src/contracts.js'
-import {
-  nonogramBoardKey, nonogramLeaderboardRulesVersion,
-} from '../../../../packages/nonograms/src/leaderboards.js'
+import { existsSync } from 'node:fs'
 import { pool } from '../config.js'
+
+interface NonogramLegacyModules {
+  puzzleContentSchema: { parse(value: unknown): unknown }
+  nonogramBoardKey(level: {
+    id: string; revision: number; source: string; difficulty: string | null;
+    generatorVersion: number | null; content: unknown
+  }): { kind: string; key: string; meta: Record<string, unknown> }
+  nonogramLeaderboardRulesVersion: number
+}
+
+function moduleUrl(name: string): string | undefined {
+  for (const extension of ['js', 'ts']) {
+    const url = new URL('../../../../packages/nonograms/src/' + name + '.' + extension, import.meta.url)
+    if (existsSync(url)) return url.href
+  }
+  return undefined
+}
+
+/**
+ * The historical Nonogram migration is a named compatibility exception. Load
+ * the game's grading logic only when that package is installed so a build with
+ * no games does not depend on a game package.
+ */
+async function legacyModules(): Promise<NonogramLegacyModules | undefined> {
+  const contracts = moduleUrl('contracts')
+  const leaderboards = moduleUrl('leaderboards')
+  if (!contracts || !leaderboards) return undefined
+  const [contractsModule, leaderboardsModule] = await Promise.all([
+    import(contracts), import(leaderboards),
+  ]) as [any, any]
+  return {
+    puzzleContentSchema: contractsModule.puzzleContentSchema,
+    nonogramBoardKey: leaderboardsModule.nonogramBoardKey,
+    nonogramLeaderboardRulesVersion: leaderboardsModule.nonogramLeaderboardRulesVersion,
+  }
+}
 
 const legacyClassicBoard = /^quick:(5|10|15):(Easy|Medium|Hard)$/
 const batchSize = 500
@@ -30,6 +63,9 @@ interface LegacyRow {
  * legacy key it can classify.
  */
 export async function migrateLegacyNonogramBoards(query: MigrationQuery): Promise<{ migrated: number; skipped: number }> {
+  const modules = await legacyModules()
+  if (!modules) return { migrated: 0, skipped: 0 }
+  const { puzzleContentSchema, nonogramBoardKey, nonogramLeaderboardRulesVersion } = modules
   let lastId = '00000000-0000-0000-0000-000000000000'
   let migrated = 0
   let skipped = 0
@@ -75,6 +111,7 @@ export async function migrateLegacyNonogramBoards(query: MigrationQuery): Promis
 
 /** Startup wrapper: one instance migrates while holding the advisory lock. */
 export async function runLegacyNonogramBoardMigration(): Promise<{ migrated: number; skipped: number }> {
+  if (!await legacyModules()) return { migrated: 0, skipped: 0 }
   const client = await pool.connect()
   try {
     const { rows: [lock] } = await client.query<{ acquired: boolean }>(

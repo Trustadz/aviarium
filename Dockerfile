@@ -1,10 +1,10 @@
+# syntax=docker/dockerfile:1
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
-COPY package.json package-lock.json ./
-COPY apps/web/package.json apps/web/
-COPY apps/server/package.json apps/server/
-COPY packages/game-sdk/package.json packages/game-sdk/
-COPY packages/sudoku/package.json packages/sudoku/
+# Install dependencies for every workspace present, including game packages.
+# Do not special-case a game here: a deployment without that package should
+# not install or require it.
+COPY --parents package.json package-lock.json apps/*/package.json packages/*/package.json ./
 RUN npm ci
 COPY . .
 ARG AVIARIUM_RELEASE_VERSION

@@ -499,9 +499,17 @@ token is this game surface, not a separate Aviarium page fill.
 
 ## Artwork, localization and guides
 
-Artwork is referenced by repository path under `apps/web/src/art/` or
-`packages/<game>/art/`. The browser resolves those paths through one Vite asset
-map, so games do not import their own platform artwork. Every referenced file must exist at build-time discovery.
+Artwork and runtime resources are referenced by repository path inside the
+owning package, under `packages/<game>/art/`. The browser resolves those paths
+through one Vite asset map, so games do not import platform code or another
+game's artwork. The platform art tree and `apps/web/public` contain only
+platform-owned assets. Every referenced file must exist at build-time discovery.
+
+Built-in pack cover and chapter art is game-owned too. It lives under
+`packages/<game>/pack-art/`, is copied to `dist/pack-art/` by the cartridge
+build for server-side pack seeding, and is embedded in pack data as an image
+data URL so it works offline. It is not a platform art asset or an unversioned
+public URL.
 
 Game-owned localization resources are JSON files next to the manifest. The
 manifest names the default locale and every locale file. A localized text
@@ -509,11 +517,14 @@ reference has `{ source: 'game' | 'platform', key }`. Game-source keys must
 exist in every declared locale; platform-source keys refer to platform
 vocabulary and are not duplicated into game packages. The language fallback
 chain is selected locale, then the declared default locale, then the platform
-message. Build-time validation rejects raw keys in shipped game content. Shared
-components use platform labels; truly game-specific labels stay game-owned. The
-shared platform vocabulary includes `Best`, `Classic`, `Color` (used by
-leaderboards and shared surfaces for Color Nonograms) and `Grid size`; game-specific labels
-such as `Colors` or line naming stay in game locale resources.
+message. Build-time validation rejects raw keys in shipped game content. Platform
+components own their chrome and standard vocabulary; game-authored labels stay
+game-owned. The platform dictionary contains platform-authored component text
+and standard labels such as `Best`, `Classic`, `Color`, `Difficulty`, `Hints`
+and `Show timer`; game-specific labels, including option values, board labels
+and pack titles, stay in the owning game's locale resources. A component that
+renders game content does not take ownership of that content, and a game does
+not duplicate platform labels.
 
 Guide content is required structured data: at least one section with localized
 titles and paragraphs, and an optional demo id per section. Written instructions
@@ -731,8 +742,107 @@ the generated registration. It does not require or permit a browser adapter.
 The boundary test rejects a platform module that imports a game package or game
 runtime outside the declared adapters.
 
+## Level identity
+
+A level id is a global name in one Aviarium database. One game owns it for the
+whole installation. The same game may publish multiple revisions under that id;
+a different game may not use it, even at another revision.
+
+Migration `045-level-id-ownership.sql` records the owner in `level_id_owners` and
+a trigger on `published_levels` rejects a claim by another game. Existing
+cross-game conflicts fail that migration with the conflicting id. Built-in pack
+levels are also checked across games by the server test suite.
+
+New ids should use the game id as a prefix. The platform's default generated and
+challenge ids already do, and pack ids are globally unique. Existing ids are not
+renamed because saves, completions and leaderboard rows depend on them. The
+level-id owner remains in place after level rows are deleted, so an intentional
+reuse by another game requires removing the owner row after a complete purge.
+
+Because one game owns each id, tables that store only `level_id` and
+`level_revision` remain unambiguous across games. Browser runtimes still receive
+their game id alongside the level.
+
+## Content ownership
+
+The owner of a component owns the text that component itself authors. Content
+supplied by a game remains game-owned even when a platform component renders it.
+
+- Platform-owned: navigation and shell controls (Pause, Resume, Back, Continue),
+  settings and administration chrome, shared standard vocabulary, result and
+  error-panel chrome, and generic failures. These strings stay in
+  `apps/web/src/messages.ts`; they must not be copied into a game dictionary.
+- Game-owned: game title and description, guide, option and challenge-option
+  labels, board and variation labels, built-in pack and level titles, custom
+  scoring or presentation labels, validation error text, and all their
+  translations. These live in the game's locale resources.
+- A game dictionary must not duplicate platform component vocabulary, and a
+  platform dictionary must not contain game-authored labels.
+- `GameRuleError` codes present in the platform `apiMessages` catalog are
+  platform-owned shared rules (pack validation, challenge generation, level
+  revision checks and similar). Any other `GameRuleError` code is game-owned:
+  its English message, keyed by the code, belongs in the game's locale
+  resources. The server returns a 422 envelope with `game`, `code`, `values`
+  and an English fallback. The browser resolves the game's localized message
+  and uses a generic platform fallback when an entry is missing. The validation
+  envelope falls back to a generic platform message instead of a 500.
+- Game names must not appear in platform-authored copy. Attribution, credits and
+  legal notices belong to the game's guide or package.
+- Game-specific third-party dependencies are declared in the owning game
+  package's `package.json`, not the platform root. Shared framework and host
+  dependencies stay platform-owned. For example, Sudoku owns `sudoku-core`.
+- Game artwork, built-in pack covers and chapter art, runtime resources and
+  loaded assets stay inside the game package. The platform may retain named
+  historical data-migration code, but a game package must not be a build
+  prerequisite for a deployment that omits it.
+
+## Game lifecycle and independence
+
+- The platform must run with an empty game registry. No shared feature may
+  require at least one game to exist.
+- Level ids are globally owned by one game (migration 045). Multiple revisions
+  may share an id; another game cannot claim it. The owner row survives level
+  deletion, so a deliberate id reuse needs an explicit purge of the owner.
+- Adding a game is a package, manifest and `GameDefinition` plus one entry in
+  the explicit server adapter registration; no generic platform branch or
+  game-id exception is added. Regenerate the manifest registry afterward.
+- Removing a game means unregistering it, not deleting its data. Saves,
+  completions, leaderboard results, Challenge references and other rows remain
+  in place. Library and Continue do not offer absent games, and the current
+  leaderboard catalog does not include them. Game-specific history, including
+  old Challenge rows, remains stored and may still be visible; it is not
+  playable until the game is registered again. Registering the same id may make
+  compatible data reachable again; the generated registry and package-local
+  artwork, labels and messages travel with that package; a real data purge is a
+  separate, explicit operator action.
+- A game must not import another game and must not need a platform game-id
+  branch. The explicit adapter map and named compatibility modules are the only
+  places the platform names a game implementation. Server game definitions
+  remain trusted code: a malformed one can still fail the shared build or
+  startup. Browser runtimes remain isolated from the platform and each other.
+- The automated suite covers empty registries, add/remove/re-register behavior,
+  retained data, game-to-game boundaries, registration/manifest parity and
+  absence of game-id branches in generic modules.
+
 ## Automated enforcement
 
+- **Game lifecycle:** `tests/game-lifecycle-smoke.mjs` starts the server with no games, adds a
+  level-only game, removes it while its saved data remains, verifies another game still runs,
+  then registers it again and verifies the old data returns. Generator, registry and web
+  catalog tests accept an empty game set; registration/manifest mismatch is rejected. The
+  boundary test rejects game-to-game and platform-to-game imports.
+- **Content ownership:** repository tests reject game-owned manifest strings in the platform
+  dictionary, unresolved game labels or `GameRuleError` codes, artwork, pack
+  covers or runtime resources outside the owning package, and game-specific
+  dependencies in the platform root. The Dockerfile is checked not to name a game
+  and to copy every workspace manifest. Built-in pack level ids are checked for
+  cross-game uniqueness, and the lifecycle smoke test verifies that the database
+  rejects a second game claiming an id at another revision.
+- **Level identity:** migration 045 records each level id's owning game and
+  rejects a cross-game claim; tests cover the trigger and the built-in ids.
+- **Zero-game build:** `tests/zero-game-smoke.mjs` copies the tree, removes
+  every game package, regenerates, runs the architecture check and a production build, then
+  boots the platform and verifies a game-free Library and About page in a browser.
 - **Generation and validation:** `npm run cartridges:check` runs
   `scripts/generate-cartridges.ts`; the build, unit tests and repository test
   fail if the generated registry is stale, a manifest is invalid, a referenced
@@ -764,9 +874,9 @@ runtime outside the declared adapters.
   checks indirect game/shared routes; and fails on unresolved local imports.
   Game packages, runtime directories, owned styles and adapter permissions are
   derived from the manifests; the server adapter map is the single explicit
-  game registration, with a named compatibility importer for the retained
-  Nonograms migration. `npm run architecture:check` prints the same report as a
-  standalone command.
+  game registration; a named optional compatibility migration loads the retained
+  Nonograms migration when that package is installed. `npm run architecture:check`
+  prints the same report as a standalone command.
 - **Deliberate violation tests:** `boundary.test.ts` constructs temporary
   repositories with each forbidden edge and proves the checker reports it.
   Manifest and generator tests prove invalid manifests, missing assets,

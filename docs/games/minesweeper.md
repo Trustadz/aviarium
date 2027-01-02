@@ -31,7 +31,7 @@ decisions for the game. Platform-wide rules are in
 - The slide is beta-only: it is filtered out while **Show beta games** is off,
   and it can be dismissed like the other featured slides.
 - The desktop art and its mobile crop live in
-  `apps/web/src/art/minesweeper-hero-*.png`; light and dark variants are
+  `packages/game-minesweeper/art/minesweeper-hero-*.png`; light and dark variants are
   selected by the app theme.
 
 ## Player-facing rules

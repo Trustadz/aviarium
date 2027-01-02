@@ -26,7 +26,7 @@ const settingGroup = (key: string, label: string, on: boolean) => ({
   defaultEnabled: [on ? 'on' : 'off'],
 })
 const challengeSettingGroups = [
-  settingGroup('nonogramHints', 'Enable hints', true),
+  settingGroup('nonogramHints', 'Hints', true),
   settingGroup('nonogramTimer', 'Show timer', true),
 ]
 const difficultyGroup = {

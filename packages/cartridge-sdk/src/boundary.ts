@@ -36,6 +36,8 @@ export interface BoundaryConfig {
   gameCss: Readonly<Record<string, readonly string[]>>
   /** Framework modules that game-owned shared packages must never import. */
   forbiddenGameRuntimeImports: readonly string[]
+  /** Named historical compatibility modules allowed to load optional game logic at runtime. */
+  allowedDynamicImporters?: readonly string[]
 }
 
 interface ImportEdge {
@@ -314,10 +316,12 @@ export function analyzeCartridgeBoundaries(root: string, config: BoundaryConfig,
         })
       }
       if (edge.nonLiteral) {
-        violations.push({
-          rule: 'nonliteral_import', file: node.file, specifier: edge.specifier,
-          message: node.file + ' imports a module with a non-literal specifier',
-        })
+        if (!config.allowedDynamicImporters?.includes(node.file)) {
+          violations.push({
+            rule: 'nonliteral_import', file: node.file, specifier: edge.specifier,
+            message: node.file + ' imports a module with a non-literal specifier',
+          })
+        }
         continue
       }
       if (!edge.resolved) {

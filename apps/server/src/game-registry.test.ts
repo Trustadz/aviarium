@@ -73,12 +73,42 @@ test('a new game is added through one definition and becomes discoverable', () =
   assert.deepEqual(registry.challengeCapable().map(game => game.definition.id), ['sudoku', 'nonograms', 'fixture'])
 })
 
+test('an empty game registry is valid and has no server games or challenges', () => {
+  const registry = createGameRegistry([])
+  assert.deepEqual(registry.all(), [])
+  assert.deepEqual(registry.challengeCapable(), [])
+  assert.deepEqual([...createServerGames(registry).keys()], [])
+})
+
+test('removing one game definition leaves the other games registered', () => {
+  const registry = createGameRegistry([sudokuGame])
+  assert.ok(registry.get('sudoku'))
+  assert.equal(registry.get('nonograms'), undefined)
+  assert.deepEqual(registry.all().map(game => game.definition.id), ['sudoku'])
+  assert.deepEqual([...createServerGames(registry).keys()], ['sudoku'])
+})
+
 test('registry validation rejects duplicate ids and malformed definitions', () => {
   assert.throws(() => createGameRegistry([sudokuGame, sudokuGame]), /duplicate game id/)
   assert.throws(() => createGameRegistry([{ ...fixture, contractVersion: 99 } as unknown as typeof fixture]),
     /unsupported contract version/)
   assert.throws(() => createGameRegistry([{ ...fixture, scoring: undefined } as unknown as typeof fixture]),
     /no primary scoring model/)
+})
+
+test('built-in pack level ids are globally unique across games', () => {
+  const owners = new Map<string, string>()
+  for (const game of createServerGames().values()) {
+    for (const pack of game.packs?.builtIn ?? []) {
+      for (const level of game.packs?.levels({ ...pack, builtIn: true }) ?? []) {
+        const owner = owners.get(level.id)
+        if (owner !== undefined && owner !== game.id)
+          assert.fail(level.id + ' is built by both ' + owner + ' and ' + game.id)
+        owners.set(level.id, game.id)
+      }
+    }
+  }
+  assert.ok(owners.size > 0)
 })
 
 test('the server adapter preserves the leaderboard cooldown default and opt-out', () => {

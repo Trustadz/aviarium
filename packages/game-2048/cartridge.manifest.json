@@ -15,12 +15,12 @@
     "touch"
   ],
   "artwork": {
-    "mascot": "apps/web/src/art/game-menu/mascots/2048-mascot.svg",
-    "cardArt": "apps/web/src/art/game-menu/library-cards/2048-card-art.svg",
-    "appIcon": "apps/web/src/art/game-menu/app-icons/2048.svg",
-    "darkAppIcon": "apps/web/src/art/game-menu/app-icons/2048-dark.svg",
-    "continueArt": "apps/web/src/art/game-menu/continue-cards/2048.webp",
-    "challenge": "apps/web/src/art/challenges/twenty48.webp"
+    "mascot": "packages/game-2048/art/game-menu/mascots/2048-mascot.svg",
+    "cardArt": "packages/game-2048/art/game-menu/library-cards/2048-card-art.svg",
+    "appIcon": "packages/game-2048/art/game-menu/app-icons/2048.svg",
+    "darkAppIcon": "packages/game-2048/art/game-menu/app-icons/2048-dark.svg",
+    "continueArt": "packages/game-2048/art/game-menu/continue-cards/2048.webp",
+    "challenge": "packages/game-2048/art/challenges/twenty48.webp"
   },
   "theme": {
     "className": "twenty48-theme",
@@ -188,6 +188,26 @@
           {
             "source": "game",
             "key": "Use Pause in the top bar to take a break. Resume continues the same run with the same board and score."
+          }
+        ]
+      },
+      {
+        "title": {
+          "source": "game",
+          "key": "Credits"
+        },
+        "paragraphs": [
+          {
+            "source": "game",
+            "key": "2048 is based on the original game by Gabriele Cirulli, released under the MIT license."
+          },
+          {
+            "source": "game",
+            "key": "Original game"
+          },
+          {
+            "source": "game",
+            "key": "https://github.com/gabrielecirulli/2048"
           }
         ]
       }

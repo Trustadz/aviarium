@@ -3,7 +3,7 @@ import { nonogramsId } from './contracts.js'
 import { fromColorPicture, fromPicture, pictureColors, starterPack } from './puzzles.js'
 
 const id = 'nonograms-' + starterPack.id
-const coverFile = 'cockatoos-portrait.webp'
+const coverFile = 'packages/nonograms/pack-art/cockatoos-portrait.webp'
 const rules = { inOrder: true }
 
 function originalLevel(id: typeof starterPack.puzzles[number]['id']) {
@@ -32,7 +32,7 @@ function colorLevel(id: string, title: string, rows: string, introduction?: stri
 export const nonogramColorPack = {
   id: colorPackId,
   revision: 1,
-  coverFile: 'color-aviary-portrait.webp',
+  coverFile: 'packages/nonograms/pack-art/color-aviary-portrait.webp',
   data: {
     format: 2 as const, game: nonogramsId,
     title: 'Painted Aviary',
@@ -69,12 +69,12 @@ export const nonogramBuiltInPacks: readonly BuiltInPack[] = [{
 }, {
   id, revision: 2, coverFile,
   chapterCoverFiles: {
-    'chapter-1': 'chapter-art/cockatoos-in-the-nest-hollow.webp',
-    'chapter-2': 'chapter-art/cockatoos-first-flight.webp',
-    'chapter-3': 'chapter-art/cockatoos-along-the-water.webp',
-    'chapter-4': 'chapter-art/cockatoos-a-trail-of-seeds.webp',
-    'chapter-5': 'chapter-art/cockatoos-over-the-ridge.webp',
-    'chapter-6': 'chapter-art/cockatoos-the-new-grove.webp',
+    'chapter-1': 'packages/nonograms/pack-art/chapter-art/cockatoos-in-the-nest-hollow.webp',
+    'chapter-2': 'packages/nonograms/pack-art/chapter-art/cockatoos-first-flight.webp',
+    'chapter-3': 'packages/nonograms/pack-art/chapter-art/cockatoos-along-the-water.webp',
+    'chapter-4': 'packages/nonograms/pack-art/chapter-art/cockatoos-a-trail-of-seeds.webp',
+    'chapter-5': 'packages/nonograms/pack-art/chapter-art/cockatoos-over-the-ridge.webp',
+    'chapter-6': 'packages/nonograms/pack-art/chapter-art/cockatoos-the-new-grove.webp',
   },
   data: {
     format: 2, game: nonogramsId, title: starterPack.title,

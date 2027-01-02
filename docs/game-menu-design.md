@@ -110,7 +110,7 @@ UI's rounded corners. Give each game a distinct palette drawn from its banner.
 Sudoku uses sage green, Nonograms slate blue, 2048 warm amber, Zip deep teal, and
 Minesweeper Ember lavender and plum.
 
-Save the square artwork at `apps/web/src/art/game-menu/app-icons/<game-id>.svg`
+Save the square artwork at `packages/<game>/art/game-menu/app-icons/<game-id>.svg`
 or `.png` and register it as `artwork.appIcon` in the manifest. Save the
 matching dark variant as `<game-id>-dark.svg` or `-dark.png` and register it as
 `artwork.darkAppIcon`. Keep the mascot and

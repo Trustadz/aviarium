@@ -41,7 +41,7 @@ const settingGroup = (key: string, label: string, on: boolean) => ({
   defaultEnabled: [on ? 'on' : 'off'],
 })
 const challengeSettingGroups = [
-  settingGroup('zipHints', 'Enable hints', true),
+  settingGroup('zipHints', 'Hints', true),
   settingGroup('zipTimer', 'Show timer', true),
 ]
 

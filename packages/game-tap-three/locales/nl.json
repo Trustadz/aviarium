@@ -6,5 +6,8 @@
   "Use the controls": "De bediening",
   "Select Tap to make a tap. Pause in the top bar hides the game and stops the run. Resume continues the same run.": "Kies Tik om te tikken. Pauze bovenin verbergt het spel en stopt de ronde. Hervatten gaat verder met dezelfde ronde.",
   "Tap": "Tik",
-  "Tap, {remaining} taps left": "Tik, nog {remaining} tikken"
+  "Tap, {remaining} taps left": "Tik, nog {remaining} tikken",
+  "tap_three_incomplete": "Deze Drie Tikken-ronde is voltooid, maar het aantal tikken is niet drie.",
+  "tap_three_should_complete": "Deze Drie Tikken-ronde heeft drie tikken maar is niet voltooid.",
+  "tap_three_level_mismatch": "Deze Drie Tikken-opslag past niet bij het niveau."
 }

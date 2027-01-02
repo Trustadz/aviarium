@@ -41,5 +41,9 @@
   "The number counts the mines in the eight neighbouring squares.": "Het getal telt de mijnen in de acht omliggende vakjes.",
   "All safe squares cleared. The birds are safe!": "Alle veilige vakjes zijn vrij. De vogels zijn veilig!",
   "Mine hit! Reset the example and try a different square.": "Mijn geraakt! Reset het voorbeeld en probeer een ander vakje.",
-  "Flag toggled. A revealed number with all its mines flagged can open its neighbours.": "Vlag gewisseld. Een getal waarvan alle mijnen gemarkeerd zijn, opent bij nog een tik de buren."
+  "Flag toggled. A revealed number with all its mines flagged can open its neighbours.": "Vlag gewisseld. Een getal waarvan alle mijnen gemarkeerd zijn, opent bij nog een tik de buren.",
+  "minesweeper_level_invalid": "Dit mijnenvegerbord past niet bij de seed.",
+  "minesweeper_move_invalid": "Deze mijnenvegeropslag bevat een ongeldige zet.",
+  "minesweeper_state_invalid": "Deze mijnenvegeropslag past niet bij de zetten.",
+  "minesweeper_finished_invalid": "Deze mijnenvegerronde heeft een inconsistent einde."
 }
