@@ -519,7 +519,11 @@ try {
     const dailyCard = continuePage.locator('.continue-item-daily')
     await dailyCard.waitFor({ timeout: 10000 })
     assert.match(await dailyCard.innerText(), /Nonograms/, 'the open challenge is offered first')
-    assert.match(await dailyCard.innerText(), /Start challenge/)
+    await dailyCard.getByRole('button', { name: 'View challenges', exact: true }).click()
+    await continuePage.waitForURL(url => url.pathname === '/challenges', { timeout: 10000 })
+    await continuePage.getByRole('heading', { name: 'Challenges', exact: true }).waitFor()
+    await continuePage.getByRole('button', { name: 'Start Nonograms challenge', exact: true }).waitFor()
+    await continuePage.goto(origin + '/', { waitUntil: 'networkidle' })
     const nonogramStart = await request('/api/challenges/slots/' + nonograms.id + '/start',
       { method: 'POST', headers: headers3, body: {}, now: clock.day })
     const nonogramSolution = solveByDeduction(nonogramStart.slot.level.content)

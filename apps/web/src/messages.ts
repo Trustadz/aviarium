@@ -425,8 +425,6 @@ export const dutch = {
   "Not completed": "Niet voltooid",
   "Preparing challenge": "Uitdaging voorbereiden",
   "Preparing today’s challenge": "De uitdaging van vandaag wordt voorbereid",
-  "Start challenge": "Start uitdaging",
-  "Resume challenge": "Hervat uitdaging",
   "All challenges completed!": "Alle uitdagingen voltooid!",
   "Come back after the next reset for a new set.": "Kom na de volgende reset terug voor een nieuwe set.",
   "This challenge game is unavailable. Try again later.": "Dit uitdagingsspel is niet beschikbaar. Probeer het later opnieuw.",

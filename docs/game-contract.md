@@ -296,14 +296,15 @@ Use one column in this order:
 
 1. **Title.** Aviarium applies the game's palette to the menu and its related
    screens; the game does not supply their styling.
-2. **Continue.** Put saved games and the first unresolved daily challenge in
-   one horizontally scrollable row. The daily challenge comes before the save
-   list at the far left. Order saves by recency. Keep the challenge visually
-   distinct with its own artwork and label. Offer **Start challenge** or
-   **Resume challenge** while the challenge is open, and omit the card once
-   its player has completed it, so a finished day leaves no daily card behind.
-   Results stay on the Challenges page. Show friends who have finished when
-   that information is available. Give the row keyboard and touch scrolling
+2. **Continue.** Put saved games and the open daily challenge in one
+   horizontally scrollable row. The daily challenge comes before the save list
+   at the far left. Order saves by recency. Keep the challenge visually distinct
+   with its own artwork and label. Offer a **View challenges** action that opens
+   the Challenges page, where the player chooses a game to start or resume; do
+   not launch the first unresolved challenge directly from the card. Omit the
+   card once every slot is completed, so a finished day leaves no daily card
+   behind. Results stay on the Challenges page. Show friends who have finished
+   when that information is available. Give the row keyboard and touch scrolling
    affordances, and keep full card labels and actions reachable at narrow
    widths and with enlarged text. Omit the row when it has no cards.
 3. **Quick Play.** Show the game's board-generation choices (such as variant and
