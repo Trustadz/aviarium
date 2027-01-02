@@ -493,7 +493,21 @@ async function practiceGameGuides(browser, token) {
       await page.getByRole('link', { name: 'How to play', exact: true }).click()
       await page.getByRole('heading', { name: /^How to play / }).waitFor()
       await page.locator('.game-guide-art img').evaluate(image => image.decode())
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), game + ' guide fits on a phone')
+      const fit = await page.evaluate(() => {
+        const visible = window.visualViewport?.width ?? innerWidth
+        return {
+          content: document.documentElement.scrollWidth,
+          layout: innerWidth,
+          visible,
+          sections: [...document.querySelectorAll('.game-guide-section')]
+            .filter(section => section.scrollWidth > section.clientWidth + 1).length,
+        }
+      })
+      // Mobile Chromium enlarges the layout viewport to fit overflowing content.
+      // Compare with the visible width and require that the page did not zoom out.
+      assert.ok(fit.content <= fit.visible + 1, game + ' guide fits on a phone')
+      assert.ok(fit.layout <= fit.visible + 1, game + ' guide does not zoom out on a phone')
+      assert.equal(fit.sections, 0, game + ' guide sections stay inside their padding')
     }
 
     await open('sudoku')

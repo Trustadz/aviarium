@@ -3,6 +3,7 @@
   justify-items: start;
   gap: clamp(14px, 2.5vw, 24px);
   max-width: 860px;
+  min-width: 0;
   container-type: inline-size;
 }
 
@@ -35,7 +36,8 @@
   min-width: 0;
 }
 
-.game-guide-copy { display: grid; align-content: start; gap: 10px; }
+.game-guide-copy { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.game-guide p { overflow-wrap: anywhere; }
 .game-guide-copy p { max-width: 65ch; }
 
 @container (min-width: 620px) {
